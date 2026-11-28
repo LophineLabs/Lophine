@@ -1,0 +1,163 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sat, 28 Nov 2026 20:17:41 +0800
+Subject: [PATCH] Anonymous Object: Detailed folia watchdog
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
+index fe1560579f9c9572082d52cf910f5916957f5601..c408e86a92ac5972974ee82719f072516508b6f0 100644
+--- a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
++++ b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
+@@ -18,9 +18,16 @@ public final class FoliaWatchdogThread extends Thread {
+ 
+     public static final class RunningTick {
+ 
++        // Anonymous start - Monitor the entire region scheduling operation
++        public static final int PHASE_ACQUIRING = 0;
++        public static final int PHASE_RUNNING = 1;
++        public static final int PHASE_RELEASING = 2;
++        // Anonymous end - Monitor the entire region scheduling operation
++
+         public final long start;
+         public final RegionScheduleHandle handle;
+         public final Thread thread;
++        public volatile int phase = PHASE_ACQUIRING; // Anonymous - Monitor the entire region scheduling operation
+ 
+         private long lastPrint;
+ 
+@@ -30,6 +37,18 @@ public final class FoliaWatchdogThread extends Thread {
+             this.thread = thread;
+             this.lastPrint = start;
+         }
++
++        // Anonymous start - Format the phase only when reporting a stalled operation
++        public String getPhaseName() {
++            final int phase = this.phase;
++            return switch (phase) {
++                case PHASE_ACQUIRING -> "ACQUIRING";
++                case PHASE_RUNNING -> "RUNNING";
++                case PHASE_RELEASING -> "RELEASING";
++                default -> "UNKNOWN(" + phase + ")";
++            };
++        }
++        // Anonymous end - Format the phase only when reporting a stalled operation
+     }
+ 
+     private final LinkedHashSet<RunningTick> ticks = new LinkedHashSet<>();
+@@ -73,13 +92,14 @@ public final class FoliaWatchdogThread extends Thread {
+                 final double totalElapsedS = (double)(now - tick.start) / 1.0E9;
+ 
+                 if (tick.handle instanceof TickRegions.ConcreteRegionTickHandle region) {
++                    // Anonymous - Reporting a stalled region must not acquire the lock being diagnosed.
+                     LOGGER.error(
+-                        "Tick region located in world '" + region.region.world.getWorld().getName() + "' around chunk '"
+-                            + region.region.region.getCenterChunk() + "' has not responded in " + totalElapsedS + "s:"
++                        "Tick region id=" + region.region.id + " in world '" + region.region.world.getWorld().getName()
++                            + "' has not responded in " + totalElapsedS + "s (phase=" + tick.getPhaseName() + "):"
+                     );
+                 } else {
+                     // assume global
+-                    LOGGER.error("Global region has not responded in " + totalElapsedS + "s:");
++                    LOGGER.error("Global region has not responded in " + totalElapsedS + "s (phase=" + tick.getPhaseName() + "):"); // Anonymous - Detailed folia watchdog
+                 }
+ 
+                 WatchdogThread.dumpThread(
+diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
+index 467b0b62acaf8f1551cb2b3f0c681d9eb10a3956..927f688343a105b2653f1cee3f1a0aea6ee9673c 100644
+--- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
++++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
+@@ -459,6 +459,11 @@ public final class TickRegionScheduler {
+                 return false;
+             }
+ 
++            // Anonymous start - Monitor acquisition and release, not just the tick body
++            final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(System.nanoTime(), this, Thread.currentThread());
++            WATCHDOG_THREAD.addTick(runningTick);
++            try {
++            // Anonymous end - Monitor acquisition and release, not just the tick body
+             final long cpuStart = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
+             final long tickStart = System.nanoTime();
+ 
+@@ -479,8 +484,7 @@ public final class TickRegionScheduler {
+                 this.currentTickingThread = Thread.currentThread();
+             }
+ 
+-            final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(tickStart, this, Thread.currentThread()); // Folia - watchdog
+-            WATCHDOG_THREAD.addTick(runningTick); // Folia - watchdog
++            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RUNNING; // Anonymous - Monitor acquisition and release
+             try {
+                 if (this.region != null) TickRegionScheduler.getCurrentRegionizedWorldData().carpetUpdateNeighborUpdater();
+                 this.runRegionTasks(() -> {
+@@ -491,7 +495,6 @@ public final class TickRegionScheduler {
+                 // don't release region for another tick
+                 return false;
+             } finally {
+-                WATCHDOG_THREAD.removeTick(runningTick); // Folia - watchdog
+                 final long tickEnd = System.nanoTime();
+                 final long cpuEnd = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
+ 
+@@ -506,7 +509,11 @@ public final class TickRegionScheduler {
+                 }
+             }
+ 
++            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RELEASING; // Anonymous - Monitor acquisition and release
+             return this.markNotTicking() && !this.cancelled.get();
++            } finally {
++                WATCHDOG_THREAD.removeTick(runningTick); // Anonymous - Cover every exit, including acquisition/release failures
++            }
+ 
+             } finally {
+                 if (carpetResourceReader) fun.bm.lophine.carpet.CarpetResourceReloadCoordinator.exitRegion();
+@@ -529,6 +536,11 @@ public final class TickRegionScheduler {
+                 return false;
+             }
+ 
++            // Anonymous start - Monitor acquisition and release, not just the tick body
++            final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(System.nanoTime(), this, Thread.currentThread());
++            WATCHDOG_THREAD.addTick(runningTick);
++            try {
++            // Anonymous end - Monitor acquisition and release, not just the tick body
+             final long cpuStart = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
+             final long tickStart = System.nanoTime();
+ 
+@@ -554,6 +566,7 @@ public final class TickRegionScheduler {
+                 return false;
+             }
+             if (this.cancelled.get()) {
++                runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RELEASING; // Anonymous - Monitor acquisition and release
+                 this.markNotTicking();
+                 // region should be killed
+                 return false;
+@@ -588,8 +601,7 @@ public final class TickRegionScheduler {
+                 this.currentTickingThread = Thread.currentThread();
+             }
+ 
+-            final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(tickStart, this, Thread.currentThread()); // Folia - region threading
+-            WATCHDOG_THREAD.addTick(runningTick); // Folia - region threading
++            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RUNNING; // Anonymous - Monitor acquisition and release
+             try {
+                 // next start isn't updated until the end of this tick
+                 if (this.region != null) TickRegionScheduler.getCurrentRegionizedWorldData().carpetUpdateNeighborUpdater();
+@@ -604,7 +616,6 @@ public final class TickRegionScheduler {
+                 // regionFailed will schedule a shutdown, so we should avoid letting this region tick further
+                 return false;
+             } finally {
+-                WATCHDOG_THREAD.removeTick(runningTick); // Folia - region threading
+                 final long tickEnd = System.nanoTime();
+                 final long cpuEnd = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
+ 
+@@ -628,7 +639,11 @@ public final class TickRegionScheduler {
+             }
+ 
+             // Only AFTER updating the tickStart
++            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RELEASING; // Anonymous - Monitor acquisition and release
+             return this.markNotTicking() && !this.cancelled.get();
++            } finally {
++                WATCHDOG_THREAD.removeTick(runningTick); // Anonymous - Cover every exit, including acquisition/release failures
++            }
+ 
+             } finally {
+                 if (carpetResourceReader) fun.bm.lophine.carpet.CarpetResourceReloadCoordinator.exitRegion();

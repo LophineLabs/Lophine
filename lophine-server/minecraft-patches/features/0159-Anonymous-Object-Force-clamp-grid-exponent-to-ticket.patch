@@ -1,0 +1,38 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sat, 28 Nov 2026 20:17:39 +0800
+Subject: [PATCH] Anonymous Object: Force clamp grid exponent to ticket lock
+ shift
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
+index 842b039d27857e6ed8bb72c0e2b351e5e2c674b8..d59ef84dc76559c8bb6492abaf76c7ce7eff104e 100644
+--- a/io/papermc/paper/threadedregions/TickRegions.java
++++ b/io/papermc/paper/threadedregions/TickRegions.java
+@@ -27,7 +27,7 @@ import java.util.function.BooleanSupplier;
+ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<TickRegions.TickRegionData, TickRegions.TickRegionSectionData> {
+ 
+     private static final Logger LOGGER = LogUtils.getLogger();
+-    private static int regionShift = 31;
++    private static int regionShift = ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ThreadedTicketLevelPropagator.SECTION_SHIFT; // Anonymous - Force clamp grid exponent to ticket lock shift
+ 
+     public static int getRegionChunkShift() {
+         return regionShift;
+@@ -68,7 +68,13 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+         initialised = true;
+         int gridExponent = config.gridExponent;
+         gridExponent = Math.max(0, gridExponent);
+-        gridExponent = Math.min(31, gridExponent);
++        // Anonymous start - Force clamp grid exponent to ticket lock shift
++        final int maxGridExponent = ca.spottedleaf.moonrise.patches.chunk_system.scheduling.ThreadedTicketLevelPropagator.SECTION_SHIFT;
++        if (gridExponent > maxGridExponent) {
++            LOGGER.warn("Configured grid-exponent ({}) exceeds ticket lock shift ({}); clamping to {} to avoid fatal chunk ticket lock issues.", gridExponent, maxGridExponent, maxGridExponent);
++            gridExponent = maxGridExponent;
++        }
++        // Anonymous end - Force clamp grid exponent to ticket lock shift
+         regionShift = gridExponent;
+         scheduler = new TickRegionScheduler(config.scheduler, tickThreads);
+         LOGGER.info("Initialised " + config.scheduler + " Folia scheduler with initial " + tickThreads + " target thread(s)");

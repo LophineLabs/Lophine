@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sat, 28 Nov 2026 20:17:41 +0800
+Subject: [PATCH] Anonymous Object: Only trigger player detector for local
+ players
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/level/block/entity/trialspawner/PlayerDetector.java b/net/minecraft/world/level/block/entity/trialspawner/PlayerDetector.java
+index 69e74e6da56c38efc97ef6d5c272e8d162b63680..0504b9eabeebc6989363f0242ca87fc7661ade7f 100644
+--- a/net/minecraft/world/level/block/entity/trialspawner/PlayerDetector.java
++++ b/net/minecraft/world/level/block/entity/trialspawner/PlayerDetector.java
+@@ -61,7 +61,16 @@ public interface PlayerDetector {
+         PlayerDetector.EntitySelector SELECT_FROM_LEVEL = new PlayerDetector.EntitySelector() {
+             @Override
+             public List<ServerPlayer> getPlayers(final ServerLevel level, final Predicate<? super Player> selector) {
+-                return level.getPlayers(selector);
++                // Anonymous start - Only trigger player detector for local players
++                List<ServerPlayer> localPlayers = level.getLocalPlayers();
++                List<ServerPlayer> result = new java.util.ArrayList<>(localPlayers.size());
++                for (ServerPlayer player : localPlayers) {
++                    if (selector.test(player)) {
++                        result.add(player);
++                    }
++                }
++                return result;
++                // Anonymous end - Only trigger player detector for local players
+             }
+ 
+             @Override

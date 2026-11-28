@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-index 68a9fda32c09c067c0bdb3436be5a33852392d46..0244707f6b24467ccf439e0e9c71634b60bbfd4c 100644
+index 68a9fda32c09c067c0bdb3436be5a33852392d46..9e6aecc319ebe80b0967f6a5b337a177bc681739 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 @@ -958,14 +958,18 @@ public final class ChunkHolderManager {
@@ -32,3 +32,23 @@ index 68a9fda32c09c067c0bdb3436be5a33852392d46..0244707f6b24467ccf439e0e9c71634b
              );
  
              try {
+@@ -1022,7 +1026,18 @@ public final class ChunkHolderManager {
+                 // so that we catch any additions to the changed full status list. If an off-thread were to process tickets here, it would not be guaranteed
+                 // that it would be added to the full changed status set by the end of the call - possibly allowing ticket level decreases to be processed
+                 // outside of this call, which is not an intended or expected of this chunk system.
+-                this.processTicketUpdatesNoLock(lowerChunkX >> ThreadedTicketLevelPropagator.SECTION_SHIFT, lowerChunkZ >> ThreadedTicketLevelPropagator.SECTION_SHIFT, scheduledTasks, changedFullStatus);
++                // Anonymous start - Fix incorrect ticket lock size computing
++                final int minTicketSectionX = lowerChunkX >> ticketShift;
++                final int minTicketSectionZ = lowerChunkZ >> ticketShift;
++                final int maxTicketSectionX = upperChunkX >> ticketShift;
++                final int maxTicketSectionZ = upperChunkZ >> ticketShift;
++
++                for (int ticketSectionZ = minTicketSectionZ; ticketSectionZ <= maxTicketSectionZ; ++ticketSectionZ) {
++                    for (int ticketSectionX = minTicketSectionX; ticketSectionX <= maxTicketSectionX; ++ticketSectionX) {
++                        this.processTicketUpdatesNoLock(ticketSectionX, ticketSectionZ, scheduledTasks, changedFullStatus);
++                    }
++                }
++                // Anonymous end - Fix incorrect ticket lock size computing
+             } finally {
+                 this.ticketLockArea.unlock(ticketLock);
+             }
