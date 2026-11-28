@@ -610,7 +610,7 @@ index a3a14f2790b218f379fe54668563217aa94856c7..b59ccad6ecfd6ffd80e289a17f56b4fa
          if (thrownFromHand) {
              ItemStack droppedItemStack = entity != null ? entity.getItem() : ItemStack.EMPTY;
 diff --git a/net/minecraft/server/level/ServerPlayerGameMode.java b/net/minecraft/server/level/ServerPlayerGameMode.java
-index 387fef284c596a8df84693566744e39d2966d694..d0283331052d9cc619cc16e251f551e15fb76de3 100644
+index 6e7f1b8cda82d6a7b80961f1d0e8e85f21607505..335056f197cf22b2ee792c3b46b43c4690c63a00 100644
 --- a/net/minecraft/server/level/ServerPlayerGameMode.java
 +++ b/net/minecraft/server/level/ServerPlayerGameMode.java
 @@ -132,6 +132,10 @@ public class ServerPlayerGameMode {
@@ -870,10 +870,10 @@ index 75c4e1966008826060047eead980b7b0f6e09ae4..15172777006c6116b50145850775ac6d
              return Component.translatable("death.attack.generic", this.mob.getDisplayName());
          } else {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index ea27bb1f0c596cd096bf1a5a8058afa5e4cbffc5..6d5225f5fdd0744676d706fc452486bbfb2ca58b 100644
+index 833f50f545334b0788522e3926c54c0565e64594..9abf076d4bd34d6d9148ee694f6b3b886f97751d 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -6533,6 +6533,11 @@ public abstract class Entity
+@@ -6546,6 +6546,11 @@ public abstract class Entity
      }
  
      public float maxUpStep() {
@@ -885,7 +885,7 @@ index ea27bb1f0c596cd096bf1a5a8058afa5e4cbffc5..6d5225f5fdd0744676d706fc452486bb
          return 0.0F;
      }
  
-@@ -6564,6 +6569,10 @@ public abstract class Entity
+@@ -6577,6 +6582,10 @@ public abstract class Entity
          // Paper end - rewrite chunk system
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
@@ -2276,7 +2276,7 @@ index 9c6ad3bfb1a467ae52c09e9c9aaf96d913a9dc46..4508f410859a6305aa6a49069233d3a0
      }
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 36987e5357da7d798e3f2fc008a8da80236c2506..695c0bd2e040c74904abecef285889b8c30ba16b 100644
+index 6b656a967c5d21aa5cfe56abcef538bd0b3513fe..f06420f3c290b31b714d801c149ca201460b56bc 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -2103,15 +2103,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
@@ -3021,10 +3021,10 @@ index df11661c5c3d9a0e880b585b1933e9fb9ae097c6..3060e29c68d8dc1105fe5b6e99330d2c
          if (destroySpeed == -1.0F) {
              return 0.0F;
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index b410af1f886d6b744cf05c168524cf35f689cfd7..8b7f404eaa44dadacad745de092eb8bf26d7f103 100644
+index e10a1706b22642f2dfdedffc6679441bb001f272..d750adc0ce48ea45621c655f25264db92fdb8b69 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -1021,7 +1021,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -1032,7 +1032,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
                          LevelChunk.this.chunkHot.startTicking(); // KioCG
                          BlockState blockState = LevelChunk.this.getBlockState(pos);
                          if (this.blockEntity.getType().isValid(blockState)) {

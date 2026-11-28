@@ -429,7 +429,7 @@ index 9fad06eda81b4c2c1889a9cfa7a6948e7ee01862..854f8954ccfd8c34c9f9c91fd1805260
          private final Vec2 spawnAngle;
  
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9ed0ca46da 100644
+index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a762fe952c4 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -399,6 +399,9 @@ public abstract class Entity
@@ -442,7 +442,7 @@ index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9e
      // CraftBukkit end
  
      // Paper start
-@@ -4659,6 +4662,17 @@ public abstract class Entity
+@@ -4672,6 +4675,17 @@ public abstract class Entity
              }
          }
  
@@ -460,7 +460,7 @@ index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9e
          // TODO any events that can modify go HERE
  
          // check for same region
-@@ -4677,6 +4691,14 @@ public abstract class Entity
+@@ -4690,6 +4704,14 @@ public abstract class Entity
              }
  
              for (EntityTreeNode entity : passengerTree.getFullTree()) {
@@ -475,7 +475,7 @@ index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9e
                  entity.root.teleportSyncSameRegion(pos, yaw, pitch, velocity);
              }
  
-@@ -4692,8 +4714,8 @@ public abstract class Entity
+@@ -4705,8 +4727,8 @@ public abstract class Entity
                  // performs add/remove from world logic which will also perform add/remove tracker logic
              }
  
@@ -486,7 +486,7 @@ index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9e
              }
              return true;
          }
-@@ -4714,7 +4736,7 @@ public abstract class Entity
+@@ -4727,7 +4749,7 @@ public abstract class Entity
              node.root = node.root.transformForAsyncTeleport(destination, pos, yaw, pitch, velocity);
          }
  
@@ -495,7 +495,7 @@ index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9e
  
          return true;
      }
-@@ -4995,6 +5017,13 @@ public abstract class Entity
+@@ -5008,6 +5030,13 @@ public abstract class Entity
              ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(initialPosition),
              ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(initialPosition)
          );
@@ -509,7 +509,7 @@ index c6ea31badcd4a87b529931a046af977aef8bd341..bb06131d150da65f626252be2e28de9e
  
          // first, remove entity/passengers from world
          EntityTreeNode passengerTree = this.detachPassengers();
-@@ -5052,6 +5081,10 @@ public abstract class Entity
+@@ -5065,6 +5094,10 @@ public abstract class Entity
                      if (info.postTeleportTransition() != null) {
                          info.postTeleportTransition().onTransition(teleported);
                      }

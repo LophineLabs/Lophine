@@ -15,7 +15,7 @@ index d3791b469ac1e925a7a59af3110b02f1c722560f..0358c81526cfc7685172ec9762e1e446
 @@ -1646,7 +1646,12 @@ public final class ChunkHolderManager {
          BLOCK_TICKET_UPDATES.set(before);
      }
-
+ 
 +    // Anonymous start - Reduce conflict blocking for unnecessary situations
      public boolean processTicketUpdates() {
 +        return this.processTicketUpdates(true);
@@ -41,7 +41,7 @@ index 3922616c82a9a38fb51038cd4f4c10d7921b649a..24865f09fa64134c39f9272b1fcb49c7
 @@ -339,8 +339,15 @@ public abstract class ThreadedTicketLevelPropagator {
          return ret;
      }
-
+ 
 +    // Anonymous start - Reduce conflict blocking for unnecessary situations
      public boolean performUpdates(final ReentrantAreaLock ticketLock, final ReentrantAreaLock schedulingLock,
                                    final List<ChunkProgressionTask> scheduledTasks, final List<NewChunkHolder> changedFullStatus) {
@@ -56,7 +56,7 @@ index 3922616c82a9a38fb51038cd4f4c10d7921b649a..24865f09fa64134c39f9272b1fcb49c7
          }
 @@ -351,9 +358,9 @@ public abstract class ThreadedTicketLevelPropagator {
          Propagator propagator = null;
-
+ 
          for (;;) {
 -            final UpdateQueue.UpdateQueueNode toUpdate = this.updateQueue.acquireNextOrWait(maxOrder);
 +            final UpdateQueue.UpdateQueueNode toUpdate = this.updateQueue.acquireNextOrWait(maxOrder, blockForUnacquirableNode); // Anonymous - Reduce conflict blocking for unnecessary situations
@@ -69,28 +69,28 @@ index 3922616c82a9a38fb51038cd4f4c10d7921b649a..24865f09fa64134c39f9272b1fcb49c7
 @@ -467,7 +474,7 @@ public abstract class ThreadedTicketLevelPropagator {
              }
          }
-
+ 
 -        public UpdateQueueNode acquireNextOrWait(final long maxOrder) {
 +        public UpdateQueueNode acquireNextOrWait(final long maxOrder, final boolean blockForUnacquirable) { // Anonymous - Reduce conflict blocking for unnecessary situations
              final List<UpdateQueueNode> blocking = new ArrayList<>();
-
+ 
              node_search:
 @@ -497,7 +504,7 @@ public abstract class ThreadedTicketLevelPropagator {
                  return curr;
              }
-
+ 
 -            if (!blocking.isEmpty()) {
 +            if (!blocking.isEmpty() && blockForUnacquirable) { // Anonymous - Reduce conflict blocking for unnecessary situations
                  await(blocking.get(0));
              }
-
+ 
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
 index 07b5f434e98937595790b3598357ca32385f41a3..86a3aa7f7c125a0a2905707edff1d0e775b5914f 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -440,7 +440,7 @@ public final class RegionizedServer {
              }
-
+ 
              try (var carpetProfilePhase = fun.bm.lophine.carpet.CarpetProfileObserver.globalWorld(world, "Ticket Updates")) {
 -                world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
 +                world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates(false); // Anonymous - Reduce conflict blocking for unnecessary situations
@@ -102,20 +102,20 @@ index c5bb8c3431d0d62248dc41167907b5d79e2c6b4d..a8c26b36d906fa1983261fca44463963
 --- a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
 +++ b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
 @@ -376,7 +376,7 @@ public final class RegionizedTaskQueue {
-
+ 
              if (processedChunkTask) { // Anonymous - Fix wrong ticket update determination in RegionizedTaskQueue
                  // if we executed chunk tasks, we should try to process ticket updates for full status changes
 -                this.worldRegionTaskData.world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
 +                this.worldRegionTaskData.world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates(false); // Anonymous - Reduce conflict blocking for unnecessary situations
              }
          }
-
+ 
 diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
 index d59ef84dc76559c8bb6492abaf76c7ce7eff104e..a0ff0ff76dd8fba56e4cb14a4a59f40c469c5545 100644
 --- a/io/papermc/paper/threadedregions/TickRegions.java
 +++ b/io/papermc/paper/threadedregions/TickRegions.java
 @@ -518,7 +518,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
-
+ 
              if (processedChunkTask) {
                  // if we processed any chunk tasks, try to process ticket level updates for full status changes
 -                this.region.world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();

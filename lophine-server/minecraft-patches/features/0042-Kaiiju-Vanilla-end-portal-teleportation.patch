@@ -8,10 +8,10 @@ As part of: Kaiiju (https://github.com/KaiijuMC/Kaiiju/blob/c2b7aec8f7b418a39a2e
 Licensed under: GPL-3.0 (https://github.com/KaiijuMC/Kaiiju/blob/c2b7aec8f7b418a39a2ec408e6411e6f752379da/LICENSE)
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 46af662d6ed5c59c5e46d739fae1f52d8ce0a4c2..562a84bf0318a9d5c1b2315b5c6cebaa02557d88 100644
+index 28281b06ce9822e5ad41b496a97776d2d4050e09..0abb7a06e38e2bc6bcf67fc620e40db1bf5ecda2 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4802,15 +4802,19 @@ public abstract class Entity
+@@ -4815,15 +4815,19 @@ public abstract class Entity
                          targetPos, 16, // load 16 blocks to be safe from block physics
                          ca.spottedleaf.concurrentutil.util.Priority.HIGH,
                          (chunks) -> {
@@ -35,7 +35,7 @@ index 46af662d6ed5c59c5e46d739fae1f52d8ce0a4c2..562a84bf0318a9d5c1b2315b5c6cebaa
                                      TeleportTransition.PLAY_PORTAL_SOUND.then(TeleportTransition.PLACE_PORTAL_TICKET),
                                      org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.END_PORTAL,
                                      TeleportTransition.PassengerTeleportationMode.POSITION_RIDER
-@@ -4826,11 +4830,15 @@ public abstract class Entity
+@@ -4839,11 +4843,15 @@ public abstract class Entity
                          ca.spottedleaf.concurrentutil.util.Priority.HIGH,
                          (chunks) -> {
                              BlockPos adjustedSpawn = destination.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, spawnPos);
@@ -53,7 +53,7 @@ index 46af662d6ed5c59c5e46d739fae1f52d8ce0a4c2..562a84bf0318a9d5c1b2315b5c6cebaa
                                      false, false,
                                      Relative.union(Relative.DELTA, Relative.ROTATION),
                                      TeleportTransition.PLAY_PORTAL_SOUND.then(TeleportTransition.PLACE_PORTAL_TICKET),
-@@ -5012,6 +5020,10 @@ public abstract class Entity
+@@ -5025,6 +5033,10 @@ public abstract class Entity
              return false;
          }
  
@@ -64,7 +64,7 @@ index 46af662d6ed5c59c5e46d739fae1f52d8ce0a4c2..562a84bf0318a9d5c1b2315b5c6cebaa
          Vec3 initialPosition = this.position();
          ChunkPos initialPositionChunk = new ChunkPos(
              ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(initialPosition),
-@@ -5086,9 +5098,14 @@ public abstract class Entity
+@@ -5099,9 +5111,14 @@ public abstract class Entity
                      destination.levelUnloadStateLock.releaseRead();
                      // Luminol end
  

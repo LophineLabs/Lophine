@@ -13,7 +13,7 @@ index 86a3aa7f7c125a0a2905707edff1d0e775b5914f..c7f680deb7351b19d6aecf1f7c311bf1
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -45,6 +45,20 @@ public final class RegionizedServer {
      private final MultiThreadedQueue<Runnable> globalTickQueue = new MultiThreadedQueue<>();
-
+ 
      private final GlobalTickTickHandle tickHandle = new GlobalTickTickHandle(this);
 +    // Anonymous start - Global region watchdog
 +    private final fun.bm.lophine.utils.SingleContextWatchTimer<GlobalTickTickHandle> globalRegionWatchdog = new fun.bm.lophine.utils.SingleContextWatchTimer<>(
@@ -29,9 +29,9 @@ index 86a3aa7f7c125a0a2905707edff1d0e775b5914f..c7f680deb7351b19d6aecf1f7c311bf1
 +        this.tickHandle
 +    );
 +    // Anonymous end - Global region watchdog
-
+ 
      public final PacketProcessor packetProcessor = new PacketProcessor(null);
-
+ 
 @@ -78,6 +92,14 @@ public final class RegionizedServer {
          this.tickHandle.setInitialStart(System.nanoTime() + TickRegionScheduler.TIME_BETWEEN_TICKS);
          TickRegions.getScheduler().scheduleRegion(this.tickHandle);
@@ -45,12 +45,12 @@ index 86a3aa7f7c125a0a2905707edff1d0e775b5914f..c7f680deb7351b19d6aecf1f7c311bf1
 +        }
 +        // Anonymous end - Global region watchdog
      }
-
+ 
      public void invalidateStatus() {
 @@ -314,6 +336,8 @@ public final class RegionizedServer {
              MinecraftServer.getServer().getPlayerList().tick();
          }
-
+ 
 +        if (fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.enabled) { this.globalRegionWatchdog.keepalive(); } // Anonymous - Global region watchdog
 +
          } finally {

@@ -352,7 +352,7 @@ index 6e08d50794c4af4405f3e164a3fd46f376b3f78f..942c985ff067f163b4d4434625e71c90
  
      int getContainerSize();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index e4d084254dbc8ede6ae5009fb496d922f4c7fb1c..f9a5055b573400bb3df080ac864e72354a97f6f3 100644
+index c06fff3bc27b3e51d322feb88c7f82f0d95459f6..ad29e6d22c6a5f07785514caa97d401c109bc18b 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -373,7 +373,7 @@ index e4d084254dbc8ede6ae5009fb496d922f4c7fb1c..f9a5055b573400bb3df080ac864e7235
      private final VecDeltaCodec packetPositionCodec = new VecDeltaCodec();
      public boolean needsSync;
      public boolean syncPosition;
-@@ -6512,6 +6512,13 @@ public abstract class Entity
+@@ -6525,6 +6525,13 @@ public abstract class Entity
      @Override
      public void setLevelCallback(final EntityInLevelCallback levelCallback) {
          this.levelCallback = levelCallback;
@@ -387,7 +387,7 @@ index e4d084254dbc8ede6ae5009fb496d922f4c7fb1c..f9a5055b573400bb3df080ac864e7235
      }
  
      @Override
-@@ -6744,6 +6751,13 @@ public abstract class Entity
+@@ -6757,6 +6764,13 @@ public abstract class Entity
          return ((ServerLevel) this.level()).isPositionEntityTicking(this.blockPosition());
      }
      // Paper end
@@ -1102,7 +1102,7 @@ index 9581ea1ea59af5e04dc32470ddf4cef9b62e4d97..da871a6cece784194e96b658052147c8
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 2f62b77fab491c82eb34bb993b9cb3fd4a12e330..bb41c5ad864e6b6dfd90b29250b9934715104156 100644
+index 981f3a356ca9e284329da1a3250e4f9a8e260626..abddc0e17e52cf2dae4aaf2eb5a8879056755f0f 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -2311,4 +2311,19 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl

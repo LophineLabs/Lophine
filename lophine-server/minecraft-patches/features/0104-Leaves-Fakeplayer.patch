@@ -584,10 +584,10 @@ index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab
  
      public @Nullable ServerPlayer getPlayer(final String playerName) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 530a3f6bea4549418b08b659f349f1509a512957..b8fdaebe8a1b4a39e6e324c1f2ed1e9e882736ff 100644
+index 57499cda535b6415959982d74641134f1e75230c..4978a9321cc5028b385c67e91ba7b9e1bf89708b 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1295,7 +1295,7 @@ public abstract class Entity
+@@ -1308,7 +1308,7 @@ public abstract class Entity
  
              BlockPos effectPos = this.getOnPosLegacy();
              BlockState effectState = this.level().getBlockState(effectPos);
@@ -596,7 +596,7 @@ index 530a3f6bea4549418b08b659f349f1509a512957..b8fdaebe8a1b4a39e6e324c1f2ed1e9e
                  this.checkFallDamage(movement.y, this.onGround(), effectState, effectPos);
              }
  
-@@ -1705,7 +1705,7 @@ public abstract class Entity
+@@ -1718,7 +1718,7 @@ public abstract class Entity
          return colliders.isEmpty() ? maxDistance : -Shapes.collide(Direction.Axis.Y, aabb, colliders, -maxDistance);
      }
  
@@ -605,7 +605,7 @@ index 530a3f6bea4549418b08b659f349f1509a512957..b8fdaebe8a1b4a39e6e324c1f2ed1e9e
          // Paper start - optimise collisions
          final boolean xZero = movement.x == 0.0;
          final boolean yZero = movement.y == 0.0;
-@@ -6037,7 +6037,7 @@ public abstract class Entity
+@@ -6050,7 +6050,7 @@ public abstract class Entity
          return MoveSimulationType.AUTHORITATIVE_SIDE;
      }
  

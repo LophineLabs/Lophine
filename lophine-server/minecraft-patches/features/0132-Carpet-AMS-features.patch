@@ -271,7 +271,7 @@ index 2b51a03a7a8b2169fd79de8634726607f7e533f7..a3a14f2790b218f379fe54668563217a
              this.connection
                  .send(
 diff --git a/net/minecraft/server/level/TicketType.java b/net/minecraft/server/level/TicketType.java
-index 6f720980b615cf651405d290de0a0966deab3058..8516c4a53f926f0ff4d4d02c02903aba70afe8b3 100644
+index 083a82b5200a251e85f155d1df016cd8b4f18db5..ee10694f3bc3e5e6dd83a4a56ec88b6f57b5d62a 100644
 --- a/net/minecraft/server/level/TicketType.java
 +++ b/net/minecraft/server/level/TicketType.java
 @@ -62,6 +62,12 @@ public final class TicketType<T> implements ca.spottedleaf.moonrise.patches.chun
@@ -380,7 +380,7 @@ index 6541fe108f60d2c55a47f0bb5ba3b17f270cd5fa..9ce50c3771e7f4c087245b500dc0432d
              return this.entityData.get(DATA_BABY_ID) ? -1 : 1;
          } else {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 81f01dc5eed9a2f83fa5563df9acc6e4d922f6a9..ea27bb1f0c596cd096bf1a5a8058afa5e4cbffc5 100644
+index 858d7ead8f8209b1146c571ddee70b7de8454f0b..833f50f545334b0788522e3926c54c0565e64594 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -807,7 +807,7 @@ public abstract class Entity
@@ -392,7 +392,7 @@ index 81f01dc5eed9a2f83fa5563df9acc6e4d922f6a9..ea27bb1f0c596cd096bf1a5a8058afa5
      }
  
      public boolean hasPose(final Pose pose) {
-@@ -3102,7 +3102,22 @@ public abstract class Entity
+@@ -3115,7 +3115,22 @@ public abstract class Entity
      }
  
      public @Nullable ItemEntity spawnAtLocation(final ServerLevel level, final ItemStack itemStack) {
@@ -416,7 +416,7 @@ index 81f01dc5eed9a2f83fa5563df9acc6e4d922f6a9..ea27bb1f0c596cd096bf1a5a8058afa5
      }
  
      public @Nullable ItemEntity spawnAtLocation(final ServerLevel level, final ItemStack itemStack, final Vec3 offset) {
-@@ -4913,7 +4928,8 @@ public abstract class Entity
+@@ -4926,7 +4941,8 @@ public abstract class Entity
                                      destination, finalPos, this.getDeltaMovement(), Direction.WEST.toYRot(), 0.0f, // Kaiiju - Vanilla end teleportation
                                      false, false,
                                      /*Relative.union(Relative.DELTA, Set.of(Relative.X_ROT))*/Set.of(), // Kaiiju - Vanilla end teleportation
@@ -426,7 +426,7 @@ index 81f01dc5eed9a2f83fa5563df9acc6e4d922f6a9..ea27bb1f0c596cd096bf1a5a8058afa5
                                      org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.END_PORTAL,
                                      TeleportTransition.PassengerTeleportationMode.POSITION_RIDER
                                  )
-@@ -4950,7 +4966,8 @@ public abstract class Entity
+@@ -4963,7 +4979,8 @@ public abstract class Entity
                                      destination, finalPos, this.getDeltaMovement(), 0.0f, 0.0f, // Kaiiju - Vanilla end teleportation
                                      false, false,
                                      Relative.union(Relative.DELTA, Relative.ROTATION),
@@ -1218,11 +1218,11 @@ index 1873b9376df57ff73d2a1583b60a512cfff7b998..1879c8f142b7c560a9205f7c130dedfe
      }
  
 diff --git a/net/minecraft/world/item/BoneMealItem.java b/net/minecraft/world/item/BoneMealItem.java
-index c2d5e695b1b9ba804cc1b56209fa4c5fcd02d3ab..190444d3afabcf425ad1da9f79b0ca2cd4284eac 100644
+index 12c63bbe2d25566746a6903e6cf61aac96f10173..06d482969b980630148946e6f3221179be8f1c85 100644
 --- a/net/minecraft/world/item/BoneMealItem.java
 +++ b/net/minecraft/world/item/BoneMealItem.java
 @@ -70,6 +70,14 @@ public class BoneMealItem extends Item {
-
+ 
      public static boolean growCrop(final ItemStack itemStack, final Level level, final BlockPos pos) {
          BlockState state = level.getBlockState(pos);
 +        if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.fertilizableSmallFlower
@@ -2171,18 +2171,18 @@ index c6a28b78fe1fa350081c889a241c7d891c2cbb30..29b36efda74f2f6d2448337f496bcd66
      private ShulkerBoxBlockEntity.AnimationStatus animationStatus = ShulkerBoxBlockEntity.AnimationStatus.CLOSED;
      private float progress;
 diff --git a/net/minecraft/world/level/block/entity/SignBlockEntity.java b/net/minecraft/world/level/block/entity/SignBlockEntity.java
-index 94e1b950a819cb199a580a7f1d993f0f09c208bd..23fe7310b05928ef5ba6f4722e5e01f404b9e713 100644
+index 19cc33503f303c6965c02f37b81531955350706f..97deaff2aa4adccc0847ed3683db3c7ea0b0f6b8 100644
 --- a/net/minecraft/world/level/block/entity/SignBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/SignBlockEntity.java
 @@ -208,6 +208,9 @@ public class SignBlockEntity extends BlockEntity {
          }
-
+ 
          this.markUpdated();
 +        if (slot == SignTextSlot.FRONT && this.level instanceof ServerLevel serverLevel) {
 +            fun.bm.lophine.carpet.ams.AmsLocationTags.changed(serverLevel, this.worldPosition, this);
 +        }
      }
-
+ 
      public boolean canExecuteClickCommands(final SignTextSlot slot, final Player player) {
 diff --git a/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 index 437cb20fcf26f1bb6e4dd6f82796bf32b2b7ba9f..5f08a011dd6bdd0191db6d1ef11336714bc266ce 100644
@@ -2279,7 +2279,7 @@ index c716c0d5760b1dbda035f420003e83e3b61dee14..df11661c5c3d9a0e880b585b1933e9fb
              return function != null ? function.evaluate(this.asState(), pos) : Vec3.ZERO;
          }
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index 0fb6ee3adf2f7499b5e56ffa416326398875c9db..ddb39318ce952383cbe9621a05b3c5ec1e720c73 100644
+index b410af1f886d6b744cf05c168524cf35f689cfd7..e10a1706b22642f2dfdedffc6679441bb001f272 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -606,6 +606,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
@@ -2293,7 +2293,7 @@ index 0fb6ee3adf2f7499b5e56ffa416326398875c9db..ddb39318ce952383cbe9621a05b3c5ec
 +            }
          }
      }
-
+ 
 @@ -640,6 +645,9 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
                  if (this.level instanceof ServerLevel serverLevel) {
                      this.removeGameEventListener(removeThis, serverLevel);
@@ -2302,7 +2302,7 @@ index 0fb6ee3adf2f7499b5e56ffa416326398875c9db..ddb39318ce952383cbe9621a05b3c5ec
 +                        fun.bm.lophine.carpet.ams.AmsLocationTags.changed(serverLevel, pos, null);
 +                    }
                  }
-
+ 
                  removeThis.setRemoved();
 @@ -687,6 +695,9 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          // Paper start

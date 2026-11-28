@@ -5520,7 +5520,7 @@ index 0fabf774bfeadafc9bce7196666412d80055643b..ea7fc4573f7089f5a214367dc5e7b2d1
      }
  
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4d922f6a9 100644
+index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7de8454f0b 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -625,6 +625,9 @@ public abstract class Entity
@@ -5589,7 +5589,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
      }
  
      protected boolean shouldPlayLavaHurtSound() {
-@@ -1295,7 +1317,7 @@ public abstract class Entity
+@@ -1308,7 +1330,7 @@ public abstract class Entity
  
              BlockPos effectPos = this.getOnPosLegacy();
              BlockState effectState = this.level().getBlockState(effectPos);
@@ -5598,7 +5598,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
                  this.checkFallDamage(movement.y, this.onGround(), effectState, effectPos);
              }
  
-@@ -2740,6 +2762,8 @@ public abstract class Entity
+@@ -2753,6 +2775,8 @@ public abstract class Entity
      }
  
      public boolean saveAsPassenger(final ValueOutput output, final boolean includeAll, final boolean includeNonSaveable, final boolean forceSerialization) {
@@ -5607,7 +5607,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
          // Paper end - Raw entity serialization API
          // CraftBukkit end
          if (this.removalReason != null && !this.removalReason.shouldSave() && !forceSerialization) { // Paper - Raw entity serialization API
-@@ -4750,6 +4774,7 @@ public abstract class Entity
+@@ -4763,6 +4787,7 @@ public abstract class Entity
                          entity.root.xRot
                  );
                  // Luminol end
@@ -5615,7 +5615,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
                  entity.root.teleportSyncSameRegion(pos, yaw, pitch, velocity);
              }
  
-@@ -4765,6 +4790,9 @@ public abstract class Entity
+@@ -4778,6 +4803,9 @@ public abstract class Entity
                  // performs add/remove from world logic which will also perform add/remove tracker logic
              }
  
@@ -5625,7 +5625,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
              if (finalTeleportComplete != null) { // Luminol - Level hot unload apis
                  finalTeleportComplete.accept(this); // Luminol - Level hot unload apis
              }
-@@ -4772,7 +4800,7 @@ public abstract class Entity
+@@ -4785,7 +4813,7 @@ public abstract class Entity
          }
  
          // Anonymous start - Fix incorrect teleport hold ticket placement
@@ -5634,7 +5634,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
          // Anonymous end - Fix incorrect teleport hold ticket placement
  
          EntityTreeNode passengerTree = this.detachPassengers();
-@@ -4784,11 +4812,17 @@ public abstract class Entity
+@@ -4797,11 +4825,17 @@ public abstract class Entity
              node.root.preChangeDimension();
          }
  
@@ -5657,7 +5657,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
  
          return true;
      }
-@@ -4802,6 +4836,7 @@ public abstract class Entity
+@@ -4815,6 +4849,7 @@ public abstract class Entity
      public void postChangeDimension() {
          this.resetStoredPositions();
          this.teleportTickType = fun.bm.lophine.enums.EnumTeleportStage.NEED_SYNC; // Lophine - Entity portal-teleport speed fix
@@ -5665,7 +5665,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
      }
  
      protected static enum PortalType {
-@@ -5165,13 +5200,20 @@ public abstract class Entity
+@@ -5178,13 +5213,20 @@ public abstract class Entity
              node.root.prePortalLogic(originWorld, destination, type);
          }
  
@@ -5692,7 +5692,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
          // ensure the region is always ticking in case of a shutdown
          // otherwise, the shutdown will not be able to complete the shutdown as it requires a ticking region
          Long teleportHoldId = Long.valueOf(TELEPORT_HOLD_TICKET_GEN.getAndIncrement());
-@@ -5187,10 +5229,11 @@ public abstract class Entity
+@@ -5200,10 +5242,11 @@ public abstract class Entity
          ca.spottedleaf.concurrentutil.completable.CallbackCompletable<TeleportTransition> portalInfoCompletable
              = new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
  
@@ -5705,7 +5705,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
                  return;
              }
              originWorld.moonrise$getChunkTaskScheduler().chunkHolderManager.removeTicketAtLevel(
-@@ -5207,14 +5250,19 @@ public abstract class Entity
+@@ -5220,14 +5263,19 @@ public abstract class Entity
              passengerTree.root.placeInAsync(
                  originWorld, initialPosition, destination, Entity.TELEPORT_FLAG_LOAD_CHUNK | (takePassengers ? Entity.TELEPORT_FLAG_TELEPORT_PASSENGERS : 0L), // Anonymous - Fix incorrect teleport hold ticket placement
                  passengerTree,
@@ -5729,7 +5729,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
  
                      // Kaiiju start - vanilla end teleportation
                      /*if (teleportComplete != null) {
-@@ -5224,15 +5272,20 @@ public abstract class Entity
+@@ -5237,15 +5285,20 @@ public abstract class Entity
                          tpComplete.accept(teleported);
                      }
                      // Kaiiju end
@@ -5754,7 +5754,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
      // Folia end - region threading
      // Folia start - fix passenger desync
      public void fixPassengerDesync() {
-@@ -6305,6 +6358,8 @@ public abstract class Entity
+@@ -6318,6 +6371,8 @@ public abstract class Entity
      }
  
      public final void setPosRaw(double x, double y, double z, boolean forceBoundingBoxUpdate) {
@@ -5763,7 +5763,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
          // Paper start - rewrite chunk system
          if (this.updatingSectionStatus) {
              LOGGER.error(
-@@ -6356,6 +6411,7 @@ public abstract class Entity
+@@ -6369,6 +6424,7 @@ public abstract class Entity
              this.setBoundingBox(this.makeBoundingBox());
          }
          // Paper end - Block invalid positions and bounding box
@@ -5771,7 +5771,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
      }
  
      public void checkDespawn() {
-@@ -6531,6 +6587,7 @@ public abstract class Entity
+@@ -6544,6 +6600,7 @@ public abstract class Entity
       * Invoked only when the entity is truly removed from the server, never to be added to any world.
       */
      public final void retireScheduler() {
@@ -5779,7 +5779,7 @@ index 3cbecd058a4d70079a2dfab9d9602cf3dafd7578..81f01dc5eed9a2f83fa5563df9acc6e4
          // we need to force create the bukkit entity so that the scheduler can be retired...
          this.getBukkitEntity().taskScheduler.retire();
      }
-@@ -6836,4 +6893,18 @@ public abstract class Entity
+@@ -6849,4 +6906,18 @@ public abstract class Entity
      }
  
      // Lophine end - Add config to enable raytracing tracker
@@ -12171,7 +12171,7 @@ index bd028983cce65b73c48ef1dd1d1b2e90255042bf..b9b7589a564516272bb2f3660e351ae8
          }
  
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index cc330c64dc2a2decd4c61ca2508071f8917af41b..36987e5357da7d798e3f2fc008a8da80236c2506 100644
+index bdfcc7a9eceaaec82a94f41824b517eada6f80aa..6b656a967c5d21aa5cfe56abcef538bd0b3513fe 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -1181,7 +1181,13 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl

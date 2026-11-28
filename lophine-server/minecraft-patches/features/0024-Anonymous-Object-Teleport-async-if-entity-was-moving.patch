@@ -1,7 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Helvetica Volubi <suisuroru@blue-millennium.fun>
 Date: Sun, 28 Jun 2026 19:32:34 +0800
-Subject: [PATCH] Teleport async if entity was moving to another region at once
+Subject: [PATCH] Anonymous Object: Teleport async if entity was moving to
+ another region at once
 
 On folia, entity usually cannot move out of the tickregion, but sometimes it actually does(like some end pearl gun that can shoot an end pearl to the block faraway than 10000 blocks even more). To fix this, we added a temporary fix which teleport these entities to the destination instead running its move logics so that we could ensure anything is under control.But one thing need to consider is that teleportAsync is actually calling halfway of the entity tick and there is still something running when teleportAsync called, which is actually modified the entity in another thread, so there is still need an improvement
 
@@ -38,7 +39,7 @@ index 8e7b2056fa0494259799c017ef28875427bb3bbf..4fd7341921e6e4b2c8b4d38654bf2a88
 @@ -1231,6 +1244,19 @@ public abstract class Entity
              }
              // Paper end
-
+ 
 +            // Anonymous start - Fix high velocity moving issue
 +            // Filter the threads as it may be called by the chunk system worker thread
 +            if (me.earthme.luminol.config.modules.fixes.FoliaEntityMovingFixConfig.enabled.get() && ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) {
