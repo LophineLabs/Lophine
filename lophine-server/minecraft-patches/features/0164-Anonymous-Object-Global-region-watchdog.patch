@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sat, 28 Nov 2026 20:55:10 +0800
+Subject: [PATCH] Anonymous Object: Global region watchdog
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
+index 86a3aa7f7c125a0a2905707edff1d0e775b5914f..c7f680deb7351b19d6aecf1f7c311bf104d8c47c 100644
+--- a/io/papermc/paper/threadedregions/RegionizedServer.java
++++ b/io/papermc/paper/threadedregions/RegionizedServer.java
+@@ -45,6 +45,20 @@ public final class RegionizedServer {
+     private final MultiThreadedQueue<Runnable> globalTickQueue = new MultiThreadedQueue<>();
+
+     private final GlobalTickTickHandle tickHandle = new GlobalTickTickHandle(this);
++    // Anonymous start - Global region watchdog
++    private final fun.bm.lophine.utils.SingleContextWatchTimer<GlobalTickTickHandle> globalRegionWatchdog = new fun.bm.lophine.utils.SingleContextWatchTimer<>(
++        "Global Region",
++        null,
++        handle -> {
++            final MinecraftServer server = MinecraftServer.getServer();
++            if (server != null && !server.hasStopped()) {
++                LOGGER.error("Global region has not ticked for over {}ms; triggering region shutdown.", fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.timeoutMs);
++                new io.papermc.paper.threadedregions.RegionShutdownThread("Region shutdown thread").start();
++            }
++        },
++        this.tickHandle
++    );
++    // Anonymous end - Global region watchdog
+
+     public final PacketProcessor packetProcessor = new PacketProcessor(null);
+
+@@ -78,6 +92,14 @@ public final class RegionizedServer {
+         this.tickHandle.setInitialStart(System.nanoTime() + TickRegionScheduler.TIME_BETWEEN_TICKS);
+         TickRegions.getScheduler().scheduleRegion(this.tickHandle);
+         TickRegions.start();
++        // Anonymous start - Global region watchdog
++        if (fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.enabled) {
++            this.globalRegionWatchdog.config(new fun.bm.lophine.utils.SingleContextWatchTimer.Config(
++                java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(Math.max(1L, fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.timeoutMs))
++            ));
++            this.globalRegionWatchdog.bootstrap();
++        }
++        // Anonymous end - Global region watchdog
+     }
+
+     public void invalidateStatus() {
+@@ -314,6 +336,8 @@ public final class RegionizedServer {
+             MinecraftServer.getServer().getPlayerList().tick();
+         }
+
++        if (fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.enabled) { this.globalRegionWatchdog.keepalive(); } // Anonymous - Global region watchdog
++
+         } finally {
+             carpetProfileTick.close();
+             fun.bm.lophine.carpet.CarpetProfileService.endGlobalTick();

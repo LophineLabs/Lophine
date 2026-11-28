@@ -1403,9 +1403,9 @@ index 328babf452f7aaca5401fd8e5d680613f438a001..2a36817d4b7a507efd65b83d07b59161
                  setDeltaMovement(Vec3.ZERO);
                  profiler.pop();
                  return;
-@@ -1277,7 +1311,9 @@ public abstract class Entity
-             // Paper end
- 
+@@ -1290,7 +1324,9 @@ public abstract class Entity
+             }
+             // Anonymous end - Fix high velocity moving issue
              delta = this.maybeBackOffFromEdge(delta, moverType);
 +            if (carpetMovementTracker != null) carpetMovementTracker.modified("sneaking", delta);
              Vec3 movement = this.collide(delta);

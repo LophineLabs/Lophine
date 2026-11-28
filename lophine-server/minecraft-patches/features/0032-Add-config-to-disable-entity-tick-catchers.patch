@@ -5,11 +5,11 @@ Subject: [PATCH] Add config to disable entity tick catchers
 
 
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index cd18d4dbf1c38cc9694504159efd34409e302228..2f62b77fab491c82eb34bb993b9cb3fd4a12e330 100644
+index 8b48f5243ce2ee2fba269ceabcf4e3defdf78774..981f3a356ca9e284329da1a3250e4f9a8e260626 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -1601,6 +1601,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
-             ), null, 1L);
+             ));
              // Luminol end
          } catch (Throwable t) {
 +            if (me.earthme.luminol.config.modules.experiment.DisableEntityCatchConfig.enabled) throw t; // Luminol
