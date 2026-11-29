@@ -1,7 +1,8 @@
 package me.earthme.luminol.config;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
-import fun.bm.lophine.carpet.CarpetConfigHooks;
+import fun.bm.lophine.bridge.CarpetAccess;
+import me.earthme.luminol.api.config.ConfigsInstanceHooks;
 import me.earthme.luminol.api.config.TransformLogic;
 import me.earthme.luminol.api.config.WorldValues;
 import me.earthme.luminol.api.config.annotation.TransformedConfig;
@@ -32,16 +33,19 @@ public class ConfigManager {
         WorldValues.setInstance(new ServerWorldValues()); // before config start register, make sure world values instance init
         registerConfig(builder.of("luminol", "me.earthme.luminol.config.modules"));
         registerConfig(builder.of("lophine", "fun.bm.lophine.config.modules")); // add lophine global config
-        // Lophine start - add carpet config
-        registerConfig(builder.of(
-                new File("lophine_config"),
-                "lophine_carpet",
-                "lophine_carpet_config.toml",
-                "lophinecarpetconfig",
-                "fun.bm.lophine.carpet.config.modules",
-                CarpetConfigHooks.INSTANCE,
-                false
-        ));
+        // Lophine start - add carpet config (only when the carpet module is present)
+        ConfigsInstanceHooks carpetHooks = CarpetAccess.carpetConfigHooks();
+        if (carpetHooks != null) {
+            registerConfig(builder.of(
+                    new File("lophine_config"),
+                    "lophine_carpet",
+                    "lophine_carpet_config.toml",
+                    "lophinecarpetconfig",
+                    "fun.bm.lophine.carpet.config.modules",
+                    carpetHooks,
+                    false
+            ));
+        }
         // Lophine end - add carpet config
         preLoad();
     }

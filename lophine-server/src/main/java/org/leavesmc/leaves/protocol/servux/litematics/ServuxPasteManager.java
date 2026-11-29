@@ -2,8 +2,7 @@
 package org.leavesmc.leaves.protocol.servux.litematics;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
-import carpet.script.external.ScarpetNativeWork;
-import fun.bm.lophine.carpet.CarpetRegionLease;
+import fun.bm.lophine.bridge.ScarpetBridge;
 import fun.bm.lophine.config.modules.function.protocol.ServuxProtocolConfig;
 import io.netty.buffer.Unpooled;
 import net.kyori.adventure.text.Component;
@@ -118,7 +117,7 @@ public final class ServuxPasteManager {
         if (world.getServer() != player.level().getServer())
             throw new IllegalArgumentException("Paste world belongs to another server");
         if (!ServuxProtocolConfig.litematicsEnabled || !ServuxLitematicsProtocol.hasPermission(player) || !player.isCreative()
-                || ScarpetNativeWork.isDraining(player.level().getServer())) {
+                || ScarpetBridge.isDraining(player.level().getServer())) {
             player.getBukkitEntity().sendActionBar(Component.text("Servux paste requires permission and Creative Mode", NamedTextColor.RED));
             return null;
         }
@@ -215,7 +214,7 @@ public final class ServuxPasteManager {
         if (PAUSED_SECTIONS.get() == 0) return;
         State state = STATES.get(world.getServer());
         if (state == null || state.ready.isEmpty()) return;
-        if (state.closed || ScarpetNativeWork.isDraining(world.getServer())) return;
+        if (state.closed || ScarpetBridge.isDraining(world.getServer())) return;
         long now = System.nanoTime();
         double configured = ServuxProtocolConfig.pasteMaxMillisPerTick;
         if (!Double.isFinite(configured) || configured <= 0.0D) configured = 8.0D;
@@ -241,7 +240,7 @@ public final class ServuxPasteManager {
     public static void maintain(MinecraftServer server) {
         State state = STATES.get(server);
         if (state == null) return;
-        if (ScarpetNativeWork.isDraining(server)) {
+        if (ScarpetBridge.isDraining(server)) {
             shutdown(server);
             return;
         }
@@ -417,7 +416,7 @@ public final class ServuxPasteManager {
                 batches.add(batch);
                 if (stopping.get()) batch.cancel();
                 var section = prepared.section();
-                var admission = CarpetRegionLease.<CompletableFuture<Void>>runValue(world,
+                var admission = ScarpetBridge.<CompletableFuture<Void>>runValue(world,
                         section.x - 1, section.z - 1, section.x + 1, section.z + 1, area -> {
                             batch.offer();
                             return batch.done;
@@ -561,7 +560,7 @@ public final class ServuxPasteManager {
                 if (running || !tail.isDone() || done.isDone()) return;
                 running = true;
             }
-            CompletableFuture<Void> actual = ScarpetNativeWork.observeNative(null, () -> {
+            CompletableFuture<Void> actual = ScarpetBridge.observeNative(null, () -> {
                 int phase = phaseAt(cursor);
                 while (!job.stopping.get() && cursor < prepared.size() && System.nanoTime() < deadline) {
                     if (phaseAt(cursor) != phase) break;
@@ -571,7 +570,7 @@ public final class ServuxPasteManager {
                 }
                 return null;
             });
-            ScarpetNativeWork.trackNative(job.world.getServer(), actual);
+            ScarpetBridge.trackNative(job.world.getServer(), actual);
             synchronized (this) {
                 tail = actual;
                 running = false;

@@ -17,7 +17,7 @@
 
 package org.leavesmc.leaves.util;
 
-import fun.bm.lophine.carpet.config.modules.WoolHopperCounterConfig;
+import fun.bm.lophine.bridge.CarpetAccess;
 import fun.bm.lophine.utils.ServerI18nUtil;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
@@ -82,7 +82,7 @@ public class HopperCounter {
 
     public synchronized void add(MinecraftServer server, ItemStack stack) {
         if (startTick < 0) {
-            startTick = fun.bm.lophine.carpet.CarpetServerClock.gameTime();
+            startTick = CarpetAccess.gameTime();
             startMillis = System.currentTimeMillis();
         }
         Item item = stack.getItem();
@@ -91,7 +91,7 @@ public class HopperCounter {
 
     public synchronized void reset(MinecraftServer server) {
         counter.clear();
-        startTick = fun.bm.lophine.carpet.CarpetServerClock.gameTime();
+        startTick = CarpetAccess.gameTime();
         startMillis = System.currentTimeMillis();
     }
 
@@ -105,7 +105,7 @@ public class HopperCounter {
     }
 
     public synchronized List<Component> format(MinecraftServer server, boolean realTime) {
-        long ticks = Math.max(realTime ? (System.currentTimeMillis() - startMillis) / 50 : fun.bm.lophine.carpet.CarpetServerClock.gameTime() - startTick, -1);
+        long ticks = Math.max(realTime ? (System.currentTimeMillis() - startMillis) / 50 : CarpetAccess.gameTime() - startTick, -1);
         String colorName = ServerI18nUtil.getLocalizedText("color.minecraft." + coloredName.content().toLowerCase());
         String minText = ServerI18nUtil.getLocalizedText("lophine.hopper_counter.format.min");
         String realTimeText = realTime ? ServerI18nUtil.getLocalizedText("lophine.hopper_counter.format.real_time") : "";
@@ -353,6 +353,6 @@ public class HopperCounter {
     }
 
     public static boolean isEnabled() {
-        return WoolHopperCounterConfig.hopperCounters && enabled;
+        return CarpetAccess.woolHopperCounterEnabled() && enabled;
     }
 }
