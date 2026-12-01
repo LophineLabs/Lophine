@@ -8,7 +8,7 @@ project_id_b="Lophine"
 commitid=$(git log --pretty='%h' -1)
 mcversion=$(prop mcVersion)
 release=$(prop release)
-pushRepo=$(prop pushRepo)
+publish=$(prop publish)
 release_tag="$mcversion-$commitid"
 jarName="$project_id-$mcversion-morninggloryclip.jar"
 jarName_dir="lophine-server/build/libs/$jarName"
@@ -28,9 +28,9 @@ elif [ "$release" = "true" ]; then
   flag_push_repo=true
 fi
 
-if [ "$pushRepo" = "true" ]; then
+if [ "$publish" = "true" ]; then
   flag_push_repo=true
-elif [ "$pushRepo" = "false" ]; then
+elif [ "$publish" = "false" ]; then
   flag_push_repo=false
 fi
 
