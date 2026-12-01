@@ -88,20 +88,26 @@
      )
  }
  
-@@ -112,10 +_,33 @@
+@@ -112,10 +_,39 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
 +        java { srcDir("../folia-server/src/main/java") }
 +        resources { srcDir("../folia-server/src/main/resources") }
-+        // Lophine - optional modules (carpet / fakeplayer / replay): excluded from the base (version-1) build
++        // Lophine - optional modules. Base (version-1, default) excludes them; -PcarpetModule compiles the imported carpet git repo.
++        val carpetModuleEnabled = providers.gradleProperty("carpetModule").isPresent
++        if (carpetModuleEnabled) {
++            java.srcDir(file("carpet/fabric-carpet"))
++        }
 +        java {
-+            exclude("carpet/**")
-+            exclude("fun/bm/lophine/carpet/**")
++            if (!carpetModuleEnabled) {
++                exclude("carpet/**")
++                exclude("fun/bm/lophine/carpet/**")
++                exclude("fun/bm/lophine/protocol/tiscm/**")
++            }
 +            exclude("fun/bm/lophine/protocol/AmsNetworkProtocol.java")
 +            exclude("fun/bm/lophine/protocol/CarpetLoggerProtocol.java")
 +            exclude("fun/bm/lophine/protocol/OrgFinderProtocol.java")
-+            exclude("fun/bm/lophine/protocol/tiscm/**")
 +            exclude("org/leavesmc/leaves/bot/**")
 +            exclude("org/leavesmc/leaves/replay/**")
 +            exclude("org/leavesmc/leaves/entity/bot/**")
