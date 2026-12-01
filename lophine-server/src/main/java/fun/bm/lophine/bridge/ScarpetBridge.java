@@ -33,6 +33,26 @@ public final class ScarpetBridge {
             MethodType.methodType(CompletableFuture.class, MinecraftServer.class, CompletableFuture.class));
     private static final MethodHandle RUN_VALUE = staticMethod(REGION_LEASE, "runValue",
             MethodType.methodType(CompletableFuture.class, ServerLevel.class, int.class, int.class, int.class, int.class, Function.class));
+    // fun.bm.lophine.carpet.servux.ScarpetServuxNative.spawnNativeAsync(Entity, ServerLevel) -> CompletableFuture<Void>
+    private static final MethodHandle SERVUX_SPAWN_NATIVE = staticMethod("fun.bm.lophine.carpet.servux.ScarpetServuxNative", "spawnNativeAsync",
+            MethodType.methodType(CompletableFuture.class, Entity.class, ServerLevel.class));
+
+    /**
+     * Region-threaded Servux entity-tree spawn provided by the carpet module, or {@code null} when the
+     * module is absent (callers then spawn synchronously on the owning region thread).
+     */
+    @Nullable
+    @SuppressWarnings("unchecked")
+    public static CompletableFuture<Void> spawnEntityAndPassengersNativeAsync(Entity entity, ServerLevel world) {
+        if (SERVUX_SPAWN_NATIVE == null) {
+            return null;
+        }
+        try {
+            return (CompletableFuture<Void>) SERVUX_SPAWN_NATIVE.invoke(entity, world);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
 
     public static boolean isDraining(MinecraftServer server) {
         if (IS_DRAINING == null) {

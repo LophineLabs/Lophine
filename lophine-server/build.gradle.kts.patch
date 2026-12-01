@@ -88,12 +88,31 @@
      )
  }
  
-@@ -112,10 +_,14 @@
+@@ -112,10 +_,33 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
 +        java { srcDir("../folia-server/src/main/java") }
 +        resources { srcDir("../folia-server/src/main/resources") }
++        // Lophine - optional modules (carpet / fakeplayer / replay): excluded from the base (version-1) build
++        java {
++            exclude("carpet/**")
++            exclude("fun/bm/lophine/carpet/**")
++            exclude("fun/bm/lophine/protocol/AmsNetworkProtocol.java")
++            exclude("fun/bm/lophine/protocol/CarpetLoggerProtocol.java")
++            exclude("fun/bm/lophine/protocol/OrgFinderProtocol.java")
++            exclude("fun/bm/lophine/protocol/tiscm/**")
++            exclude("org/leavesmc/leaves/bot/**")
++            exclude("org/leavesmc/leaves/replay/**")
++            exclude("org/leavesmc/leaves/entity/bot/**")
++            exclude("org/leavesmc/leaves/entity/photographer/**")
++            exclude("org/leavesmc/leaves/command/bot/**")
++            exclude("org/leavesmc/leaves/command/arguments/BotArgumentType.java")
++            exclude("fun/bm/lophine/bot/**")
++            exclude("fun/bm/lophine/config/modules/function/FakeplayerConfig.java")
++            exclude("org/leavesmc/leaves/protocol/CarpetServerProtocol.java")
++            exclude("org/leavesmc/leaves/protocol/CarpetAlternativeBlockPlacement.java")
++        }
      }
      test {
          java { srcDir("../paper-server/src/test/java") }
