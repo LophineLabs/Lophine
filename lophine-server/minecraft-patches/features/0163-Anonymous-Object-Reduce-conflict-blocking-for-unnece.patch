@@ -9,10 +9,10 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-index 9e6aecc319ebe80b0967f6a5b337a177bc681739..41044dc32fc63ae76f18858c0eaa1126f52bb7cd 100644
+index d3791b469ac1e925a7a59af3110b02f1c722560f..0358c81526cfc7685172ec9762e1e4466dc262af 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/scheduling/ChunkHolderManager.java
-@@ -1643,7 +1643,12 @@ public final class ChunkHolderManager {
+@@ -1646,7 +1646,12 @@ public final class ChunkHolderManager {
          BLOCK_TICKET_UPDATES.set(before);
      }
  
@@ -25,7 +25,7 @@ index 9e6aecc319ebe80b0967f6a5b337a177bc681739..41044dc32fc63ae76f18858c0eaa1126
          final ca.spottedleaf.leafprofiler.RegionizedProfiler.Handle profiler = io.papermc.paper.threadedregions.TickRegionScheduler.getProfiler(); profiler.startTimer(ca.spottedleaf.leafprofiler.LProfilerRegistry.TICKET_LEVEL_UPDATE_PROCESSING); try { // Folia - profiler
          if (BLOCK_TICKET_UPDATES.get() == Boolean.TRUE) {
              throw new IllegalStateException("Cannot update ticket level while unloading chunks or updating entity manager");
-@@ -1664,7 +1669,7 @@ public final class ChunkHolderManager {
+@@ -1667,7 +1672,7 @@ public final class ChunkHolderManager {
              try {
                  ret |= this.ticketLevelPropagator.performUpdates(
                      this.ticketLockArea, this.taskScheduler.schedulingLockArea,
@@ -85,20 +85,20 @@ index 3922616c82a9a38fb51038cd4f4c10d7921b649a..24865f09fa64134c39f9272b1fcb49c7
              }
  
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index bd74604db52156505a276fc2d0b5293af4921a11..70d83fd4e4eab7eda31efc89282f981d5cb0e888 100644
+index 07b5f434e98937595790b3598357ca32385f41a3..86a3aa7f7c125a0a2905707edff1d0e775b5914f 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
-@@ -396,7 +396,7 @@ public final class RegionizedServer {
+@@ -440,7 +440,7 @@ public final class RegionizedServer {
+             }
  
-         world.updateTickData();
- 
--        world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates(); // required to eventually process ticket updates
-+        world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates(false); // required to eventually process ticket updates // Anonymous - Reduce conflict blocking for unnecessary situations
+             try (var carpetProfilePhase = fun.bm.lophine.carpet.CarpetProfileObserver.globalWorld(world, "Ticket Updates")) {
+-                world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates();
++                world.moonrise$getChunkTaskScheduler().chunkHolderManager.processTicketUpdates(false); // Anonymous - Reduce conflict blocking for unnecessary situations
+             }
+         }
      }
- 
-     private void updateRaids(final ServerLevel world) {
 diff --git a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
-index 5440671641e41f4efaa1d307a1122954f6aa8a84..0cd6c57b8e13f1c636c7e92a5364a9ef33648f30 100644
+index c5bb8c3431d0d62248dc41167907b5d79e2c6b4d..a8c26b36d906fa1983261fca444639631d93a7c7 100644
 --- a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
 +++ b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
 @@ -376,7 +376,7 @@ public final class RegionizedTaskQueue {

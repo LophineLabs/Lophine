@@ -8,7 +8,7 @@ Compute the vanilla hashed seed once per WorldOptions and reuse it for world cre
 Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0216-cache-biome-zoom-seed.patch
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 7674098486a45d82c1a75b6c0512855525f80a7d..8610a107fba634ccd9789451d6074ad0813dcfbb 100644
+index cbdaa095b56e91fc95c9a3ac71150398e1c6b0cd..15ea3db109f248df7810ef525e404d0bffe8cb94 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -154,7 +154,6 @@ import net.minecraft.world.level.Level;
@@ -19,7 +19,7 @@ index 7674098486a45d82c1a75b6c0512855525f80a7d..8610a107fba634ccd9789451d6074ad0
  import net.minecraft.world.level.block.Block;
  import net.minecraft.world.level.chunk.status.ChunkStatus;
  import net.minecraft.world.level.chunk.storage.ChunkIOErrorReporter;
-@@ -693,8 +692,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -696,8 +695,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          final ResourceKey<Level> dimensionKey = loading.info().dimensionKey();
          final SavedDataStorage savedDataStorage = new SavedDataStorage(this.storageSource.getDimensionPath(dimensionKey).resolve(LevelResource.DATA.id()), this.getFixerUpper(), this.registryAccess());
          savedDataStorage.set(WorldGenSettings.TYPE, new WorldGenSettings(worldDataAndGenSettings.genSettings().options(), worldDataAndGenSettings.genSettings().dimensions()));
@@ -30,7 +30,7 @@ index 7674098486a45d82c1a75b6c0512855525f80a7d..8610a107fba634ccd9789451d6074ad0
              new PhantomSpawner(), new PatrolSpawner(), new CatSpawner(), new VillageSiege(), new WanderingTraderSpawner(savedDataStorage) // Paper - save to world data
          );
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 12473cc5793e8e7ae4d025d93b61a1b65e46abde..4cfce80d8f74d644079c38a979de5c5d496fa8d7 100644
+index fb1243bb602800b04e2c132def954efb74fbadbb..dbb10cf9168f9e9154ebb0053d1f0708a79b4c4e 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -178,7 +178,6 @@ import net.minecraft.world.item.trading.MerchantOffers;
@@ -41,7 +41,7 @@ index 12473cc5793e8e7ae4d025d93b61a1b65e46abde..4cfce80d8f74d644079c38a979de5c5d
  import net.minecraft.world.level.block.AbstractBedBlock;
  import net.minecraft.world.level.block.Block;
  import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-@@ -3522,7 +3521,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3707,7 +3706,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          return new CommonPlayerSpawnInfo(
              level.dimensionTypeRegistration(),
              level.dimension(),
@@ -51,7 +51,7 @@ index 12473cc5793e8e7ae4d025d93b61a1b65e46abde..4cfce80d8f74d644079c38a979de5c5d
              Optional.ofNullable(this.gameMode.getPreviousGameModeForPlayer()),
              level.isDebug(),
 diff --git a/net/minecraft/server/level/WorldGenRegion.java b/net/minecraft/server/level/WorldGenRegion.java
-index 5f9dbdc854296041d19566ec48ab9f8ac2e3ae4b..a76f0ecec6d4e16f9012fc47bcb6c4a3f28feb68 100644
+index 71d184614e2ba7aa67fa757ac6ba4546ddd72d1f..eb80ebf090c4503fe07b97fbf27cb9b192224667 100644
 --- a/net/minecraft/server/level/WorldGenRegion.java
 +++ b/net/minecraft/server/level/WorldGenRegion.java
 @@ -138,7 +138,7 @@ public class WorldGenRegion implements WorldGenLevel {

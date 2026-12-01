@@ -20,7 +20,7 @@ index 8bc6dd5163861d2e10380acf07e6b3ed097f79b3..e17efb4b2c5b319165b34ad2da36073d
 +    // Lophine start - drop player when a error occurred
 +    private void dropOnlinePlayer(final ServerPlayer player) {
 +        this.players.removeIf(online -> online == player);
-+        this.players.removeIf(online -> online == player); // Lophine - online list cleanup
++        this.realPlayers.removeIf(online -> online == player); // Leaves - replay api
 +        final String nameKey = player.getScoreboardName().toLowerCase(java.util.Locale.ROOT);
 +        if (this.playersByName.get(nameKey) == player) {
 +            this.playersByName.remove(nameKey);

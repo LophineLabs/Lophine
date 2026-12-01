@@ -13,11 +13,13 @@ License: LGPL-3.0-only (https://www.gnu.org/licenses/lgpl-3.0.html)
 Co-authored-by: 2No2Name <2No2Name@web.de>
 
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index ec0a5e4b8262694826f43b79461c650240adbbb8..1c159648260f063cfa4ae6dd136e9aed38e72b6e 100644
+index 3bdaf6b1eca5c1107a764f5773c9aeb2d83afdcc..2bbd41eead235884adf6e865d7931e9843ce8101 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -413,8 +413,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -413,10 +413,13 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          Block newBlock = state.getBlock();
+         // Lophine start - catch update suppression crash
+         try {
 -        this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING).update(localX, y, localZ, state);
 -        this.heightmaps.get(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES).update(localX, y, localZ, state);
 -        this.heightmaps.get(Heightmap.Types.OCEAN_FLOOR).update(localX, y, localZ, state);

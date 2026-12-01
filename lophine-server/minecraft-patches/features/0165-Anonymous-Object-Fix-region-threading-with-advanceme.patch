@@ -7,48 +7,9 @@ Subject: [PATCH] Anonymous Object: Fix region threading with advancements and
 As requested by the original author, this patch will be anonymous and hide the original commit address.
 This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
----
- .../advancements/AdvancementProgress.java     |  36 ++--
- .../advancements/CriterionProgress.java       |   2 +-
- .../predicates/BlockPredicate.java            |  17 ++
- .../predicates/FluidPredicate.java            |   5 +
- .../predicates/LightPredicate.java            |   5 +
- .../predicates/LocationPredicate.java         |  17 ++
- .../predicates/entity/EntityPredicate.java    |  18 +-
- .../entity/LightningBoltPredicate.java        |  20 +-
- .../predicates/entity/PlayerPredicate.java    |  35 +++-
- .../triggers/AnyBlockInteractionTrigger.java  |   8 +
- .../triggers/BredAnimalsTrigger.java          |   8 +
- .../triggers/ChanneledLightningTrigger.java   |  13 +-
- .../triggers/CuredZombieVillagerTrigger.java  |   7 +
- .../DefaultBlockInteractionTrigger.java       |   8 +
- .../triggers/DistanceTrigger.java             |   5 +
- .../triggers/EffectsChangedTrigger.java       |   6 +
- .../triggers/EntityHurtPlayerTrigger.java     |   7 +
- .../triggers/FallAfterExplosionTrigger.java   |   6 +
- .../triggers/FishingRodHookedTrigger.java     |  18 +-
- .../triggers/InventoryChangeTrigger.java      |   6 +
- .../triggers/ItemUsedOnLocationTrigger.java   |   8 +
- .../triggers/KilledByArrowTrigger.java        |  10 +
- .../advancements/triggers/KilledTrigger.java  |   8 +
- .../triggers/LightningStrikeTrigger.java      |  19 +-
- .../triggers/PickedUpItemTrigger.java         |   6 +
- .../triggers/PlayerHurtEntityTrigger.java     |   8 +
- .../triggers/PlayerInteractTrigger.java       |   6 +
- .../triggers/SimpleCriterionTrigger.java      |   5 +
- .../triggers/SummonedEntityTrigger.java       |   6 +
- .../triggers/TameAnimalTrigger.java           |   6 +
- .../triggers/TargetBlockTrigger.java          |   6 +
- .../advancements/triggers/TradeTrigger.java   |   6 +
- .../triggers/UsedEnderEyeTrigger.java         |   5 +
- net/minecraft/server/PlayerAdvancements.java  | 180 ++++++++++++------
- net/minecraft/server/players/PlayerList.java  |   8 +-
- net/minecraft/world/entity/LightningBolt.java |   6 +
- .../world/level/StructureManager.java         |   6 +
- 37 files changed, 460 insertions(+), 86 deletions(-)
 
 diff --git a/net/minecraft/advancements/AdvancementProgress.java b/net/minecraft/advancements/AdvancementProgress.java
-index b6ca9b63..5affa794 100644
+index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4df2a95d6 100644
 --- a/net/minecraft/advancements/AdvancementProgress.java
 +++ b/net/minecraft/advancements/AdvancementProgress.java
 @@ -38,13 +38,13 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
@@ -176,7 +137,7 @@ index b6ca9b63..5affa794 100644
      }
  
 diff --git a/net/minecraft/advancements/CriterionProgress.java b/net/minecraft/advancements/CriterionProgress.java
-index a968c8c8..6419dcf1 100644
+index a968c8c84bd6b0618d3c5a43e3451a07401658f1..6419dcf1c63cc814708905731842cc5a7a4347fc 100644
 --- a/net/minecraft/advancements/CriterionProgress.java
 +++ b/net/minecraft/advancements/CriterionProgress.java
 @@ -11,7 +11,7 @@ public class CriterionProgress {
@@ -189,7 +150,7 @@ index a968c8c8..6419dcf1 100644
      public CriterionProgress() {
      }
 diff --git a/net/minecraft/advancements/predicates/BlockPredicate.java b/net/minecraft/advancements/predicates/BlockPredicate.java
-index aa70c3d3..5d486579 100644
+index aa70c3d334a77be58a4945a67797abde6ac3bd28..5d486579dbc0b6e430938b6daed8fc517097f538 100644
 --- a/net/minecraft/advancements/predicates/BlockPredicate.java
 +++ b/net/minecraft/advancements/predicates/BlockPredicate.java
 @@ -50,6 +50,11 @@ public record BlockPredicate(
@@ -231,7 +192,7 @@ index aa70c3d3..5d486579 100644
              && (this.components.isEmpty() || matchesComponents(blockEntity, this.components));
      }
 diff --git a/net/minecraft/advancements/predicates/FluidPredicate.java b/net/minecraft/advancements/predicates/FluidPredicate.java
-index 064e8566..8b108cc1 100644
+index 064e85664aa2b59a7329cfac49160a4250895b0e..8b108cc1df0a56f34692dfac484f9db773338f04 100644
 --- a/net/minecraft/advancements/predicates/FluidPredicate.java
 +++ b/net/minecraft/advancements/predicates/FluidPredicate.java
 @@ -21,6 +21,11 @@ public record FluidPredicate(Optional<HolderSet<Fluid>> fluids, Optional<StatePr
@@ -247,7 +208,7 @@ index 064e8566..8b108cc1 100644
              return false;
          }
 diff --git a/net/minecraft/advancements/predicates/LightPredicate.java b/net/minecraft/advancements/predicates/LightPredicate.java
-index a56e8912..c24e0781 100644
+index a56e89122e11b40b46dfdf3ef1a12c43493973d9..c24e07816c639610d682e6276b1bc57a35a6b747 100644
 --- a/net/minecraft/advancements/predicates/LightPredicate.java
 +++ b/net/minecraft/advancements/predicates/LightPredicate.java
 @@ -12,6 +12,11 @@ public record LightPredicate(MinMaxBounds.Ints composite) {
@@ -263,10 +224,10 @@ index a56e8912..c24e0781 100644
      }
  
 diff --git a/net/minecraft/advancements/predicates/LocationPredicate.java b/net/minecraft/advancements/predicates/LocationPredicate.java
-index 7e619958..9737185d 100644
+index 826f6655c4d7954e7e72d610162373c5dc10fc42..0f85d070baa7f6e9254b67d0040ba718607aee55 100644
 --- a/net/minecraft/advancements/predicates/LocationPredicate.java
 +++ b/net/minecraft/advancements/predicates/LocationPredicate.java
-@@ -50,7 +50,24 @@ public record LocationPredicate(
+@@ -77,7 +77,24 @@ public record LocationPredicate(
              return false;
          }
  
@@ -292,10 +253,10 @@ index 7e619958..9737185d 100644
          return (!this.biomes.isPresent() || loaded && this.biomes.get().contains(level.getBiome(pos)))
              && (!this.structures.isPresent() || loaded && level.structureManager().getStructureWithPieceAt(pos, this.structures.get()).isValid())
 diff --git a/net/minecraft/advancements/predicates/entity/EntityPredicate.java b/net/minecraft/advancements/predicates/entity/EntityPredicate.java
-index c72ac221..222114a8 100644
+index ef4d2ae2f7dfe4a7ce4c3fc2e467a2f6f18fbd79..89d8b8de4510f9095412a9c0505e1abbe7e83f86 100644
 --- a/net/minecraft/advancements/predicates/entity/EntityPredicate.java
 +++ b/net/minecraft/advancements/predicates/entity/EntityPredicate.java
-@@ -82,11 +82,27 @@ public final class EntityPredicate {
+@@ -91,11 +91,27 @@ public final class EntityPredicate {
      }
  
      public boolean matches(final ServerPlayer player, final @Nullable Entity entity) {
@@ -325,7 +286,7 @@ index c72ac221..222114a8 100644
  
      public static LootContext createContext(final ServerPlayer player, final Entity entity) {
 diff --git a/net/minecraft/advancements/predicates/entity/LightningBoltPredicate.java b/net/minecraft/advancements/predicates/entity/LightningBoltPredicate.java
-index 7c68f4d9..d6f98327 100644
+index 7c68f4d9b076a31679ce28e6abcdfc3f7bde7282..d6f98327d6ea471a2a54c8bfd72611798f6eea44 100644
 --- a/net/minecraft/advancements/predicates/entity/LightningBoltPredicate.java
 +++ b/net/minecraft/advancements/predicates/entity/LightningBoltPredicate.java
 @@ -25,8 +25,22 @@ public record LightningBoltPredicate(MinMaxBounds.Ints blocksSetOnFire, Optional
@@ -355,7 +316,7 @@ index 7c68f4d9..d6f98327 100644
      }
  }
 diff --git a/net/minecraft/advancements/predicates/entity/PlayerPredicate.java b/net/minecraft/advancements/predicates/entity/PlayerPredicate.java
-index 670ed3b4..9f51c5eb 100644
+index 670ed3b4d82243da61636a0a6c06b84cc6d990e3..9f51c5ebda747d3c7fde98e1a946aac4a657cba9 100644
 --- a/net/minecraft/advancements/predicates/entity/PlayerPredicate.java
 +++ b/net/minecraft/advancements/predicates/entity/PlayerPredicate.java
 @@ -123,17 +123,48 @@ public record PlayerPredicate(
@@ -410,13 +371,13 @@ index 670ed3b4..9f51c5eb 100644
  
              return !this.input.isPresent() || this.input.get().matches(player.getLastClientInput());
 diff --git a/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java b/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java
-index c0228067..aaa14667 100644
+index 7fde33955457f8056288d2bf9d6f1d0384587da5..2fe5da0c5b78ed438c7bfb60751ec1e2ca98d63f 100644
 --- a/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java
 +++ b/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java
-@@ -26,7 +26,15 @@ public class AnyBlockInteractionTrigger extends SimpleCriterionTrigger<AnyBlockI
-     }
- 
-     public void trigger(final ServerPlayer player, final BlockPos pos, final ItemInstance tool) {
+@@ -30,7 +30,15 @@ public class AnyBlockInteractionTrigger extends SimpleCriterionTrigger<AnyBlockI
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.anyBlock(this, player, pos, tool));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
 +            return;
@@ -430,13 +391,13 @@ index c0228067..aaa14667 100644
          BlockEntity blockEntity = level.getBlockEntity(pos);
          LootParams params = new LootParams.Builder(level)
 diff --git a/net/minecraft/advancements/triggers/BredAnimalsTrigger.java b/net/minecraft/advancements/triggers/BredAnimalsTrigger.java
-index a9ea860c..6afe5e6e 100644
+index c91670cb8736cd5e5cad5c38c7f3cb6572c8f247..f30519f40517da6cf201853da51ae39946e1f833 100644
 --- a/net/minecraft/advancements/triggers/BredAnimalsTrigger.java
 +++ b/net/minecraft/advancements/triggers/BredAnimalsTrigger.java
-@@ -21,6 +21,14 @@ public class BredAnimalsTrigger extends SimpleCriterionTrigger<BredAnimalsTrigge
-     }
- 
-     public void trigger(final ServerPlayer player, final Animal parent, final Animal partner, final @Nullable AgeableMob child) {
+@@ -25,6 +25,14 @@ public class BredAnimalsTrigger extends SimpleCriterionTrigger<BredAnimalsTrigge
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.bred(this, player, parent, partner, child));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(parent)
@@ -449,13 +410,13 @@ index a9ea860c..6afe5e6e 100644
          LootContext partnerContext = EntityPredicate.createContext(player, partner);
          LootContext childContext = child != null ? EntityPredicate.createContext(player, child) : null;
 diff --git a/net/minecraft/advancements/triggers/ChanneledLightningTrigger.java b/net/minecraft/advancements/triggers/ChanneledLightningTrigger.java
-index 64119b26..5020c171 100644
+index 9fe78d93145cad6b2f899a78ff1606d8f3448ae2..789c91fb07a0fe0556074c2e3f83ca71acee8bfc 100644
 --- a/net/minecraft/advancements/triggers/ChanneledLightningTrigger.java
 +++ b/net/minecraft/advancements/triggers/ChanneledLightningTrigger.java
-@@ -22,7 +22,18 @@ public class ChanneledLightningTrigger extends SimpleCriterionTrigger<ChanneledL
-     }
- 
-     public void trigger(final ServerPlayer player, final Collection<? extends Entity> victims) {
+@@ -26,7 +26,18 @@ public class ChanneledLightningTrigger extends SimpleCriterionTrigger<ChanneledL
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.channeled(this, player, victims));
+             return;
+         }
 -        List<LootContext> victimsContexts = victims.stream().map(v -> EntityPredicate.createContext(player, v)).collect(Collectors.toList());
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
@@ -473,13 +434,13 @@ index 64119b26..5020c171 100644
      }
  
 diff --git a/net/minecraft/advancements/triggers/CuredZombieVillagerTrigger.java b/net/minecraft/advancements/triggers/CuredZombieVillagerTrigger.java
-index 012707a9..e1935531 100644
+index 02c96d8e2aa62ed6f0f9a9adc69d43fed240f704..86b6c9f29c880f8c21c58e2f8f243268dd0bfdf1 100644
 --- a/net/minecraft/advancements/triggers/CuredZombieVillagerTrigger.java
 +++ b/net/minecraft/advancements/triggers/CuredZombieVillagerTrigger.java
-@@ -20,6 +20,13 @@ public class CuredZombieVillagerTrigger extends SimpleCriterionTrigger<CuredZomb
-     }
- 
-     public void trigger(final ServerPlayer player, final Zombie zombie, final Villager villager) {
+@@ -24,6 +24,13 @@ public class CuredZombieVillagerTrigger extends SimpleCriterionTrigger<CuredZomb
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.cured(this, player, zombie, villager));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(zombie)
@@ -491,13 +452,13 @@ index 012707a9..e1935531 100644
          LootContext villagerContext = EntityPredicate.createContext(player, villager);
          this.trigger(player, t -> t.matches(zombieContext, villagerContext));
 diff --git a/net/minecraft/advancements/triggers/DefaultBlockInteractionTrigger.java b/net/minecraft/advancements/triggers/DefaultBlockInteractionTrigger.java
-index 3d24e8ae..387b225d 100644
+index d9443589ff37999939d2b3b9724ad40544b768b0..00909258c30d2a696b90d02cbf2a90bb3b575d4d 100644
 --- a/net/minecraft/advancements/triggers/DefaultBlockInteractionTrigger.java
 +++ b/net/minecraft/advancements/triggers/DefaultBlockInteractionTrigger.java
-@@ -24,7 +24,15 @@ public class DefaultBlockInteractionTrigger extends SimpleCriterionTrigger<Defau
-     }
- 
-     public void trigger(final ServerPlayer player, final BlockPos pos) {
+@@ -28,7 +28,15 @@ public class DefaultBlockInteractionTrigger extends SimpleCriterionTrigger<Defau
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.defaultBlock(this, player, pos));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
 +            return;
@@ -511,13 +472,13 @@ index 3d24e8ae..387b225d 100644
          LootParams params = new LootParams.Builder(level)
              .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
 diff --git a/net/minecraft/advancements/triggers/DistanceTrigger.java b/net/minecraft/advancements/triggers/DistanceTrigger.java
-index e6f3f002..fa682c97 100644
+index e79afa96455ad62c1a68840b9554ef20529079bd..bd795a85320b3d1493a471dc808c9dc7d3eb97b0 100644
 --- a/net/minecraft/advancements/triggers/DistanceTrigger.java
 +++ b/net/minecraft/advancements/triggers/DistanceTrigger.java
-@@ -19,6 +19,11 @@ public class DistanceTrigger extends SimpleCriterionTrigger<DistanceTrigger.Trig
-     }
- 
-     public void trigger(final ServerPlayer player, final Vec3 startPosition) {
+@@ -23,6 +23,11 @@ public class DistanceTrigger extends SimpleCriterionTrigger<DistanceTrigger.Trig
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.distance(this, player, startPosition));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
 +            return;
@@ -527,13 +488,13 @@ index e6f3f002..fa682c97 100644
          this.trigger(player, t -> t.matches(player.level(), startPosition, playerPosition));
      }
 diff --git a/net/minecraft/advancements/triggers/EffectsChangedTrigger.java b/net/minecraft/advancements/triggers/EffectsChangedTrigger.java
-index 1b91c772..95623136 100644
+index 437f5e9499193f298adb83a8d0ef4929310cc24a..c2c4de4cbf33d3f5254c52006eeeef768356efdf 100644
 --- a/net/minecraft/advancements/triggers/EffectsChangedTrigger.java
 +++ b/net/minecraft/advancements/triggers/EffectsChangedTrigger.java
-@@ -21,6 +21,12 @@ public class EffectsChangedTrigger extends SimpleCriterionTrigger<EffectsChanged
-     }
- 
-     public void trigger(final ServerPlayer player, final @Nullable Entity source) {
+@@ -25,6 +25,12 @@ public class EffectsChangedTrigger extends SimpleCriterionTrigger<EffectsChanged
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.effects(this, player, source));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(source)) {
@@ -544,13 +505,13 @@ index 1b91c772..95623136 100644
          this.trigger(player, t -> t.matches(player, wrappedSource));
      }
 diff --git a/net/minecraft/advancements/triggers/EntityHurtPlayerTrigger.java b/net/minecraft/advancements/triggers/EntityHurtPlayerTrigger.java
-index d3c56031..7c1adc11 100644
+index 617a9049195e1f9e848912d12f0cf41157952482..2cf4c9084788ddcb7f5304fea7c35979f524b14d 100644
 --- a/net/minecraft/advancements/triggers/EntityHurtPlayerTrigger.java
 +++ b/net/minecraft/advancements/triggers/EntityHurtPlayerTrigger.java
-@@ -16,6 +16,13 @@ public class EntityHurtPlayerTrigger extends SimpleCriterionTrigger<EntityHurtPl
-     }
- 
-     public void trigger(final ServerPlayer player, final DamageSource source, final float originalDamage, final float actualDamage, final boolean blocked) {
+@@ -23,6 +23,13 @@ public class EntityHurtPlayerTrigger extends SimpleCriterionTrigger<EntityHurtPl
+         if (carpet.script.external.ScarpetNativeWork.capture() != null) {
+             carpet.script.external.ScarpetNativeWork.record(this.carpetTriggerAsync(player, source, originalDamage, actualDamage, blocked)); return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(source.getEntity())
@@ -562,13 +523,13 @@ index d3c56031..7c1adc11 100644
      }
  
 diff --git a/net/minecraft/advancements/triggers/FallAfterExplosionTrigger.java b/net/minecraft/advancements/triggers/FallAfterExplosionTrigger.java
-index cfdf0a0e..f81077dc 100644
+index 6099737654ea3ede08d7fe6ec3628aef550539a0..069b6fe2db3845993e9d555206e3a0816b5b3088 100644
 --- a/net/minecraft/advancements/triggers/FallAfterExplosionTrigger.java
 +++ b/net/minecraft/advancements/triggers/FallAfterExplosionTrigger.java
-@@ -24,6 +24,12 @@ public class FallAfterExplosionTrigger extends SimpleCriterionTrigger<FallAfterE
-     }
- 
-     public void trigger(final ServerPlayer player, final Vec3 startPosition, final @Nullable Entity cause) {
+@@ -28,6 +28,12 @@ public class FallAfterExplosionTrigger extends SimpleCriterionTrigger<FallAfterE
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.fall(this, player, startPosition, cause));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(cause)) {
@@ -579,13 +540,13 @@ index cfdf0a0e..f81077dc 100644
          LootContext wrappedCause = cause != null ? EntityPredicate.createContext(player, cause) : null;
          this.trigger(player, t -> t.matches(player.level(), startPosition, playerPosition, wrappedCause));
 diff --git a/net/minecraft/advancements/triggers/FishingRodHookedTrigger.java b/net/minecraft/advancements/triggers/FishingRodHookedTrigger.java
-index e64e6c9f..bdf83ae0 100644
+index a1ec7917c3e535c4973c95cccea8c13e1e12beb8..dccc55fdcff54e09e4fae19f908571d4171efb65 100644
 --- a/net/minecraft/advancements/triggers/FishingRodHookedTrigger.java
 +++ b/net/minecraft/advancements/triggers/FishingRodHookedTrigger.java
-@@ -25,7 +25,17 @@ public class FishingRodHookedTrigger extends SimpleCriterionTrigger<FishingRodHo
-     }
- 
-     public void trigger(final ServerPlayer player, final ItemStack rod, final FishingHook hook, final Collection<ItemStack> items) {
+@@ -29,7 +29,17 @@ public class FishingRodHookedTrigger extends SimpleCriterionTrigger<FishingRodHo
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionRemainingMatchers.fished(this, player, rod, hook, items));
+             return;
+         }
 -        LootContext hookedInContext = EntityPredicate.createContext(player, hook.getHookedIn() != null ? hook.getHookedIn() : hook);
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
@@ -601,7 +562,7 @@ index e64e6c9f..bdf83ae0 100644
          this.trigger(player, t -> t.matches(rod, hookedInContext, items));
      }
  
-@@ -64,9 +74,13 @@ public class FishingRodHookedTrigger extends SimpleCriterionTrigger<FishingRodHo
+@@ -68,9 +78,13 @@ public class FishingRodHookedTrigger extends SimpleCriterionTrigger<FishingRodHo
              if (this.item.isPresent()) {
                  boolean matched = false;
                  Entity hookedInEntity = hookedIn.getOptional(LootContextParams.THIS_ENTITY);
@@ -617,7 +578,7 @@ index e64e6c9f..bdf83ae0 100644
                  for (ItemStack item : items) {
                      if (this.item.get().test(item)) {
 diff --git a/net/minecraft/advancements/triggers/InventoryChangeTrigger.java b/net/minecraft/advancements/triggers/InventoryChangeTrigger.java
-index 399203f8..591e7b60 100644
+index 399203f83bd406c748708987a7de2cb4b0e9ee4d..591e7b600d209b62fd5840684d406d0d7127af0c 100644
 --- a/net/minecraft/advancements/triggers/InventoryChangeTrigger.java
 +++ b/net/minecraft/advancements/triggers/InventoryChangeTrigger.java
 @@ -24,6 +24,12 @@ public class InventoryChangeTrigger extends SimpleCriterionTrigger<InventoryChan
@@ -634,13 +595,13 @@ index 399203f8..591e7b60 100644
          int slotsEmpty = 0;
          int slotsOccupied = 0;
 diff --git a/net/minecraft/advancements/triggers/ItemUsedOnLocationTrigger.java b/net/minecraft/advancements/triggers/ItemUsedOnLocationTrigger.java
-index ac0c12a8..f3963e55 100644
+index d1f7f0eca960d8006f02f2ab9a4c06e3c8ef51c8..dec674857bc534c2e2b262983479487d347e504c 100644
 --- a/net/minecraft/advancements/triggers/ItemUsedOnLocationTrigger.java
 +++ b/net/minecraft/advancements/triggers/ItemUsedOnLocationTrigger.java
-@@ -37,7 +37,15 @@ public class ItemUsedOnLocationTrigger extends SimpleCriterionTrigger<ItemUsedOn
-     }
- 
-     public void trigger(final ServerPlayer player, final BlockPos pos, final ItemInstance tool) {
+@@ -41,7 +41,15 @@ public class ItemUsedOnLocationTrigger extends SimpleCriterionTrigger<ItemUsedOn
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.used(this, player, pos, tool));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
 +            return;
@@ -654,13 +615,13 @@ index ac0c12a8..f3963e55 100644
          BlockEntity blockEntity = level.getBlockEntity(pos);
          LootParams params = new LootParams.Builder(level)
 diff --git a/net/minecraft/advancements/triggers/KilledByArrowTrigger.java b/net/minecraft/advancements/triggers/KilledByArrowTrigger.java
-index 014dbe7e..0539a81a 100644
+index 5e4aaece3b054d9a13b588afc33b0592764eca8a..5ea9f278ad04b61e25c26d10b95f0dc68b7f467e 100644
 --- a/net/minecraft/advancements/triggers/KilledByArrowTrigger.java
 +++ b/net/minecraft/advancements/triggers/KilledByArrowTrigger.java
-@@ -33,10 +33,20 @@ public class KilledByArrowTrigger extends SimpleCriterionTrigger<KilledByArrowTr
-     }
- 
-     public void trigger(final ServerPlayer player, final Collection<Entity> victims, final @Nullable ItemStack firedByWeapon) {
+@@ -37,10 +37,20 @@ public class KilledByArrowTrigger extends SimpleCriterionTrigger<KilledByArrowTr
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionRemainingMatchers.arrow(this, player, victims, firedByWeapon));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
 +            return;
@@ -679,13 +640,13 @@ index 014dbe7e..0539a81a 100644
              victimContexts.add(EntityPredicate.createContext(player, victim));
          }
 diff --git a/net/minecraft/advancements/triggers/KilledTrigger.java b/net/minecraft/advancements/triggers/KilledTrigger.java
-index 6467b1c2..6383228f 100644
+index 6ec4f189336e9fa3e110ad2f0806acb9afefce0e..09e9de83d99f1ea8b089d80d9708e99de8174882 100644
 --- a/net/minecraft/advancements/triggers/KilledTrigger.java
 +++ b/net/minecraft/advancements/triggers/KilledTrigger.java
-@@ -21,6 +21,14 @@ public class KilledTrigger extends SimpleCriterionTrigger<KilledTrigger.TriggerI
-     }
- 
-     public void trigger(final ServerPlayer player, final Entity entity, final DamageSource killingBlow) {
+@@ -28,6 +28,14 @@ public class KilledTrigger extends SimpleCriterionTrigger<KilledTrigger.TriggerI
+         if (carpet.script.external.ScarpetNativeWork.capture() != null) {
+             carpet.script.external.ScarpetNativeWork.record(this.carpetTriggerAsync(player, entity, killingBlow)); return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)
@@ -698,13 +659,13 @@ index 6467b1c2..6383228f 100644
          this.trigger(player, t -> t.matches(player, entityContext, killingBlow));
      }
 diff --git a/net/minecraft/advancements/triggers/LightningStrikeTrigger.java b/net/minecraft/advancements/triggers/LightningStrikeTrigger.java
-index c6f3df41..488f889e 100644
+index e6b98aa48bb1243a4e12d0db54de11f75109b590..4f52fe7be1281e989cce60be89d8c87f0ed00db9 100644
 --- a/net/minecraft/advancements/triggers/LightningStrikeTrigger.java
 +++ b/net/minecraft/advancements/triggers/LightningStrikeTrigger.java
-@@ -22,7 +22,24 @@ public class LightningStrikeTrigger extends SimpleCriterionTrigger<LightningStri
-     }
- 
-     public void trigger(final ServerPlayer player, final LightningBolt lightning, final List<Entity> entitiesAround) {
+@@ -26,7 +26,24 @@ public class LightningStrikeTrigger extends SimpleCriterionTrigger<LightningStri
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.lightning(this, player, lightning, entitiesAround));
+             return;
+         }
 -        List<LootContext> entitiesAroundContexts = entitiesAround.stream().map(v -> EntityPredicate.createContext(player, v)).collect(Collectors.toList());
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
@@ -728,13 +689,13 @@ index c6f3df41..488f889e 100644
          this.trigger(player, t -> t.matches(lightningContext, entitiesAroundContexts));
      }
 diff --git a/net/minecraft/advancements/triggers/PickedUpItemTrigger.java b/net/minecraft/advancements/triggers/PickedUpItemTrigger.java
-index af91f6ce..f4fe0791 100644
+index a55ca495dc318b4c4db83467acff194e27bd0d9b..36fe8b61555582b4faaace8b894633c1792e371c 100644
 --- a/net/minecraft/advancements/triggers/PickedUpItemTrigger.java
 +++ b/net/minecraft/advancements/triggers/PickedUpItemTrigger.java
-@@ -22,6 +22,12 @@ public class PickedUpItemTrigger extends SimpleCriterionTrigger<PickedUpItemTrig
-     }
- 
-     public void trigger(final ServerPlayer player, final ItemStack itemStack, final @Nullable Entity entity) {
+@@ -26,6 +26,12 @@ public class PickedUpItemTrigger extends SimpleCriterionTrigger<PickedUpItemTrig
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionRemainingMatchers.pickedUp(this, player, itemStack, entity));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
@@ -745,13 +706,13 @@ index af91f6ce..f4fe0791 100644
          this.trigger(player, t -> t.matches(player, itemStack, context));
      }
 diff --git a/net/minecraft/advancements/triggers/PlayerHurtEntityTrigger.java b/net/minecraft/advancements/triggers/PlayerHurtEntityTrigger.java
-index b7dc9d0c..4feb2d58 100644
+index 0cb7d368464d323010f30b8b4dfb21236ddbb4a0..d14ec241fed5d7c2225f22f61f58015b580535d3 100644
 --- a/net/minecraft/advancements/triggers/PlayerHurtEntityTrigger.java
 +++ b/net/minecraft/advancements/triggers/PlayerHurtEntityTrigger.java
-@@ -23,6 +23,14 @@ public class PlayerHurtEntityTrigger extends SimpleCriterionTrigger<PlayerHurtEn
-     public void trigger(
-         final ServerPlayer player, final Entity victim, final DamageSource source, final float originalDamage, final float actualDamage, final boolean blocked
-     ) {
+@@ -30,6 +30,14 @@ public class PlayerHurtEntityTrigger extends SimpleCriterionTrigger<PlayerHurtEn
+         if (carpet.script.external.ScarpetNativeWork.capture() != null) {
+             carpet.script.external.ScarpetNativeWork.record(this.carpetTriggerAsync(player, victim, source, originalDamage, actualDamage, blocked)); return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(victim)
@@ -764,13 +725,13 @@ index b7dc9d0c..4feb2d58 100644
          this.trigger(player, t -> t.matches(player, victimContext, source, originalDamage, actualDamage, blocked));
      }
 diff --git a/net/minecraft/advancements/triggers/PlayerInteractTrigger.java b/net/minecraft/advancements/triggers/PlayerInteractTrigger.java
-index 5a56e94e..1c167347 100644
+index f743696339ef5138b967645d13163d180de4fe14..425cc1d2e8a5889ec25dfc6d2b79cd79d02ddcf8 100644
 --- a/net/minecraft/advancements/triggers/PlayerInteractTrigger.java
 +++ b/net/minecraft/advancements/triggers/PlayerInteractTrigger.java
-@@ -21,6 +21,12 @@ public class PlayerInteractTrigger extends SimpleCriterionTrigger<PlayerInteract
-     }
- 
-     public void trigger(final ServerPlayer player, final ItemStack itemStack, final Entity interactedWith) {
+@@ -25,6 +25,12 @@ public class PlayerInteractTrigger extends SimpleCriterionTrigger<PlayerInteract
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionRemainingMatchers.interacted(this, player, itemStack, interactedWith));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(interactedWith)) {
@@ -781,13 +742,13 @@ index 5a56e94e..1c167347 100644
          this.trigger(player, t -> t.matches(itemStack, context));
      }
 diff --git a/net/minecraft/advancements/triggers/SimpleCriterionTrigger.java b/net/minecraft/advancements/triggers/SimpleCriterionTrigger.java
-index b938e10f..9a2f9ecc 100644
+index abbc0be673769c15a97c18a0db8ac367dadd8f0f..a4ca3dd723ed3388fed7d8c35bb6b8ff8203c2f0 100644
 --- a/net/minecraft/advancements/triggers/SimpleCriterionTrigger.java
 +++ b/net/minecraft/advancements/triggers/SimpleCriterionTrigger.java
-@@ -18,6 +18,11 @@ import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
- 
- public abstract class SimpleCriterionTrigger<T extends SimpleCriterionTrigger.SimpleInstance> implements CriterionTrigger<T> {
-     protected void trigger(final ServerPlayer player, final Predicate<T> matcher) {
+@@ -32,6 +32,11 @@ public abstract class SimpleCriterionTrigger<T extends SimpleCriterionTrigger.Si
+             return;
+         }
+         if (player instanceof org.leavesmc.leaves.bot.ServerBot) return; // Leaves - bot skip
 +        // Anonymous start - Keep criterion evaluation and advancement events on the owning region
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
 +            return;
@@ -797,13 +758,13 @@ index b938e10f..9a2f9ecc 100644
          Map<PlayerAdvancements.TriggerInstanceKey, T> listenersForType = advancements.getTriggerMapForType(this);
          if (listenersForType != null && !listenersForType.isEmpty()) {
 diff --git a/net/minecraft/advancements/triggers/SummonedEntityTrigger.java b/net/minecraft/advancements/triggers/SummonedEntityTrigger.java
-index 93e35517..5a8f4db8 100644
+index 92e984002a53c42f83461757a8c24ed59057de05..129f16430b7067c67731d93386d0b39ca8938f4d 100644
 --- a/net/minecraft/advancements/triggers/SummonedEntityTrigger.java
 +++ b/net/minecraft/advancements/triggers/SummonedEntityTrigger.java
-@@ -19,6 +19,12 @@ public class SummonedEntityTrigger extends SimpleCriterionTrigger<SummonedEntity
-     }
- 
-     public void trigger(final ServerPlayer player, final Entity entity) {
+@@ -23,6 +23,12 @@ public class SummonedEntityTrigger extends SimpleCriterionTrigger<SummonedEntity
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.summoned(this, player, entity));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
@@ -814,13 +775,13 @@ index 93e35517..5a8f4db8 100644
          this.trigger(player, t -> t.matches(context));
      }
 diff --git a/net/minecraft/advancements/triggers/TameAnimalTrigger.java b/net/minecraft/advancements/triggers/TameAnimalTrigger.java
-index d1c57727..aaf6de0c 100644
+index 23cda98822a32e0457c3d1db193fdbfd8b00de1a..4261d4f558d2b0d19c36ff3061083e0b39d98426 100644
 --- a/net/minecraft/advancements/triggers/TameAnimalTrigger.java
 +++ b/net/minecraft/advancements/triggers/TameAnimalTrigger.java
-@@ -19,6 +19,12 @@ public class TameAnimalTrigger extends SimpleCriterionTrigger<TameAnimalTrigger.
-     }
- 
-     public void trigger(final ServerPlayer player, final Animal animal) {
+@@ -23,6 +23,12 @@ public class TameAnimalTrigger extends SimpleCriterionTrigger<TameAnimalTrigger.
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.tamed(this, player, animal));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(animal)) {
@@ -831,13 +792,13 @@ index d1c57727..aaf6de0c 100644
          this.trigger(player, t -> t.matches(animalContext));
      }
 diff --git a/net/minecraft/advancements/triggers/TargetBlockTrigger.java b/net/minecraft/advancements/triggers/TargetBlockTrigger.java
-index d5db07b2..48b535d7 100644
+index eacb9aa5b84d84d5d57ae3e9e977c0bf52244d88..24d15a72c1a94ae312656936f181c6164de8a02f 100644
 --- a/net/minecraft/advancements/triggers/TargetBlockTrigger.java
 +++ b/net/minecraft/advancements/triggers/TargetBlockTrigger.java
-@@ -21,6 +21,12 @@ public class TargetBlockTrigger extends SimpleCriterionTrigger<TargetBlockTrigge
-     }
- 
-     public void trigger(final ServerPlayer player, final Entity projectile, final Vec3 hitPosition, final int signalStrength) {
+@@ -25,6 +25,12 @@ public class TargetBlockTrigger extends SimpleCriterionTrigger<TargetBlockTrigge
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionMatchers.target(this, player, projectile, signalStrength));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(projectile)) {
@@ -848,13 +809,13 @@ index d5db07b2..48b535d7 100644
          this.trigger(player, t -> t.matches(projectileContext, hitPosition, signalStrength));
      }
 diff --git a/net/minecraft/advancements/triggers/TradeTrigger.java b/net/minecraft/advancements/triggers/TradeTrigger.java
-index 6def3b05..f20bbe9a 100644
+index 53eb94d21e7697574d72d6ccbf4dbc9917c29c2a..7dd47e3199d4b45ec86d71ebf9fba85a326251ac 100644
 --- a/net/minecraft/advancements/triggers/TradeTrigger.java
 +++ b/net/minecraft/advancements/triggers/TradeTrigger.java
-@@ -21,6 +21,12 @@ public class TradeTrigger extends SimpleCriterionTrigger<TradeTrigger.TriggerIns
-     }
- 
-     public void trigger(final ServerPlayer player, final AbstractVillager villager, final ItemStack itemStack) {
+@@ -25,6 +25,12 @@ public class TradeTrigger extends SimpleCriterionTrigger<TradeTrigger.TriggerIns
+             carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetCriterionRemainingMatchers.traded(this, player, villager, itemStack));
+             return;
+         }
 +        // Anonymous start - Prevent off-region criterion access
 +        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
 +            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(villager)) {
@@ -865,7 +826,7 @@ index 6def3b05..f20bbe9a 100644
          this.trigger(player, t -> t.matches(villagerContext, itemStack));
      }
 diff --git a/net/minecraft/advancements/triggers/UsedEnderEyeTrigger.java b/net/minecraft/advancements/triggers/UsedEnderEyeTrigger.java
-index ac781047..b7dc4be8 100644
+index ac78104731bac6162d867ed6cdf86bf9db8999b5..b7dc4be8d4b9e256f313586fa65ba7f7aa81a767 100644
 --- a/net/minecraft/advancements/triggers/UsedEnderEyeTrigger.java
 +++ b/net/minecraft/advancements/triggers/UsedEnderEyeTrigger.java
 @@ -16,6 +16,11 @@ public class UsedEnderEyeTrigger extends SimpleCriterionTrigger<UsedEnderEyeTrig
@@ -881,7 +842,7 @@ index ac781047..b7dc4be8 100644
          double zd = player.getZ() - feature.getZ();
          double sqrDist = xd * xd + zd * zd;
 diff --git a/net/minecraft/server/PlayerAdvancements.java b/net/minecraft/server/PlayerAdvancements.java
-index df4f74cc..487edbba 100644
+index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5d08dc2f8 100644
 --- a/net/minecraft/server/PlayerAdvancements.java
 +++ b/net/minecraft/server/PlayerAdvancements.java
 @@ -52,15 +52,16 @@ public class PlayerAdvancements {
@@ -987,15 +948,15 @@ index df4f74cc..487edbba 100644
  
          try {
              FileUtil.createDirectoriesSafe(this.playerSavePath.getParent());
-@@ -167,6 +193,7 @@ public class PlayerAdvancements {
-     }
- 
-     public boolean award(final AdvancementHolder holder, final String criterion) {
+@@ -172,6 +198,7 @@ public class PlayerAdvancements {
+             return false;
+         }
+         // Leaves end - bot can't get advancement
 +        this.checkWriteThread(); // Anonymous - make player advancements thread-safe
          boolean result = false;
          AdvancementProgress progress = this.getOrStartProgress(holder);
          boolean wasDone = progress.isDone();
-@@ -178,7 +205,9 @@ public class PlayerAdvancements {
+@@ -183,7 +210,9 @@ public class PlayerAdvancements {
              }
              // Paper end - Add PlayerAdvancementCriterionGrantEvent
              this.unregisterListeners(holder);
@@ -1006,7 +967,7 @@ index df4f74cc..487edbba 100644
              result = true;
              if (!wasDone && progress.isDone()) {
                  // Paper start - Add Adventure message to PlayerAdvancementDoneEvent
-@@ -201,13 +230,16 @@ public class PlayerAdvancements {
+@@ -206,13 +235,16 @@ public class PlayerAdvancements {
          }
  
          if (!wasDone && progress.isDone()) {
@@ -1024,7 +985,7 @@ index df4f74cc..487edbba 100644
          boolean result = false;
          AdvancementProgress progress = this.getOrStartProgress(advancement);
          boolean wasDone = progress.isDone();
-@@ -221,13 +253,17 @@ public class PlayerAdvancements {
+@@ -226,13 +258,17 @@ public class PlayerAdvancements {
              // Paper end - Add PlayerAdvancementCriterionRevokeEvent
  
              this.registerListeners(advancement);
@@ -1044,7 +1005,7 @@ index df4f74cc..487edbba 100644
          }
  
          return result;
-@@ -264,56 +300,74 @@ public class PlayerAdvancements {
+@@ -269,56 +305,74 @@ public class PlayerAdvancements {
      }
  
      public void flushDirty(final ServerPlayer player, final boolean showAdvancements) {
@@ -1152,7 +1113,7 @@ index df4f74cc..487edbba 100644
      }
  
      private void startProgress(final AdvancementHolder holder, final AdvancementProgress progress) {
-@@ -338,11 +392,20 @@ public class PlayerAdvancements {
+@@ -343,11 +397,20 @@ public class PlayerAdvancements {
      }
  
      private <T extends CriterionTriggerInstance> Map<PlayerAdvancements.TriggerInstanceKey, T> getOrCreateTriggerMapForType(final CriterionTrigger<T> type) {
@@ -1175,7 +1136,7 @@ index df4f74cc..487edbba 100644
      }
  
      public <T extends CriterionTriggerInstance> @Nullable Map<PlayerAdvancements.TriggerInstanceKey, T> getTriggerMapForType(final CriterionTrigger<T> type) {
-@@ -350,13 +413,12 @@ public class PlayerAdvancements {
+@@ -355,13 +418,12 @@ public class PlayerAdvancements {
      }
  
      private <T extends CriterionTriggerInstance> void removeListener(final CriterionTrigger<T> type, final PlayerAdvancements.TriggerInstanceKey criterion) {
@@ -1195,10 +1156,10 @@ index df4f74cc..487edbba 100644
  
      private record Data(Map<Identifier, AdvancementProgress> map) {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 544b1930..7d029beb 100644
+index b927d81414980f80c3e498d9989d16c2f23880a6..206aa36285c0eff70dc8eab93231abaf0aa8ec2b 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -1427,8 +1427,12 @@ public abstract class PlayerList {
+@@ -1752,8 +1752,12 @@ public abstract class PlayerList {
          //     playerAdvancements.reload(this.server.getAdvancements());
          // }
          for (ServerPlayer player : this.players) {
@@ -1214,10 +1175,10 @@ index 544b1930..7d029beb 100644
          // CraftBukkit end
  
 diff --git a/net/minecraft/world/entity/LightningBolt.java b/net/minecraft/world/entity/LightningBolt.java
-index 90630d35..9381a438 100644
+index c4d15884fb0118767143f3673746d2800c19d2de..737070b0260b7ab6c71d9d483d4159fd2c0f71cc 100644
 --- a/net/minecraft/world/entity/LightningBolt.java
 +++ b/net/minecraft/world/entity/LightningBolt.java
-@@ -281,6 +281,12 @@ public class LightningBolt extends Entity {
+@@ -282,6 +282,12 @@ public class LightningBolt extends Entity {
          return this.hitEntities.stream().filter(Entity::isAlive);
      }
  
@@ -1231,7 +1192,7 @@ index 90630d35..9381a438 100644
      public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
          return false;
 diff --git a/net/minecraft/world/level/StructureManager.java b/net/minecraft/world/level/StructureManager.java
-index 8176d86d..54230627 100644
+index 8176d86dbd2dfae5b394c7ab3bef623493c70d7a..542306272960a5b6edad65aa400f5310a3271ad8 100644
 --- a/net/minecraft/world/level/StructureManager.java
 +++ b/net/minecraft/world/level/StructureManager.java
 @@ -71,6 +71,12 @@ public class StructureManager {

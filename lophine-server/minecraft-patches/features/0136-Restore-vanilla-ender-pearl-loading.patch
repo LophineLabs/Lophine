@@ -5,10 +5,10 @@ Subject: [PATCH] Restore vanilla ender pearl loading
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 9ce5c2f25e67b677935aefb16a671465c32c6c56..12473cc5793e8e7ae4d025d93b61a1b65e46abde 100644
+index 8d2bc16b23a413feae78f1fd32d428c40b1d7228..fb1243bb602800b04e2c132def954efb74fbadbb 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -280,7 +280,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -281,7 +281,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      private @Nullable BlockPos raidOmenPosition;
      private Vec3 lastKnownClientMovement = Vec3.ZERO;
      private Input lastClientInput = Input.EMPTY;
@@ -17,7 +17,7 @@ index 9ce5c2f25e67b677935aefb16a671465c32c6c56..12473cc5793e8e7ae4d025d93b61a1b6
      private boolean postEffectsDirty = true;
      private long timeEntitySatOnShoulder;
      private CompoundTag shoulderEntityLeft = new CompoundTag();
-@@ -783,16 +783,17 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -757,16 +757,17 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      private void saveEnderPearls(final ValueOutput playerOutput) {
          if (!this.enderPearls.isEmpty()) {
@@ -43,7 +43,7 @@ index 9ce5c2f25e67b677935aefb16a671465c32c6c56..12473cc5793e8e7ae4d025d93b61a1b6
                  }
              }
          }
-@@ -1190,6 +1191,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1181,6 +1182,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                          );
                  }
              }
@@ -51,16 +51,16 @@ index 9ce5c2f25e67b677935aefb16a671465c32c6c56..12473cc5793e8e7ae4d025d93b61a1b6
          }
      }
  
-@@ -2411,7 +2413,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-     public boolean isInvulnerableTo(final ServerLevel level, final DamageSource source) {
-         // Paper start - disable player cramming
-         return (super.isInvulnerableTo(level, source) || this.isChangingDimension() && !source.is(DamageTypes.ENDER_PEARL) || !this.connection.hasClientLoaded())
+@@ -2554,7 +2556,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+         // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
+         // would otherwise remain true after respawn / End return and make them permanently invulnerable.
+         return (super.isInvulnerableTo(level, source) || this.isChangingDimension() && !this.isFakePlayer() && !source.is(DamageTypes.ENDER_PEARL) || !this.connection.hasClientLoaded())
 -            || (!this.level().paperConfig().collisions.allowPlayerCrammingDamage && source.is(DamageTypes.CRAMMING));
 +            || (!fun.bm.lophine.config.modules.fixes.VanillaLikeExperienceConfig.enabled.get() && !this.level().paperConfig().collisions.allowPlayerCrammingDamage && source.is(DamageTypes.CRAMMING)); // Lophine - Vanilla-like experience
          // Paper end - disable player cramming
      }
  
-@@ -3585,11 +3587,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3775,11 +3777,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void registerEnderPearl(final ThrownEnderpearl enderPearl) {
@@ -75,10 +75,10 @@ index 9ce5c2f25e67b677935aefb16a671465c32c6c56..12473cc5793e8e7ae4d025d93b61a1b6
  
      public Set<ThrownEnderpearl> getEnderPearls() {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 981217432f84bdd26ea327c515d06e0fc3e56317..4f411a8ea6e1cfd0aab6ce33209ddb3a272ea468 100644
+index bdd2c5941d7d25f734ebd3e670ac51a4876e1f37..b927d81414980f80c3e498d9989d16c2f23880a6 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -770,11 +770,13 @@ public abstract class PlayerList {
+@@ -802,11 +802,13 @@ public abstract class PlayerList {
          player.unRide();
  
          for (ThrownEnderpearl enderpearl : player.getEnderPearls()) {
@@ -98,10 +98,10 @@ index 981217432f84bdd26ea327c515d06e0fc3e56317..4f411a8ea6e1cfd0aab6ce33209ddb3a
  
          level.removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
 diff --git a/net/minecraft/world/entity/item/PrimedTnt.java b/net/minecraft/world/entity/item/PrimedTnt.java
-index e810c03fdbd480eb2b7e1b904f9f761d524b3a99..fbdca0848400d27fc610126a7f8441170647bd94 100644
+index 0eb04134eb60ef85f720a162d3f0af0c96890954..3188378550a571320d37ffff8c852e5eebbbbd56 100644
 --- a/net/minecraft/world/entity/item/PrimedTnt.java
 +++ b/net/minecraft/world/entity/item/PrimedTnt.java
-@@ -105,7 +105,7 @@ public class PrimedTnt extends Entity implements TraceableEntity {
+@@ -141,7 +141,7 @@ public class PrimedTnt extends Entity implements TraceableEntity {
  
      @Override
      public void tick() {
@@ -109,9 +109,9 @@ index e810c03fdbd480eb2b7e1b904f9f761d524b3a99..fbdca0848400d27fc610126a7f844117
 +        if (!fun.bm.lophine.config.modules.fixes.VanillaLikeExperienceConfig.enabled.get() && this.level().spigotConfig.maxTntTicksPerTick > 0 && ++this.level().getCurrentWorldData().currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick) { return; } // Spigot // Folia - region threading // Lophine - Vanilla-like experience
          //this.handlePortal(); // Folia - region threading
          this.applyGravity();
-         this.move(MoverType.SELF, this.getDeltaMovement());
+         if (carpet.script.external.ScarpetExplosionContinuations.pending(this)) return;
 diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
-index 0d6739bfc20a93367944eeca3a23b381da27aebe..07cf851b17ce4cd16f61f3ee3471379e03887ccb 100644
+index 030e71a5eab114700e58fa23cda33fbb5063193d..14047c198dd6e856c3fd80d67bf355af4b5fd123 100644
 --- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 +++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 @@ -31,7 +31,11 @@ import net.minecraft.world.phys.Vec3;
@@ -212,7 +212,7 @@ index 0d6739bfc20a93367944eeca3a23b381da27aebe..07cf851b17ce4cd16f61f3ee3471379e
      private static @Nullable Entity findOwnerIncludingDeadPlayer(final ServerLevel serverLevel, final UUID uuid) {
          Entity owner = serverLevel.getEntityInAnyDimension(uuid);
          return owner != null ? owner : serverLevel.getServer().getPlayerList().getPlayer(uuid);
-@@ -281,6 +340,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+@@ -291,6 +350,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
                      && owner instanceof ServerPlayer serverPlayer) {
                      this.ticketTimer = serverPlayer.registerAndUpdateEnderPearlTicket(this);
                  }
@@ -222,7 +222,7 @@ index 0d6739bfc20a93367944eeca3a23b381da27aebe..07cf851b17ce4cd16f61f3ee3471379e
              }
          } else {
              super.tick();
-@@ -328,6 +390,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+@@ -338,6 +400,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
      public void onRemoval(final Entity.RemovalReason reason) {
          if (reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
              this.deregisterFromCurrentOwner();
@@ -245,11 +245,11 @@ index 98001b04d9c7b252fb9fac803ff9cdfafb838d58..53acb2b4de9f7aa1fe35eb408f03d674
                      itemStack.consume(1, player);
                  } else {
 diff --git a/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
-index a71916d41a6e02106fd73725dfb180170bed00d6..9ef9eb84895dcbf74317533f14f847282f43916f 100644
+index c9db95c97cad5224e707f4d5cd191ce292a59d39..758982c48559ed1e728cdd9be5373492b3da88ee 100644
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
-@@ -141,7 +141,7 @@ public class PistonBaseBlock extends DirectionalBlock {
-         Direction direction = state.getValue(FACING);
+@@ -142,7 +142,7 @@ public class PistonBaseBlock extends DirectionalBlock {
+         if (!carpetOrgBedrock) {
          // Paper start - Protect Bedrock and End Portal/Frames from being destroyed; prevent retracting when we're facing the wrong way (we were replaced before retraction could occur)
          Direction directionQueuedAs = Direction.from3DDataValue(b1 & 7); // Paper - copied from below
 -        if (!io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.allowPermanentBlockBreakExploits && direction != directionQueuedAs) {
@@ -257,8 +257,8 @@ index a71916d41a6e02106fd73725dfb180170bed00d6..9ef9eb84895dcbf74317533f14f84728
              return false;
          }
          // Paper end - Protect Bedrock and End Portal/Frames from being destroyed
-@@ -225,7 +225,7 @@ public class PistonBaseBlock extends DirectionalBlock {
-             } else {
+@@ -230,7 +230,7 @@ public class PistonBaseBlock extends DirectionalBlock {
+                 } else {
                  // Paper start - Protect Bedrock and End Portal/Frames from being destroyed; fix headless pistons breaking blocks
                  BlockPos headPos = pos.relative(direction);
 -                if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.allowPermanentBlockBreakExploits || level.getBlockState(headPos) == Blocks.PISTON_HEAD.defaultBlockState().setValue(FACING, direction)) { // double check to make sure we're not a headless piston

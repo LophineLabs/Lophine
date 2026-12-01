@@ -37,7 +37,7 @@ index 259b301b2c8b64cb7974a235afb260e0e991af54..2c3dcd7e21f5e79ec12c9ffff3cd3c7f
  
      /**
 diff --git a/net/minecraft/world/level/block/RedstoneWireBlock.java b/net/minecraft/world/level/block/RedstoneWireBlock.java
-index c8b48caa61d1310346fc40a5c2e6388344a01e0d..3719b03aeeb17af0e3389ab287f6c0534249b525 100644
+index 111d18b122cec791087e359bac2cfc326394fc70..6db68e9e16b7168d59f70577eaf211baa6b74761 100644
 --- a/net/minecraft/world/level/block/RedstoneWireBlock.java
 +++ b/net/minecraft/world/level/block/RedstoneWireBlock.java
 @@ -60,6 +60,7 @@ public class RedstoneWireBlock extends Block {
@@ -48,7 +48,7 @@ index c8b48caa61d1310346fc40a5c2e6388344a01e0d..3719b03aeeb17af0e3389ab287f6c053
      private final Function<BlockState, VoxelShape> shapes;
      private final BlockState crossState;
      private final RedstoneWireEvaluator evaluator = new DefaultRedstoneWireEvaluator(this);
-@@ -350,7 +351,7 @@ public class RedstoneWireBlock extends Block {
+@@ -362,7 +363,7 @@ public class RedstoneWireBlock extends Block {
          if (level.getBlockState(pos).is(this)) {
              level.updateNeighborsAt(pos, this);
  
@@ -57,7 +57,7 @@ index c8b48caa61d1310346fc40a5c2e6388344a01e0d..3719b03aeeb17af0e3389ab287f6c053
                  level.updateNeighborsAt(pos.relative(direction), this);
              }
          }
-@@ -380,7 +381,7 @@ public class RedstoneWireBlock extends Block {
+@@ -393,7 +394,7 @@ public class RedstoneWireBlock extends Block {
      protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
          if (!isMoving && !state.is(newState.getBlock())) {
              super.onRemove(state, level, pos, newState, isMoving);
@@ -66,7 +66,7 @@ index c8b48caa61d1310346fc40a5c2e6388344a01e0d..3719b03aeeb17af0e3389ab287f6c053
                  level.updateNeighborsAt(pos.relative(direction), this);
              }
  
-@@ -400,7 +401,7 @@ public class RedstoneWireBlock extends Block {
+@@ -414,7 +415,7 @@ public class RedstoneWireBlock extends Block {
      @Override
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston) {
@@ -76,7 +76,7 @@ index c8b48caa61d1310346fc40a5c2e6388344a01e0d..3719b03aeeb17af0e3389ab287f6c053
              }
  
 diff --git a/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
-index 9ef9eb84895dcbf74317533f14f847282f43916f..55fe607705fe61b9427cc5d2628ee3ae1ec7a1d3 100644
+index 758982c48559ed1e728cdd9be5373492b3da88ee..13ad603a6dd2bafdf4cc4201a687f118f1300bdf 100644
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 @@ -47,6 +47,7 @@ public class PistonBaseBlock extends DirectionalBlock {
@@ -87,7 +87,7 @@ index 9ef9eb84895dcbf74317533f14f847282f43916f..55fe607705fe61b9427cc5d2628ee3ae
      private static final Map<Direction, VoxelShape> SHAPES = Shapes.rotateAll(Block.boxZ(16.0, 4.0, 16.0));
      private final boolean isSticky;
  
-@@ -115,7 +116,7 @@ public class PistonBaseBlock extends DirectionalBlock {
+@@ -119,7 +120,7 @@ public class PistonBaseBlock extends DirectionalBlock {
      }
  
      private boolean getNeighborSignal(final SignalGetter level, final BlockPos pos, final Direction pushDirection) {
@@ -97,7 +97,7 @@ index 9ef9eb84895dcbf74317533f14f847282f43916f..55fe607705fe61b9427cc5d2628ee3ae
                  return true;
              }
 diff --git a/net/minecraft/world/level/block/piston/PistonStructureResolver.java b/net/minecraft/world/level/block/piston/PistonStructureResolver.java
-index 8133c467e421443cc9a57a3b23c4fff4b9f56662..66363c4bc9213b007f1ae8343343214e6d64f52a 100644
+index 46e12c148096fa0c91c9b04b64a99b2f9634b9f7..0e4cd1c1b8afac45f3d33b607a3337f6cf101eb2 100644
 --- a/net/minecraft/world/level/block/piston/PistonStructureResolver.java
 +++ b/net/minecraft/world/level/block/piston/PistonStructureResolver.java
 @@ -11,6 +11,7 @@ import net.minecraft.world.level.material.PushReaction;
@@ -108,12 +108,12 @@ index 8133c467e421443cc9a57a3b23c4fff4b9f56662..66363c4bc9213b007f1ae8343343214e
      private final Level level;
      private final BlockPos pistonPos;
      private final boolean extending;
-@@ -175,7 +176,7 @@ public class PistonStructureResolver {
-     private boolean addBranchingBlocks(final BlockPos fromPos) {
+@@ -218,7 +219,7 @@ public class PistonStructureResolver {
+         if (!this.carpetOwns(fromPos)) return false;
          BlockState fromState = this.level.getBlockState(fromPos);
  
 -        for (Direction direction : Direction.values()) {
 +        for (Direction direction : DIRECTIONS) {
              if (direction.getAxis() != this.pushDirection.getAxis()) {
                  BlockPos neighbourPos = fromPos.relative(direction);
-                 BlockState neighbourState = this.level.getBlockState(neighbourPos);
+                 if (!this.carpetOwns(neighbourPos)) return false;
