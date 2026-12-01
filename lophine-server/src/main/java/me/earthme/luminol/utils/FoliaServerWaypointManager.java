@@ -55,7 +55,7 @@ public class FoliaServerWaypointManager extends ServerWaypointManager {
         }
 
         // Leaves start - fakeplayer
-        if (waypoint instanceof org.leavesmc.leaves.bot.ServerBot bot && !bot.getConfigValue(org.leavesmc.leaves.bot.agent.Configs.ENABLE_LOCATOR_BAR)) {
+        if (fun.bm.lophine.bridge.FakeplayerBridge.isServerBot(waypoint)) {
             return;
         }
         // Leaves end - fakeplayer
@@ -117,7 +117,7 @@ public class FoliaServerWaypointManager extends ServerWaypointManager {
 
         scheduleIfOffTarget(player, () -> {
             // Leaves start - fakeplayer
-            if (player instanceof org.leavesmc.leaves.bot.ServerBot) {
+            if (fun.bm.lophine.bridge.FakeplayerBridge.isServerBot(player)) {
                 return;
             }
             // Leaves end - fakeplayer

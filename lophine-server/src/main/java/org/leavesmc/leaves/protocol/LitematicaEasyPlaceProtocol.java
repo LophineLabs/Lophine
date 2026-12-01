@@ -91,7 +91,7 @@ public class LitematicaEasyPlaceProtocol {
             return oldState;
         }
 
-        EnumProperty<Direction> property = CarpetAlternativeBlockPlacement.getFirstDirectionProperty(state);
+        EnumProperty<Direction> property = fun.bm.lophine.bridge.CarpetAccess.firstDirectionProperty(state);
         if (property != null && property != BlockStateProperties.VERTICAL_DIRECTION) {
             state = applyDirectionProperty(state, context, property, protocolValue);
 

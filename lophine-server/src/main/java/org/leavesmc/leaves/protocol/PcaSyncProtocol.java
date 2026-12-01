@@ -384,9 +384,9 @@ public class PcaSyncProtocol implements LeavesProtocol {
     private static boolean maySyncPlayerEntity(UUID viewerId, boolean viewerIsOp, Entity entity) {
         return switch (PcaSyncProtocolConfig.syncPlayerEntity) {
             case NOBODY -> false;
-            case BOT -> entity.isFakePlayer();
-            case OPS -> entity.isFakePlayer() || viewerIsOp;
-            case OPS_AND_SELF -> entity.isFakePlayer() || viewerIsOp || entity.getUUID().equals(viewerId);
+            case BOT -> fun.bm.lophine.bridge.FakeplayerBridge.isFakePlayer(entity);
+            case OPS -> fun.bm.lophine.bridge.FakeplayerBridge.isFakePlayer(entity) || viewerIsOp;
+            case OPS_AND_SELF -> fun.bm.lophine.bridge.FakeplayerBridge.isFakePlayer(entity) || viewerIsOp || entity.getUUID().equals(viewerId);
             case EVERYONE -> true;
         };
     }

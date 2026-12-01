@@ -28,7 +28,7 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.leavesmc.leaves.bot.ServerBot;
+import fun.bm.lophine.bridge.FakeplayerBridge;
 import org.leavesmc.leaves.event.player.UpdateSuppressionEvent;
 
 import java.util.ArrayList;
@@ -85,11 +85,11 @@ public class UpdateSuppressionException extends RuntimeException {
 
     public void consume() {
         submitEvent();
-        if (!fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.amsUpdateSuppressionSilent()) {
+        if (!fun.bm.lophine.bridge.CarpetAccess.amsUpdateSuppressionSilent()) {
             LophineLogger.LOGGER.info(getMessage());
-            if (!"false".equals(fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.amsUpdateSuppressionCrashFix)) {
+            if (!"false".equals(fun.bm.lophine.bridge.CarpetAccess.amsUpdateSuppressionCrashFix())) {
                 var server = net.minecraft.server.MinecraftServer.getServer();
-                if (server != null) fun.bm.lophine.carpet.CarpetMessenger.print_server_message(server,
+                if (server != null) fun.bm.lophine.bridge.CarpetAccess.carpetPrintServerMessage(server,
                         net.minecraft.network.chat.Component.literal(getMessage()).withStyle(net.minecraft.ChatFormatting.YELLOW));
             }
         }
@@ -125,7 +125,7 @@ public class UpdateSuppressionException extends RuntimeException {
             messages.add("in %s".formatted(level.dimension().identifier().getPath()));
         }
         if (player != null) {
-            if (player instanceof ServerBot) {
+            if (FakeplayerBridge.isServerBot(player)) {
                 messages.add("by %s[bot]".formatted(player.displayName));
             } else {
                 messages.add("by %s".formatted(player.displayName));
