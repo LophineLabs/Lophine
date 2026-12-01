@@ -8,10 +8,10 @@ Adapt Leaf 0266 (hayanesuru) at 06c9c91a17e61aeed16bcfc846ebe91aa70d6c84. Skip c
 https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0266-reduce-enchantment-allocations.patch
 
 diff --git a/net/minecraft/world/item/enchantment/Enchantment.java b/net/minecraft/world/item/enchantment/Enchantment.java
-index 9ac8860a5de74ba4bb8ccf68fbe0cffba912d72b..52ad23094bd6006ed882a83c09098183ea6d1277 100644
+index 212f4bd662c3ad026017755163d5f89a4e73de8e..c2d06ac2bcd82fe33a1829bbe95d5358e4f3c357 100644
 --- a/net/minecraft/world/item/enchantment/Enchantment.java
 +++ b/net/minecraft/world/item/enchantment/Enchantment.java
-@@ -210,9 +210,15 @@ public record Enchantment(Component description, Enchantment.EnchantmentDefiniti
+@@ -191,9 +191,15 @@ public record Enchantment(Component description, Enchantment.EnchantmentDefiniti
      }
  
      public boolean isImmuneToDamage(final ServerLevel serverLevel, final int enchantmentLevel, final Entity victim, final DamageSource source) {
@@ -28,7 +28,7 @@ index 9ac8860a5de74ba4bb8ccf68fbe0cffba912d72b..52ad23094bd6006ed882a83c09098183
              if (filteredEffect.matches(context)) {
                  return true;
              }
-@@ -414,8 +420,14 @@ public record Enchantment(Component description, Enchantment.EnchantmentDefiniti
+@@ -395,8 +401,14 @@ public record Enchantment(Component description, Enchantment.EnchantmentDefiniti
      }
  
      public void tick(final ServerLevel serverLevel, final int enchantmentLevel, final EnchantedItemInUse item, final Entity entity) {

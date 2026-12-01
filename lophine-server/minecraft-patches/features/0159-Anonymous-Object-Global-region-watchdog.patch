@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index 86a3aa7f7c125a0a2905707edff1d0e775b5914f..c7f680deb7351b19d6aecf1f7c311bf104d8c47c 100644
+index 70d83fd4e4eab7eda31efc89282f981d5cb0e888..833cc36ef22ec8a5984223e1d9b879f56eb46542 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -45,6 +45,20 @@ public final class RegionizedServer {
@@ -47,12 +47,12 @@ index 86a3aa7f7c125a0a2905707edff1d0e775b5914f..c7f680deb7351b19d6aecf1f7c311bf1
      }
  
      public void invalidateStatus() {
-@@ -314,6 +336,8 @@ public final class RegionizedServer {
-             MinecraftServer.getServer().getPlayerList().tick();
-         }
+@@ -288,6 +310,8 @@ public final class RegionizedServer {
  
-+        if (fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.enabled) { this.globalRegionWatchdog.keepalive(); } // Anonymous - Global region watchdog
+         // player list
+         MinecraftServer.getServer().getPlayerList().tick();
 +
-         } finally {
-             carpetProfileTick.close();
-             fun.bm.lophine.carpet.CarpetProfileService.endGlobalTick();
++        if (fun.bm.lophine.config.modules.misc.GlobalRegionWatchdogConfig.enabled) { this.globalRegionWatchdog.keepalive(); } // Anonymous - Global region watchdog
+     }
+ 
+     private void tickPlayerSample() {
