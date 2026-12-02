@@ -1,15 +1,14 @@
-# Lophine fork access transformers (build-data/lophine.at).
-# Widened so the imported carpet module can reach private/protected Minecraft members
-# that fabric-carpet originally accessed via its own mixins/access widener.
-# accesstransformer.cfg format (JST --access-transformer).
+# Lophine fork access transformers (build-data/lophine.at) -> mergeLophineATs -> runLophineSetup.
+# FML/Forge AT format used by Lophine: "<access>[-f] <class> <member>" with NO JVM descriptor for fields
+# (see paper.at: "public-f net.minecraft.server.MinecraftServer storageSource"). -f = field.
+# Widens private/protected Minecraft members the imported carpet module accesses directly.
 
-# SnoopyCommandSource: CommandSourceStack.namesProvider (private field) + its nested NamesProvider type
-public net.minecraft.commands.CommandSourceStack namesProvider Lnet/minecraft/commands/CommandSourceStack$NamesProvider;
+# SnoopyCommandSource: nested NamesProvider type + the private namesProvider field.
 public net.minecraft.commands.CommandSourceStack$NamesProvider
+public-f net.minecraft.commands.CommandSourceStack namesProvider
 
-# RedstoneWireTurbo: BlockBehaviour.UPDATE_SHAPE_ORDER (protected static field)
-public-f net.minecraft.world.level.block.state.BlockBehaviour UPDATE_SHAPE_ORDER [Lnet/minecraft/core/Direction;
+# RedstoneWireTurbo: protected static BlockBehaviour.UPDATE_SHAPE_ORDER (reached via Block).
+public-f net.minecraft.world.level.block.state.BlockBehaviour UPDATE_SHAPE_ORDER
 
-# MinecraftServerInterface: MinecraftServer.ReloadableResources (private nested type) + resources field
+# MinecraftServerInterface: private nested MinecraftServer.ReloadableResources type.
 public net.minecraft.server.MinecraftServer$ReloadableResources
-public net.minecraft.server.MinecraftServer resources Lnet/minecraft/server/MinecraftServer$ReloadableResources;
