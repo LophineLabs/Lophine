@@ -69,16 +69,50 @@ index d047f633c2fc8725ea8a2f6228e65d7d440df9f5..d114a410e99c1ae5ad07bf393388bc51
      // this is copy on write to allow packet processing to iterate safely
      private final CopyOnWriteArrayList<ServerPlayer> localPlayers = new CopyOnWriteArrayList<>();
 diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
-index 97c514673a454b752ab86b944fd143725ca8090d..805895eb6fca750b603b323a350b0daa9c3059b7 100644
+index 97c514673a454b752ab86b944fd143725ca8090d..6f03e31b24564f9b60959d40233cee3f94e2aec9 100644
 --- a/io/papermc/paper/threadedregions/TickRegions.java
 +++ b/io/papermc/paper/threadedregions/TickRegions.java
 @@ -204,6 +204,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
  
          // async-safe read-only region data
          private final RegionStats regionStats;
-+        public final fun.bm.lophine.utils.PortalIngressController portalIngressController = new fun.bm.lophine.utils.PortalIngressController(); // Lophine - destination-driven portal backpressure
++        public final fun.bm.lophine.utils.PortalIngressController portalIngressController; // Lophine - destination-driven portal backpressure
  
          private final AtomicBoolean hasPackets = new AtomicBoolean(false);
+ 
+@@ -215,6 +216,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+             this.world = region.regioniser.world;
+             this.taskQueueData = new RegionizedTaskQueue.RegionTaskQueueData(this.world.taskQueueRegionData, this);
+             this.regionStats = new RegionStats();
++            this.portalIngressController = new fun.bm.lophine.utils.PortalIngressController(this.world); // Lophine - destination-driven portal backpressure
+         }
+ 
+         public void setHasTasks() {
+@@ -311,6 +313,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+             // tick data
+             // note: here it is OK force us to access tick handle, as this region is owned (and thus not scheduled),
+             // and the other regions to split into are not scheduled yet.
++            final java.util.List<fun.bm.lophine.utils.PortalIngressController> splitIngressControllers = new java.util.ArrayList<>(regions.size()); // Lophine - destination-driven portal backpressure
+             for (final ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData> region : regions) {
+                 final TickRegionData data = region.getData();
+                 data.tickHandle.copyDeadlineAndTickCount(this.tickHandle);
+@@ -318,7 +321,9 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+                 if (this.hasPackets.getOpaque()) {
+                     data.hasPackets.setOpaque(true);
+                 }
++                splitIngressControllers.add(data.portalIngressController); // Lophine - destination-driven portal backpressure
+             }
++            this.portalIngressController.splitInto(splitIngressControllers); // Lophine - destination-driven portal backpressure
+ 
+             // generic regionised data
+             for (final Iterator<Reference2ReferenceMap.Entry<RegionizedData<?>, Object>> dataIterator = this.regionizedData.reference2ReferenceEntrySet().fastIterator();
+@@ -407,6 +412,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+ 
+             // task queue
+             this.taskQueueData.mergeInto(data.taskQueueData);
++            this.portalIngressController.mergeInto(data.portalIngressController); // Lophine - destination-driven portal backpressure
+         }
+     }
  
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
 index 46d897e39ba3ff7ab3fb5aa7f41f6e72f0747731..1f24879409b1b563996a7399b48ba9743e9f7847 100644
@@ -142,38 +176,106 @@ index ba96f4f0690d3eee31c392bcdb8c9f5f732b4f56..fb07c64e86672b141b62e2f922e4ac96
              }
              // Folia end - region threading
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a49d3df5d9f6112e9386a1b7f988e4118b8b10d6..c06fff3bc27b3e51d322feb88c7f82f0d95459f6 100644
+index a49d3df5d9f6112e9386a1b7f988e4118b8b10d6..6d64478745546b4e5b9469f5cc2da1ff224a70bb 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -5098,6 +5098,31 @@ public abstract class Entity
+@@ -334,6 +334,7 @@ public abstract class Entity
+     public boolean syncVelocity;
+     public @Nullable PortalProcessor portalProcess;
+     private int portalCooldown;
++    private boolean portalDeferredByBackpressure; // Lophine - destination-driven portal backpressure
+     private boolean permanentlyInvulnerable;
+     protected UUID uuid = Mth.createInsecureUUID(this.random);
+     protected String stringUUID = this.uuid.toString();
+@@ -3739,11 +3740,21 @@ public abstract class Entity
+                 if (this.portalProcess.processPortalTeleportation(level, this, this.canUsePortal(false))) {
+                     ProfilerFiller profiler = Profiler.get();
+                     profiler.push("portal");
++                    final int previousPortalCooldown = this.portalCooldown; // Lophine - destination-driven portal backpressure
++                    this.portalDeferredByBackpressure = false; // Lophine - destination-driven portal backpressure
+                     this.setPortalCooldown();
+                     // Folia start - region threading
+                     try {
+-                        return this.portalProcess.portalAsync(level, this);
++                        final boolean portalled = this.portalProcess.portalAsync(level, this);
++                        if (!portalled && this.portalDeferredByBackpressure) {
++                            this.portalCooldown = previousPortalCooldown;
++                            if (this.teleportTickType == fun.bm.lophine.enums.EnumTeleportStage.STOP_TICKING) {
++                                this.teleportTickType = fun.bm.lophine.enums.EnumTeleportStage.NORMAL;
++                            }
++                        }
++                        return portalled;
+                     } finally {
++                        this.portalDeferredByBackpressure = false; // Lophine - destination-driven portal backpressure
+                         profiler.pop();
+                     }
+                     // Folia end - region threading
+@@ -5089,12 +5100,58 @@ public abstract class Entity
+             || !this.canPortalAsync(destination, takePassengers)) {
              return false;
          }
-         // Luminol end
 +        // Lophine start - destination-driven portal backpressure
-+        if (type == PortalType.NETHER && me.earthme.luminol.config.modules.function.PortalRateLimiterConfig.destinationBackpressureEnabled.get()) {
-+            final double dimensionScale = net.minecraft.world.level.dimension.DimensionType.getTeleportationScale(this.level().dimensionType(), destination.dimensionType());
-+            final BlockPos approximateTarget = destination.getWorldBorder().clampToBounds(
-+                    this.getX() * dimensionScale, this.getY(), this.getZ() * dimensionScale
-+            );
-+            final io.papermc.paper.threadedregions.ThreadedRegionizer.ThreadedRegion<
-+                    io.papermc.paper.threadedregions.TickRegions.TickRegionData,
-+                    io.papermc.paper.threadedregions.TickRegions.TickRegionSectionData
-+            > targetRegion = destination.regioniser.getRegionAtSynchronised(
-+                    approximateTarget.getX() >> 4, approximateTarget.getZ() >> 4
-+            );
-+            if (targetRegion != null) {
-+                int entityCount = 1;
-+                if (takePassengers) {
-+                    for (final Entity ignored : this.getIndirectPassengers()) {
-+                        ++entityCount;
++        fun.bm.lophine.utils.PortalIngressController acquiredIngressController = null;
++        int acquiredIngressTokens = 0;
++        int acquiredIngressEntityCount = 0;
++        if (type == PortalType.NETHER && me.earthme.luminol.config.modules.function.PortalRateLimiterConfig.destinationBackpressureEnabled.get(destination.getWorld())) {
++            boolean hasPlayer = this instanceof net.minecraft.server.level.ServerPlayer;
++            int entityCount = 1;
++            if (!hasPlayer && takePassengers) {
++                for (final Entity passenger : this.getIndirectPassengers()) {
++                    if (passenger instanceof net.minecraft.server.level.ServerPlayer) {
++                        hasPlayer = true;
++                        break;
 +                    }
++                    ++entityCount;
 +                }
-+                if (!targetRegion.getData().portalIngressController.tryAcquire(entityCount)) {
-+                    return false;
++            }
++            if (!hasPlayer) {
++                final double dimensionScale = net.minecraft.world.level.dimension.DimensionType.getTeleportationScale(this.level().dimensionType(), destination.dimensionType());
++                final BlockPos approximateTarget = destination.getWorldBorder().clampToBounds(
++                        this.getX() * dimensionScale, this.getY(), this.getZ() * dimensionScale
++                );
++                final io.papermc.paper.threadedregions.ThreadedRegionizer.ThreadedRegion<
++                        io.papermc.paper.threadedregions.TickRegions.TickRegionData,
++                        io.papermc.paper.threadedregions.TickRegions.TickRegionSectionData
++                > targetRegion = destination.regioniser.getRegionAtUnsynchronised(
++                        approximateTarget.getX() >> 4, approximateTarget.getZ() >> 4
++                );
++                if (targetRegion != null) {
++                    final fun.bm.lophine.utils.PortalIngressController ingressController = targetRegion.getData().portalIngressController;
++                    final int acquired = ingressController.tryAcquireTokens(entityCount);
++                    if (acquired < 0) {
++                        this.portalDeferredByBackpressure = true;
++                        return false;
++                    }
++                    if (acquired > 0) {
++                        acquiredIngressController = ingressController;
++                        acquiredIngressTokens = acquired;
++                        acquiredIngressEntityCount = entityCount;
++                    }
 +                }
 +            }
 +        }
 +        // Lophine end - destination-driven portal backpressure
- 
-         // Kaiiju start - sync end platform spawning & entity teleportation
-         final java.util.function.Consumer<Entity> tpComplete = type == PortalType.END && destination.getTypeKey() == net.minecraft.world.level.dimension.LevelStem.END ?
+         // Luminol start - Add missing teleportation events
+         if (!new me.earthme.luminol.api.entity.PreEntityPortalEvent(
+                 this.getBukkitEntity(),
+                 io.papermc.paper.util.MCUtil.toLocation(this.level, portalPos),
+                 destination.getWorld()
+         ).callEvent()) {
++            if (acquiredIngressController != null) {
++                acquiredIngressController.refund(acquiredIngressTokens, acquiredIngressEntityCount); // Lophine - destination-driven portal backpressure
++            }
+             return false;
+         }
+         // Luminol end
+@@ -5112,6 +5169,9 @@ public abstract class Entity
+         // let's acquire read reference first
+         if (!destination.levelUnloadStateLock.acquireRead()) {
+             // failed, destination is under unloading process
++            if (acquiredIngressController != null) {
++                acquiredIngressController.refund(acquiredIngressTokens, acquiredIngressEntityCount); // Lophine - destination-driven portal backpressure
++            }
+             return false;
+         }
+         // Luminol end

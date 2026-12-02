@@ -19,11 +19,36 @@ import java.util.function.Consumer;
  * completion among portal searches requesting the same chunk bounds.
  */
 public final class PortalSearchChunkLoadCoordinator {
-    private final ServerLevel world;
+    @FunctionalInterface
+    interface AreaLoader {
+        void loadChunksAsync(
+                int minChunkX,
+                int maxChunkX,
+                int minChunkZ,
+                int maxChunkZ,
+                Priority priority,
+                Consumer<List<ChunkAccess>> onLoad
+        );
+    }
+
+    private final AreaLoader areaLoader;
     private final ConcurrentHashMap<LoadKey, PendingLoad> inFlight = new ConcurrentHashMap<>();
 
     public PortalSearchChunkLoadCoordinator(final @NotNull ServerLevel world) {
-        this.world = Objects.requireNonNull(world, "world");
+        final ServerLevel nonNullWorld = Objects.requireNonNull(world, "world");
+        this.areaLoader = (minX, maxX, minZ, maxZ, priority, onLoad) -> nonNullWorld.moonrise$loadChunksAsync(
+                minX,
+                maxX,
+                minZ,
+                maxZ,
+                ChunkStatus.EMPTY,
+                priority,
+                onLoad
+        );
+    }
+
+    PortalSearchChunkLoadCoordinator(final @NotNull AreaLoader areaLoader) {
+        this.areaLoader = Objects.requireNonNull(areaLoader, "areaLoader");
     }
 
     public void loadChunksAsync(
@@ -32,6 +57,9 @@ public final class PortalSearchChunkLoadCoordinator {
             final @NotNull Priority priority,
             final @NotNull Consumer<List<ChunkAccess>> onLoad
     ) {
+        Objects.requireNonNull(pos, "pos");
+        Objects.requireNonNull(priority, "priority");
+        Objects.requireNonNull(onLoad, "onLoad");
         final LoadKey key = new LoadKey(
                 (pos.getX() - radiusBlocks) >> 4,
                 (pos.getX() + radiusBlocks) >> 4,
@@ -42,31 +70,30 @@ public final class PortalSearchChunkLoadCoordinator {
         for (; ; ) {
             final PendingLoad existing = this.inFlight.get(key);
             if (existing != null) {
-                if (existing.add(onLoad)) {
+                if (existing.awaitStartAndAdd(onLoad)) {
                     return;
                 }
                 this.inFlight.remove(key, existing);
                 continue;
             }
 
-            final PendingLoad created = new PendingLoad();
-            created.add(onLoad);
+            final PendingLoad created = new PendingLoad(onLoad);
             if (this.inFlight.putIfAbsent(key, created) != null) {
                 continue;
             }
 
             try {
-                this.world.moonrise$loadChunksAsync(
+                this.areaLoader.loadChunksAsync(
                         key.minChunkX,
                         key.maxChunkX,
                         key.minChunkZ,
                         key.maxChunkZ,
-                        ChunkStatus.EMPTY,
                         priority,
                         chunks -> this.complete(key, created, chunks)
                 );
+                created.markStarted();
             } catch (final Throwable throwable) {
-                created.close();
+                created.markFailed();
                 this.inFlight.remove(key, created);
                 if (throwable instanceof RuntimeException runtimeException) {
                     throw runtimeException;
@@ -116,11 +143,45 @@ public final class PortalSearchChunkLoadCoordinator {
     }
 
     private static final class PendingLoad {
-        private final List<Consumer<List<ChunkAccess>>> callbacks = new ArrayList<>();
-        private boolean closed;
+        private static final int STATE_STARTING = 0;
+        private static final int STATE_ACTIVE = 1;
+        private static final int STATE_CLOSED = 2;
 
-        public synchronized boolean add(final Consumer<List<ChunkAccess>> callback) {
-            if (this.closed) {
+        private final List<Consumer<List<ChunkAccess>>> callbacks = new ArrayList<>();
+        private int state = STATE_STARTING;
+
+        private PendingLoad(final Consumer<List<ChunkAccess>> initialCallback) {
+            this.callbacks.add(initialCallback);
+        }
+
+        public synchronized void markStarted() {
+            if (this.state == STATE_STARTING) {
+                this.state = STATE_ACTIVE;
+                this.notifyAll();
+            }
+        }
+
+        public synchronized void markFailed() {
+            if (this.state == STATE_STARTING) {
+                this.state = STATE_CLOSED;
+                this.callbacks.clear();
+                this.notifyAll();
+            }
+        }
+
+        public synchronized boolean awaitStartAndAdd(final Consumer<List<ChunkAccess>> callback) {
+            boolean interrupted = false;
+            while (this.state == STATE_STARTING) {
+                try {
+                    this.wait();
+                } catch (final InterruptedException ignored) {
+                    interrupted = true;
+                }
+            }
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+            if (this.state != STATE_ACTIVE) {
                 return false;
             }
             this.callbacks.add(callback);
@@ -128,10 +189,11 @@ public final class PortalSearchChunkLoadCoordinator {
         }
 
         public synchronized List<Consumer<List<ChunkAccess>>> close() {
-            if (this.closed) {
+            if (this.state == STATE_CLOSED) {
                 return List.of();
             }
-            this.closed = true;
+            this.state = STATE_CLOSED;
+            this.notifyAll();
             return List.copyOf(this.callbacks);
         }
     }
