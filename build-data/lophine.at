@@ -1,0 +1,15 @@
+# Lophine fork access transformers (build-data/lophine.at).
+# Widened so the imported carpet module can reach private/protected Minecraft members
+# that fabric-carpet originally accessed via its own mixins/access widener.
+# accesstransformer.cfg format (JST --access-transformer).
+
+# SnoopyCommandSource: CommandSourceStack.namesProvider (private field) + its nested NamesProvider type
+public net.minecraft.commands.CommandSourceStack namesProvider Lnet/minecraft/commands/CommandSourceStack$NamesProvider;
+public net.minecraft.commands.CommandSourceStack$NamesProvider
+
+# RedstoneWireTurbo: BlockBehaviour.UPDATE_SHAPE_ORDER (protected static field)
+public-f net.minecraft.world.level.block.state.BlockBehaviour UPDATE_SHAPE_ORDER [Lnet/minecraft/core/Direction;
+
+# MinecraftServerInterface: MinecraftServer.ReloadableResources (private nested type) + resources field
+public net.minecraft.server.MinecraftServer$ReloadableResources
+public net.minecraft.server.MinecraftServer resources Lnet/minecraft/server/MinecraftServer$ReloadableResources;
