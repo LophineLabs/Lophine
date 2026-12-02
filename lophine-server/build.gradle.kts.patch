@@ -88,14 +88,18 @@
      )
  }
  
-@@ -112,10 +_,16 @@
+@@ -112,10 +_,19 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
 +        java { srcDir("../folia-server/src/main/java") }
 +        resources { srcDir("../folia-server/src/main/resources") }
-+        java {srcDir("../carpet/fabric-carpet/src/main/java")}
-+        resources { srcDir("../carpet/fabric-carpet/src/main/resources") }
++        // Lophine - carpet module is imported into lophine-server/carpet/fabric-carpet by importExtendRepos.
++        // Default = full (compile with carpet); the clip's version-1 base compile passes -PcarpetBase to omit it.
++        if (!providers.gradleProperty("carpetBase").isPresent) {
++            java.srcDir(file("carpet/fabric-carpet/src/main/java"))
++            resources.srcDir(file("carpet/fabric-carpet/src/main/resources"))
++        }
      }
      test {
          java { srcDir("../paper-server/src/test/java") }
