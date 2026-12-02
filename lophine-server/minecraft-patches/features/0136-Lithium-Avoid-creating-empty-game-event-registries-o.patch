@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: 2No2Name <2no2name@web.de>
+Date: Sun, 5 Jan 2025 14:50:55 +0000
+Subject: [PATCH] Lithium: Avoid creating empty game event registries on
+ dispatch
+
+Separate read-only dispatch lookup from registry creation. Keep chunk ownership checks, plugin event dispatch, listener traversal, and deferred listener edits for existing registries.
+
+Lithium game event dispatch: https://github.com/CaffeineMC/lithium/tree/mc26.3-0.26.4/common/src/main/java/net/caffeinemc/mods/lithium/mixin/world/game_events/dispatch
+Upstream revision: https://github.com/CaffeineMC/lithium/commit/3bdc1392867c784d8de6095de0b824f1461eb81a
+License: LGPL-3.0-only (https://www.gnu.org/licenses/lgpl-3.0.html)
+
+diff --git a/net/minecraft/world/level/chunk/ChunkAccess.java b/net/minecraft/world/level/chunk/ChunkAccess.java
+index fbfe30f48dbe1340ce6110d0fdb7e8b6f9aef2e1..a1834d0855d41aac9f25f39852fffa97f599f20e 100644
+--- a/net/minecraft/world/level/chunk/ChunkAccess.java
++++ b/net/minecraft/world/level/chunk/ChunkAccess.java
+@@ -204,6 +204,10 @@ public abstract class ChunkAccess implements LightChunk, StructureAccess, BiomeR
+         return GameEventListenerRegistry.NOOP;
+     }
+ 
++    public GameEventListenerRegistry getListenerRegistryIfPresent(final int section) {
++        return this.getListenerRegistry(section); // Lithium - read-only game event registry lookup
++    }
++
+     // Leaf start - Matter - Secure Seed
+     public boolean isSlimeChunk() {
+         if (!hasComputedSlimeChunk) {
+diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
+index 73e75caf7fc3a5a69140eefd7188aa2d71926b80..893d0ab918e89087082eb592f726dcc7769747c6 100644
+--- a/net/minecraft/world/level/chunk/LevelChunk.java
++++ b/net/minecraft/world/level/chunk/LevelChunk.java
+@@ -292,6 +292,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+             : super.getListenerRegistry(section);
+     }
+ 
++    @Override
++    public GameEventListenerRegistry getListenerRegistryIfPresent(final int section) {
++        return this.gameEventListenerRegistrySections.getOrDefault(section, GameEventListenerRegistry.NOOP); // Lithium - avoid allocating empty game event registries
++    }
++
+     // Paper start - Perf: Reduce instructions and provide final method
+     @Override
+     public BlockState getBlockState(final int x, final int y, final int z) {
+diff --git a/net/minecraft/world/level/gameevent/GameEventDispatcher.java b/net/minecraft/world/level/gameevent/GameEventDispatcher.java
+index ae5983e5a173145c44b62f9fb6bb9a0c31924b00..736a9fbea5dfe625221910845adfaace8fbb0e2e 100644
+--- a/net/minecraft/world/level/gameevent/GameEventDispatcher.java
++++ b/net/minecraft/world/level/gameevent/GameEventDispatcher.java
+@@ -57,7 +57,7 @@ public class GameEventDispatcher {
+                 ChunkAccess chunk = this.level.getChunkIfLoadedImmediately(chunkX, chunkZ); // Paper - Use getChunkIfLoadedImmediately
+                 if (chunk != null) {
+                     for (int section = sectionMinY; section <= sectionMaxY; section++) {
+-                        applicable |= chunk.getListenerRegistry(section).visitInRangeListeners(gameEvent, position, context, visitListeners);
++                        applicable |= chunk.getListenerRegistryIfPresent(section).visitInRangeListeners(gameEvent, position, context, visitListeners); // Lithium - avoid allocating empty game event registries
+                     }
+                 }
+             }

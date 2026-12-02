@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sat, 28 Nov 2026 20:17:41 +0800
+Subject: [PATCH] Anonymous Object: Do not handle off region packets
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index 393f53b399fb933c7f716d5fd8db2ec04ba3cdf3..7825e01448cdabb842c6c53825f58e7783c95a7c 100644
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -1003,6 +1003,11 @@ public class ServerGamePacketListenerImpl
+             BaseCommandBlock commandBlock = null;
+             CommandBlockEntity autoCommandBlock = null;
+             BlockPos blockPos = packet.getPos();
++            // Anonymous start - Do not handle off region packets
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player.level(), blockPos)) {
++                return;
++            }
++            // Anonymous end - Do not handle off region packets
+             BlockEntity blockEntity = this.player.level().getBlockEntity(blockPos);
+             if (blockEntity instanceof CommandBlockEntity commandBlockEntity) {
+                 autoCommandBlock = commandBlockEntity;
+@@ -1089,7 +1094,7 @@ public class ServerGamePacketListenerImpl
+         PacketUtils.ensureRunningOnSameThread(packet, this, level);
+         BlockPos pos = packet.pos();
+         if (this.player.isWithinBlockInteractionRange(pos, 1.0)) {
+-            if (level.isLoaded(pos)) {
++            if (level.isLoaded(pos) && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level, pos)) { // Anonymous - Do not handle off region packets
+                 BlockState blockState = level.getBlockState(pos);
+                 boolean includeData = this.player.hasInfiniteMaterials() && packet.includeData();
+                 ItemStack itemStack = blockState.getCloneItemStack(level, pos, includeData);
+@@ -1122,7 +1127,7 @@ public class ServerGamePacketListenerImpl
+         ServerLevel level = this.player.level();
+         PacketUtils.ensureRunningOnSameThread(packet, this, level);
+         Entity entity = level.getEntityOrPart(packet.id());
+-        if (entity != null && this.player.isWithinEntityInteractionRange(entity, 3.0)) {
++        if (entity != null && this.player.isWithinEntityInteractionRange(entity, 3.0) && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) { // Anonymous - Do not handle off region packets
+             ItemStack itemStack = entity.getPickResult();
+             if (itemStack != null && !itemStack.isEmpty()) {
+                 this.tryPickItem(itemStack, null, entity, packet.includeData()); // Paper - Extend PlayerPickItemEvent API
+@@ -1233,6 +1238,11 @@ public class ServerGamePacketListenerImpl
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.canUseGameMasterBlocks()) {
+             BlockPos blockPos = packet.getPos();
++            // Anonymous start - Do not handle off region packets
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player.level(), blockPos)) {
++                return;
++            }
++            // Anonymous end - Do not handle off region packets
+             BlockState state = this.player.level().getBlockState(blockPos);
+             if (this.player.level().getBlockEntity(blockPos) instanceof StructureBlockEntity structure) {
+                 structure.setMode(packet.getMode());
+@@ -1286,6 +1296,11 @@ public class ServerGamePacketListenerImpl
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.canUseGameMasterBlocks()) {
+             BlockPos blockPos = packet.position();
++            // Anonymous start - Do not handle off region packets
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player.level(), blockPos)) {
++                return;
++            }
++            // Anonymous end - Do not handle off region packets
+             BlockState initialState = this.player.level().getBlockState(blockPos);
+             if (this.player.level().getBlockEntity(blockPos) instanceof TestBlockEntity testBlock) {
+                 testBlock.setMode(packet.mode());
+@@ -1300,6 +1315,11 @@ public class ServerGamePacketListenerImpl
+     public void handleTestInstanceBlockAction(final ServerboundTestInstanceBlockActionPacket packet) {
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         BlockPos pos = packet.pos();
++        // Anonymous start - Do not handle off region packets
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player.level(), pos)) {
++            return;
++        }
++        // Anonymous end - Do not handle off region packets
+         if (this.player.canUseGameMasterBlocks() && this.player.level().getBlockEntity(pos) instanceof TestInstanceBlockEntity blockEntity) {
+             if (packet.action() != ServerboundTestInstanceBlockActionPacket.Action.QUERY
+                 && packet.action() != ServerboundTestInstanceBlockActionPacket.Action.INIT) {
+@@ -1345,6 +1365,11 @@ public class ServerGamePacketListenerImpl
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.canUseGameMasterBlocks()) {
+             BlockPos blockPos = packet.getPos();
++            // Anonymous start - Do not handle off region packets
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player.level(), blockPos)) {
++                return;
++            }
++            // Anonymous end - Do not handle off region packets
+             BlockState state = this.player.level().getBlockState(blockPos);
+             if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
+                 jigsaw.setName(packet.getName());
+@@ -1365,6 +1390,11 @@ public class ServerGamePacketListenerImpl
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         if (this.player.canUseGameMasterBlocks()) {
+             BlockPos blockPos = packet.getPos();
++            // Anonymous start - Do not handle off region packets
++            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player.level(), blockPos)) {
++                return;
++            }
++            // Anonymous end - Do not handle off region packets
+             if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
+                 jigsaw.generate(this.player.level(), packet.levels(), packet.keepJigsaws());
+             }
+@@ -3133,7 +3163,7 @@ public class ServerGamePacketListenerImpl
+             if (packet.spectateEntityId().isPresent()) {
+                 ServerLevel level = this.player.level();
+                 Entity target = level.getEntityOrPart(packet.spectateEntityId().getAsInt());
+-                if (target != null && level.getWorldBorder().isWithinBounds(target.blockPosition())) {
++                if (target != null && level.getWorldBorder().isWithinBounds(target.blockPosition()) && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)) { // Anonymous - Do not handle off region packets
+                     if (this.player.isWithinEntityInteractionRange(target.getBoundingBox(), io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience
+                         if (target.isPickable()) {
+                             this.player.setCamera(target);
+@@ -3744,6 +3774,11 @@ public class ServerGamePacketListenerImpl
+         this.player.resetLastActionTime();
+         ServerLevel level = this.player.level();
+         BlockPos pos = packet.pos();
++        // Anonymous start - Do not handle off region packets
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level, pos)) {
++            return;
++        }
++        // Anonymous end - Do not handle off region packets
+         if (level.hasChunkAt(pos)) {
+             // Paper start - Add API for client-side signs
+             if (!new io.papermc.paper.event.packet.UncheckedSignChangeEvent(
