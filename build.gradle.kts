@@ -56,6 +56,7 @@ subprojects {
         mavenCentral()
         maven(paperMavenPublicUrl)
         maven(bacteriawaMavenPublicUrl)
+        maven("https://maven.fabricmc.net/") // net.fabricmc:sponge-mixin (carpet module compile-time Mixin API)
     }
 
     dependencies {
