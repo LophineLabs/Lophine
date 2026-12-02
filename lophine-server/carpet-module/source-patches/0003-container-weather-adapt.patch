@@ -1,0 +1,64 @@
+diff --git a/src/main/java/carpet/script/api/WorldAccess.java b/src/main/java/carpet/script/api/WorldAccess.java
+index b5d511f..8a3995c 100644
+--- a/src/main/java/carpet/script/api/WorldAccess.java
++++ b/src/main/java/carpet/script/api/WorldAccess.java
+@@ -464,9 +464,9 @@ public class WorldAccess
+                 int ticks = NumericValue.asNumber(lv.get(1), "tick_time in 'weather'").getInt();
+                 switch (weather.getString().toLowerCase(Locale.ROOT))
+                 {
+-                    case "clear" -> server.setWeatherParameters(ticks, 0, false, false);
+-                    case "rain" -> server.setWeatherParameters(0, ticks, true, false);
+-                    case "thunder" -> server.setWeatherParameters(
++                    case "clear" -> server.setWeatherParameters(world, ticks, 0, false, false);
++                    case "rain" -> server.setWeatherParameters(world, 0, ticks, true, false);
++                    case "thunder" -> server.setWeatherParameters(world, 
+                             0,
+                             ticks,//this is used to set thunder time, idk why...
+                             true,
+diff --git a/src/main/java/carpet/script/utils/EquipmentInventory.java b/src/main/java/carpet/script/utils/EquipmentInventory.java
+index c043572..a782daf 100644
+--- a/src/main/java/carpet/script/utils/EquipmentInventory.java
++++ b/src/main/java/carpet/script/utils/EquipmentInventory.java
+@@ -32,6 +32,42 @@ public class EquipmentInventory implements Container
+         return 6;
+     }
+ 
++    @Override
++    public org.bukkit.Location getLocation()
++    {
++        return null; // N4c-4: net.minecraft.world.Container (Paper) adds @Nullable Location getLocation(); held equipment has none.
++    }
++
++    @Override
++    public void setMaxStackSize(int size)
++    {
++        // N4c-4: net.minecraft.world.Container (Paper) adds setMaxStackSize; equipment slot maxima are fixed by the entity.
++    }
++
++    @Override
++    public int getMaxStackSize()
++    {
++        return 64; // N4c-4: Container (CraftBukkit) getMaxStackSize; equipment uses default stack max.
++    }
++
++    @Override
++    public java.util.List<ItemStack> getContents()
++    {
++        return java.util.stream.IntStream.range(0, getContainerSize()).mapToObj(this::getItem).collect(java.util.stream.Collectors.toList()); // N4c-4
++    }
++
++    @Override
++    public void onOpen(org.bukkit.craftbukkit.entity.CraftHumanEntity player) { } // N4c-4: no viewer tracking for a synthetic equipment inventory
++
++    @Override
++    public void onClose(org.bukkit.craftbukkit.entity.CraftHumanEntity player) { } // N4c-4
++
++    @Override
++    public java.util.List<org.bukkit.entity.HumanEntity> getViewers() { return java.util.Collections.emptyList(); } // N4c-4
++
++    @Override
++    public org.bukkit.inventory.InventoryHolder getOwner() { return null; } // N4c-4: Container (Paper) getOwner; equipment inventory has no holder
++
+     @Override
+     public boolean isEmpty()
+     {
