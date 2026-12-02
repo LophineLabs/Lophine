@@ -1,6 +1,6 @@
 --- a/folia-server/build.gradle.kts
 +++ b/folia-server/build.gradle.kts
-@@ -3,20 +_,42 @@
+@@ -3,20 +_,48 @@
  import io.papermc.paperweight.util.*
  import java.time.Instant
  
@@ -37,6 +37,12 @@
  
  val paperMavenPublicUrl = "https://repo.papermc.io/repository/maven-public/"
 +val bacteriawaMavenPublicUrl = "https://repo.bacteriawa.com/repository/maven-public/"
++
++// Lophine - version-1 (no-carpet) base compile writes to a separate build dir so it does not clobber the
++// full (with-carpet) jar; the clip drives a second Gradle pass with -PcarpetBase that lands in build-base/.
++if (providers.gradleProperty("carpetBase").isPresent) {
++    layout.buildDirectory.set(file("build-base"))
++}
  
  dependencies {
      mache("io.papermc:mache:26.3+build.2")
@@ -209,7 +215,7 @@
  
  fill {
      project("folia")
-@@ -392,3 +_,425 @@
+@@ -392,3 +_,462 @@
          }
      }
  }
@@ -635,3 +641,40 @@
 +    cacheDir.set(layout.buildDirectory.dir("morninggloryclip/cache"))
 +}
 +// Lophine end - Slim paperclip jar
++
++// Lophine start - two server jars (full + no-carpet base) -> two patches (vanilla->base, base->full)
++// Runs inside the -PcarpetBase nested pass (buildDir=build-base): copies the remapped server jar to a stable path.
++val copyBaseServerJar = tasks.register("copyBaseServerJar") {
++    group = "lophine"
++    description = "Copy the remapped server jar to build/lophine-server.jar (base pass -> build-base/)."
++    dependsOn(tasks.macheRemapJar)
++    val srcJar = tasks.macheRemapJar.flatMap { it.outputJar }
++    val dst = layout.buildDirectory.file("lophine-server.jar")
++    inputs.file(srcJar)
++    outputs.file(dst)
++    doLast {
++        Files.createDirectories(dst.get().asFile.toPath().parent)
++        Files.copy(
++            srcJar.get().asFile.toPath(),
++            dst.get().asFile.toPath(),
++            StandardCopyOption.REPLACE_EXISTING
++        )
++    }
++}
++
++// Second Gradle pass with -PcarpetBase (no carpet) producing the version-1 base server jar under build-base/.
++val compileBaseServerJar = tasks.register<io.papermc.paperweight.core.tasks.RunNestedBuild>("compileBaseServerJar") {
++    group = "lophine"
++    description = "Isolated -PcarpetBase build pass that compiles the no-carpet version-1 base server jar."
++    tasks.set(setOf(":lophine-server:copyBaseServerJar"))
++    projectDir.set(rootProject.layout.projectDirectory)
++    extraProjectProperties.set(mapOf("carpetBase" to "true"))
++}
++
++// Feed the isolated no-carpet base jar to paperweight so CreatePaperclipJar emits patch1 (vanilla -> base)
++// and patch2 (base -> full); morninggloryclip.disableModule=carpet drops patch2 to yield version-1.
++paperweight {
++    baseServerJar.set(file("build-base/lophine-server.jar"))
++}
++tasks.createPaperclipJar.configure { dependsOn(compileBaseServerJar) }
++// Lophine end - two server jars
