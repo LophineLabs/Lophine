@@ -94,7 +94,7 @@
      )
  }
  
-@@ -112,10 +_,19 @@
+@@ -112,10 +_,31 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
@@ -105,6 +105,20 @@
 +        if (!providers.gradleProperty("carpetBase").isPresent) {
 +            java.srcDir(file("../carpet/fabric-carpet/src/main/java"))
 +            resources.srcDir(file("../carpet/fabric-carpet/src/main/resources"))
++        }
++        java {
++            // Lophine - fakeplayer/bot is a deferred separate module; excluded from the main compile by default
++            // until it is re-added with its MC/api patches. Pass -PfakeplayerModule to include it.
++            if (!providers.gradleProperty("fakeplayerModule").isPresent) {
++                exclude("org/leavesmc/leaves/bot/**")
++                exclude("org/leavesmc/leaves/entity/bot/**")
++                exclude("org/leavesmc/leaves/command/bot/**")
++                exclude("org/leavesmc/leaves/command/arguments/BotArgumentType.java")
++                exclude("org/leavesmc/leaves/entity/photographer/**")
++                exclude("org/leavesmc/leaves/replay/**")
++                exclude("fun/bm/lophine/bot/**")
++                exclude("fun/bm/lophine/config/modules/function/FakeplayerConfig.java")
++            }
 +        }
      }
      test {
