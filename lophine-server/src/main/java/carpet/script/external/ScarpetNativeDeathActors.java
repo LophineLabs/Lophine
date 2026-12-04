@@ -67,10 +67,14 @@ public final class ScarpetNativeDeathActors {
     }
 
     public static <T> CompletableFuture<T> entity(Entity recipient, Supplier<T> operation) {
-        return ScarpetExplosionActors.entity(recipient, () -> {
+        var outer = ScarpetExplosionActors.entity(recipient, () -> {
             var observed = ScarpetNativeWork.observeNative(recipient, () -> nativeValue(operation));
             return ScarpetNativeWork.recoverGuestValue(observed);
-        }).thenCompose(ScarpetRuntime.captureNativeFunction(value -> value));
+        });
+        if (outer.isDone() && !outer.isCompletedExceptionally()) {
+            return outer.join();
+        }
+        return outer.thenCompose(ScarpetRuntime.captureNativeFunction(value -> value));
     }
 
     public static <T> CompletableFuture<T> target(LivingEntity recipient, Supplier<T> operation) {

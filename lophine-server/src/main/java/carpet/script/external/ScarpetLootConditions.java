@@ -101,23 +101,43 @@ public final class ScarpetLootConditions {
 
     private static CompletableFuture<Boolean> scores(List<java.util.Map.Entry<String, net.minecraft.world.level.storage.loot.IntRangePredicate>> scores,
                                                      LootContext context, net.minecraft.world.scores.ScoreHolder actualName, int index) {
-        if (index == scores.size()) return CompletableFuture.completedFuture(true);
-        var selected = scores.get(index);
-        Supplier<CompletableFuture<Boolean>> next = ScarpetRuntime.captureNativeContinuation(() -> scores(scores, context, actualName, index + 1));
-        return original(context, () -> {
-            var board = context.getLevel().getScoreboard();
-            var objective = board.getObjective(selected.getKey());
-            if (objective == null) return null;
-            var value = board.getPlayerScoreInfo(actualName, objective);
-            return value == null ? null : value.value();
-        }).thenCompose(ScarpetRuntime.captureNativeFunction(value -> value == null ? CompletableFuture.completedFuture(false) :
-                ScarpetLootNumbers.ranges(selected.getValue(), context, value).thenCompose(ScarpetRuntime.captureNativeFunction(passed -> passed ? next.get() : CompletableFuture.completedFuture(false)))));
+        while (index < scores.size()) {
+            var selected = scores.get(index);
+            var step = original(context, () -> {
+                var board = context.getLevel().getScoreboard();
+                var objective = board.getObjective(selected.getKey());
+                if (objective == null) return null;
+                var value = board.getPlayerScoreInfo(actualName, objective);
+                return value == null ? null : value.value();
+            }).thenCompose(ScarpetRuntime.captureNativeFunction(value -> value == null ? CompletableFuture.completedFuture(false) :
+                    ScarpetLootNumbers.ranges(selected.getValue(), context, value)));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                if (!Boolean.TRUE.equals(step.join())) return CompletableFuture.completedFuture(false);
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(passed -> Boolean.TRUE.equals(passed)
+                    ? scores(scores, context, actualName, nextIndex) : CompletableFuture.completedFuture(false)));
+        }
+        return CompletableFuture.completedFuture(true);
     }
 
     private static CompletableFuture<Boolean> terms(List<Holder<LootItemCondition>> terms, LootContext context, int index, boolean all) {
-        if (index == terms.size()) return CompletableFuture.completedFuture(all);
-        Supplier<CompletableFuture<Boolean>> next = ScarpetRuntime.captureNativeContinuation(() -> terms(terms, context, index + 1, all));
-        return test(terms.get(index).value(), context).thenCompose(ScarpetRuntime.captureNativeFunction(value -> value == all ? next.get() : CompletableFuture.completedFuture(!all)));
+        while (index < terms.size()) {
+            var step = test(terms.get(index).value(), context);
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                if (Boolean.TRUE.equals(step.join()) != all) return CompletableFuture.completedFuture(!all);
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(value -> Boolean.TRUE.equals(value) == all
+                    ? terms(terms, context, nextIndex, all) : CompletableFuture.completedFuture(!all)));
+        }
+        return CompletableFuture.completedFuture(all);
     }
 
     public static CompletableFuture<Boolean> damage(DamageSourcePredicate predicate, ServerLevel originalWorld, Vec3 origin, DamageSource source) {

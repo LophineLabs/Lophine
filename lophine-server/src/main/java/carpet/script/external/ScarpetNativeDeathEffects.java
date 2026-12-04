@@ -34,20 +34,27 @@ public final class ScarpetNativeDeathEffects {
 
     private static <T> CompletableFuture<Void> step(LivingEntity target, Iterator<T> iterator, Consumer<T> effect, Runnable finish) {
         return ScarpetExplosionActors.entity(target, () -> {
-            if (!iterator.hasNext()) {
-                return ScarpetNativeWork.recoverGuestValue(ScarpetNativeWork.observeNative(target, () -> {
-                    finish.run();
+            while (iterator.hasNext()) {
+                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)) {
+                    return step(target, iterator, effect, finish);
+                }
+                T next = iterator.next();
+                var current = ScarpetNativeWork.recoverGuestValue(ScarpetNativeWork.observeNative(target, () -> {
+                    effect.accept(next);
                     return (Void) null;
                 }));
+                if (current.isDone()) {
+                    if (current.isCompletedExceptionally()) return current;
+                    continue;
+                }
+                // Capture before the asynchronous boundary; completion must preserve the accepted native flags.
+                Supplier<CompletableFuture<Void>> continueEffects = ScarpetRuntime.captureNativeContinuation(() -> step(target, iterator, effect, finish));
+                return current.thenCompose(ignored -> continueEffects.get());
             }
-            T next = iterator.next();
-            // Capture before the asynchronous boundary; completion must preserve the accepted native flags.
-            Supplier<CompletableFuture<Void>> continueEffects = ScarpetRuntime.captureNativeContinuation(() -> step(target, iterator, effect, finish));
-            var current = ScarpetNativeWork.observeNative(target, () -> {
-                effect.accept(next);
+            return ScarpetNativeWork.recoverGuestValue(ScarpetNativeWork.observeNative(target, () -> {
+                finish.run();
                 return (Void) null;
-            });
-            return ScarpetNativeWork.recoverGuestValue(current).thenCompose(ignored -> continueEffects.get());
+            }));
         }).thenCompose(value -> value);
     }
 

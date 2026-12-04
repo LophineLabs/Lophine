@@ -19,16 +19,22 @@ public final class ScarpetExplosionActors {
     }
 
     public static <T> CompletableFuture<T> world(ServerLevel world, BlockPos position, Supplier<T> operation) {
+        if (TickThread.isTickThreadFor(world, position)) {
+            try {
+                Supplier<T> target = ScarpetRuntime.hasGuestFrame()
+                        ? ScarpetRuntime.captureNativeContinuation(operation) : operation;
+                return CompletableFuture.completedFuture(target.get());
+            } catch (Throwable failure) {
+                CompletableFuture<T> failed = CompletableFuture.failedFuture(failure);
+                ScarpetNativeWork.record(failed);
+                return failed;
+            }
+        }
         CompletableFuture<T> completed = new CompletableFuture<>();
         ScarpetNativeWork.record(completed);
         try {
-            if (TickThread.isTickThreadFor(world, position)) {
-                completeNow(completed, ScarpetRuntime.hasGuestFrame()
-                        ? ScarpetRuntime.captureNativeContinuation(operation) : operation);
-            } else {
-                Supplier<T> captured = ScarpetRuntime.captureNativeContinuation(operation);
-                world.getServer().server.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, world.getWorld(), position.getX() >> 4, position.getZ() >> 4, () -> completeNow(completed, captured));
-            }
+            Supplier<T> captured = ScarpetRuntime.captureNativeContinuation(operation);
+            world.getServer().server.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, world.getWorld(), position.getX() >> 4, position.getZ() >> 4, () -> completeNow(completed, captured));
         } catch (Throwable failure) {
             completed.completeExceptionally(failure);
         }
@@ -85,17 +91,28 @@ public final class ScarpetExplosionActors {
     }
 
     private static <T> CompletableFuture<T> entity(Entity entity, Supplier<T> operation, Supplier<T> unadmittedRetirement, boolean later) {
+        if (unadmittedRetirement != null && retiredFakePlayer(entity)) {
+            if (ScarpetRuntime.hasGuestFrame()) ScarpetRuntime.captureNativeContinuation(operation);
+            return CompletableFuture.completedFuture(unadmittedRetirement.get());
+        }
+        if (!later && (TickThread.isTickThreadFor(entity) || TickThread.isShutdownThread())) {
+            Supplier<T> target = ScarpetRuntime.hasGuestFrame()
+                    ? ScarpetRuntime.captureNativeContinuation(operation) : operation;
+            try {
+                ScarpetRetiredActors.capture(entity);
+                T value = target.get();
+                // Publish the final owner before completion callbacks can dispatch a death tail.
+                ScarpetRetiredActors.capture(entity);
+                return CompletableFuture.completedFuture(value);
+            } catch (Throwable failure) {
+                CompletableFuture<T> failed = CompletableFuture.failedFuture(failure);
+                ScarpetNativeWork.record(failed);
+                return failed;
+            }
+        }
         Supplier<T> captured = ScarpetRuntime.captureNativeContinuation(operation);
         CompletableFuture<T> result = new CompletableFuture<>();
         ScarpetNativeWork.record(result);
-        if (unadmittedRetirement != null && retiredFakePlayer(entity)) {
-            result.complete(unadmittedRetirement.get());
-            return result;
-        }
-        if (!later && (TickThread.isTickThreadFor(entity) || TickThread.isShutdownThread())) {
-            runEntity(entity, captured, result);
-            return result;
-        }
         try {
             Runnable rejected = () -> {
                 if (unadmittedRetirement != null && entity instanceof fun.bm.lophine.carpet.CarpetFakePlayer)

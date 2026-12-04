@@ -94,51 +94,73 @@ public final class ScarpetLootTables {
     }
 
     private static CompletableFuture<Void> pools(List<LootPool> pools, LootContext context, Output output, int index) {
-        if (index == pools.size()) return CompletableFuture.completedFuture(null);
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> pools(pools, context, output, index + 1));
-        LootPool pool = pools.get(index);
-        return condition(pool.carpetCondition(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> {
-            if (!allowed) return next.get();
-            Output decorated = decorate(pool.carpetModifier(), context, output);
-            return ScarpetLootNumbers.integer(pool.carpetRolls(), context).thenCompose(ScarpetRuntime.captureNativeFunction(rolls ->
-                            ScarpetLootNumbers.floating(pool.carpetBonusRolls(), context).thenCompose(ScarpetRuntime.captureNativeFunction(bonus ->
-                                    rolls(pool.entries, context, decorated, rolls + Mth.floor(bonus * context.getLuck()), 0)))))
-                    .thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
-        }));
+        while (index < pools.size()) {
+            LootPool pool = pools.get(index);
+            var step = condition(pool.carpetCondition(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> {
+                if (!allowed) return CompletableFuture.<Void>completedFuture(null);
+                Output decorated = decorate(pool.carpetModifier(), context, output);
+                return ScarpetLootNumbers.integer(pool.carpetRolls(), context).thenCompose(ScarpetRuntime.captureNativeFunction(rolls ->
+                        ScarpetLootNumbers.floating(pool.carpetBonusRolls(), context).thenCompose(ScarpetRuntime.captureNativeFunction(bonus ->
+                                rolls(pool.entries, context, decorated, rolls + Mth.floor(bonus * context.getLuck()), 0)))));
+            }));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> pools(pools, context, output, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     private static CompletableFuture<Void> rolls(List<LootPoolEntryContainer> entries, LootContext context, Output output, int count, int index) {
-        if (index >= count) return CompletableFuture.completedFuture(null);
-        List<Entry> valid = new ArrayList<>();
-        return expandAll(entries, context, valid::add, 0).thenCompose(ScarpetRuntime.captureNativeFunction(ignored ->
-                ScarpetLootActors.original(context, () -> {
-                    int total = 0;
-                    List<Entry> positive = new ArrayList<>();
-                    for (Entry entry : valid) {
-                        int weight = entry.nativeEntry().getWeight(context.getLuck());
-                        if (weight > 0) {
-                            total += weight;
-                            positive.add(entry);
+        while (index < count) {
+            List<Entry> valid = new ArrayList<>();
+            var step = expandAll(entries, context, valid::add, 0).thenCompose(ScarpetRuntime.captureNativeFunction(ignored ->
+                    ScarpetLootActors.original(context, () -> {
+                        int total = 0;
+                        List<Entry> positive = new ArrayList<>();
+                        for (Entry entry : valid) {
+                            int weight = entry.nativeEntry().getWeight(context.getLuck());
+                            if (weight > 0) {
+                                total += weight;
+                                positive.add(entry);
+                            }
                         }
-                    }
-                    if (total == 0 || positive.isEmpty()) return null;
-                    if (positive.size() == 1) return positive.getFirst();
-                    int choice = context.getRandom().nextInt(total);
-                    for (Entry entry : positive) {
-                        choice -= entry.nativeEntry().getWeight(context.getLuck());
-                        if (choice < 0) return entry;
-                    }
-                    return null;
-                }).thenCompose(ScarpetRuntime.captureNativeFunction(selected -> {
-                    Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> rolls(entries, context, output, count, index + 1));
-                    return selected == null ? next.get() : selected.produce().apply(output).thenCompose(ScarpetRuntime.captureNativeFunction(done -> next.get()));
-                }))));
+                        if (total == 0 || positive.isEmpty()) return null;
+                        if (positive.size() == 1) return positive.getFirst();
+                        int choice = context.getRandom().nextInt(total);
+                        for (Entry entry : positive) {
+                            choice -= entry.nativeEntry().getWeight(context.getLuck());
+                            if (choice < 0) return entry;
+                        }
+                        return null;
+                    }).thenCompose(ScarpetRuntime.captureNativeFunction(selected ->
+                            selected == null ? CompletableFuture.<Void>completedFuture(null) : selected.produce().apply(output)))));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> rolls(entries, context, output, count, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     public static CompletableFuture<Void> expandAll(List<LootPoolEntryContainer> entries, LootContext context, Consumer<Entry> output, int index) {
-        if (index == entries.size()) return CompletableFuture.completedFuture(null);
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> expandAll(entries, context, output, index + 1));
-        return expand(entries.get(index), context, output).thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
+        while (index < entries.size()) {
+            var step = expand(entries.get(index), context, output);
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step.thenApply(ignored -> null);
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> expandAll(entries, context, output, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     public static CompletableFuture<Boolean> expand(LootPoolEntryContainer container, LootContext context, Consumer<Entry> output) {
@@ -167,22 +189,42 @@ public final class ScarpetLootTables {
     }
 
     private static CompletableFuture<Boolean> children(CompositeEntryBase composite, LootContext context, Consumer<Entry> output, int index) {
-        if (index == composite.children.size())
-            return CompletableFuture.completedFuture(!(composite instanceof AlternativesEntry));
-        Supplier<CompletableFuture<Boolean>> next = ScarpetRuntime.captureNativeContinuation(() -> children(composite, context, output, index + 1));
-        return expand(composite.children.get(index), context, output).thenCompose(ScarpetRuntime.captureNativeFunction(expanded -> {
-            if (composite instanceof AlternativesEntry && expanded) return CompletableFuture.completedFuture(true);
-            if (composite instanceof SequentialEntry && !expanded) return CompletableFuture.completedFuture(false);
-            if (composite instanceof EntryGroup && composite.children.size() == 1)
-                return CompletableFuture.completedFuture(expanded);
-            return next.get();
-        }));
+        while (index < composite.children.size()) {
+            var step = expand(composite.children.get(index), context, output);
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                boolean expanded = Boolean.TRUE.equals(step.join());
+                if (composite instanceof AlternativesEntry && expanded) return CompletableFuture.completedFuture(true);
+                if (composite instanceof SequentialEntry && !expanded) return CompletableFuture.completedFuture(false);
+                if (composite instanceof EntryGroup && composite.children.size() == 1)
+                    return CompletableFuture.completedFuture(expanded);
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(expanded -> {
+                if (composite instanceof AlternativesEntry && expanded) return CompletableFuture.completedFuture(true);
+                if (composite instanceof SequentialEntry && !expanded) return CompletableFuture.completedFuture(false);
+                if (composite instanceof EntryGroup && composite.children.size() == 1)
+                    return CompletableFuture.completedFuture(expanded);
+                return children(composite, context, output, nextIndex);
+            }));
+        }
+        return CompletableFuture.completedFuture(!(composite instanceof AlternativesEntry));
     }
 
     private static CompletableFuture<Void> nested(List<Holder<LootTable>> tables, LootContext context, Output output, int index) {
-        if (index == tables.size()) return CompletableFuture.completedFuture(null);
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> nested(tables, context, output, index + 1));
-        return raw(tables.get(index).value(), context, output).thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
+        while (index < tables.size()) {
+            var step = raw(tables.get(index).value(), context, output);
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> nested(tables, context, output, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     private static CompletableFuture<Void> produce(LootPoolEntry entry, LootContext context, Output output) {
@@ -195,21 +237,37 @@ public final class ScarpetLootTables {
     }
 
     public static CompletableFuture<Void> emit(List<ItemStack> items, Output output, int index) {
-        if (index == items.size()) return CompletableFuture.completedFuture(null);
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> emit(items, output, index + 1));
-        return output.accept(items.get(index)).thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
+        while (index < items.size()) {
+            var step = output.accept(items.get(index));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> emit(items, output, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     public static CompletableFuture<Void> contents(List<LootPoolEntryContainer> containers, LootContext context, Output output, int index) {
-        if (index == containers.size()) return CompletableFuture.completedFuture(null);
-        List<Entry> expanded = new ArrayList<>();
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> contents(containers, context, output, index + 1));
-        return expand(containers.get(index), context, expanded::add).thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> {
-            CompletableFuture<Void> produced = CompletableFuture.completedFuture(null);
-            for (Entry entry : expanded)
-                produced = produced.thenCompose(ScarpetRuntime.captureNativeFunction(done -> entry.produce().apply(output)));
-            return produced.thenCompose(ScarpetRuntime.captureNativeFunction(done -> next.get()));
-        }));
+        while (index < containers.size()) {
+            List<Entry> expanded = new ArrayList<>();
+            var step = expand(containers.get(index), context, expanded::add).thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> {
+                CompletableFuture<Void> produced = CompletableFuture.completedFuture(null);
+                for (Entry entry : expanded)
+                    produced = produced.thenCompose(ScarpetRuntime.captureNativeFunction(done -> entry.produce().apply(output)));
+                return produced;
+            }));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(done -> contents(containers, context, output, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     public static CompletableFuture<Boolean> condition(Optional<Holder<LootItemCondition>> condition, LootContext context) {

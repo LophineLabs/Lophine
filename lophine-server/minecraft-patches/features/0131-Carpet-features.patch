@@ -5520,10 +5520,10 @@ index 0fabf774bfeadafc9bce7196666412d80055643b..ea7fc4573f7089f5a214367dc5e7b2d1
      }
  
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7de8454f0b 100644
+index e9d294db6cf56d0cc6b3afbdc3e8697c5100cb60..1ed6cc0ff31c583012e40ae323f74783f377d56e 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -625,6 +625,9 @@ public abstract class Entity
+@@ -626,6 +626,9 @@ public abstract class Entity
      }
      // CraftBukkit end
  
@@ -5533,7 +5533,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
      public boolean isSpectator() {
          return false;
      }
-@@ -773,7 +776,14 @@ public abstract class Entity
+@@ -774,7 +777,14 @@ public abstract class Entity
      }
  
      public void remove(final Entity.RemovalReason reason, org.bukkit.event.entity.EntityRemoveEvent.@Nullable Cause eventCause) {
@@ -5548,7 +5548,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // CraftBukkit end
      }
  
-@@ -886,6 +896,7 @@ public abstract class Entity
+@@ -887,6 +897,7 @@ public abstract class Entity
      }
  
      public void tick() {
@@ -5556,7 +5556,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // Paper start - entity despawn time limit
          if (this.despawnTime >= 0 && this.totalEntityAge >= this.despawnTime) {
              this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DESPAWN);
-@@ -1059,15 +1070,26 @@ public abstract class Entity
+@@ -1060,15 +1071,26 @@ public abstract class Entity
      public void lavaHurt(@Nullable BlockPos pos) {
          // Paper end - track lava contact
          if (!this.fireImmune()) {
@@ -5589,7 +5589,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
      }
  
      protected boolean shouldPlayLavaHurtSound() {
-@@ -1308,7 +1330,7 @@ public abstract class Entity
+@@ -1309,7 +1331,7 @@ public abstract class Entity
  
              BlockPos effectPos = this.getOnPosLegacy();
              BlockState effectState = this.level().getBlockState(effectPos);
@@ -5598,7 +5598,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
                  this.checkFallDamage(movement.y, this.onGround(), effectState, effectPos);
              }
  
-@@ -2753,6 +2775,8 @@ public abstract class Entity
+@@ -2754,6 +2776,8 @@ public abstract class Entity
      }
  
      public boolean saveAsPassenger(final ValueOutput output, final boolean includeAll, final boolean includeNonSaveable, final boolean forceSerialization) {
@@ -5607,7 +5607,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // Paper end - Raw entity serialization API
          // CraftBukkit end
          if (this.removalReason != null && !this.removalReason.shouldSave() && !forceSerialization) { // Paper - Raw entity serialization API
-@@ -4763,6 +4787,7 @@ public abstract class Entity
+@@ -4774,6 +4798,7 @@ public abstract class Entity
                          entity.root.xRot
                  );
                  // Luminol end
@@ -5615,7 +5615,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
                  entity.root.teleportSyncSameRegion(pos, yaw, pitch, velocity);
              }
  
-@@ -4778,6 +4803,9 @@ public abstract class Entity
+@@ -4789,6 +4814,9 @@ public abstract class Entity
                  // performs add/remove from world logic which will also perform add/remove tracker logic
              }
  
@@ -5625,7 +5625,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
              if (finalTeleportComplete != null) { // Luminol - Level hot unload apis
                  finalTeleportComplete.accept(this); // Luminol - Level hot unload apis
              }
-@@ -4785,7 +4813,7 @@ public abstract class Entity
+@@ -4796,7 +4824,7 @@ public abstract class Entity
          }
  
          // Anonymous start - Fix incorrect teleport hold ticket placement
@@ -5634,7 +5634,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // Anonymous end - Fix incorrect teleport hold ticket placement
  
          EntityTreeNode passengerTree = this.detachPassengers();
-@@ -4797,11 +4825,17 @@ public abstract class Entity
+@@ -4808,11 +4836,17 @@ public abstract class Entity
              node.root.preChangeDimension();
          }
  
@@ -5657,7 +5657,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
  
          return true;
      }
-@@ -4815,6 +4849,7 @@ public abstract class Entity
+@@ -4826,6 +4860,7 @@ public abstract class Entity
      public void postChangeDimension() {
          this.resetStoredPositions();
          this.teleportTickType = fun.bm.lophine.enums.EnumTeleportStage.NEED_SYNC; // Lophine - Entity portal-teleport speed fix
@@ -5665,7 +5665,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
      }
  
      protected static enum PortalType {
-@@ -5178,13 +5213,20 @@ public abstract class Entity
+@@ -5213,13 +5248,20 @@ public abstract class Entity
              node.root.prePortalLogic(originWorld, destination, type);
          }
  
@@ -5692,7 +5692,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // ensure the region is always ticking in case of a shutdown
          // otherwise, the shutdown will not be able to complete the shutdown as it requires a ticking region
          Long teleportHoldId = Long.valueOf(TELEPORT_HOLD_TICKET_GEN.getAndIncrement());
-@@ -5200,10 +5242,11 @@ public abstract class Entity
+@@ -5235,10 +5277,11 @@ public abstract class Entity
          ca.spottedleaf.concurrentutil.completable.CallbackCompletable<TeleportTransition> portalInfoCompletable
              = new ca.spottedleaf.concurrentutil.completable.CallbackCompletable<>();
  
@@ -5705,7 +5705,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
                  return;
              }
              originWorld.moonrise$getChunkTaskScheduler().chunkHolderManager.removeTicketAtLevel(
-@@ -5220,14 +5263,19 @@ public abstract class Entity
+@@ -5255,14 +5298,19 @@ public abstract class Entity
              passengerTree.root.placeInAsync(
                  originWorld, initialPosition, destination, Entity.TELEPORT_FLAG_LOAD_CHUNK | (takePassengers ? Entity.TELEPORT_FLAG_TELEPORT_PASSENGERS : 0L), // Anonymous - Fix incorrect teleport hold ticket placement
                  passengerTree,
@@ -5729,7 +5729,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
  
                      // Kaiiju start - vanilla end teleportation
                      /*if (teleportComplete != null) {
-@@ -5237,15 +5285,20 @@ public abstract class Entity
+@@ -5272,15 +5320,20 @@ public abstract class Entity
                          tpComplete.accept(teleported);
                      }
                      // Kaiiju end
@@ -5754,7 +5754,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
      // Folia end - region threading
      // Folia start - fix passenger desync
      public void fixPassengerDesync() {
-@@ -6318,6 +6371,8 @@ public abstract class Entity
+@@ -6353,6 +6406,8 @@ public abstract class Entity
      }
  
      public final void setPosRaw(double x, double y, double z, boolean forceBoundingBoxUpdate) {
@@ -5763,7 +5763,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // Paper start - rewrite chunk system
          if (this.updatingSectionStatus) {
              LOGGER.error(
-@@ -6369,6 +6424,7 @@ public abstract class Entity
+@@ -6404,6 +6459,7 @@ public abstract class Entity
              this.setBoundingBox(this.makeBoundingBox());
          }
          // Paper end - Block invalid positions and bounding box
@@ -5771,7 +5771,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
      }
  
      public void checkDespawn() {
-@@ -6544,6 +6600,7 @@ public abstract class Entity
+@@ -6579,6 +6635,7 @@ public abstract class Entity
       * Invoked only when the entity is truly removed from the server, never to be added to any world.
       */
      public final void retireScheduler() {
@@ -5779,7 +5779,7 @@ index 8eeef02eeb0340101e1124fbb046b8fc526cceaa..858d7ead8f8209b1146c571ddee70b7d
          // we need to force create the bukkit entity so that the scheduler can be retired...
          this.getBukkitEntity().taskScheduler.retire();
      }
-@@ -6849,4 +6906,18 @@ public abstract class Entity
+@@ -6884,4 +6941,18 @@ public abstract class Entity
      }
  
      // Lophine end - Add config to enable raytracing tracker
@@ -6680,7 +6680,7 @@ index f230b9cb7cd898d778a0cc26cc7f2048eec418cc..f57c01ad3790e816f6a8662e8fb6c47e
 +    public void carpetJumpFromGround() { this.jumpFromGround(); }
  }
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239adf055a56 100644
+index dc1997ce7529aa0cff51333603e18aa0ea614bba..98f87a3a60d89d81411d27fcf28a64d9f3b76097 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
 @@ -516,10 +516,20 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
@@ -6712,7 +6712,7 @@ index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239a
          super.dropCustomDeathLoot(level, source, killedByPlayer);
  
          this.droppedEquipmentSlots.clear(); // Paper
-@@ -1154,6 +1165,53 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1154,6 +1165,60 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
          }
      }
  
@@ -6726,34 +6726,41 @@ index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239a
 +    }
 +    private java.util.concurrent.CompletableFuture<Void> carpetDeathEquipmentNext(final ServerLevel level,final DamageSource source,final boolean killedByPlayer,
 +        final java.util.Iterator<EquipmentSlot> slots){
-+        if(!slots.hasNext())return java.util.concurrent.CompletableFuture.completedFuture(null);
-+        final EquipmentSlot slot=slots.next();
-+        return carpet.script.external.ScarpetNativeDeathActors.target(this,()->{
-+            ItemStack actual=this.getItemBySlot(slot);
-+            if(this.guaranteedToDropUndamaged(slot)){
-+                return new CarpetDeathEquipment(slot,actual,0F,true,true,null,null);
-+            }
-+            float chance=this.dropChances.byEquipment(slot);if(chance==0F)return (CarpetDeathEquipment)null;
-+            boolean preserve=this.dropChances.isPreserved(slot);
-+            LivingEntity sourceEntity=source.getEntity() instanceof LivingEntity livingSource&&this.level() instanceof ServerLevel?livingSource:null;
-+            var admission=sourceEntity==null?null:new carpet.script.external.ScarpetAttackEnchantments.SourceAdmission((ServerLevel)this.level(),this.blockPosition().immutable(),((ServerLevel)this.level()).getRandom(),this);
-+            return new CarpetDeathEquipment(slot,actual,chance,preserve,false,sourceEntity,admission);
-+        }).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(read->{
-+            if(read==null)return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
-+            if(read.guaranteed())return this.carpetDeathEquipmentSpawn(level,slot,read.actual());
-+            // Native passes the real livingSource to processEquipmentDropChance. It is not replaced by the dead Mob.
-+            var chance=read.sourceEntity()==null?java.util.concurrent.CompletableFuture.completedFuture(read.chance()):
-+                EnchantmentHelper.carpetProcessEquipmentDropChanceAsync(read.admission(),read.sourceEntity(),source,read.chance());
-+            return chance.thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(updated->carpet.script.external.ScarpetNativeDeathActors.target(this,()->{
-+                final ItemStack actual=read.actual();
-+                if(!actual.isEmpty()&&!EnchantmentHelper.has(actual,EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)&&(killedByPlayer||read.preserve())&&this.random.nextFloat()<updated){
-+                    if(!read.preserve()&&actual.isDamageableItem())actual.setDamageValue(actual.getMaxDamage()-this.random.nextInt(1+this.random.nextInt(Math.max(actual.getMaxDamage()-3,1))));
-+                    return actual;
++        while(slots.hasNext()){
++            final EquipmentSlot slot=slots.next();
++            var step=carpet.script.external.ScarpetNativeDeathActors.target(this,()->{
++                ItemStack actual=this.getItemBySlot(slot);
++                if(this.guaranteedToDropUndamaged(slot)){
++                    return new CarpetDeathEquipment(slot,actual,0F,true,true,null,null);
 +                }
-+                return (ItemStack)null;
-+            }))).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(actual->actual==null?
-+                java.util.concurrent.CompletableFuture.<Void>completedFuture(null):this.carpetDeathEquipmentSpawn(level,slot,actual)));
-+        })).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(ignored->this.carpetDeathEquipmentNext(level,source,killedByPlayer,slots)));
++                float chance=this.dropChances.byEquipment(slot);if(chance==0F)return (CarpetDeathEquipment)null;
++                boolean preserve=this.dropChances.isPreserved(slot);
++                LivingEntity sourceEntity=source.getEntity() instanceof LivingEntity livingSource&&this.level() instanceof ServerLevel?livingSource:null;
++                var admission=sourceEntity==null?null:new carpet.script.external.ScarpetAttackEnchantments.SourceAdmission((ServerLevel)this.level(),this.blockPosition().immutable(),((ServerLevel)this.level()).getRandom(),this);
++                return new CarpetDeathEquipment(slot,actual,chance,preserve,false,sourceEntity,admission);
++            }).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(read->{
++                if(read==null)return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
++                if(read.guaranteed())return this.carpetDeathEquipmentSpawn(level,slot,read.actual());
++                // Native passes the real livingSource to processEquipmentDropChance. It is not replaced by the dead Mob.
++                var chance=read.sourceEntity()==null?java.util.concurrent.CompletableFuture.completedFuture(read.chance()):
++                    EnchantmentHelper.carpetProcessEquipmentDropChanceAsync(read.admission(),read.sourceEntity(),source,read.chance());
++                return chance.thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(updated->carpet.script.external.ScarpetNativeDeathActors.target(this,()->{
++                    final ItemStack actual=read.actual();
++                    if(!actual.isEmpty()&&!EnchantmentHelper.has(actual,EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)&&(killedByPlayer||read.preserve())&&this.random.nextFloat()<updated){
++                        if(!read.preserve()&&actual.isDamageableItem())actual.setDamageValue(actual.getMaxDamage()-this.random.nextInt(1+this.random.nextInt(Math.max(actual.getMaxDamage()-3,1))));
++                        return actual;
++                    }
++                    return (ItemStack)null;
++                }))).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(actual->actual==null?
++                    java.util.concurrent.CompletableFuture.<Void>completedFuture(null):this.carpetDeathEquipmentSpawn(level,slot,actual)));
++            }));
++            if(step.isDone()){
++                if(step.isCompletedExceptionally())return step;
++                continue;
++            }
++            return step.thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(ignored->this.carpetDeathEquipmentNext(level,source,killedByPlayer,slots)));
++        }
++        return java.util.concurrent.CompletableFuture.completedFuture(null);
 +    }
 +
 +    private java.util.concurrent.CompletableFuture<Void> carpetDeathEquipmentSpawn(final ServerLevel level,final EquipmentSlot slot,final ItemStack actual) {
@@ -6766,7 +6773,7 @@ index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239a
      public DropChances getDropChances() {
          return this.dropChances;
      }
-@@ -1186,6 +1244,17 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1186,6 +1251,17 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
          return slotsPreventedFromDropping;
      }
  
@@ -6784,7 +6791,7 @@ index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239a
      private LootParams createEquipmentParams(final ServerLevel serverLevel) {
          return new LootParams.Builder(serverLevel)
              .withParameter(LootContextParams.ORIGIN, this.position())
-@@ -1675,13 +1744,30 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1675,13 +1751,30 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
  
      @Override
      public boolean doHurtTarget(final ServerLevel level, final Entity target) {
@@ -6815,7 +6822,7 @@ index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239a
          if (wasHurt) {
              this.causeExtraKnockback(target, this.getKnockback(target, damageSource), oldMovement, damageSource, dmg, true);
              if (target instanceof LivingEntity livingTarget) {
-@@ -1697,6 +1783,38 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1697,6 +1790,38 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
          return wasHurt;
      }
  
@@ -6854,7 +6861,7 @@ index dc1997ce7529aa0cff51333603e18aa0ea614bba..c5a382df6268cecf78a15f254f9f239a
      @Override
      protected void jumpInLiquid(final TagKey<Fluid> type) {
          if (this.getNavigation().canFloat()) {
-@@ -1797,4 +1915,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1797,4 +1922,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
          return super.shouldTickHot() && (!this.removeWhenFarAway(0.0) || this.isPersistenceRequired() || this.requiresCustomPersistence());
      }
      // KioCG end
@@ -9242,7 +9249,7 @@ index 282ccfc3b6a422bdccaf65446186db625983e763..2ea8a969d96f38f0021cc2c04df99503
              ItemStack itemStack = this.items.get(i);
              if (!itemStack.isEmpty()) {
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9ca4eef2cb 100644
+index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..ef206e994602407446b8ff65f5607b1f76152131 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -269,6 +269,10 @@ public abstract class Player extends Avatar implements ContainerUser {
@@ -9656,7 +9663,7 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
              // CraftBukkit start - Add Velocity Event
              boolean cancelled = false;
              org.bukkit.entity.Player player = (org.bukkit.entity.Player) entity.getBukkitEntity();
-@@ -1342,34 +1610,97 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1342,34 +1610,111 @@ public abstract class Player extends Avatar implements ContainerUser {
          return 1.0F;
      }
  
@@ -9713,7 +9720,6 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
 -            double dx = -Mth.sin(this.getYRot() * Mth.DEG_TO_RAD);
 -            double dz = Mth.cos(this.getYRot() * Mth.DEG_TO_RAD);
 -            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, this.getX() + dx, this.getY(0.5), this.getZ() + dz, 0, dx, 0.0, dz, 0.0);
--        }
 +            if(this instanceof ServerPlayer)return this.carpetSweepAfterHurtAsync(nearby,serverLevel,damageSource,enchantedDamage,hurt);
 +            this.carpetSweepAfterHurt(nearby,serverLevel,damageSource,enchantedDamage,hurt);
 +        }
@@ -9752,35 +9758,49 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
 +                .thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(targets->
 +                    carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepNext(primary,targets.iterator(),originalWorld,damage,source,scale)).thenCompose(value->value)))));
 +    }
-+    private java.util.concurrent.CompletableFuture<Void> carpetSweepNext(final Entity primary,final java.util.Iterator<LivingEntity> targets,final ServerLevel originalWorld,
++    private java.util.concurrent.CompletableFuture<Void> carpetSweepOneAsync(final LivingEntity nearby,final ServerLevel originalWorld,
 +        final float damage,final DamageSource source,final float scale) {
-+        if(!targets.hasNext()){
-+            double dx=-Mth.sin(this.getYRot()*Mth.DEG_TO_RAD),dz=Mth.cos(this.getYRot()*Mth.DEG_TO_RAD);
-+            final double x=this.getX()+dx,y=this.getY(0.5),z=this.getZ()+dz;
-+            return carpet.script.external.ScarpetNativeAttackBodies.worldArea(originalWorld,new net.minecraft.world.phys.AABB(x,y,z,x,y,z),this,()->{
-+                originalWorld.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,0,dx,0,dz,0);return (Void)null;
-+            });
-+        }
-+        var nearby=targets.next();var next=carpet.script.external.ScarpetRuntime.captureNativeContinuation(()->
-+            carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepNext(primary,targets,originalWorld,damage,source,scale)).thenCompose(value->value));
-+        if(nearby==this||nearby==primary)return next.get();
 +        return carpet.script.external.ScarpetEntityAllies.allied(this,nearby).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(allied->{
-+            if(allied)return next.get();
++            if(allied)return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
 +            return carpet.script.external.ScarpetNativeDeathActors.entity(nearby,()->nearby instanceof ArmorStand stand&&stand.isMarker()?null:nearby.position())
 +                .thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(position->carpet.script.external.ScarpetNativeDeathActors.entity(this,()->{
-+                    if(position==null||this.position().distanceToSqr(position)>=9)return next.get();
++                    if(position==null||this.position().distanceToSqr(position)>=9)return java.util.concurrent.CompletableFuture.<Void>completedFuture(null);
 +                    return this.carpetGetEnchantedDamageAsync(nearby,damage,source).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(enchantment->
 +                        carpet.script.external.ScarpetNativeDeathActors.entity(nearby,()->{nearby.lastDamageCancelled=false;
 +                            return carpet.script.external.ScarpetExplosionActors.hurt(nearby,originalWorld,source.knownCause(org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK),enchantment*scale);
 +                        }).thenCompose(value->value).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(hurt->
-+                            carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepAfterHurtAsync(nearby,originalWorld,source,enchantment*scale,hurt)).thenCompose(value->value)))))
-+                        .thenCompose(ignored->next.get());
++                            carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepAfterHurtAsync(nearby,originalWorld,source,enchantment*scale,hurt)).thenCompose(value->value)))));
 +                }).thenCompose(value->value)));
 +        }));
++    }
++    private java.util.concurrent.CompletableFuture<Void> carpetSweepNext(final Entity primary,final java.util.Iterator<LivingEntity> targets,final ServerLevel originalWorld,
++        final float damage,final DamageSource source,final float scale) {
++        while(targets.hasNext()){
++            if(!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)){
++                return carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepNext(primary,targets,originalWorld,damage,source,scale)).thenCompose(value->value);
++            }
++            var nearby=targets.next();
++            if(nearby==this||nearby==primary)continue;
++            var step=this.carpetSweepOneAsync(nearby,originalWorld,damage,source,scale);
++            if(step.isDone()){
++                if(step.isCompletedExceptionally())return step;
++                continue;
++            }
++            return step.thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(ignored->
++                carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepNext(primary,targets,originalWorld,damage,source,scale)).thenCompose(value->value)));
+         }
++        if(!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)){
++            return carpet.script.external.ScarpetNativeDeathActors.entity(this,()->this.carpetSweepNext(primary,targets,originalWorld,damage,source,scale)).thenCompose(value->value);
++        }
++        double dx=-Mth.sin(this.getYRot()*Mth.DEG_TO_RAD),dz=Mth.cos(this.getYRot()*Mth.DEG_TO_RAD);
++        final double x=this.getX()+dx,y=this.getY(0.5),z=this.getZ()+dz;
++        return carpet.script.external.ScarpetNativeAttackBodies.worldArea(originalWorld,new net.minecraft.world.phys.AABB(x,y,z,x,y,z),this,()->{
++            originalWorld.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,0,dx,0,dz,0);return (Void)null;
++        });
      }
  
      protected float getEnchantedDamage(final Entity entity, final float dmg, final DamageSource damageSource) {
-@@ -1393,7 +1724,18 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1393,7 +1738,18 @@ public abstract class Player extends Avatar implements ContainerUser {
      public boolean stabAttack(
          final EquipmentSlot slot, final Entity target, float baseDamage, final boolean dealsDamage, final boolean dealsKnockback, final boolean dismounts
      ) {
@@ -9799,7 +9819,7 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
          boolean cannotAttack = this.cannotAttack(target); // Vanilla logic
          io.papermc.paper.event.player.PrePlayerAttackEntityEvent playerAttackEntityEvent = new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(
              (org.bukkit.entity.Player) this.getBukkitEntity(),
-@@ -1426,7 +1768,28 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1426,7 +1782,28 @@ public abstract class Player extends Avatar implements ContainerUser {
          }
  
          Vec3 oldMovement = target.getDeltaMovement();
@@ -9828,7 +9848,7 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
          if (dealsKnockback) {
              this.causeExtraKnockback(target, 0.4F, oldMovement, damageSource, totalDamage, false);
              this.causeExtraKnockback(target, this.getKnockback(target, damageSource), oldMovement, damageSource, totalDamage, true);
-@@ -1450,12 +1813,44 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1450,12 +1827,44 @@ public abstract class Player extends Avatar implements ContainerUser {
          return true;
      }
  
@@ -9873,7 +9893,7 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
          this.inventoryMenu.removed(this);
          if (this.hasContainerOpen()) {
              this.doCloseContainer();
-@@ -1666,6 +2061,15 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1666,6 +2075,15 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public boolean tryToStartFallFlying() {
@@ -9889,7 +9909,7 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
          if (!this.isFallFlying() && this.canGlide() && !this.isInLiquid()) {
              this.startFallFlying();
              return true;
-@@ -2298,6 +2702,10 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2298,6 +2716,10 @@ public abstract class Player extends Avatar implements ContainerUser {
      public boolean isWithinEntityInteractionRange(final AABB aabb, final double buffer) {
          double maxRange = this.entityInteractionRange() + buffer;
          double distanceToSq = aabb.distanceToSqr(this.getEyePosition());
@@ -9900,7 +9920,7 @@ index 934bc8a8ee2846f33e5f4ec217cd78d3a0c47652..18fb2ca17b5ec2ff239ebc8174fbee9c
          return distanceToSq < maxRange * maxRange;
      }
  
-@@ -2307,6 +2715,11 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2307,6 +2729,11 @@ public abstract class Player extends Avatar implements ContainerUser {
  
      public boolean isWithinBlockInteractionRange(final BlockPos pos, final double buffer) {
          double maxRange = this.blockInteractionRange() + buffer;

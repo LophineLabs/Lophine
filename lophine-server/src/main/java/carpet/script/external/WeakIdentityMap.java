@@ -32,11 +32,22 @@ public final class WeakIdentityMap<K, V> {
         }
     }
 
+    static final int MAX_EXPUNGE_PER_OP = 64;
+
     private final ReferenceQueue<K> queue = new ReferenceQueue<>();
     private final ConcurrentHashMap<Key<K>, V> values = new ConcurrentHashMap<>();
 
     private void expunge() {
-        for (java.lang.ref.Reference<? extends K> key; (key = queue.poll()) != null; ) values.remove(key);
+        for (int remaining = MAX_EXPUNGE_PER_OP; remaining > 0; remaining--) {
+            java.lang.ref.Reference<? extends K> key = queue.poll();
+            if (key == null) break;
+            values.remove(key);
+        }
+    }
+
+    int size() {
+        expunge();
+        return values.size();
     }
 
     public V get(K key) {

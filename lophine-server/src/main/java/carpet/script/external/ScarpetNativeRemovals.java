@@ -81,8 +81,13 @@ public final class ScarpetNativeRemovals {
      * Includes leave observers and inventory admission before the physical Entity.remove head.
      */
     public static <T> CompletableFuture<T> trackCaller(MinecraftServer server, CompletableFuture<T> actual) {
+        if (actual.isDone()) return actual;
         Set<CompletableFuture<?>> callers = CALLERS.computeIfAbsent(server, ignored -> java.util.concurrent.ConcurrentHashMap.newKeySet());
         callers.add(actual);
+        if (actual.isDone()) {
+            callers.remove(actual);
+            return actual;
+        }
         actual.whenComplete((value, failure) -> {
             callers.remove(actual);
         });

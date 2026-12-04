@@ -76,12 +76,14 @@ public final class ScarpetNativeWork {
     public static final class Token {
         private final java.lang.ref.WeakReference<Entity> owner;
         private volatile Entity activeOwner;
-        private final Token parent;
-        private final java.util.Set<Token> prerequisites = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        private volatile Token parent;
+        private final AtomicReference<java.util.Set<Token>> prerequisites = new AtomicReference<>();
         private final AtomicInteger pending = new AtomicInteger(1);
         private final AtomicReference<Throwable> failure = new AtomicReference<>();
         private final AtomicReference<Throwable> guestFailure = new AtomicReference<>();
-        private final CompletableFuture<Void> finished = new CompletableFuture<>();
+        private final AtomicReference<CompletableFuture<Void>> finished = new AtomicReference<>();
+        private volatile Throwable terminalError;
+        private volatile boolean terminated;
 
         private Token(Entity owner, Token parent) {
             this.owner = new java.lang.ref.WeakReference<>(owner);
@@ -94,6 +96,54 @@ public final class ScarpetNativeWork {
             return active == null ? owner.get() : active;
         }
 
+        private boolean isDone() {
+            return terminated;
+        }
+
+        private CompletableFuture<Void> finishedFuture() {
+            CompletableFuture<Void> existing = finished.get();
+            if (existing != null) return existing;
+            CompletableFuture<Void> created = new CompletableFuture<>();
+            if (finished.compareAndSet(null, created)) {
+                if (terminated) completeFinished(created, terminalError);
+                return created;
+            }
+            return finished.get();
+        }
+
+        private void addPrerequisite(Token prerequisite) {
+            if (prerequisite == null || prerequisite == this || prerequisite.isDone() || this.terminated) return;
+            java.util.Set<Token> set = prerequisites.get();
+            if (set == null) {
+                java.util.Set<Token> created = java.util.concurrent.ConcurrentHashMap.newKeySet();
+                set = prerequisites.compareAndSet(null, created) ? created : prerequisites.get();
+            }
+            if (set == null) return;
+            if (this.terminated) {
+                prerequisites.set(null);
+                return;
+            }
+            if (set.add(prerequisite)) {
+                if (this.terminated || prerequisite.isDone()) {
+                    set.remove(prerequisite);
+                    return;
+                }
+                final java.util.Set<Token> target = set;
+                prerequisite.finishedFuture().whenComplete((ignored, err) -> target.remove(prerequisite));
+            }
+        }
+
+        private void recordFailure(Throwable problem) {
+            if (problem != null) {
+                Throwable cause = unwrap(problem);
+                if (cause instanceof GuestContinuationFailure marker && FAILURE_ORIGINS.get(cause) != FailureOrigin.NATIVE)
+                    guestFailure.compareAndSet(null, marker.getCause());
+                else if (FAILURE_ORIGINS.computeIfAbsent(cause, ignored -> FailureOrigin.NATIVE) == FailureOrigin.GUEST)
+                    guestFailure.compareAndSet(null, cause);
+                else failure.compareAndSet(null, cause);
+            }
+        }
+
         private void retain() {
             for (; ; ) {
                 int count = pending.get();
@@ -104,31 +154,43 @@ public final class ScarpetNativeWork {
             }
         }
 
+        private boolean tryFinishSync(Throwable problem) {
+            recordFailure(problem);
+            if (!pending.compareAndSet(1, 0)) return false;
+            finish();
+            return true;
+        }
+
         private void release(Throwable problem) {
-            if (problem != null) {
-                Throwable cause = unwrap(problem);
-                if (cause instanceof GuestContinuationFailure marker && FAILURE_ORIGINS.get(cause) != FailureOrigin.NATIVE)
-                    guestFailure.compareAndSet(null, marker.getCause());
-                else if (FAILURE_ORIGINS.computeIfAbsent(cause, ignored -> FailureOrigin.NATIVE) == FailureOrigin.GUEST)
-                    guestFailure.compareAndSet(null, cause);
-                else failure.compareAndSet(null, cause);
-            }
+            recordFailure(problem);
             int count = pending.decrementAndGet();
             if (count < 0) throw new IllegalStateException("Native work scope closed twice");
             if (count == 0) {
-                Throwable error = failure.get();
-                if (error == null && guestFailure.get() != null)
-                    error = new GuestContinuationFailure(guestFailure.get());
-                try {
-                    if (error == null) finished.complete(null);
-                    else finished.completeExceptionally(error);
-                } finally {
-                    // Dependency keys can be completed futures whose result is this entity.
-                    // Keep the actor alive through native completion callbacks, then break
-                    // the weak-key map's value -> actor -> future retention cycle.
-                    activeOwner = null;
-                }
+                finish();
             }
+        }
+
+        private void finish() {
+            Throwable error = failure.get();
+            if (error == null && guestFailure.get() != null)
+                error = new GuestContinuationFailure(guestFailure.get());
+            this.terminalError = error;
+            this.terminated = true;
+            try {
+                CompletableFuture<Void> target = finished.get();
+                if (target != null) completeFinished(target, error);
+            } finally {
+                // Break retention cycles through activeOwner, parent chain, and prerequisite DAG once completed.
+                activeOwner = null;
+                parent = null;
+                java.util.Set<Token> prereqs = prerequisites.getAndSet(null);
+                if (prereqs != null) prereqs.clear();
+            }
+        }
+
+        private static void completeFinished(CompletableFuture<Void> target, Throwable error) {
+            if (error == null) target.complete(null);
+            else target.completeExceptionally(error);
         }
     }
 
@@ -138,27 +200,42 @@ public final class ScarpetNativeWork {
     public static <T> CompletableFuture<T> observeNative(Entity owner, Supplier<T> operation) {
         Token previous = CURRENT.get();
         Token token = new Token(owner, previous);
-        var value = new AtomicReference<T>();
-        var result = new CompletableFuture<T>();
-        DEPENDENCIES.put(result, token);
-        token.finished.whenComplete((ignored, failure) -> {
-            if (failure == null) result.complete(value.get());
-            else if (onlyGuestFailure(failure))
-                result.completeExceptionally(new GuestContinuationFailure(unwrap(failure).getCause(), result, value.get()));
-            else result.completeExceptionally(failure);
-        });
-        // A nested native operation belongs to its still-running outer owner operation too.
-        record(result);
-        CURRENT.set(token);
+        T syncValue = null;
         Throwable problem = null;
+        CURRENT.set(token);
         try {
-            value.set(operation.get());
+            syncValue = operation.get();
         } catch (Throwable failure) {
             problem = failure;
             FAILURE_ORIGINS.put(unwrap(failure), FailureOrigin.NATIVE);
         } finally {
             restore(previous);
-            token.release(problem);
+        }
+        if (token.tryFinishSync(problem)) {
+            Throwable error = token.terminalError;
+            if (error == null) return CompletableFuture.completedFuture(syncValue);
+            CompletableFuture<T> failed = new CompletableFuture<>();
+            Throwable published = onlyGuestFailure(error)
+                    ? new GuestContinuationFailure(unwrap(error).getCause(), failed, syncValue)
+                    : error;
+            failed.completeExceptionally(published);
+            if (previous != null) previous.recordFailure(published);
+            return failed;
+        }
+        final T capturedValue = syncValue;
+        var result = new CompletableFuture<T>();
+        try {
+            registerDependency(result, token);
+            token.finishedFuture().whenComplete((ignored, failure) -> {
+                if (failure == null) result.complete(capturedValue);
+                else if (onlyGuestFailure(failure))
+                    result.completeExceptionally(new GuestContinuationFailure(unwrap(failure).getCause(), result, capturedValue));
+                else result.completeExceptionally(failure);
+            });
+            // A nested native operation belongs to its still-running outer owner operation too.
+            if (previous != null) record(result);
+        } finally {
+            token.release(null);
         }
         return result;
     }
@@ -172,8 +249,12 @@ public final class ScarpetNativeWork {
      */
     public static CompletableFuture<Void> completionOf(Token token) {
         if (token == null) return CompletableFuture.completedFuture(null);
-        var view = token.finished.copy();
-        DEPENDENCIES.put(view, token);
+        if (token.isDone()) {
+            Throwable error = token.terminalError;
+            return error == null ? CompletableFuture.completedFuture(null) : CompletableFuture.failedFuture(error);
+        }
+        var view = token.finishedFuture().copy();
+        registerDependency(view, token);
         return view;
     }
 
@@ -234,17 +315,52 @@ public final class ScarpetNativeWork {
     }
 
     public static Token dependencyOf(CompletableFuture<?> future) {
+        if (future == null) return CURRENT.get();
         Token observed = DEPENDENCIES.get(future);
         return observed == null ? CURRENT.get() : observed;
     }
 
     public static Token knownDependencyOf(CompletableFuture<?> future) {
-        return DEPENDENCIES.get(future);
+        return future == null ? null : DEPENDENCIES.get(future);
     }
 
     public static void aliasDependency(CompletableFuture<?> alias, CompletableFuture<?> original) {
+        if (alias == null || original == null || alias.isDone()) return;
         Token token = DEPENDENCIES.get(original);
-        if (token != null) DEPENDENCIES.put(alias, token);
+        if (token != null) registerDependency(alias, token);
+    }
+
+    private static void registerDependency(CompletableFuture<?> future, Token token) {
+        if (future == null || token == null || future.isDone()) return;
+        DEPENDENCIES.put(future, token);
+        if (future.isDone()) {
+            DEPENDENCIES.remove(future, token);
+            return;
+        }
+        future.whenComplete((ignored, failure) -> DEPENDENCIES.remove(future, token));
+    }
+
+    private static Token registerOrGetDependency(CompletableFuture<?> future, Token token) {
+        if (future == null || token == null) return null;
+        if (future.isDone()) return DEPENDENCIES.get(future);
+        boolean[] inserted = new boolean[1];
+        Token existing = DEPENDENCIES.computeIfAbsent(future, ignored -> {
+            inserted[0] = true;
+            return token;
+        });
+        if (inserted[0]) {
+            if (future.isDone()) DEPENDENCIES.remove(future, token);
+            else future.whenComplete((ignored, failure) -> DEPENDENCIES.remove(future, token));
+        }
+        return existing;
+    }
+
+    static int dependencyCount() {
+        return DEPENDENCIES.size();
+    }
+
+    static int guestFutureCount() {
+        return GUEST_FUTURES.size();
     }
 
     public static boolean currentDependsOn(Token ancestor) {
@@ -258,7 +374,8 @@ public final class ScarpetNativeWork {
             Token candidate = pending.removeFirst();
             if (!seen.add(candidate)) continue;
             if (currentAncestors.contains(candidate)) return true;
-            pending.addAll(candidate.prerequisites);
+            java.util.Set<Token> prereqs = candidate.prerequisites.get();
+            if (prereqs != null) pending.addAll(prereqs);
         }
         return false;
     }
@@ -268,7 +385,7 @@ public final class ScarpetNativeWork {
      */
     public static void linkDependency(CompletableFuture<?> dependent, CompletableFuture<?> prerequisite) {
         Token waiter = dependencyOf(dependent), before = dependencyOf(prerequisite);
-        if (waiter != null && before != null && waiter != before) waiter.prerequisites.add(before);
+        if (waiter != null && before != null && waiter != before) waiter.addPrerequisite(before);
     }
 
     public static <T> T with(Token token, Supplier<T> operation) {
@@ -297,11 +414,19 @@ public final class ScarpetNativeWork {
 
     public static void record(CompletableFuture<?> future) {
         Token token = CURRENT.get();
-        if (token == null) return;
-        Token prerequisite = DEPENDENCIES.computeIfAbsent(future, ignored -> token);
-        if (prerequisite != token) token.prerequisites.add(prerequisite);
-        token.retain();
+        if (token == null || future == null) return;
         boolean guest = GUEST_FUTURES.get(future) != null;
+        if (future.isDone()) {
+            Throwable failure = completedFailure(future);
+            if (failure != null) {
+                if (guest) markGuestFailure(failure);
+                token.recordFailure(failure);
+            }
+            return;
+        }
+        Token prerequisite = registerOrGetDependency(future, token);
+        if (prerequisite != null && prerequisite != token) token.addPrerequisite(prerequisite);
+        token.retain();
         try {
             future.whenComplete((value, failure) -> {
                 if (guest && failure != null) markGuestFailure(failure);
@@ -317,8 +442,34 @@ public final class ScarpetNativeWork {
      * Also classifies cancellation of this actual interpreter receipt before observer callbacks run.
      */
     static void recordGuest(CompletableFuture<?> future) {
-        GUEST_FUTURES.put(future, Boolean.TRUE);
+        if (future == null) return;
+        if (future.isDone()) {
+            Throwable failure = completedFailure(future);
+            if (failure != null) markGuestFailure(failure);
+        } else {
+            GUEST_FUTURES.put(future, Boolean.TRUE);
+            if (future.isDone()) {
+                Throwable failure = completedFailure(future);
+                if (failure != null) markGuestFailure(failure);
+                GUEST_FUTURES.remove(future);
+            } else {
+                future.whenComplete((ignored, failure) -> {
+                    if (failure != null) markGuestFailure(failure);
+                    GUEST_FUTURES.remove(future);
+                });
+            }
+        }
         record(future);
+    }
+
+    private static Throwable completedFailure(CompletableFuture<?> future) {
+        if (!future.isCompletedExceptionally()) return null;
+        try {
+            future.join();
+            return null;
+        } catch (Throwable failure) {
+            return failure;
+        }
     }
 
     private static void restore(Token previous) {

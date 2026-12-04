@@ -96,22 +96,42 @@ public final class ScarpetAttackEnchantments {
     }
 
     private static CompletableFuture<Float> values(List<Enchanted> enchantments, SourceAdmission admission, Entity victim, DamageSource source, net.minecraft.core.component.DataComponentType<List<ConditionalEffect<EnchantmentValueEffect>>> component, float value, int index) {
-        if (index == enchantments.size()) return CompletableFuture.completedFuture(value);
-        Enchanted selected = enchantments.get(index);
-        Supplier<CompletableFuture<Float>> next = ScarpetRuntime.captureNativeContinuation(() -> values(enchantments, admission, victim, source, component, value, index + 1));
-        return context(admission, selected.level(), victim, source).thenCompose(ScarpetRuntime.captureNativeFunction(context ->
-                        valueEffects(selected.enchantment().value().getEffects(component), selected.level(), victim, context, value, 0)))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(updated -> values(enchantments, admission, victim, source, component, updated, index + 1)));
+        float current = value;
+        while (index < enchantments.size()) {
+            Enchanted selected = enchantments.get(index);
+            final float startValue = current;
+            var step = context(admission, selected.level(), victim, source).thenCompose(ScarpetRuntime.captureNativeFunction(context ->
+                    valueEffects(selected.enchantment().value().getEffects(component), selected.level(), victim, context, startValue, 0)));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                current = step.join();
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(updated -> values(enchantments, admission, victim, source, component, updated, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(current);
     }
 
     private static CompletableFuture<Float> valueEffects(List<ConditionalEffect<EnchantmentValueEffect>> effects, int level, Entity randomOwner, LootContext context, float value, int index) {
-        if (index == effects.size()) return CompletableFuture.completedFuture(value);
-        var selected = effects.get(index);
-        Supplier<CompletableFuture<Float>> next = ScarpetRuntime.captureNativeContinuation(() -> valueEffects(effects, level, randomOwner, context, value, index + 1));
-        return ScarpetLootTables.condition(selected.requirements(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> allowed
-                ? ScarpetLootConditions.actor(randomOwner, () -> selected.effect().process(level, randomOwner.getRandom(), value))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(updated -> valueEffects(effects, level, randomOwner, context, updated, index + 1)))
-                : next.get()));
+        float current = value;
+        while (index < effects.size()) {
+            var selected = effects.get(index);
+            final float startValue = current;
+            var step = ScarpetLootTables.condition(selected.requirements(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> allowed
+                    ? ScarpetLootConditions.actor(randomOwner, () -> selected.effect().process(level, randomOwner.getRandom(), startValue))
+                    : CompletableFuture.completedFuture(startValue)));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                current = step.join();
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(updated -> valueEffects(effects, level, randomOwner, context, updated, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(current);
     }
 
     public static CompletableFuture<Void> postAttack(SourceAdmission admission, Entity victim, DamageSource source, ItemStack originalWeapon, Consumer<ItemStack> attackerlessOnBreak) {
@@ -131,41 +151,65 @@ public final class ScarpetAttackEnchantments {
     }
 
     private static CompletableFuture<Void> equipment(LivingEntity owner, SourceAdmission admission, Entity victim, DamageSource source, EnchantmentTarget enchantedTarget, int slotIndex) {
-        if (slotIndex == EquipmentSlot.VALUES_ARRAY.length) return CompletableFuture.completedFuture(null);
-        EquipmentSlot slot = EquipmentSlot.VALUES_ARRAY[slotIndex];
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> equipment(owner, admission, victim, source, enchantedTarget, slotIndex + 1));
-        return ScarpetLootConditions.actor(owner, () -> item(owner.getItemBySlot(slot), slot, owner, null))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(entries -> posts(entries, admission, victim, source, enchantedTarget, 0)))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
+        while (slotIndex < EquipmentSlot.VALUES_ARRAY.length) {
+            EquipmentSlot slot = EquipmentSlot.VALUES_ARRAY[slotIndex];
+            var step = ScarpetLootConditions.actor(owner, () -> item(owner.getItemBySlot(slot), slot, owner, null))
+                    .thenCompose(ScarpetRuntime.captureNativeFunction(entries -> posts(entries, admission, victim, source, enchantedTarget, 0)));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                slotIndex++;
+                continue;
+            }
+            final int nextSlot = slotIndex + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> equipment(owner, admission, victim, source, enchantedTarget, nextSlot)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     private static CompletableFuture<Void> posts(List<Enchanted> entries, SourceAdmission admission, Entity victim, DamageSource source, EnchantmentTarget enchantedTarget, int index) {
-        if (index == entries.size()) return CompletableFuture.completedFuture(null);
-        Enchanted selected = entries.get(index);
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> posts(entries, admission, victim, source, enchantedTarget, index + 1));
-        return postEffects(selected.enchantment().value().getEffects(EnchantmentEffectComponents.POST_ATTACK), selected, admission, victim, source, enchantedTarget, 0)
-                .thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
+        while (index < entries.size()) {
+            Enchanted selected = entries.get(index);
+            var step = postEffects(selected.enchantment().value().getEffects(EnchantmentEffectComponents.POST_ATTACK), selected, admission, victim, source, enchantedTarget, 0);
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> posts(entries, admission, victim, source, enchantedTarget, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     private static CompletableFuture<Void> postEffects(List<TargetedConditionalEffect<EnchantmentEntityEffect>> effects, Enchanted selected, SourceAdmission admission,
                                                        Entity victim, DamageSource source, EnchantmentTarget enchantedTarget, int index) {
-        if (index == effects.size()) return CompletableFuture.completedFuture(null);
-        var effect = effects.get(index);
-        Supplier<CompletableFuture<Void>> next = ScarpetRuntime.captureNativeContinuation(() -> postEffects(effects, selected, admission, victim, source, enchantedTarget, index + 1));
-        if (effect.enchanted() != enchantedTarget) return next.get();
-        return context(admission, selected.level(), victim, source).thenCompose(ScarpetRuntime.captureNativeFunction(context ->
-                ScarpetLootTables.condition(effect.requirements(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> {
-                    if (!allowed) return next.get();
-                    Entity affected = switch (effect.affected()) {
-                        case ATTACKER -> source.getEntity();
-                        case DAMAGING_ENTITY -> source.getDirectEntity();
-                        case VICTIM -> victim;
-                    };
-                    if (affected == null) return next.get();
-                    return ScarpetLootConditions.actor(affected, affected::position).thenCompose(ScarpetRuntime.captureNativeFunction(position ->
-                                    ScarpetEnchantmentEntityEffects.apply(effect.effect(), admission, selected.level(), selected.item(), affected, position)))
-                            .thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> next.get()));
-                }))));
+        while (index < effects.size()) {
+            var effect = effects.get(index);
+            if (effect.enchanted() != enchantedTarget) {
+                index++;
+                continue;
+            }
+            var step = context(admission, selected.level(), victim, source).thenCompose(ScarpetRuntime.captureNativeFunction(context ->
+                    ScarpetLootTables.condition(effect.requirements(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> {
+                        if (!allowed) return CompletableFuture.<Void>completedFuture(null);
+                        Entity affected = switch (effect.affected()) {
+                            case ATTACKER -> source.getEntity();
+                            case DAMAGING_ENTITY -> source.getDirectEntity();
+                            case VICTIM -> victim;
+                        };
+                        if (affected == null) return CompletableFuture.<Void>completedFuture(null);
+                        return ScarpetLootConditions.actor(affected, affected::position).thenCompose(ScarpetRuntime.captureNativeFunction(position ->
+                                ScarpetEnchantmentEntityEffects.apply(effect.effect(), admission, selected.level(), selected.item(), affected, position)));
+                    }))));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(ignored -> postEffects(effects, selected, admission, victim, source, enchantedTarget, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(null);
     }
 
     public static CompletableFuture<Float> equipmentDropChance(SourceAdmission admission, LivingEntity originalEntity, DamageSource source, float initial) {
@@ -177,32 +221,67 @@ public final class ScarpetAttackEnchantments {
 
     private static CompletableFuture<Float> chanceEquipment(LivingEntity equipmentOwner, LivingEntity originalEntity, SourceAdmission admission,
                                                             DamageSource source, EnchantmentTarget enchantedTarget, float chance, int slotIndex) {
-        if (slotIndex == EquipmentSlot.VALUES_ARRAY.length) return CompletableFuture.completedFuture(chance);
-        EquipmentSlot slot = EquipmentSlot.VALUES_ARRAY[slotIndex];
-        return ScarpetLootConditions.actor(equipmentOwner, () -> item(equipmentOwner.getItemBySlot(slot), slot, equipmentOwner, null))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(entries -> chanceEnchantments(entries, originalEntity, admission, source, enchantedTarget, chance, 0)))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(value -> chanceEquipment(equipmentOwner, originalEntity, admission, source, enchantedTarget, value, slotIndex + 1)));
+        float current = chance;
+        while (slotIndex < EquipmentSlot.VALUES_ARRAY.length) {
+            EquipmentSlot slot = EquipmentSlot.VALUES_ARRAY[slotIndex];
+            final float startChance = current;
+            var step = ScarpetLootConditions.actor(equipmentOwner, () -> item(equipmentOwner.getItemBySlot(slot), slot, equipmentOwner, null))
+                    .thenCompose(ScarpetRuntime.captureNativeFunction(entries -> chanceEnchantments(entries, originalEntity, admission, source, enchantedTarget, startChance, 0)));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                current = step.join();
+                slotIndex++;
+                continue;
+            }
+            final int nextSlot = slotIndex + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(value -> chanceEquipment(equipmentOwner, originalEntity, admission, source, enchantedTarget, value, nextSlot)));
+        }
+        return CompletableFuture.completedFuture(current);
     }
 
     private static CompletableFuture<Float> chanceEnchantments(List<Enchanted> entries, LivingEntity originalEntity, SourceAdmission admission,
                                                                DamageSource source, EnchantmentTarget enchantedTarget, float chance, int index) {
-        if (index == entries.size()) return CompletableFuture.completedFuture(chance);
-        Enchanted selected = entries.get(index);
-        return context(admission, selected.level(), originalEntity, source).thenCompose(ScarpetRuntime.captureNativeFunction(context ->
-                        chanceEffects(selected.enchantment().value().getEffects(EnchantmentEffectComponents.EQUIPMENT_DROPS), selected.level(), originalEntity,
-                                context, enchantedTarget, chance, 0)))
-                .thenCompose(ScarpetRuntime.captureNativeFunction(value -> chanceEnchantments(entries, originalEntity, admission, source, enchantedTarget, value, index + 1)));
+        float current = chance;
+        while (index < entries.size()) {
+            Enchanted selected = entries.get(index);
+            final float startChance = current;
+            var step = context(admission, selected.level(), originalEntity, source).thenCompose(ScarpetRuntime.captureNativeFunction(context ->
+                    chanceEffects(selected.enchantment().value().getEffects(EnchantmentEffectComponents.EQUIPMENT_DROPS), selected.level(), originalEntity,
+                            context, enchantedTarget, startChance, 0)));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                current = step.join();
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(value -> chanceEnchantments(entries, originalEntity, admission, source, enchantedTarget, value, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(current);
     }
 
     private static CompletableFuture<Float> chanceEffects(List<TargetedConditionalEffect<EnchantmentValueEffect>> effects, int level, LivingEntity originalEntity,
                                                           LootContext context, EnchantmentTarget enchantedTarget, float chance, int index) {
-        if (index == effects.size()) return CompletableFuture.completedFuture(chance);
-        var selected = effects.get(index);
-        Supplier<CompletableFuture<Float>> next = ScarpetRuntime.captureNativeContinuation(() -> chanceEffects(effects, level, originalEntity, context, enchantedTarget, chance, index + 1));
-        if (selected.enchanted() != enchantedTarget || selected.affected() != EnchantmentTarget.VICTIM)
-            return next.get();
-        return ScarpetLootTables.condition(selected.requirements(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> !allowed ? next.get() :
-                ScarpetLootConditions.actor(originalEntity, () -> selected.effect().process(level, originalEntity.getRandom(), chance))
-                        .thenCompose(ScarpetRuntime.captureNativeFunction(value -> chanceEffects(effects, level, originalEntity, context, enchantedTarget, value, index + 1)))));
+        float current = chance;
+        while (index < effects.size()) {
+            var selected = effects.get(index);
+            if (selected.enchanted() != enchantedTarget || selected.affected() != EnchantmentTarget.VICTIM) {
+                index++;
+                continue;
+            }
+            final float startChance = current;
+            var step = ScarpetLootTables.condition(selected.requirements(), context).thenCompose(ScarpetRuntime.captureNativeFunction(allowed -> !allowed
+                    ? CompletableFuture.completedFuture(startChance)
+                    : ScarpetLootConditions.actor(originalEntity, () -> selected.effect().process(level, originalEntity.getRandom(), startChance))));
+            if (step.isDone()) {
+                if (step.isCompletedExceptionally()) return step;
+                current = step.join();
+                index++;
+                continue;
+            }
+            final int nextIndex = index + 1;
+            return step.thenCompose(ScarpetRuntime.captureNativeFunction(value -> chanceEffects(effects, level, originalEntity, context, enchantedTarget, value, nextIndex)));
+        }
+        return CompletableFuture.completedFuture(current);
     }
 }
