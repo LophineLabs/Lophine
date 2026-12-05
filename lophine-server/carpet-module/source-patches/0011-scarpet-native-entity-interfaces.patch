@@ -1,0 +1,202 @@
+diff --git a/src/main/java/carpet/lophine/scarpet2/AbstractHorseMixin.java b/src/main/java/carpet/lophine/scarpet2/AbstractHorseMixin.java
+new file mode 100644
+index 0000000..fb69996
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet2/AbstractHorseMixin.java
+@@ -0,0 +1,21 @@
++package carpet.lophine.scarpet2;
++
++import carpet.fakes.InventoryBearerInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.Container;
++import net.minecraft.world.SimpleContainer;
++import net.minecraft.world.entity.animal.equine.AbstractHorse;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = AbstractHorse.class, remap = false)
++public abstract class AbstractHorseMixin implements InventoryBearerInterface {
++    @Shadow public SimpleContainer inventory;
++
++    @Override
++    public Container getCMInventory() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
++        return this.inventory;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet2/CommandSourceStackMixin.java b/src/main/java/carpet/lophine/scarpet2/CommandSourceStackMixin.java
+new file mode 100644
+index 0000000..1b6f896
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet2/CommandSourceStackMixin.java
+@@ -0,0 +1,38 @@
++package carpet.lophine.scarpet2;
++
++import carpet.fakes.CommandSourceStackInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.commands.CommandResultCallback;
++import net.minecraft.commands.CommandSigningContext;
++import net.minecraft.commands.CommandSourceStack;
++import net.minecraft.commands.arguments.EntityAnchorArgument;
++import net.minecraft.util.TaskChainer;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Mutable;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = CommandSourceStack.class, remap = false)
++public abstract class CommandSourceStackMixin implements CommandSourceStackInterface {
++    @Shadow @Final @Mutable private boolean silent;
++    @Shadow @Final @Mutable private CommandResultCallback resultCallback;
++    @Shadow @Final @Mutable private EntityAnchorArgument.Anchor anchor;
++    @Shadow @Final @Mutable private CommandSigningContext signingContext;
++    @Shadow @Final @Mutable private TaskChainer chatMessageChainer;
++
++    @Override
++    public void setupPrivates(
++            boolean silent,
++            CommandResultCallback resultCallback,
++            EntityAnchorArgument.Anchor anchor,
++            CommandSigningContext signingContext,
++            TaskChainer chatMessageChainer
++    ) {
++        this.silent = silent;
++        this.resultCallback = resultCallback;
++        this.anchor = anchor;
++        this.signingContext = signingContext;
++        this.chatMessageChainer = chatMessageChainer;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet2/LivingEntityMixin.java b/src/main/java/carpet/lophine/scarpet2/LivingEntityMixin.java
+new file mode 100644
+index 0000000..9f2728a
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet2/LivingEntityMixin.java
+@@ -0,0 +1,26 @@
++package carpet.lophine.scarpet2;
++
++import carpet.fakes.LivingEntityInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.LivingEntity;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = LivingEntity.class, remap = false)
++public abstract class LivingEntityMixin implements LivingEntityInterface {
++    @Shadow protected boolean jumping;
++    @Shadow public abstract void jumpFromGround();
++
++    @Override
++    public void doJumpCM() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
++        this.jumpFromGround();
++    }
++
++    @Override
++    public boolean isJumpingCM() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
++        return this.jumping;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet2/MobMixin.java b/src/main/java/carpet/lophine/scarpet2/MobMixin.java
+new file mode 100644
+index 0000000..3013529
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet2/MobMixin.java
+@@ -0,0 +1,45 @@
++package carpet.lophine.scarpet2;
++
++import carpet.fakes.MobEntityInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.util.HashMap;
++import java.util.Map;
++import net.minecraft.world.entity.Mob;
++import net.minecraft.world.entity.ai.goal.Goal;
++import net.minecraft.world.entity.ai.goal.GoalSelector;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.Unique;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = Mob.class, remap = false)
++public abstract class MobMixin implements MobEntityInterface {
++    @Shadow @Final protected GoalSelector goalSelector;
++    @Shadow public GoalSelector targetSelector;
++    @Shadow public boolean persistenceRequired;
++
++    @Unique
++    private Map<String, Goal> carpet$temporaryTasks;
++
++    @Override
++    public GoalSelector getAI(boolean target) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
++        return target ? this.targetSelector : this.goalSelector;
++    }
++
++    @Override
++    public Map<String, Goal> getTemporaryTasks() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
++        if (this.carpet$temporaryTasks == null) {
++            this.carpet$temporaryTasks = new HashMap<>();
++        }
++        return this.carpet$temporaryTasks;
++    }
++
++    @Override
++    public void setPersistence(boolean persistent) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
++        this.persistenceRequired = persistent;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet2/ServerPlayerGameModeMixin.java b/src/main/java/carpet/lophine/scarpet2/ServerPlayerGameModeMixin.java
+new file mode 100644
+index 0000000..0f5c69b
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet2/ServerPlayerGameModeMixin.java
+@@ -0,0 +1,42 @@
++package carpet.lophine.scarpet2;
++
++import carpet.fakes.ServerPlayerInteractionManagerInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.BlockPos;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.ServerPlayerGameMode;
++import net.minecraft.util.Mth;
++import org.jspecify.annotations.Nullable;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = ServerPlayerGameMode.class, remap = false)
++public abstract class ServerPlayerGameModeMixin implements ServerPlayerInteractionManagerInterface {
++    @Shadow protected ServerLevel level;
++    @Shadow @Final protected ServerPlayer player;
++    @Shadow private boolean isDestroyingBlock;
++    @Shadow private BlockPos destroyPos;
++    @Shadow private int lastSentState;
++
++    @Override
++    public @Nullable BlockPos getCurrentBreakingBlock() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Scarpet native bridge requires the entity owner");
++        return this.isDestroyingBlock ? this.destroyPos : null;
++    }
++
++    @Override
++    public int getCurrentBlockBreakingProgress() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Scarpet native bridge requires the entity owner");
++        return this.isDestroyingBlock ? this.lastSentState : -1;
++    }
++
++    @Override
++    public void setBlockBreakingProgress(int progress) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Scarpet native bridge requires the entity owner");
++        this.lastSentState = Mth.clamp(progress, -1, 10);
++        this.level.destroyBlockProgress(-this.player.getId(), this.destroyPos, this.lastSentState);
++    }
++}

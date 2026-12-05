@@ -1,0 +1,1138 @@
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index f71ef48..d4fa82c 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -458,7 +458,7 @@ public class CarpetSettings
+             options = {"none", "tps", "mobcaps,tps"},
+             strict = false
+     )
+-    public static String defaultLoggers = "none";
++    public static volatile String defaultLoggers = "none";
+ 
+     @Rule(
+             desc = "Enables /distance command to measure in game distance between points",
+diff --git a/src/main/java/carpet/helpers/ParticleDisplay.java b/src/main/java/carpet/helpers/ParticleDisplay.java
+index 8bf8250..1f0bd75 100644
+--- a/src/main/java/carpet/helpers/ParticleDisplay.java
++++ b/src/main/java/carpet/helpers/ParticleDisplay.java
+@@ -2,6 +2,7 @@ package carpet.helpers;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
++import java.util.concurrent.ThreadLocalRandom;
+ import net.minecraft.core.particles.ParticleOptions;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.phys.Vec3;
+@@ -25,7 +26,7 @@ public class ParticleDisplay
+         Vec3 incvec = to.subtract(from).normalize();//    multiply(50/sqrt(lineLengthSq));
+         for (Vec3 delta = new Vec3(0.0,0.0,0.0);
+              delta.lengthSqr() < lineLengthSq;
+-             delta = delta.add(incvec.scale(player.level().getRandom().nextFloat())))
++             delta = delta.add(incvec.scale(ThreadLocalRandom.current().nextFloat())))
+         {
+             player.level().sendParticles(
+                     player,
+diff --git a/src/main/java/carpet/logging/HUDController.java b/src/main/java/carpet/logging/HUDController.java
+index 5b698d3..ab26abc 100644
+--- a/src/main/java/carpet/logging/HUDController.java
++++ b/src/main/java/carpet/logging/HUDController.java
+@@ -1,152 +1,209 @@
+ package carpet.logging;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.CarpetServer;
+-import carpet.helpers.HopperCounter;
+-import carpet.logging.logHelpers.PacketCounter;
++import carpet.lophine.logger.FrozenLogMessages;
+ import carpet.utils.Messenger;
+-import carpet.utils.SpawnReporter;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.network.protocol.game.ClientboundTabListPacket;
+-import net.minecraft.resources.ResourceKey;
+-import net.minecraft.server.MinecraftServer;
+-import net.minecraft.server.ServerTickRateManager;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.util.TimeUtil;
+-import net.minecraft.world.level.Level;
++import fun.bm.lophine.carpet.CarpetPacketCounter;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.adventure.PaperAdventure;
++import io.papermc.paper.threadedregions.RegionizedServer;
+ import java.util.ArrayList;
+ import java.util.HashMap;
+-import java.util.HashSet;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+-import java.util.Set;
++import java.util.Objects;
+ import java.util.function.Consumer;
++import net.minecraft.network.chat.Component;
++import net.minecraft.network.chat.MutableComponent;
++import net.minecraft.network.protocol.game.ClientboundTabListPacket;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.util.TimeUtil;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class HUDController
+ {
+-    private static final List<Consumer<MinecraftServer>> HUDListeners = new ArrayList<>();
+-
+-    /**
+-     * Adds listener to be called when HUD is updated for logging information
+-     * @param listener - a method to be called when new HUD inforation are collected
+-     */
+-    public static void register(Consumer<MinecraftServer> listener)
+-    {
+-        HUDListeners.add(listener);
+-    }
+-
+-    public static final Map<ServerPlayer, List<Component>> player_huds = new HashMap<>();
+-//keyed with player names so unlogged players don't hold the reference
++    // The old Scarpet executor owns these maps. The regional HUD never reads them.
+     public static final Map<String, Component> scarpet_headers = new HashMap<>();
+-
+     public static final Map<String, Component> scarpet_footers = new HashMap<>();
+ 
++    private static long lastPublishedTick = Long.MIN_VALUE; // Global tick owner only.
++
+     public static void resetScarpetHUDs() {
+         scarpet_headers.clear();
+         scarpet_footers.clear();
+     }
+ 
++    /**
++     * The legacy listener API supplied a mutable server-wide frame. Extensions on Folia
++     * can register a HUDLogger and submit frozen per-subscriber messages through its log methods.
++     */
++    @Deprecated
++    public static void register(Consumer<MinecraftServer> listener)
++    {
++        throw new UnsupportedOperationException("Folia HUD extensions must publish through an owner-safe Carpet HUDLogger");
++    }
++
++    @Deprecated
+     public static void addMessage(ServerPlayer player, Component hudMessage)
+     {
+-        if (player == null) return;
+-        if (!player_huds.containsKey(player))
+-        {
+-            player_huds.put(player, new ArrayList<>());
+-        }
+-        else
+-        {
+-            player_huds.get(player).add(Component.literal("\n"));
+-        }
+-        player_huds.get(player).add(hudMessage);
++        throw new UnsupportedOperationException("Folia HUD contributions require a Carpet HUDLogger subscription");
+     }
+ 
++    /** Restore the recipient's tab list on its owner if this login has a Carpet overlay. */
+     public static void clearPlayer(ServerPlayer player)
+     {
+-        ClientboundTabListPacket packet = new ClientboundTabListPacket(Component.literal(""), Component.literal(""));
+-        player.connection.send(packet);
++        LogRecipient recipient = LoggerRegistry.recipient(player);
++        if (recipient != null) {
++            recipient.schedule(owner -> {
++                recipient.hud.lines.clear();
++                recipient.hud.render(recipient);
++            });
++        }
+     }
+ 
+-
++    /**
++     * The public legacy entry point can request the safe periodic built-ins from the global tick.
++     * Scarpet's targeted force refresh needs its own executor and snapshot contract.
++     */
+     public static void update_hud(MinecraftServer server, List<ServerPlayer> force)
+     {
+-        if (((server.getTickCount() % 20 != 0) && force == null) || CarpetServer.minecraft_server == null)
+-            return;
++        if (force != null) {
++            throw new UnsupportedOperationException("Scarpet force HUD updates require Folia-safe script snapshots");
++        }
++        publishBuiltInFrame(server);
++    }
+ 
+-        player_huds.clear();
++    public static void publishBuiltInFrame(MinecraftServer server)
++    {
++        RegionizedServer.ensureGlobalTickThread("Carpet HUD sampling must use the global tick thread");
++        var global = RegionizedServer.getGlobalTickData();
++        long frameId = global.getCurrentTick();
++        if (frameId % 20 != 0 || frameId == lastPublishedTick || CarpetServer.minecraft_server != server) return;
++        lastPublishedTick = frameId;
++
++        // Sample once per global window, including periods when the HUD has no subscribers.
++        var counts = CarpetPacketCounter.snapshot();
++        Logger tps;
++        Logger packets;
++        List<Logger.Subscription> tpsSubscribers;
++        List<Logger.Subscription> packetSubscribers;
++        synchronized (LoggerRegistry.class) {
++            tps = LoggerRegistry.getLogger("tps");
++            packets = LoggerRegistry.getLogger("packets");
++            if (tps == null || packets == null) return;
++            tpsSubscribers = tps.onlineSubscriptions();
++            packetSubscribers = packets.onlineSubscriptions();
++        }
++        if (tpsSubscribers.isEmpty() && packetSubscribers.isEmpty()) return;
++
++        Map<LogRecipient, List<Line>> byRecipient = new HashMap<>();
++        if (!tpsSubscribers.isEmpty()) {
++            var report = global.getTickReport15s(System.nanoTime());
++            if (report != null) {
++                double tpsValue = report.tpsData().segmentAll().average();
++                double mspt = report.timePerTickData().segmentAll().average() / TimeUtil.NANOSECONDS_PER_MILLISECOND;
++                String color = Messenger.heatmap_color(mspt, 50);
++                Component display = Messenger.c(
++                        "g Global TPS: ", String.format(Locale.US, "%s %.1f", color, tpsValue),
++                        "g  MSPT: ", String.format(Locale.US, "%s %.1f", color, mspt));
++                collect(byRecipient, tps, tpsSubscribers,
++                        FrozenLogMessages.capture(server.registryAccess(), new Component[] { display }));
++            }
++        }
++        if (!packetSubscribers.isEmpty()) {
++            Component display = Messenger.c("w I/" + counts.received() + " O/" + counts.sent());
++            collect(byRecipient, packets, packetSubscribers,
++                    FrozenLogMessages.capture(server.registryAccess(), new Component[] { display }));
++        }
+ 
+-        server.getPlayerList().getPlayers().forEach(p -> {
+-            Component scarpetFOoter = scarpet_footers.get(p.getScoreboardName());
+-            if (scarpetFOoter != null) HUDController.addMessage(p, scarpetFOoter);
++        byRecipient.forEach((recipient, lines) -> {
++            List<Line> frame = List.copyOf(lines);
++            recipient.schedule(player -> recipient.hud.applyBuiltIns(recipient, frameId, tps, packets, frame));
+         });
++    }
+ 
+-        if (LoggerRegistry.__tps)
+-            LoggerRegistry.getLogger("tps").log(()-> send_tps_display(server));
+-
+-        if (LoggerRegistry.__mobcaps)
+-            LoggerRegistry.getLogger("mobcaps").log((option, player) -> {
+-                ResourceKey<Level> dim = switch (option) {
+-                    case "overworld" -> Level.OVERWORLD;
+-                    case "nether" -> Level.NETHER;
+-                    case "end" -> Level.END;
+-                    default -> player.level().dimension();
+-                };
+-                return new Component[]{SpawnReporter.printMobcapsForDimension(server.getLevel(dim), false).get(0)};
+-            });
+-
+-        if(LoggerRegistry.__counter)
+-            LoggerRegistry.getLogger("counter").log((option)->send_counter_info(server, option));
++    private static void collect(Map<LogRecipient, List<Line>> targets, Logger logger,
++            List<Logger.Subscription> subscriptions, FrozenLogMessages messages) {
++        for (Logger.Subscription subscription : subscriptions) {
++            targets.computeIfAbsent(subscription.recipient(), ignored -> new ArrayList<>())
++                    .add(new Line(logger, subscription, messages));
++        }
++    }
+ 
+-        if (LoggerRegistry.__packets)
+-            LoggerRegistry.getLogger("packets").log(HUDController::packetCounter);
++    static void publishLine(Logger logger, Logger.Subscription subscription, FrozenLogMessages messages) {
++        LogRecipient recipient = subscription.recipient();
++        recipient.schedule(player -> {
++            if (logger.isCurrent(subscription)) {
++                recipient.hud.lines.put(logger, new Line(logger, subscription, messages));
++                recipient.hud.render(recipient);
++            }
++        });
++    }
+ 
+-        // extensions have time to pitch in.
+-        HUDListeners.forEach(l -> l.accept(server));
++    static void subscriptionChanged(LogRecipient recipient) {
++        recipient.schedule(player -> recipient.hud.render(recipient));
++    }
+ 
+-        Set<ServerPlayer> targets = new HashSet<>(player_huds.keySet());
+-        if (force!= null) targets.addAll(force);
+-        for (ServerPlayer player: targets)
+-        {
+-            ClientboundTabListPacket packet = new ClientboundTabListPacket(
+-                        scarpet_headers.getOrDefault(player.getScoreboardName(), Component.literal("")),
+-                        Messenger.c(player_huds.getOrDefault(player, List.of()).toArray(new Object[0]))
+-                    );
+-            player.connection.send(packet);
++    private record Line(Logger logger, Logger.Subscription subscription, FrozenLogMessages messages) {
++        boolean isCurrent() {
++            return logger.isCurrent(subscription);
+         }
+     }
+-    private static Component [] send_tps_display(MinecraftServer server)
+-    {
+-        double MSPT = ((double)server.getAverageTickTimeNanos())/ TimeUtil.NANOSECONDS_PER_MILLISECOND;
+-        ServerTickRateManager trm = server.tickRateManager();
+ 
+-        double TPS = 1000.0D / Math.max(trm.isSprinting()?0.0:trm.millisecondsPerTick(), MSPT);
+-        if (trm.isFrozen()) {
+-            TPS = 0;
++    /** This state is accessed only by the scheduler for the session's native player. */
++    static final class PlayerHud {
++        private final Map<Logger, Line> lines = new LinkedHashMap<>();
++        private long latestBuiltInFrame = Long.MIN_VALUE;
++        private boolean displayed;
++        private net.kyori.adventure.text.Component previousPluginHeader;
++        private net.kyori.adventure.text.Component previousPluginFooter;
++
++        private void applyBuiltIns(LogRecipient recipient, long id, Logger tps, Logger packets, List<Line> frame) {
++            if (id <= latestBuiltInFrame) return;
++            latestBuiltInFrame = id;
++            lines.remove(tps);
++            lines.remove(packets);
++            for (Line line : frame) {
++                if (line.isCurrent()) lines.put(line.logger(), line);
++            }
++            render(recipient);
+         }
+-        String color = Messenger.heatmap_color(MSPT,trm.millisecondsPerTick());
+-        return new Component[]{Messenger.c(
+-                "g TPS: ", String.format(Locale.US, "%s %.1f",color, TPS),
+-                "g  MSPT: ", String.format(Locale.US,"%s %.1f", color, MSPT))};
+-    }
+ 
+-    private static Component[] send_counter_info(MinecraftServer server, String colors)
+-    {
+-        List <Component> res = new ArrayList<>();
+-        for (String color : colors.split(","))
+-        {
+-            HopperCounter counter = HopperCounter.getCounter(color);
+-            if (counter != null) res.addAll(counter.format(server, false, true));
++        private void render(LogRecipient recipient) {
++            lines.values().removeIf(line -> !line.isCurrent());
++            var pluginHeader = recipient.bukkit.playerListHeader();
++            var pluginFooter = recipient.bukkit.playerListFooter();
++            Component header = PaperAdventure.asVanillaNullToEmpty(pluginHeader);
++            Component originalFooter = PaperAdventure.asVanillaNullToEmpty(pluginFooter);
++            if (lines.isEmpty()) {
++                if (displayed && Objects.equals(pluginHeader, previousPluginHeader)
++                        && Objects.equals(pluginFooter, previousPluginFooter)) {
++                    recipient.player.connection.send(new ClientboundTabListPacket(header, originalFooter));
++                }
++                // Paper's setter sends both fields, so changed API values have already replaced our overlay.
++                displayed = false;
++                previousPluginHeader = null;
++                previousPluginFooter = null;
++                return;
++            }
++
++            MutableComponent footer = Component.empty().append(originalFooter);
++            boolean needsSeparator = pluginFooter != null && !pluginFooter.equals(net.kyori.adventure.text.Component.empty());
++            for (Line line : lines.values()) {
++                for (Component message : line.messages().decode(recipient.registries)) {
++                    if (needsSeparator) footer.append("\n");
++                    footer.append(message);
++                    needsSeparator = true;
++                }
++            }
++
++            recipient.player.connection.send(new ClientboundTabListPacket(header, footer));
++            displayed = true;
++            previousPluginHeader = pluginHeader;
++            previousPluginFooter = pluginFooter;
+         }
+-        return res.toArray(new Component[0]);
+-    }
+-    private static Component [] packetCounter()
+-    {
+-        Component [] ret =  new Component[]{
+-                Messenger.c("w I/" + PacketCounter.totalIn + " O/" + PacketCounter.totalOut),
+-        };
+-        PacketCounter.reset();
+-        return ret;
+     }
+ }
+diff --git a/src/main/java/carpet/logging/HUDLogger.java b/src/main/java/carpet/logging/HUDLogger.java
+index aaf4af3..0abff09 100644
+--- a/src/main/java/carpet/logging/HUDLogger.java
++++ b/src/main/java/carpet/logging/HUDLogger.java
+@@ -2,6 +2,7 @@ package carpet.logging;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
++import carpet.lophine.logger.FrozenLogMessages;
+ import java.lang.reflect.Field;
+ 
+ import net.minecraft.network.chat.Component;
+@@ -39,18 +40,39 @@ public class HUDLogger extends Logger
+     }
+ 
+     @Override
+-    public void removePlayer(String playerName)
++    public void addPlayer(String playerName, String option)
+     {
+-        ServerPlayer player = playerFromName(playerName);
+-        if (player != null) HUDController.clearPlayer(player);
+-        super.removePlayer(playerName);
++        Subscription previous;
++        synchronized (LoggerRegistry.class) {
++            previous = subscription(playerName);
++            super.addPlayer(playerName, option);
++        }
++        if (previous != null) HUDController.subscriptionChanged(previous.recipient());
+     }
+ 
+     @Override
+-    public void sendPlayerMessage(ServerPlayer player, Component... messages)
++    public void removePlayer(String playerName)
+     {
+-        for (Component m:messages) HUDController.addMessage(player, m);
++        Subscription previous;
++        synchronized (LoggerRegistry.class) {
++            previous = subscription(playerName);
++            super.removePlayer(playerName);
++        }
++        if (previous != null) HUDController.subscriptionChanged(previous.recipient());
+     }
+ 
++    @Override
++    void deliver(Subscription subscription, FrozenLogMessages messages)
++    {
++        HUDController.publishLine(this, subscription, messages);
++    }
+ 
++    @Override
++    public void sendPlayerMessage(ServerPlayer player, Component... messages)
++    {
++        Subscription subscription = subscription(player.getGameProfile().name());
++        if (subscription != null && subscription.recipient().player == player) {
++            deliver(subscription, FrozenLogMessages.capture(subscription.recipient().registries, messages));
++        }
++    }
+ }
+diff --git a/src/main/java/carpet/logging/LogRecipient.java b/src/main/java/carpet/logging/LogRecipient.java
+new file mode 100644
+index 0000000..66d5b03
+--- /dev/null
++++ b/src/main/java/carpet/logging/LogRecipient.java
+@@ -0,0 +1,61 @@
++package carpet.logging;
++
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.threadedregions.TickRegionScheduler;
++import java.util.UUID;
++import java.util.function.Consumer;
++import net.minecraft.core.RegistryAccess;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import org.bukkit.craftbukkit.entity.CraftPlayer;
++
++/** An immutable identity for one successful native login, with owner-local HUD state. */
++@ExtendModule(module = "carpet", part = "carpet")
++final class LogRecipient {
++    final String name;
++    final ServerPlayer player;
++    final CraftPlayer bukkit;
++    final RegistryAccess registries;
++    final HUDController.PlayerHud hud = new HUDController.PlayerHud();
++    private final ServerGamePacketListenerImpl connection;
++    private final MinecraftServer server;
++    private final UUID id;
++
++    LogRecipient(String name, ServerPlayer player) {
++        TickThread.ensureTickThread(player, "Carpet logger login must use the player owner");
++        this.name = name;
++        this.player = player;
++        this.bukkit = player.getBukkitEntity();
++        this.connection = player.connection;
++        this.server = player.level().getServer();
++        this.id = player.getUUID();
++        this.registries = server.registryAccess();
++    }
++
++    boolean isOnOwnerRegion() {
++        // The running region's entity set can be checked without reading a foreign player's level or connection.
++        var region = TickRegionScheduler.getCurrentRegionizedWorldData();
++        return region != null && region.hasEntity(player);
++    }
++
++    boolean isLiveOnOwner() {
++        TickThread.ensureTickThread(player, "Carpet logger delivery must use the player owner");
++        return LoggerRegistry.isCurrent(this)
++                && !bukkit.taskScheduler.isRetiredOffThread()
++                && player.connection == connection
++                && !player.isRemoved()
++                && connection.isAcceptingMessages()
++                && server.getPlayerList().getPlayer(id) == player;
++    }
++
++    void schedule(Consumer<ServerPlayer> delivery) {
++        bukkit.taskScheduler.schedule(owner -> {
++            // A CraftEntity scheduler can outlive its original native entity binding.
++            if (owner == player && isLiveOnOwner()) {
++                delivery.accept(player);
++            }
++        }, null, 1L);
++    }
++}
+diff --git a/src/main/java/carpet/logging/Logger.java b/src/main/java/carpet/logging/Logger.java
+index 57378bf..0578319 100644
+--- a/src/main/java/carpet/logging/Logger.java
++++ b/src/main/java/carpet/logging/Logger.java
+@@ -2,16 +2,17 @@ package carpet.logging;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+-import carpet.CarpetServer;
+ import carpet.CarpetSettings;
++import carpet.lophine.logger.FrozenLogMessages;
+ import java.lang.reflect.Field;
+ import java.util.Arrays;
+ import java.util.HashMap;
+ import java.util.HashSet;
++import java.util.List;
+ import java.util.Map;
+ import java.util.Set;
++import java.util.function.BiConsumer;
+ import java.util.function.Supplier;
+-import net.minecraft.util.Util;
+ import net.minecraft.network.chat.Component;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.player.Player;
+@@ -20,10 +21,14 @@ import net.minecraft.world.entity.player.Player;
+ public class Logger
+ {
+     // The set of subscribed and online players.
+-    private Map<String, String> subscribedOnlinePlayers;
++    private final Map<String, Subscription> subscribedOnlinePlayers;
++    private long subscriptionVersion;
++
++    // Each replacement is a new subscription, even when its nullable option compares equal.
++    record Subscription(LogRecipient recipient, String option, long version) {}
+ 
+     // The set of subscribed and offline players.
+-    private Map<String,String> subscribedOfflinePlayers;
++    private final Map<String,String> subscribedOfflinePlayers;
+ 
+     // The logName of this log. Gets prepended to logged messages.
+     private String logName;
+@@ -90,13 +95,14 @@ public class Logger
+     public void addPlayer(String playerName, String option)
+     {
+         synchronized (LoggerRegistry.class) {
+-            if (playerFromName(playerName) != null)
+-            {
+-                subscribedOnlinePlayers.put(playerName, option);
+-            }
+-            else
+-            {
+-                subscribedOfflinePlayers.put(playerName, option);
++            String key = LoggerRegistry.nameKey(playerName);
++            LogRecipient recipient = LoggerRegistry.recipient(key);
++            if (recipient != null) {
++                subscribedOfflinePlayers.remove(key);
++                subscribedOnlinePlayers.put(key, new Subscription(recipient, option, ++subscriptionVersion));
++            } else {
++                subscribedOnlinePlayers.remove(key);
++                subscribedOfflinePlayers.put(key, option);
+             }
+             LoggerRegistry.setAccess(this);
+         }
+@@ -108,8 +114,9 @@ public class Logger
+     public void removePlayer(String playerName)
+     {
+         synchronized (LoggerRegistry.class) {
+-            subscribedOnlinePlayers.remove(playerName);
+-            subscribedOfflinePlayers.remove(playerName);
++            String key = LoggerRegistry.nameKey(playerName);
++            subscribedOnlinePlayers.remove(key);
++            subscribedOfflinePlayers.remove(key);
+             LoggerRegistry.setAccess(this);
+         }
+     }
+@@ -129,6 +136,7 @@ public class Logger
+         synchronized (LoggerRegistry.class) {
+             subscribedOnlinePlayers.clear();
+             subscribedOfflinePlayers.clear();
++            LoggerRegistry.setAccess(this);
+         }
+     }
+ 
+@@ -138,108 +146,137 @@ public class Logger
+     }
+ 
+     /**
+-     * serves messages to players fetching them from the promise
+-     * will repeat invocation for players that share the same option
++     * A legacy callback can read producer and recipient state. It is called synchronously
++     * only if all current recipients belong to the producer's region.
+      */
+     @FunctionalInterface
+-    public interface lMessage { Component [] get(String playerOption, Player player);}
++    public interface lMessage { Component[] get(String playerOption, Player player); }
++
+     public void log(lMessage messagePromise)
+     {
+-        for (Map.Entry<String,String> en : onlineSubscriptions().entrySet())
+-        {
+-            ServerPlayer player = playerFromName(en.getKey());
+-            if (player != null)
+-            {
+-                Component [] messages = messagePromise.get(en.getValue(),player);
+-                if (messages != null)
+-                    sendPlayerMessage(player, messages);
++        List<Subscription> subscribers = onlineSubscriptions();
++        for (Subscription subscription : subscribers) {
++            if (isCurrent(subscription) && !subscription.recipient().isOnOwnerRegion()) {
++                throw new UnsupportedOperationException("A Carpet logger with a cross-region recipient requires a frozen player event");
++            }
++        }
++        for (Subscription subscription : subscribers) {
++            LogRecipient recipient = subscription.recipient();
++            if (isCurrent(subscription) && recipient.isOnOwnerRegion() && recipient.isLiveOnOwner()) {
++                Component[] messages = messagePromise.get(subscription.option(), recipient.player);
++                if (messages != null) deliver(subscription, FrozenLogMessages.capture(recipient.registries, messages));
+             }
+         }
+     }
+ 
+-    /**
+-     * guarantees that each message for each option will be evaluated once from the promise
+-     * and served the same way to all other players subscribed to the same option
+-     */
++    /** Queue an action using only immutable producer data. The recipient argument is owner-local. */
++    public void logPlayerEvent(BiConsumer<String, ServerPlayer> action)
++    {
++        for (Subscription subscription : onlineSubscriptions()) {
++            subscription.recipient().schedule(player -> {
++                if (isCurrent(subscription)) action.accept(subscription.option(), player);
++            });
++        }
++    }
++
++    /** Renders once per option in the producer's calling thread. */
+     @FunctionalInterface
+-    public interface lMessageIgnorePlayer { Component [] get(String playerOption);}
++    public interface lMessageIgnorePlayer { Component[] get(String playerOption); }
++
+     public void log(lMessageIgnorePlayer messagePromise)
+     {
+-        Map<String, Component[]> cannedMessages = new HashMap<>();
+-        for (Map.Entry<String,String> en : onlineSubscriptions().entrySet())
+-        {
+-            ServerPlayer player = playerFromName(en.getKey());
+-            if (player != null)
+-            {
+-                String option = en.getValue();
+-                if (!cannedMessages.containsKey(option))
+-                {
+-                    cannedMessages.put(option,messagePromise.get(option));
+-                }
+-                Component [] messages = cannedMessages.get(option);
+-                if (messages != null)
+-                    sendPlayerMessage(player, messages);
++        Map<String, FrozenLogMessages> cannedMessages = new HashMap<>();
++        for (Subscription subscription : onlineSubscriptions()) {
++            String option = subscription.option();
++            if (!cannedMessages.containsKey(option)) {
++                Component[] messages = messagePromise.get(option);
++                cannedMessages.put(option, messages == null ? null
++                        : FrozenLogMessages.capture(subscription.recipient().registries, messages));
+             }
++            FrozenLogMessages messages = cannedMessages.get(option);
++            if (messages != null) deliver(subscription, messages);
+         }
+     }
+-    /**
+-     * guarantees that message is evaluated once, so independent from the player and chosen option
+-     */
++
++    /** Renders once in the producer's calling thread, independently of the subscriber option. */
+     public void log(Supplier<Component[]> messagePromise)
+     {
+-        Component [] cannedMessages = null;
+-        for (Map.Entry<String,String> en : onlineSubscriptions().entrySet())
+-        {
+-            ServerPlayer player = playerFromName(en.getKey());
+-            if (player != null)
+-            {
+-                if (cannedMessages == null) cannedMessages = messagePromise.get();
+-                sendPlayerMessage(player, cannedMessages);
+-            }
++        List<Subscription> subscribers = onlineSubscriptions();
++        if (subscribers.isEmpty()) return;
++        Component[] messages = messagePromise.get();
++        if (messages == null) return;
++        FrozenLogMessages frozen = FrozenLogMessages.capture(subscribers.getFirst().recipient().registries, messages);
++        for (Subscription subscription : subscribers) {
++            deliver(subscription, frozen);
+         }
+     }
+ 
+-    private Map<String, String> onlineSubscriptions()
++    List<Subscription> onlineSubscriptions()
+     {
+         synchronized (LoggerRegistry.class) {
+-            return new HashMap<>(subscribedOnlinePlayers);
++            return List.copyOf(subscribedOnlinePlayers.values());
+         }
+     }
+ 
+-    public void sendPlayerMessage(ServerPlayer player, Component ... messages)
++    Subscription subscription(String name)
+     {
+-        Arrays.stream(messages).forEach(player::sendSystemMessage);
++        synchronized (LoggerRegistry.class) {
++            return subscribedOnlinePlayers.get(LoggerRegistry.nameKey(name));
++        }
+     }
+ 
+-    /**
+-     * Gets the {@code PlayerEntity} instance for a player given their UUID. Returns null if they are offline.
+-     */
+-    protected ServerPlayer playerFromName(String name)
++    boolean isCurrent(Subscription subscription)
++    {
++        synchronized (LoggerRegistry.class) {
++            Subscription current = subscribedOnlinePlayers.get(subscription.recipient().name);
++            return current != null && current.version() == subscription.version();
++        }
++    }
++
++    void deliver(Subscription subscription, FrozenLogMessages messages)
+     {
+-        var server = CarpetServer.minecraft_server;
+-        return server == null ? null : server.getPlayerList().getPlayerByName(name);
++        LogRecipient recipient = subscription.recipient();
++        recipient.schedule(player -> {
++            if (isCurrent(subscription)) {
++                sendPlayerMessage(player, messages.decode(recipient.registries));
++            }
++        });
++    }
++
++    public void sendPlayerMessage(ServerPlayer player, Component... messages)
++    {
++        LogRecipient recipient = LoggerRegistry.recipient(player);
++        if (recipient == null) return;
++        if (recipient.isOnOwnerRegion()) {
++            if (recipient.isLiveOnOwner()) Arrays.stream(messages).forEach(player::sendSystemMessage);
++        } else {
++            FrozenLogMessages frozen = FrozenLogMessages.capture(recipient.registries, messages);
++            recipient.schedule(owner -> Arrays.stream(frozen.decode(recipient.registries)).forEach(owner::sendSystemMessage));
++        }
+     }
+ 
+-    // ----- Event Handlers ----- //
++    /** Looks up the player belonging to the current native login, if present. */
++    protected ServerPlayer playerFromName(String name)
++    {
++        LogRecipient recipient = LoggerRegistry.recipient(name);
++        return recipient == null ? null : recipient.player;
++    }
+ 
+     public void onPlayerConnect(Player player, boolean firstTime)
+     {
+         synchronized (LoggerRegistry.class) {
+-            // If the player was subscribed to the log and offline, move them to the set of online subscribers.
+-            String playerName = player.getName().getString();
+-            if (subscribedOfflinePlayers.containsKey(playerName))
+-            {
+-                subscribedOnlinePlayers.put(playerName, subscribedOfflinePlayers.get(playerName));
+-                subscribedOfflinePlayers.remove(playerName);
+-            }
+-            else if(firstTime)
+-            {
++            String playerName = LoggerRegistry.nameKey(player.getGameProfile().name());
++            Subscription previous = subscribedOnlinePlayers.get(playerName);
++            if (subscribedOfflinePlayers.containsKey(playerName)) {
++                addPlayer(playerName, subscribedOfflinePlayers.get(playerName));
++            } else if (previous != null) {
++                addPlayer(playerName, previous.option());
++            } else if (firstTime) {
+                 Set<String> loggingOptions = new HashSet<>(Arrays.asList(CarpetSettings.defaultLoggers.split(",")));
+-                String logName = getLogName();
+-                for (String str : loggingOptions) {
+-                    String[] vars = str.split(" ", 2);
+-                    if (vars[0].equals(logName)) {
+-                        LoggerRegistry.subscribePlayer(playerName, getLogName(), vars.length == 1 ? getDefault() : vars[1]);
++                for (String entry : loggingOptions) {
++                    String[] option = entry.split(" ", 2);
++                    if (option[0].equals(getLogName())) {
++                        LoggerRegistry.subscribePlayer(playerName, getLogName(), option.length == 1 ? getDefault() : option[1]);
+                         break;
+                     }
+                 }
+@@ -251,13 +288,9 @@ public class Logger
+     public void onPlayerDisconnect(Player player)
+     {
+         synchronized (LoggerRegistry.class) {
+-            // If the player was subscribed to the log, move them to the set of offline subscribers.
+-            String playerName = player.getName().getString();
+-            if (subscribedOnlinePlayers.containsKey(playerName))
+-            {
+-                subscribedOfflinePlayers.put(playerName, subscribedOnlinePlayers.get(playerName));
+-                subscribedOnlinePlayers.remove(playerName);
+-            }
++            String playerName = LoggerRegistry.nameKey(player.getGameProfile().name());
++            Subscription previous = subscribedOnlinePlayers.remove(playerName);
++            if (previous != null) subscribedOfflinePlayers.put(playerName, previous.option());
+             LoggerRegistry.setAccess(this);
+         }
+     }
+diff --git a/src/main/java/carpet/logging/LoggerRegistry.java b/src/main/java/carpet/logging/LoggerRegistry.java
+index 60aaa58..e1e80a5 100644
+--- a/src/main/java/carpet/logging/LoggerRegistry.java
++++ b/src/main/java/carpet/logging/LoggerRegistry.java
+@@ -8,8 +8,10 @@ import java.lang.reflect.Field;
+ import java.util.Arrays;
+ import java.util.HashMap;
+ import java.util.HashSet;
++import java.util.Locale;
+ import java.util.Map;
+ import java.util.Set;
++import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.item.DyeColor;
+ 
+@@ -22,6 +24,29 @@ public class LoggerRegistry
+     private static final Map<String, Logger> loggerRegistry = new HashMap<>();
+     // Map from player names to the set of names of the logs that player is subscribed to.
+     private static final Map<String, Map<String, String>> playerSubscriptions = new HashMap<>();
++    private static final Map<String, LogRecipient> onlinePlayers = new HashMap<>();
++
++    static String nameKey(String playerName) {
++        return playerName.toLowerCase(Locale.ROOT);
++    }
++
++    static LogRecipient recipient(String name) {
++        synchronized (LoggerRegistry.class) {
++            return onlinePlayers.get(nameKey(name));
++        }
++    }
++
++    static LogRecipient recipient(ServerPlayer player) {
++        LogRecipient recipient = recipient(player.getGameProfile().name());
++        return recipient != null && recipient.player == player ? recipient : null;
++    }
++
++    static boolean isCurrent(LogRecipient recipient) {
++        synchronized (LoggerRegistry.class) {
++            return onlinePlayers.get(recipient.name) == recipient;
++        }
++    }
++
+     //statics to quickly asses if its worth even to call each one
+     public static volatile boolean __tnt;
+     public static volatile boolean __projectiles;
+@@ -82,6 +107,7 @@ public class LoggerRegistry
+     public static void subscribePlayer(String playerName, String logName, String option)
+     {
+         synchronized (LoggerRegistry.class) {
++            playerName = nameKey(playerName);
+             if (!playerSubscriptions.containsKey(playerName)) playerSubscriptions.put(playerName, new HashMap<>());
+             Logger log = loggerRegistry.get(logName);
+             if (option == null) option = log.getDefault();
+@@ -96,6 +122,7 @@ public class LoggerRegistry
+     public static void unsubscribePlayer(String playerName, String logName)
+     {
+         synchronized (LoggerRegistry.class) {
++            playerName = nameKey(playerName);
+             if (playerSubscriptions.containsKey(playerName))
+             {
+                 Map<String,String> subscriptions = playerSubscriptions.get(playerName);
+@@ -112,6 +139,7 @@ public class LoggerRegistry
+     public static boolean togglePlayerSubscription(String playerName, String logName)
+     {
+         synchronized (LoggerRegistry.class) {
++            playerName = nameKey(playerName);
+             if (playerSubscriptions.containsKey(playerName) && playerSubscriptions.get(playerName).containsKey(logName))
+             {
+                 unsubscribePlayer(playerName, logName);
+@@ -131,6 +159,7 @@ public class LoggerRegistry
+     public static Map<String,String> getPlayerSubscriptions(String playerName)
+     {
+         synchronized (LoggerRegistry.class) {
++            playerName = nameKey(playerName);
+             if (playerSubscriptions.containsKey(playerName))
+             {
+                 return java.util.Collections.unmodifiableMap(new HashMap<>(playerSubscriptions.get(playerName)));
+@@ -146,7 +175,7 @@ public class LoggerRegistry
+             try
+             {
+                 Field f = logger.getField();
+-                f.setBoolean(null, value);
++                if (f != null) f.setBoolean(null, value);
+             }
+             catch (IllegalAccessException e)
+             {
+@@ -160,7 +189,10 @@ public class LoggerRegistry
+     public static void registerLogger(String name, Logger logger)
+     {
+         synchronized (LoggerRegistry.class) {
+-            loggerRegistry.put(name, logger);
++            Logger old = loggerRegistry.put(name, logger);
++            if (old != null && old != logger) {
++                old.serverStopped();
++            }
+             setAccess(logger);
+         }
+     }
+@@ -175,22 +207,21 @@ public class LoggerRegistry
+                 log.serverStopped();
+             }
+             seenPlayers.clear();
++            onlinePlayers.clear();
+             loggerRegistry.clear();
+             playerSubscriptions.clear();
+         }
+     }
+     public static void playerConnected(Player player)
+     {
++        if (!(player instanceof ServerPlayer serverPlayer)) return;
++        String name = nameKey(serverPlayer.getGameProfile().name());
+         synchronized (LoggerRegistry.class) {
+-            boolean firstTime = false;
+-            if (!seenPlayers.contains(player.getName().getString()))
+-            {
+-                seenPlayers.add(player.getName().getString());
+-                firstTime = true;
+-                //subscribe them to the defualt loggers
+-            }
+-            for(Logger log: loggerRegistry.values() )
+-            {
++            LogRecipient current = onlinePlayers.get(name);
++            if (current != null && current.player == serverPlayer) return;
++            onlinePlayers.put(name, new LogRecipient(name, serverPlayer));
++            boolean firstTime = seenPlayers.add(name);
++            for (Logger log : loggerRegistry.values()) {
+                 log.onPlayerConnect(player, firstTime);
+             }
+         }
+@@ -198,9 +229,12 @@ public class LoggerRegistry
+ 
+     public static void playerDisconnected(Player player)
+     {
++        if (!(player instanceof ServerPlayer serverPlayer)) return;
+         synchronized (LoggerRegistry.class) {
+-            for(Logger log: loggerRegistry.values() )
+-            {
++            LogRecipient current = recipient(serverPlayer);
++            if (current == null) return;
++            onlinePlayers.remove(current.name);
++            for (Logger log : loggerRegistry.values()) {
+                 log.onPlayerDisconnect(player);
+             }
+         }
+diff --git a/src/main/java/carpet/logging/logHelpers/PathfindingVisualizer.java b/src/main/java/carpet/logging/logHelpers/PathfindingVisualizer.java
+index 36ca59b..d47a86f 100644
+--- a/src/main/java/carpet/logging/logHelpers/PathfindingVisualizer.java
++++ b/src/main/java/carpet/logging/logHelpers/PathfindingVisualizer.java
+@@ -1,46 +1,54 @@
+ package carpet.logging.logHelpers;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.helpers.ParticleDisplay;
++import carpet.logging.Logger;
+ import carpet.logging.LoggerRegistry;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.core.particles.DustParticleOptions;
+ import net.minecraft.core.particles.ParticleOptions;
+ import net.minecraft.core.particles.ParticleTypes;
++import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.Entity;
++import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.Vec3;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class PathfindingVisualizer
+ {
+-    public static void slowPath(Entity entity, Vec3 target, float miliseconds, boolean successful)
++    public static void slowPath(Entity entity, Vec3 target, float milliseconds, boolean successful)
+     {
+         if (!LoggerRegistry.__pathfinding) return;
+-        LoggerRegistry.getLogger("pathfinding").log( (option, player)->
++        Logger logger = LoggerRegistry.getLogger("pathfinding");
++        if (logger == null) return;
++        TickThread.ensureTickThread(entity, "Carpet pathfinding logs must be captured by the producer owner");
++        Vec3 origin = entity.position();
++        PathEvent event = new PathEvent(entity.level().dimension(),
++                new Vec3(origin.x, origin.y, origin.z), new Vec3(target.x, target.y, target.z), milliseconds, successful);
++        logger.logPlayerEvent(event::sendTo);
++    }
++
++    private record PathEvent(ResourceKey<Level> dimension, Vec3 origin, Vec3 target, float milliseconds, boolean successful)
++    {
++        private void sendTo(String option, ServerPlayer player)
+         {
+-            if (!(player instanceof ServerPlayer))
+-                return null;
++            if (!dimension.equals(player.level().dimension())) return;
++
+             int minDuration;
+-            try
+-            {
++            try {
+                 minDuration = Integer.parseInt(option);
++            } catch (NumberFormatException ignored) {
++                return;
+             }
+-            catch (NumberFormatException ignored)
+-            {
+-                return  null;
+-            }
+-            if (miliseconds < minDuration)
+-                return null;
+-            if (player.distanceToSqr(entity) > 1000 && player.distanceToSqr(target) > 1000)
+-                return null;
+-            if (minDuration < 1)
+-                minDuration = 1;
+ 
++            if (milliseconds < minDuration) return;
++            if (player.distanceToSqr(origin) > 1000 && player.distanceToSqr(target) > 1000) return;
++
++            float ratio = milliseconds / Math.max(1, minDuration);
+             ParticleOptions accent = successful ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ANGRY_VILLAGER;
+-            ParticleOptions color = (miliseconds/minDuration < 2)? new DustParticleOptions(0xffffff00, 1) : ((miliseconds/minDuration < 4)?new DustParticleOptions(0xFFFF7700, 1): new DustParticleOptions(0xFFFF0000, 1));
+-            ParticleDisplay.drawParticleLine((ServerPlayer) player, entity.position(), target, color, accent, 5, 0.5);
+-            return null;
+-        });
++            int tint = ratio < 2 ? 0xffffff00 : ratio < 4 ? 0xffff7700 : 0xffff0000;
++            ParticleDisplay.drawParticleLine(player, origin, target, new DustParticleOptions(tint, 1), accent, 5, 0.5);
++        }
+     }
+ }
+diff --git a/src/main/java/carpet/lophine/LophineCarpetLifecycle.java b/src/main/java/carpet/lophine/LophineCarpetLifecycle.java
+index 8889b0c..f3daac2 100644
+--- a/src/main/java/carpet/lophine/LophineCarpetLifecycle.java
++++ b/src/main/java/carpet/lophine/LophineCarpetLifecycle.java
+@@ -2,6 +2,7 @@ package carpet.lophine;
+ 
+ import carpet.CarpetServer;
+ import carpet.CarpetSettings;
++import carpet.logging.HUDController;
+ import carpet.script.CarpetEventServer;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import io.papermc.paper.threadedregions.RegionizedServer;
+@@ -25,12 +26,14 @@ public final class LophineCarpetLifecycle {
+ 
+     /**
+      * Global callbacks have the same ownership constraints as Folia console commands.
+-     * They must schedule entity/chunk work onto its owning region. In particular,
+-     * HUDController.update_hud cannot run here: its mobcap path reads region data.
++     * They must schedule entity/chunk work onto its owning region.
++     * The HUD publishes only global metrics and schedules each frame on its recipient.
+      */
+     public static void globalTick(MinecraftServer server) {
+         RegionizedServer.ensureGlobalTickThread("Carpet global lifecycle must run on the global tick thread");
+-        if (CarpetServer.minecraft_server != server || CarpetServer.scriptServer == null
++        if (CarpetServer.minecraft_server != server) return;
++        HUDController.publishBuiltInFrame(server);
++        if (CarpetServer.scriptServer == null
+                 || CarpetServer.scriptServer.stopAll) {
+             return;
+         }
+diff --git a/src/main/java/carpet/lophine/logger/FrozenLogMessages.java b/src/main/java/carpet/lophine/logger/FrozenLogMessages.java
+new file mode 100644
+index 0000000..f5718f6
+--- /dev/null
++++ b/src/main/java/carpet/lophine/logger/FrozenLogMessages.java
+@@ -0,0 +1,49 @@
++package carpet.lophine.logger;
++
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.netty.buffer.Unpooled;
++import net.minecraft.core.RegistryAccess;
++import net.minecraft.network.RegistryFriendlyByteBuf;
++import net.minecraft.network.chat.Component;
++import net.minecraft.network.chat.ComponentSerialization;
++
++/** An owned wire copy of a logger's components, including siblings and styles. */
++@ExtendModule(module = "carpet", part = "carpet")
++public final class FrozenLogMessages {
++    private final byte[][] encoded;
++
++    private FrozenLogMessages(byte[][] encoded) {
++        // capture() creates each array and never gives the caller access to them.
++        this.encoded = encoded;
++    }
++
++    public static FrozenLogMessages capture(RegistryAccess registries, Component[] messages) {
++        byte[][] encoded = new byte[messages.length][];
++        RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), registries);
++        try {
++            for (int index = 0; index < messages.length; ++index) {
++                buffer.clear();
++                ComponentSerialization.TRUSTED_STREAM_CODEC.encode(buffer, messages[index]);
++                encoded[index] = new byte[buffer.readableBytes()];
++                buffer.readBytes(encoded[index]);
++            }
++        } finally {
++            buffer.release();
++        }
++        return new FrozenLogMessages(encoded);
++    }
++
++    public Component[] decode(RegistryAccess registries) {
++        Component[] messages = new Component[encoded.length];
++        for (int index = 0; index < encoded.length; ++index) {
++            RegistryFriendlyByteBuf buffer = new RegistryFriendlyByteBuf(
++                    Unpooled.wrappedBuffer(encoded[index]).asReadOnly(), registries);
++            try {
++                messages[index] = ComponentSerialization.TRUSTED_STREAM_CODEC.decode(buffer);
++            } finally {
++                buffer.release();
++            }
++        }
++        return messages;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/logger/mixin/ConnectionPacketCounterMixin.java b/src/main/java/carpet/lophine/logger/mixin/ConnectionPacketCounterMixin.java
+new file mode 100644
+index 0000000..b3fbd0b
+--- /dev/null
++++ b/src/main/java/carpet/lophine/logger/mixin/ConnectionPacketCounterMixin.java
+@@ -0,0 +1,26 @@
++package carpet.lophine.logger.mixin;
++
++import fun.bm.lophine.carpet.CarpetPacketCounter;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.netty.channel.ChannelFutureListener;
++import io.netty.channel.ChannelHandlerContext;
++import net.minecraft.network.Connection;
++import net.minecraft.network.protocol.Packet;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = Connection.class, remap = false)
++public abstract class ConnectionPacketCounterMixin {
++    @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"))
++    private void carpet$countIncomingPacket(ChannelHandlerContext context, Packet<?> packet, CallbackInfo ci) {
++        CarpetPacketCounter.received();
++    }
++
++    @Inject(method = "sendPacket", at = @At("HEAD"))
++    private void carpet$countOutgoingPacket(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
++        CarpetPacketCounter.sent();
++    }
++}
+diff --git a/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java b/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java
+index dfc9b6d..5bc8efd 100644
+--- a/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java
++++ b/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java
+@@ -54,7 +54,7 @@ public abstract class MinecraftServerMixin implements MinecraftServerInterface {
+         if (this.lophine$carpetLoaded && !this.lophine$carpetWorldsLoaded) {
+             CarpetServer.onServerLoadedWorlds((MinecraftServer) (Object) this);
+             this.lophine$carpetWorldsLoaded = true;
+-            CarpetSettings.LOG.warn("[Lophine Carpet] Core lifecycle enabled; global Scarpet/extension callbacks must respect Folia region ownership. HUD ticking and legacy force-tick/world mutation APIs are not ported.");
++            CarpetSettings.LOG.warn("[Lophine Carpet] Core lifecycle enabled; global Scarpet/extension callbacks must respect Folia region ownership. Global TPS and packet HUD sources are enabled. Mobcap, counter, Scarpet HUD, and legacy force-tick/world mutation APIs require separate Folia support.");
+         }
+     }
+ 

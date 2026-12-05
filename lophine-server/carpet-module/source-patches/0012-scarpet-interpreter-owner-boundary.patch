@@ -1,0 +1,403 @@
+diff --git a/src/main/java/carpet/script/CarpetContext.java b/src/main/java/carpet/script/CarpetContext.java
+index f36f81f..9af00c2 100644
+--- a/src/main/java/carpet/script/CarpetContext.java
++++ b/src/main/java/carpet/script/CarpetContext.java
+@@ -36,7 +36,14 @@ public class CarpetContext extends Context
+     @Override
+     public CarpetContext duplicate()
+     {
+-        return new CarpetContext(this.host, this.s, this.origin);
++        return new CarpetContext(this);
++    }
++
++    private CarpetContext(CarpetContext parent)
++    {
++        super(parent.host, parent);
++        this.s = parent.s;
++        this.origin = parent.origin;
+     }
+ 
+     @Override
+diff --git a/src/main/java/carpet/script/Context.java b/src/main/java/carpet/script/Context.java
+index 42019af..57d1c93 100644
+--- a/src/main/java/carpet/script/Context.java
++++ b/src/main/java/carpet/script/Context.java
+@@ -33,12 +33,39 @@ public class Context
+     public Map<String, LazyValue> variables = new HashMap<>();
+ 
+     public final ScriptHost host;
++    private final long executionEpoch;
++    private final Object executionIdentity;
++
++    public final long executionEpoch()
++    {
++        return executionEpoch;
++    }
++
++    /** Opaque frame identity; a new ordinary frame never inherits closing admission. */
++    public final Object executionIdentity()
++    {
++        return executionIdentity;
++    }
+ 
+     private ThreadValue threadContext = null;
+ 
+     public Context(ScriptHost host)
+     {
+         this.host = host;
++        this.executionEpoch = host == null ? 0L : host.executionEpoch();
++        this.executionIdentity = new Object();
++    }
++
++    /**
++     * Copies same-host execution provenance, not a fresh epoch snapshot.
++     * The separate signature preserves source compatibility of Context(null).
++     */
++    protected Context(ScriptHost host, Context parent)
++    {
++        if (host != parent.host) throw new IllegalArgumentException("Cannot copy execution to another host");
++        this.host = parent.host;
++        this.executionEpoch = parent.executionEpoch;
++        this.executionIdentity = parent.executionIdentity;
+     }
+ 
+     public LazyValue getVariable(String name)
+@@ -72,8 +99,20 @@ public class Context
+         return variables.keySet();
+     }
+ 
++    public void checkTermination()
++    {
++        var interpreter = carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        if (interpreter != null)
++        {
++            if (Thread.currentThread().isInterrupted())
++                throw new carpet.script.exception.ExitStatement(Value.NULL);
++            interpreter.checkpoint(this);
++        }
++    }
++
+     public Context recreate()
+     {
++        checkTermination();
+         Context ctx = duplicate();
+         ctx.threadContext = threadContext;
+         ctx.initialize();
+@@ -100,7 +139,7 @@ public class Context
+ 
+     public Context duplicate()
+     {
+-        return new Context(this.host);
++        return new Context(this.host, this);
+     }
+ 
+     public ScriptHost.ErrorSnooper getErrorSnooper()
+diff --git a/src/main/java/carpet/script/ScriptHost.java b/src/main/java/carpet/script/ScriptHost.java
+index cc3de1a..9874c62 100644
+--- a/src/main/java/carpet/script/ScriptHost.java
++++ b/src/main/java/carpet/script/ScriptHost.java
+@@ -38,7 +38,19 @@ public abstract class ScriptHost
+     private final Map<Value, ThreadPoolExecutor> executorServices = new HashMap<>();
+     private final Map<Value, Object> locks = new ConcurrentHashMap<>();
+     private final ScriptServer scriptServer;
+-    protected boolean inTermination = false;
++    protected volatile boolean inTermination = false;
++    private final java.util.concurrent.atomic.AtomicLong executionEpoch = new java.util.concurrent.atomic.AtomicLong();
++
++    public long executionEpoch()
++    {
++        return executionEpoch.get();
++    }
++
++    public boolean isTerminating()
++    {
++        return inTermination;
++    }
++
+     public boolean strict;
+     public Expression.LoadOverride loadOverrides;
+     public Expression.@Nullable ExpressionNode root;
+@@ -493,19 +505,33 @@ public abstract class ScriptHost
+         return executorServices.computeIfAbsent(pool, v -> (ThreadPoolExecutor) Executors.newCachedThreadPool());
+     }
+ 
++    private final java.util.concurrent.ConcurrentMap<Value, java.util.concurrent.atomic.AtomicInteger> managedTasks = new java.util.concurrent.ConcurrentHashMap<>();
++
++    public Runnable registerManagedTask(Value pool)
++    {
++        if (!scriptServer.interpreter().isExecutingGuest()) throw new IllegalStateException("Managed task registration requires its interpreter");
++        var count = managedTasks.computeIfAbsent(pool, ignored -> new java.util.concurrent.atomic.AtomicInteger());
++        count.incrementAndGet();
++        return count::decrementAndGet;
++    }
++
+     public int taskCount()
+     {
+-        return executorServices.values().stream().map(ThreadPoolExecutor::getActiveCount).reduce(0, Integer::sum);
++        return executorServices.values().stream().map(ThreadPoolExecutor::getActiveCount).reduce(0, Integer::sum)
++                + managedTasks.values().stream().mapToInt(java.util.concurrent.atomic.AtomicInteger::get).sum();
+     }
+ 
+     public int taskCount(Value pool)
+     {
+-        return executorServices.containsKey(pool) ? executorServices.get(pool).getActiveCount() : 0;
++        return (executorServices.containsKey(pool) ? executorServices.get(pool).getActiveCount() : 0)
++                + (managedTasks.containsKey(pool) ? managedTasks.get(pool).get() : 0);
+     }
+ 
+     public void onClose()
+     {
+         inTermination = true;
++        executionEpoch.incrementAndGet();
++        if (scriptServer != null) scriptServer.interpreter().closeHost(this);
+         executorServices.values().forEach(ThreadPoolExecutor::shutdown);
+         for (ScriptHost uh : userHosts.values())
+         {
+diff --git a/src/main/java/carpet/script/ScriptServer.java b/src/main/java/carpet/script/ScriptServer.java
+index 9890089..2ecea36 100644
+--- a/src/main/java/carpet/script/ScriptServer.java
++++ b/src/main/java/carpet/script/ScriptServer.java
+@@ -12,6 +12,13 @@ import carpet.script.value.Value;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public abstract class ScriptServer
+ {
++    private final carpet.lophine.runtime.ScarpetInterpreter interpreter = new carpet.lophine.runtime.ScarpetInterpreter(this);
++
++    public final carpet.lophine.runtime.ScarpetInterpreter interpreter()
++    {
++        return interpreter;
++    }
++
+     public final Map<Value, Value> systemGlobals = new ConcurrentHashMap<>();
+ 
+     public abstract Path resolveResource(String suffix);
+diff --git a/src/main/java/carpet/script/language/Loops.java b/src/main/java/carpet/script/language/Loops.java
+index f36ad2d..70ad135 100644
+--- a/src/main/java/carpet/script/language/Loops.java
++++ b/src/main/java/carpet/script/language/Loops.java
+@@ -64,6 +64,7 @@ public class Loops
+                 c.setVariable("_", (cc, tt) -> new NumericValue(0).bindTo("_"));
+                 while (condition.evalValue(c, Context.BOOLEAN).getBoolean())
+                 {
++                    c.checkTermination();
+                     try
+                     {
+                         lastOne = expr.evalValue(c, t);
+@@ -98,6 +99,7 @@ public class Loops
+             c.setVariable("_", (cc, tt) -> new NumericValue(0).bindTo("_"));
+             while (i < limit && condition.evalValue(c, Context.BOOLEAN).getBoolean())
+             {
++                c.checkTermination();
+                 try
+                 {
+                     lastOne = expr.evalValue(c, t);
+@@ -134,6 +136,7 @@ public class Loops
+             LazyValue defaultVal = c.getVariable("_");
+             for (long i = 0; i < limit; i++)
+             {
++                c.checkTermination();
+                 long whyYouAsk = i;
+                 c.setVariable("_", (cc, tt) -> new NumericValue(whyYouAsk).bindTo("_"));
+                 try
+@@ -179,6 +182,7 @@ public class Loops
+             List<Value> result = new ArrayList<>();
+             for (int i = 0; iterator.hasNext(); i++)
+             {
++                c.checkTermination();
+                 Value next = iterator.next();
+                 if(next == Value.EOL) {
+                     continue;
+@@ -236,6 +240,7 @@ public class Loops
+             List<Value> result = new ArrayList<>();
+             for (int i = 0; iterator.hasNext(); i++)
+             {
++                c.checkTermination();
+                 Value next = iterator.next();
+                 if(next == Value.EOL) {
+                     continue;
+@@ -296,6 +301,7 @@ public class Loops
+             Value result = Value.NULL;
+             for (int i = 0; iterator.hasNext(); i++)
+             {
++                c.checkTermination();
+                 Value next = iterator.next();
+                 if(next == Value.EOL) {
+                     continue;
+@@ -356,6 +362,7 @@ public class Loops
+             LazyValue result = LazyValue.TRUE;
+             for (int i = 0; iterator.hasNext(); i++)
+             {
++                c.checkTermination();
+                 Value next = iterator.next();
+                 if(next == Value.EOL) {
+                     continue;
+@@ -390,6 +397,7 @@ public class Loops
+             int iterations = 0;
+             for (initial.evalValue(c, Context.VOID); condition.evalValue(c, Context.BOOLEAN).getBoolean(); increment.evalValue(c, Context.VOID))
+             {
++                c.checkTermination();
+                 try
+                 {
+                     body.evalValue(c, Context.VOID);
+@@ -429,6 +437,7 @@ public class Loops
+             int successCount = 0;
+             for (int i = 0; iterator.hasNext(); i++)
+             {
++                c.checkTermination();
+                 Value next = iterator.next();
+                 if(next == Value.EOL) {
+                     continue;
+@@ -503,6 +512,7 @@ public class Loops
+ 
+             for (int i = 0; iterator.hasNext(); i++)
+             {
++                c.checkTermination();
+                 Value next = iterator.next();
+                 if(next == Value.EOL) {
+                     continue;
+diff --git a/src/main/java/carpet/script/language/Threading.java b/src/main/java/carpet/script/language/Threading.java
+index c5eb10d..bce3e8a 100644
+--- a/src/main/java/carpet/script/language/Threading.java
++++ b/src/main/java/carpet/script/language/Threading.java
+@@ -93,6 +93,13 @@ public class Threading
+                 lockValue = lv.get(0).evalValue(c);
+                 ind = 1;
+             }
++            var scripts = c.host.scriptServer();
++            var interpreter = scripts == null ? null : scripts.interpreter();
++            if (interpreter != null && interpreter.isExecutingGuest()) {
++                final int expressionIndex = ind;
++                Value result = interpreter.withMonitor(c.host.getLock(lockValue), () -> lv.get(expressionIndex).evalValue(c, t));
++                return (ct, tt) -> result;
++            }
+             synchronized (c.host.getLock(lockValue))
+             {
+                 Value ret = lv.get(ind).evalValue(c, t);
+@@ -113,7 +120,10 @@ public class Threading
+                 }
+                 if (time > 0)
+                 {
+-                    Thread.sleep(time);
++                    var scripts = c.host.scriptServer();
++                    var interpreter = scripts == null ? null : scripts.interpreter();
++                    if (interpreter != null && interpreter.isExecutingGuest()) interpreter.suspend(() -> { Thread.sleep(time); return null; });
++                    else Thread.sleep(time);
+                 }
+                 Thread.yield();
+             }
+diff --git a/src/main/java/carpet/script/value/ThreadValue.java b/src/main/java/carpet/script/value/ThreadValue.java
+index 01adbcb..2ae7852 100644
+--- a/src/main/java/carpet/script/value/ThreadValue.java
++++ b/src/main/java/carpet/script/value/ThreadValue.java
+@@ -26,14 +26,18 @@ public class ThreadValue extends LazyListValue
+ {
+     private final CompletableFuture<Value> taskFuture;
+     private final long id;
+-    private static long sequence = 0L;
++    private static final java.util.concurrent.atomic.AtomicLong sequence = new java.util.concurrent.atomic.AtomicLong();
++    private final carpet.lophine.runtime.ScarpetInterpreter managedInterpreter;
+     private final Deque<Value> coState = new ArrayDeque<>();
+     private final AtomicReference<Value> coLock = new AtomicReference<>(Value.EOL);
+     public final boolean isCoroutine;
+ 
+     public ThreadValue(Value pool, FunctionValue function, Expression expr, Token token, Context ctx, List<Value> args)
+     {
+-        this.id = sequence++;
++        this.id = sequence.getAndIncrement();
++        var scripts = ctx.host.scriptServer();
++        var interpreter = scripts == null ? null : scripts.interpreter();
++        this.managedInterpreter = interpreter != null && interpreter.isExecutingGuest() ? interpreter : null;
+         this.isCoroutine = ctx.host.canSynchronouslyExecute();
+         this.taskFuture = getCompletableFutureFromFunction(pool, function, expr, token, ctx, args);
+ 
+@@ -42,6 +46,21 @@ public class ThreadValue extends LazyListValue
+ 
+     public CompletableFuture<Value> getCompletableFutureFromFunction(Value pool, FunctionValue function, Expression expr, Token token, Context ctx, List<Value> args)
+     {
++        if (managedInterpreter != null) {
++            Runnable finished = ctx.host.registerManagedTask(pool);
++            var future = managedInterpreter.submit(ctx, () -> {
++                try {
++                    return function.execute(ctx, Context.NONE, expr, token, args, isCoroutine ? this : null).evalValue(ctx);
++                } catch (ExitStatement exit) {
++                    return exit.retval;
++                } catch (ExpressionException exc) {
++                    ctx.host.handleExpressionException("Thread failed\n", exc);
++                    return Value.NULL;
++                }
++            });
++            future.whenComplete((value, failure) -> finished.run());
++            return future;
++        }
+         ExecutorService executor = ctx.host.getExecutor(pool);
+         ThreadValue callingThread = isCoroutine ? this : null;
+         if (executor == null)
+@@ -89,6 +108,8 @@ public class ThreadValue extends LazyListValue
+ 
+     public Value join()
+     {
++        var caller = carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        if (caller != null) return caller.awaitGuest(taskFuture);
+         try
+         {
+             return taskFuture.get();
+@@ -174,11 +195,19 @@ public class ThreadValue extends LazyListValue
+     @Override
+     public boolean hasNext()
+     {
+-        return !(coState.isEmpty() && taskFuture.isDone());
++        synchronized (coState) { return !(coState.isEmpty() && taskFuture.isDone()); }
+     }
+ 
+     @Override
+     public Value next()
++    {
++        var caller = carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        if (caller == null) return nextLegacy(false);
++        try { return caller.suspend(() -> nextLegacy(true)); }
++        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new InternalExpressionException("Scarpet coroutine interrupted"); }
++    }
++
++    private Value nextLegacy(boolean interruptible)
+     {
+         Value popped = null;
+         synchronized (coState)
+@@ -203,6 +232,7 @@ public class ThreadValue extends LazyListValue
+                 }
+                 catch (InterruptedException ignored)
+                 {
++                    if (interruptible) { Thread.currentThread().interrupt(); throw new ExitStatement(Value.NULL); }
+                 }
+             }
+             coState.notifyAll();
+@@ -220,6 +250,14 @@ public class ThreadValue extends LazyListValue
+     }
+ 
+     public Value ping(Value value, boolean lock)
++    {
++        var caller = carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        if (caller == null) return pingLegacy(value, lock, false);
++        try { return caller.suspend(() -> pingLegacy(value, lock, true)); }
++        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new InternalExpressionException("Scarpet coroutine interrupted"); }
++    }
++
++    private Value pingLegacy(Value value, boolean lock, boolean interruptible)
+     {
+         synchronized (coState)
+         {
+@@ -244,6 +282,7 @@ public class ThreadValue extends LazyListValue
+ 
+                     catch (InterruptedException ignored)
+                     {
++                        if (interruptible) { Thread.currentThread().interrupt(); throw new ExitStatement(Value.NULL); }
+                     }
+                 }
+             }
+@@ -275,6 +314,7 @@ public class ThreadValue extends LazyListValue
+                     }
+                     catch (InterruptedException ignored)
+                     {
++                        if (interruptible) { Thread.currentThread().interrupt(); throw new ExitStatement(Value.NULL); }
+                     }
+                 }
+             }

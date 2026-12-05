@@ -1,0 +1,1623 @@
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index ecacc09..f71ef48 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -591,13 +591,13 @@ public class CarpetSettings
+ 
+ 
+     @Rule(desc = "Enables /player command to control/spawn players", category = COMMAND)
+-    public static String commandPlayer = "ops";
++    public static volatile String commandPlayer = "ops";
+ 
+     @Rule(desc = "Spawn offline players in online mode if online-mode player with specified name does not exist", category = COMMAND)
+-    public static boolean allowSpawningOfflinePlayers = true;
++    public static volatile boolean allowSpawningOfflinePlayers = true;
+ 
+     @Rule(desc = "Allows listing fake players on the multiplayer screen", category = COMMAND)
+-    public static boolean allowListingFakePlayers = false;
++    public static volatile boolean allowListingFakePlayers = false;
+ 
+     @Rule(desc = "Allows to track mobs AI via /track command", category = COMMAND)
+     public static String commandTrackAI = "ops";
+diff --git a/src/main/java/carpet/commands/PlayerCommand.java b/src/main/java/carpet/commands/PlayerCommand.java
+index 7d4d636..f34235d 100644
+--- a/src/main/java/carpet/commands/PlayerCommand.java
++++ b/src/main/java/carpet/commands/PlayerCommand.java
+@@ -1,6 +1,4 @@
+ package carpet.commands;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.helpers.EntityPlayerActionPack;
+ import carpet.helpers.EntityPlayerActionPack.Action;
+@@ -10,7 +8,8 @@ import carpet.fakes.ServerPlayerInterface;
+ import carpet.patches.EntityPlayerMPFake;
+ import carpet.utils.CommandHelper;
+ import carpet.utils.Messenger;
+-import com.mojang.authlib.GameProfile;
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import com.mojang.brigadier.Command;
+ import com.mojang.brigadier.CommandDispatcher;
+ import com.mojang.brigadier.arguments.IntegerArgumentType;
+@@ -28,20 +27,31 @@ import net.minecraft.commands.arguments.coordinates.RotationArgument;
+ import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+-import net.minecraft.core.UUIDUtil;
++import net.minecraft.network.chat.Component;
+ import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.server.players.NameAndId;
+-import net.minecraft.server.players.OldUsersConverter;
+-import net.minecraft.server.players.PlayerList;
+-import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.level.BaseCommandBlock;
+ import net.minecraft.world.level.GameType;
+ import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.entity.BlockEntity;
++import net.minecraft.world.level.block.entity.CommandBlockEntity;
+ import net.minecraft.world.phys.Vec2;
+ import net.minecraft.world.phys.Vec3;
+ 
+-import java.util.*;
++import org.bukkit.Bukkit;
++import org.bukkit.Location;
++import org.bukkit.command.BlockCommandSender;
++import org.bukkit.craftbukkit.CraftWorld;
++import org.bukkit.entity.Entity;
++import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
++
++import java.util.Collection;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Set;
++import java.util.concurrent.CompletionException;
+ import java.util.function.Consumer;
+ 
+ import static net.minecraft.commands.Commands.argument;
+@@ -69,9 +79,12 @@ public class PlayerCommand
+                         .then(makeActionCommand("swapHands", ActionType.SWAP_HANDS))
+                         .then(literal("hotbar")
+                                 .then(argument("slot", IntegerArgumentType.integer(1, 9))
+-                                        .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgumentType.getInteger(c, "slot"))))))
++                                        .executes(c -> {
++                                            int slot = IntegerArgumentType.getInteger(c, "slot");
++                                            return manipulate(c, pack -> pack.setSlot(slot));
++                                        })))
+                         .then(literal("kill").executes(PlayerCommand::kill))
+-                        .then(literal("shadow"). executes(PlayerCommand::shadow))
++                        .then(literal("shadow").executes(PlayerCommand::shadow))
+                         .then(literal("mount").executes(manipulation(ap -> ap.mount(true)))
+                                 .then(literal("anything").executes(manipulation(ap -> ap.mount(false)))))
+                         .then(literal("dismount").executes(manipulation(EntityPlayerActionPack::dismount)))
+@@ -87,15 +100,15 @@ public class PlayerCommand
+                                 .then(literal("up").executes(manipulation(ap -> ap.look(Direction.UP))))
+                                 .then(literal("down").executes(manipulation(ap -> ap.look(Direction.DOWN))))
+                                 .then(literal("at").then(argument("position", Vec3Argument.vec3())
+-                                        .executes(c -> manipulate(c, ap -> ap.lookAt(Vec3Argument.getVec3(c, "position"))))))
++                                        .executes(PlayerCommand::lookAt)))
+                                 .then(argument("direction", RotationArgument.rotation())
+-                                        .executes(c -> manipulate(c, ap -> ap.look(RotationArgument.getRotation(c, "direction").getRotation(c.getSource())))))
++                                        .executes(PlayerCommand::look))
+                         ).then(literal("turn")
+                                 .then(literal("left").executes(manipulation(ap -> ap.turn(-90, 0))))
+                                 .then(literal("right").executes(manipulation(ap -> ap.turn(90, 0))))
+                                 .then(literal("back").executes(manipulation(ap -> ap.turn(180, 0))))
+                                 .then(argument("rotation", RotationArgument.rotation())
+-                                        .executes(c -> manipulate(c, ap -> ap.turn(RotationArgument.getRotation(c, "rotation").getRotation(c.getSource())))))
++                                        .executes(PlayerCommand::turn))
+                         ).then(literal("move").executes(manipulation(EntityPlayerActionPack::stopMovement))
+                                 .then(literal("forward").executes(manipulation(ap -> ap.setForward(1))))
+                                 .then(literal("backward").executes(manipulation(ap -> ap.setForward(-1))))
+@@ -126,7 +139,10 @@ public class PlayerCommand
+                 .then(literal("once").executes(manipulation(ap -> ap.start(type, Action.once()))))
+                 .then(literal("continuous").executes(manipulation(ap -> ap.start(type, Action.continuous()))))
+                 .then(literal("interval").then(argument("ticks", IntegerArgumentType.integer(1))
+-                        .executes(c -> manipulate(c, ap -> ap.start(type, Action.interval(IntegerArgumentType.getInteger(c, "ticks")))))));
++                        .executes(c -> {
++                            int interval = IntegerArgumentType.getInteger(c, "ticks");
++                            return manipulate(c, pack -> pack.start(type, Action.interval(interval)));
++                        })));
+     }
+ 
+     private static LiteralArgumentBuilder<CommandSourceStack> makeDropCommand(String actionName, boolean dropAll)
+@@ -135,8 +151,11 @@ public class PlayerCommand
+                 .then(literal("all").executes(manipulation(ap -> ap.drop(-2, dropAll))))
+                 .then(literal("mainhand").executes(manipulation(ap -> ap.drop(-1, dropAll))))
+                 .then(literal("offhand").executes(manipulation(ap -> ap.drop(40, dropAll))))
+-                .then(argument("slot", IntegerArgumentType.integer(0, 40)).
+-                        executes(c -> manipulate(c, ap -> ap.drop(IntegerArgumentType.getInteger(c, "slot"), dropAll))));
++                .then(argument("slot", IntegerArgumentType.integer(0, 40))
++                        .executes(c -> {
++                            int slot = IntegerArgumentType.getInteger(c, "slot");
++                            return manipulate(c, pack -> pack.drop(slot, dropAll));
++                        }));
+     }
+ 
+     private static Collection<String> getPlayerSuggestions(CommandSourceStack source)
+@@ -153,16 +172,14 @@ public class PlayerCommand
+         return server.getPlayerList().getPlayerByName(playerName);
+     }
+ 
+-    private static boolean cantManipulate(CommandContext<CommandSourceStack> context)
++    private static boolean cantManipulate(CommandSourceStack source, ServerPlayer player)
+     {
+-        Player player = getPlayer(context);
+-        CommandSourceStack source = context.getSource();
+         if (player == null)
+         {
+             Messenger.m(source, "r Can only manipulate existing players");
+             return true;
+         }
+-        Player sender = source.getPlayer();
++        ServerPlayer sender = source.getPlayer();
+         if (sender == null)
+         {
+             return false;
+@@ -179,74 +196,21 @@ public class PlayerCommand
+         return false;
+     }
+ 
+-    private static boolean cantReMove(CommandContext<CommandSourceStack> context)
+-    {
+-        if (cantManipulate(context)) return true;
+-        Player player = getPlayer(context);
+-        if (player instanceof EntityPlayerMPFake) return false;
+-        Messenger.m(context.getSource(), "r Only fake players can be moved or killed");
+-        return true;
+-    }
+-
+-    private static boolean cantSpawn(CommandContext<CommandSourceStack> context)
++    private static int kill(CommandContext<CommandSourceStack> context)
+     {
+-        String playerName = StringArgumentType.getString(context, "player");
+-        MinecraftServer server = context.getSource().getServer();
+-        PlayerList manager = server.getPlayerList();
+-
+-        if (EntityPlayerMPFake.isSpawningPlayer(playerName))
+-        {
+-            Messenger.m(context.getSource(), "r Player ", "rb " + playerName, "r  is currently logging on");
+-            return true;
+-        }
+-        if (manager.getPlayerByName(playerName) != null)
+-        {
+-            Messenger.m(context.getSource(), "r Player ", "rb " + playerName, "r  is already logged on");
+-            return true;
+-        }
+-        UUID uuid = OldUsersConverter.convertMobOwnerIfNecessary(server, playerName);
+-        if (uuid == null)
+-        {
+-            if (!CarpetSettings.allowSpawningOfflinePlayers)
+-            {
+-                Messenger.m(context.getSource(), "r Player "+playerName+" is either banned by Mojang, or auth servers are down. " +
+-                        "Banned players can only be summoned in Singleplayer and in servers in off-line mode.");
+-                return true;
+-            } else {
+-                uuid = UUIDUtil.createOfflinePlayerUUID(playerName);
+-            }
+-        }
+-        //GameProfile profile = new GameProfile(uuid, playerName);
+-        NameAndId profile = server.services().nameToIdCache().get(uuid).orElse(null);
+-        if (profile == null)
+-        {
+-            if (!CarpetSettings.allowSpawningOfflinePlayers)
+-            {
+-                Messenger.m(context.getSource(), "r Player "+playerName+" is either banned by Mojang, or auth servers are down. " +
+-                        "Banned players can only be summoned in Singleplayer and in servers in off-line mode.");
+-                return true;
+-            } else {
+-                profile = new NameAndId(UUIDUtil.createOfflinePlayerUUID(playerName), playerName);
+-            }
+-        }
+-        if (manager.getBans().isBanned(profile))
++        ServerPlayer target = getPlayer(context);
++        CommandSourceStack source = context.getSource();
++        if (cantManipulate(source, target)) return 0;
++        if (!(target instanceof EntityPlayerMPFake fake))
+         {
+-            Messenger.m(context.getSource(), "r Player ", "rb " + playerName, "r  is banned on this server");
+-            return true;
++            Messenger.m(source, "r Only fake players can be moved or killed");
++            return 0;
+         }
+-        if (manager.isUsingWhitelist() && manager.isWhiteListed(profile) && !Commands.LEVEL_GAMEMASTERS.check(context.getSource().permissions()))
++        if (!fake.requestKill(Component.literal("Killed")))
+         {
+-            Messenger.m(context.getSource(), "r Whitelisted players can only be spawned by operators");
+-            return true;
++            Messenger.m(source, "r This player has disconnected");
++            return 0;
+         }
+-        return false;
+-    }
+-
+-    private static int kill(CommandContext<CommandSourceStack> context)
+-    {
+-        if (cantReMove(context)) return 0;
+-        ServerPlayer player = getPlayer(context);
+-        player.kill(player.level());
+         return 1;
+     }
+ 
+@@ -270,7 +234,6 @@ public class PlayerCommand
+ 
+     private static int spawn(CommandContext<CommandSourceStack> context) throws CommandSyntaxException
+     {
+-        if (cantSpawn(context)) return 0;
+ 
+         CommandSourceStack source = context.getSource();
+         Vec3 pos = getArgOrDefault(
+@@ -312,17 +275,53 @@ public class PlayerCommand
+             return 0;
+         }
+ 
+-        if (!Level.isInSpawnableBounds(BlockPos.containing(pos)))
++        if (!pos.isFinite() || !Level.isInSpawnableBounds(BlockPos.containing(pos)))
+         {
+             Messenger.m(source, "rb Player " + playerName + " cannot be placed outside of the world");
+             return 0;
+         }
+-        boolean success = EntityPlayerMPFake.createFake(playerName, source.getServer(), pos, facing.y, facing.x, dimType, mode, flying);
+-        if (!success) {
+-            Messenger.m(source, "rb Player " + playerName + " doesn't exist and cannot spawn in online mode. " +
+-                    "Turn the server offline or the allowSpawningOfflinePlayers on to spawn non-existing players");
+-            return 0;
+-        };
++        var sender = source.getBukkitSender();
++        var senderScheduler = sender instanceof Entity entity ? entity.getScheduler() : null;
++        Location commandBlockLocation = sender instanceof BlockCommandSender block ? block.getBlock().getLocation() : null;
++        ServerLevel blockLevel = commandBlockLocation == null ? null : ((CraftWorld) commandBlockLocation.getWorld()).getHandle();
++        BlockPos blockPosition = commandBlockLocation == null ? null : BlockPos.containing(
++            commandBlockLocation.getX(), commandBlockLocation.getY(), commandBlockLocation.getZ());
++        BlockEntity issuingBlock = blockLevel == null ? null : blockLevel.getBlockEntity(blockPosition);
++        boolean maySpawnWhitelisted = Commands.LEVEL_GAMEMASTERS.check(source.permissions());
++        EntityPlayerMPFake.createFake(playerName, source.getServer(), pos, facing.y, facing.x, dimType, mode, flying, maySpawnWhitelisted)
++            .whenComplete((fake, failure) -> {
++                Consumer<CommandSourceStack> reply = destination -> {
++                    if (failure == null) {
++                        destination.sendSuccess(() -> Component.literal("Spawned " + fake.getGameProfile().name()), false);
++                    } else {
++                        Throwable cause = failure instanceof CompletionException ? failure.getCause() : failure;
++                        if (!(cause instanceof IllegalStateException)) {
++                            CarpetSettings.LOG.error("Could not spawn fake player {}", playerName, cause);
++                        }
++                        String reason = cause instanceof IllegalStateException && cause.getMessage() != null
++                            ? cause.getMessage() : "Player placement failed";
++                        destination.sendFailure(Component.literal("Could not spawn " + playerName + ". " + reason));
++                    }
++                };
++                if (senderScheduler != null) {
++                    senderScheduler.execute(MinecraftInternalPlugin.INSTANCE, () -> reply.accept(source), null, 1L);
++                } else if (commandBlockLocation != null) {
++                    Bukkit.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, commandBlockLocation, () -> {
++                        if (!(issuingBlock instanceof CommandBlockEntity commandBlock)
++                            || blockLevel.getBlockEntity(blockPosition) != commandBlock) {
++                            return;
++                        }
++                        // The command invocation closes its source before asynchronous spawn completes.
++                        try (BaseCommandBlock.CloseableCommandBlockSource output = commandBlock.getCommandBlock().createSource(blockLevel)) {
++                            reply.accept(source.withSource(output));
++                        } catch (Exception error) {
++                            CarpetSettings.LOG.error("Could not reply to fake player command block", error);
++                        }
++                    });
++                } else {
++                    Bukkit.getGlobalRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, () -> reply.accept(source));
++                }
++            });
+         return 1;
+     }
+ 
+@@ -331,35 +330,51 @@ public class PlayerCommand
+         return server.getPort() >= 0 ? SharedConstants.MAX_PLAYER_NAME_LENGTH : 40;
+     }
+ 
+-    private static int manipulate(CommandContext<CommandSourceStack> context, Consumer<EntityPlayerActionPack> action)
++    private static int lookAt(CommandContext<CommandSourceStack> context)
+     {
+-        if (cantManipulate(context)) return 0;
+-        ServerPlayer player = getPlayer(context);
+-        action.accept(((ServerPlayerInterface) player).getActionPack());
+-        return 1;
++        Vec3 position = Vec3Argument.getVec3(context, "position");
++        return manipulate(context, pack -> pack.lookAt(position));
+     }
+ 
+-    private static Command<CommandSourceStack> manipulation(Consumer<EntityPlayerActionPack> action)
++    private static int look(CommandContext<CommandSourceStack> context)
+     {
+-        return c -> manipulate(c, action);
++        Vec2 direction = RotationArgument.getRotation(context, "direction").getRotation(context.getSource());
++        return manipulate(context, pack -> pack.look(direction));
+     }
+ 
+-    private static int shadow(CommandContext<CommandSourceStack> context)
++    private static int turn(CommandContext<CommandSourceStack> context)
++    {
++        Vec2 rotation = RotationArgument.getRotation(context, "rotation").getRotation(context.getSource());
++        return manipulate(context, pack -> pack.turn(rotation));
++    }
++
++    private static int manipulate(CommandContext<CommandSourceStack> context, Consumer<EntityPlayerActionPack> action)
+     {
+-        if (cantManipulate(context)) return 0;
++        CommandSourceStack source = context.getSource();
++        ServerPlayer target = getPlayer(context);
++        if (cantManipulate(source, target)) return 0;
+ 
+-        ServerPlayer player = getPlayer(context);
+-        if (player instanceof EntityPlayerMPFake)
++        Runnable update = () -> action.accept(((ServerPlayerInterface) target).getActionPack());
++        if (TickThread.isTickThreadFor(target))
+         {
+-            Messenger.m(context.getSource(), "r Cannot shadow fake players");
+-            return 0;
++            update.run();
+         }
+-        if (player.level().getServer().isSingleplayerOwner(player.nameAndId())) {
+-            Messenger.m(context.getSource(), "r Cannot shadow single-player server owner");
++        else if (!target.getBukkitEntity().getScheduler().execute(MinecraftInternalPlugin.INSTANCE, update, null, 1L))
++        {
++            Messenger.m(source, "r This player has disconnected");
+             return 0;
+         }
+-
+-        EntityPlayerMPFake.createShadow(player.level().getServer(), player);
+         return 1;
+     }
++
++    private static Command<CommandSourceStack> manipulation(Consumer<EntityPlayerActionPack> action)
++    {
++        return c -> manipulate(c, action);
++    }
++
++    private static int shadow(CommandContext<CommandSourceStack> context)
++    {
++        context.getSource().sendFailure(Component.literal("Shadowing players is unavailable on Folia"));
++        return 0;
++    }
+ }
+diff --git a/src/main/java/carpet/lophine/fakeplayer/FakePlayerAdmission.java b/src/main/java/carpet/lophine/fakeplayer/FakePlayerAdmission.java
+new file mode 100644
+index 0000000..0e504b9
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/FakePlayerAdmission.java
+@@ -0,0 +1,10 @@
++package carpet.lophine.fakeplayer;
++
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.util.UUID;
++import net.minecraft.network.Connection;
++
++@ExtendModule(module = "carpet", part = "carpet")
++public interface FakePlayerAdmission {
++    boolean carpet$reserveSyntheticLogin(String name, UUID id, Connection connection);
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/FakePlayerRoster.java b/src/main/java/carpet/lophine/fakeplayer/FakePlayerRoster.java
+new file mode 100644
+index 0000000..e5a134a
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/FakePlayerRoster.java
+@@ -0,0 +1,193 @@
++package carpet.lophine.fakeplayer;
++
++import carpet.CarpetSettings;
++import carpet.patches.EntityPlayerMPFake;
++import carpet.patches.FakeClientConnection;
++import fun.bm.lophine.carpet.config.modules.FakePlayerResidenceConfig;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.Path;
++import java.nio.file.StandardCopyOption;
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Optional;
++import java.util.Set;
++import java.util.UUID;
++import java.util.concurrent.CompletableFuture;
++import java.util.concurrent.CompletionException;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.RejectedExecutionException;
++import net.minecraft.core.UUIDUtil;
++import net.minecraft.nbt.CompoundTag;
++import net.minecraft.nbt.NbtAccounter;
++import net.minecraft.nbt.NbtIo;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.players.NameAndId;
++import net.minecraft.util.Util;
++import net.minecraft.world.level.storage.LevelResource;
++import org.jspecify.annotations.Nullable;
++
++@ExtendModule(module = "carpet", part = "carpet")
++public final class FakePlayerRoster {
++    private final Set<UUID> placed = ConcurrentHashMap.newKeySet();
++    private final Set<UUID> savedAtShutdown = new HashSet<>();
++    private @Nullable List<NameAndId> shutdownSnapshot;
++
++    public void placed(UUID id) {
++        if (FakePlayerResidenceConfig.fakePlayerResident) {
++            this.placed.add(id);
++        }
++    }
++
++    public void restore(MinecraftServer server) {
++        if (!FakePlayerResidenceConfig.fakePlayerResident) {
++            return;
++        }
++        try {
++            CompletableFuture.supplyAsync(() -> readForRestore(server), Util.ioPool())
++                .thenCompose(entries -> restoreSequentially(server, entries))
++                .exceptionally(failure -> {
++                    if (!server.hasStopped()) {
++                        CarpetSettings.LOG.error("Cannot load the Carpet fake player roster", unwrap(failure));
++                    }
++                    return null;
++                });
++        } catch (RejectedExecutionException rejected) {
++            CarpetSettings.LOG.error("Cannot schedule Carpet fake player roster loading", rejected);
++        }
++    }
++
++    private static List<NameAndId> readForRestore(MinecraftServer server) {
++        try {
++            CompoundTag roster = read(file(server));
++            List<NameAndId> entries = new ArrayList<>();
++            for (String name : roster.keySet().stream().sorted().toList()) {
++                identity(roster, name).ifPresentOrElse(entries::add,
++                    () -> CarpetSettings.LOG.warn("Ignoring invalid Carpet fake player roster entry {}", name));
++            }
++            return entries;
++        } catch (IOException failure) {
++            throw new CompletionException(failure);
++        }
++    }
++
++    private static CompletableFuture<Void> restoreSequentially(MinecraftServer server, List<NameAndId> entries) {
++        CompletableFuture<Void> restored = CompletableFuture.completedFuture(null);
++        for (NameAndId identity : entries) {
++            restored = restored.thenCompose(ignored -> {
++                if (!server.isRunning() || server.hasStopped() || !FakePlayerResidenceConfig.fakePlayerResident) {
++                    return CompletableFuture.completedFuture(null);
++                }
++                return EntityPlayerMPFake.resumeFake(server, identity).handle((bot, failure) -> {
++                    if (failure != null && !server.hasStopped()) {
++                        CarpetSettings.LOG.warn("Could not restore resident fake player {}", identity.name(), unwrap(failure));
++                    }
++                    return null;
++                });
++            });
++        }
++        return restored;
++    }
++
++    // Called on RegionShutdownThread before PlayerList sends its shutdown disconnect packets.
++    public void capture(MinecraftServer server) {
++        if (!FakePlayerResidenceConfig.fakePlayerResident || org.spigotmc.SpigotConfig.disablePlayerDataSaving) {
++            return;
++        }
++        List<NameAndId> identities = new ArrayList<>();
++        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
++            if (player instanceof EntityPlayerMPFake fake && !fake.isAShadow
++                && player.connection != null
++                && player.connection.connection instanceof FakeClientConnection transport && !transport.isClosing()) {
++                identities.add(new NameAndId(player.getGameProfile()));
++            }
++        }
++        this.shutdownSnapshot = List.copyOf(identities);
++    }
++
++    public void playerDataSaved(UUID id) {
++        if (this.shutdownSnapshot != null) {
++            this.savedAtShutdown.add(id);
++        }
++    }
++
++    // Called after Folia's native final player save and before it releases the world storage lock.
++    public void save(MinecraftServer server) {
++        List<NameAndId> snapshot = this.shutdownSnapshot;
++        this.shutdownSnapshot = null;
++        if (snapshot == null) {
++            return;
++        }
++
++        Path target = file(server);
++        try {
++            CompoundTag roster = read(target);
++            // A previously placed bot that is absent now was removed. Preserve entries that
++            // never placed and entries whose current player-data file is unavailable.
++            Set<UUID> replace = new HashSet<>(this.placed);
++            List<NameAndId> savedIdentities = new ArrayList<>();
++            for (NameAndId entry : snapshot) {
++                if (this.savedAtShutdown.contains(entry.id())) {
++                    savedIdentities.add(entry);
++                    replace.add(entry.id());
++                } else {
++                    replace.remove(entry.id());
++                    CarpetSettings.LOG.warn("The final native player save did not complete for resident fake player {}", entry.name());
++                }
++            }
++            for (String name : List.copyOf(roster.keySet())) {
++                if (identity(roster, name).filter(entry -> replace.contains(entry.id())).isPresent()) {
++                    roster.remove(name);
++                }
++            }
++            for (NameAndId entry : savedIdentities) {
++                CompoundTag saved = new CompoundTag();
++                saved.store("uuid", UUIDUtil.CODEC, entry.id());
++                saved.putString("name", entry.name());
++                roster.put(entry.name().toLowerCase(Locale.ROOT), saved);
++            }
++            if (!roster.isEmpty() || Files.exists(target)) {
++                writeAtomically(target, roster);
++            }
++        } catch (IOException | RuntimeException failure) {
++            CarpetSettings.LOG.error("Cannot save the Carpet fake player roster; keeping the prior file", failure);
++        } finally {
++            this.placed.clear();
++            this.savedAtShutdown.clear();
++        }
++    }
++
++    private static Optional<NameAndId> identity(CompoundTag roster, String key) {
++        return roster.getCompound(key).flatMap(data -> {
++            String name = data.getStringOr("name", "");
++            return name.isBlank() ? Optional.empty() : data.read("uuid", UUIDUtil.CODEC).map(id -> new NameAndId(id, name));
++        });
++    }
++
++    private static Throwable unwrap(Throwable failure) {
++        return failure instanceof CompletionException && failure.getCause() != null ? failure.getCause() : failure;
++    }
++
++    private static CompoundTag read(Path file) throws IOException {
++        return Files.notExists(file) ? new CompoundTag() : NbtIo.readCompressed(file, NbtAccounter.defaultQuota());
++    }
++
++    private static void writeAtomically(Path target, CompoundTag roster) throws IOException {
++        Files.createDirectories(target.getParent());
++        Path temporary = Files.createTempFile(target.getParent(), "carpet-fake-players-", ".dat.tmp");
++        try {
++            NbtIo.writeCompressed(roster, temporary);
++            Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
++        } finally {
++            Files.deleteIfExists(temporary);
++        }
++    }
++
++    private static Path file(MinecraftServer server) {
++        return server.getWorldPath(LevelResource.ROOT).resolve("carpet/fake_players.dat");
++    }
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/FakePlayerTransport.java b/src/main/java/carpet/lophine/fakeplayer/FakePlayerTransport.java
+new file mode 100644
+index 0000000..1c77e31
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/FakePlayerTransport.java
+@@ -0,0 +1,9 @@
++package carpet.lophine.fakeplayer;
++
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.network.PacketListener;
++
++@ExtendModule(module = "carpet", part = "carpet")
++public interface FakePlayerTransport {
++    void carpet$bindSyntheticListener(PacketListener listener);
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java
+new file mode 100644
+index 0000000..2754e8b
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java
+@@ -0,0 +1,19 @@
++package carpet.lophine.fakeplayer.mixin;
++
++import carpet.lophine.fakeplayer.FakePlayerTransport;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.network.Connection;
++import net.minecraft.network.PacketListener;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = Connection.class, remap = false)
++abstract class ConnectionMixin implements FakePlayerTransport {
++    @Shadow private volatile PacketListener packetListener;
++
++    @Override
++    public void carpet$bindSyntheticListener(PacketListener listener) {
++        this.packetListener = listener;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java
+new file mode 100644
+index 0000000..9b7af39
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java
+@@ -0,0 +1,35 @@
++package carpet.lophine.fakeplayer.mixin;
++
++import carpet.fakes.MinecraftServerInterface;
++import carpet.patches.EntityPlayerMPFake;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.threadedregions.RegionShutdownThread;
++import java.nio.file.Path;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.util.Util;
++import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.level.storage.PlayerDataStorage;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = PlayerDataStorage.class, remap = false)
++abstract class PlayerDataStorageMixin {
++    @WrapOperation(method = "save(Lnet/minecraft/world/entity/player/Player;)V",
++        at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/util/Util;safeReplaceFile(Ljava/nio/file/Path;Ljava/nio/file/Path;Ljava/nio/file/Path;)V"),
++        require = 1, expect = 1, allow = 1)
++    private void carpet$trackResidentPlayerSave(Path target, Path temporary, Path backup, Operation<Void> original,
++                                                Player player) {
++        if (!(player instanceof EntityPlayerMPFake) || !(Thread.currentThread() instanceof RegionShutdownThread)) {
++            original.call(target, temporary, backup);
++            return;
++        }
++        // Util.safeReplaceFile calls this same routine with rollback enabled and discards its result.
++        if (Util.safeReplaceOrMoveFile(target, temporary, backup, false)) {
++            ((MinecraftServerInterface) MinecraftServer.getServer()).getFakePlayerRoster().playerDataSaved(player.getGameProfile().id());
++        }
++    }
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java
+new file mode 100644
+index 0000000..feb1ad7
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java
+@@ -0,0 +1,39 @@
++package carpet.lophine.fakeplayer.mixin;
++
++import carpet.lophine.fakeplayer.FakePlayerAdmission;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.util.Locale;
++import java.util.Map;
++import java.util.UUID;
++import net.minecraft.network.Connection;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.players.PlayerList;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = PlayerList.class, remap = false)
++abstract class PlayerListMixin implements FakePlayerAdmission {
++    @Shadow @Final private Object connectionsStateLock;
++    @Shadow @Final private Map<String, Connection> connectionByName;
++    @Shadow @Final private Map<UUID, Connection> connectionById;
++
++    @Shadow public abstract ServerPlayer getPlayer(UUID uuid);
++    @Shadow public abstract ServerPlayer getPlayerByName(String name);
++    @Shadow public abstract boolean pushPendingJoin(String name, UUID uuid, Connection connection);
++
++    @Override
++    public boolean carpet$reserveSyntheticLogin(String name, UUID id, Connection connection) {
++        String normalizedName = name.toLowerCase(Locale.ROOT);
++        synchronized (this.connectionsStateLock) {
++            // The native conflict path disconnects incumbents. Decline under the same lock
++            // before calling it, including logins that have not reached the world yet.
++            if (this.connectionByName.containsKey(normalizedName) || this.connectionById.containsKey(id)
++                || this.getPlayerByName(normalizedName) != null || this.getPlayer(id) != null) {
++                return false;
++            }
++            return this.pushPendingJoin(normalizedName, id, connection);
++        }
++    }
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java
+new file mode 100644
+index 0000000..bffde9f
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java
+@@ -0,0 +1,78 @@
++package carpet.lophine.fakeplayer.mixin;
++
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import carpet.patches.EntityPlayerMPFake;
++import carpet.patches.FakeClientConnection;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.BlockPos;
++import net.minecraft.network.Connection;
++import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.network.CommonListenerCookie;
++import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import net.minecraft.world.level.ChunkPos;
++import net.minecraft.world.phys.Vec3;
++import org.jspecify.annotations.Nullable;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = ServerGamePacketListenerImpl.class, remap = false)
++abstract class ServerGamePacketListenerMixin {
++    @Shadow public ServerPlayer player;
++    @Shadow private int awaitingTeleport;
++    @Shadow private @Nullable Vec3 awaitingPositionFromClient;
++
++    @Shadow public abstract void handleAcceptTeleportPacket(ServerboundAcceptTeleportationPacket packet);
++    @Shadow public abstract void resetPosition();
++
++    @Inject(method = "<init>(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)V",
++        at = @At("RETURN"), require = 1, expect = 1, allow = 1)
++    private void carpet$bindFakeSession(MinecraftServer server, Connection connection, ServerPlayer player,
++                                        CommonListenerCookie cookie, CallbackInfo ci) {
++        if (player instanceof EntityPlayerMPFake && connection instanceof FakeClientConnection fake) {
++            fake.bind((ServerGamePacketListenerImpl) (Object) this);
++        }
++    }
++
++    @Inject(method = "tick()V", at = @At("HEAD"), cancellable = true, require = 1, expect = 1, allow = 1)
++    private void carpet$tickSyntheticSession(CallbackInfo ci) {
++        if (this.player instanceof EntityPlayerMPFake fake) {
++            // Connection.tick is region-owned. Run player simulation once without the real
++            // client's position rewind or its keepalive and client-loading timers.
++            if (fake.connection.connection.isConnected() && !fake.wonGame) {
++                Vec3 awaiting = this.awaitingPositionFromClient;
++                if (awaiting != null) {
++                    ChunkPos destination = ChunkPos.containing(BlockPos.containing(awaiting));
++                    if (!TickThread.isTickThreadFor(fake.level(), destination.x(), destination.z(), 1)) {
++                        // The native handler requires the destination and its neighbours to
++                        // belong to this region. Wait for the normal Folia ticket handoff.
++                        ci.cancel();
++                        return;
++                    }
++                    // The real listener refreshes movement baselines every tick; the synthetic
++                    // listener must initialize them before its native acknowledgement.
++                    this.resetPosition();
++                    this.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(this.awaitingTeleport,
++                        awaiting.x(), awaiting.y(), awaiting.z(), fake.getYRot(), fake.getXRot()));
++                }
++                if (fake.connection.connection.isConnected()) {
++                    fake.doTick();
++                }
++            }
++            ci.cancel();
++        }
++    }
++
++    @Inject(method = "hasClientLoaded()Z", at = @At("HEAD"), cancellable = true, require = 1, expect = 1, allow = 1)
++    private void carpet$syntheticClientLoaded(CallbackInfoReturnable<Boolean> cir) {
++        if (this.player instanceof EntityPlayerMPFake) {
++            cir.setReturnValue(true);
++        }
++    }
++}
+diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java
+new file mode 100644
+index 0000000..b6a989a
+--- /dev/null
++++ b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java
+@@ -0,0 +1,49 @@
++package carpet.lophine.fakeplayer.mixin;
++
++import carpet.fakes.ServerPlayerInterface;
++import carpet.helpers.EntityPlayerActionPack;
++import com.mojang.authlib.GameProfile;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.server.MinecraftServer;
++import net.minecraft.server.level.ClientInformation;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Unique;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = ServerPlayer.class, remap = false)
++abstract class ServerPlayerMixin implements ServerPlayerInterface {
++    @Unique private EntityPlayerActionPack carpet$actionPack;
++    @Unique private volatile boolean carpet$invalidEntity;
++
++    @Override
++    public EntityPlayerActionPack getActionPack() {
++        return this.carpet$actionPack;
++    }
++
++    @Override
++    public void invalidateEntityObjectReference() {
++        this.carpet$invalidEntity = true;
++    }
++
++    @Override
++    public boolean isInvalidEntityObject() {
++        return this.carpet$invalidEntity;
++    }
++
++    @Inject(method = "<init>(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/server/level/ServerLevel;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/level/ClientInformation;)V",
++        at = @At("RETURN"), require = 1, expect = 1, allow = 1)
++    private void carpet$initActionPack(MinecraftServer server, ServerLevel level, GameProfile profile,
++                                       ClientInformation information, CallbackInfo ci) {
++        this.carpet$actionPack = new EntityPlayerActionPack((ServerPlayer) (Object) this);
++    }
++
++    @Inject(method = "tick()V", at = @At("HEAD"), require = 1, expect = 1, allow = 1)
++    private void carpet$tickActionPack(CallbackInfo ci) {
++        this.carpet$actionPack.onUpdate();
++    }
++}
+diff --git a/src/main/java/carpet/patches/EntityPlayerMPFake.java b/src/main/java/carpet/patches/EntityPlayerMPFake.java
+index 0b5e20e..b127dce 100644
+--- a/src/main/java/carpet/patches/EntityPlayerMPFake.java
++++ b/src/main/java/carpet/patches/EntityPlayerMPFake.java
+@@ -1,275 +1,433 @@
+ package carpet.patches;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.CarpetSettings;
++import carpet.fakes.MinecraftServerInterface;
++import carpet.lophine.fakeplayer.FakePlayerAdmission;
++import ca.spottedleaf.concurrentutil.util.Priority;
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import com.mojang.authlib.GameProfile;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.threadedregions.RegionizedServer;
++import java.util.Locale;
++import java.util.Optional;
++import java.util.UUID;
++import java.util.concurrent.CompletableFuture;
++import java.util.concurrent.ConcurrentHashMap;
++import java.util.concurrent.Executor;
++import java.util.concurrent.RejectedExecutionException;
++import java.util.concurrent.TimeUnit;
++import java.util.concurrent.atomic.AtomicBoolean;
++import java.util.function.Function;
++import java.util.function.Supplier;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.UUIDUtil;
++import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.network.DisconnectionDetails;
+ import net.minecraft.network.chat.Component;
+-import net.minecraft.network.chat.contents.TranslatableContents;
+ import net.minecraft.network.protocol.PacketFlow;
+-import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
+-import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+-import net.minecraft.network.protocol.game.ClientboundRotateHeadPacket;
+-import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+ import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.MinecraftServer;
+-import net.minecraft.server.TickTask;
+ import net.minecraft.server.level.ClientInformation;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.TicketType;
+ import net.minecraft.server.network.CommonListenerCookie;
+-import net.minecraft.server.players.OldUsersConverter;
++import net.minecraft.server.players.NameAndId;
++import net.minecraft.server.players.PlayerList;
+ import net.minecraft.util.ProblemReporter;
++import net.minecraft.util.Util;
+ import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EquipmentSlot;
+ import net.minecraft.world.entity.ai.attributes.Attributes;
+-import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+ import net.minecraft.world.food.FoodData;
+ import net.minecraft.world.item.ItemStack;
+-import net.minecraft.world.item.component.ResolvableProfile;
++import net.minecraft.world.level.ChunkPos;
+ import net.minecraft.world.level.GameType;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.block.state.BlockState;
+-import net.minecraft.world.level.portal.TeleportTransition;
+ import net.minecraft.world.level.storage.TagValueInput;
+ import net.minecraft.world.level.storage.ValueInput;
++import net.minecraft.world.phys.Vec2;
+ import net.minecraft.world.phys.Vec3;
+-import carpet.fakes.ServerPlayerInterface;
+-import carpet.utils.Messenger;
+-
+-import java.util.HashSet;
+-import java.util.Optional;
+-import java.util.Set;
+-import java.util.UUID;
+-import java.util.concurrent.CompletableFuture;
++import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
+ 
+ @SuppressWarnings("EntityConstructor")
+ @ExtendModule(module = "carpet", part = "carpet")
+-public class EntityPlayerMPFake extends ServerPlayer
+-{
+-    private static final Set<String> spawning = new HashSet<>();
++public class EntityPlayerMPFake extends ServerPlayer {
++    private record PendingName(MinecraftServer server, String foldedName) {
++        private PendingName {
++            foldedName = foldedName.toLowerCase(Locale.ROOT);
++        }
++    }
+ 
+-    public Runnable fixStartingPosition = () -> {};
+-    public boolean isAShadow;
++    private record SpawnLocation(ServerLevel world, Vec3 position, float yaw, float pitch, GameType mode, boolean flying) {
++        private boolean isValid() {
++            return world != null && position != null && position.isFinite()
++                && Level.isInSpawnableBounds(BlockPos.containing(position))
++                && Float.isFinite(yaw) && Float.isFinite(pitch);
++        }
++    }
+ 
+-    // Returns true if it was successful, false if couldn't spawn due to the player not existing in Mojang servers
+-    public static boolean createFake(String username, MinecraftServer server, Vec3 pos, double yaw, double pitch, ResourceKey<Level> dimensionId, GameType gamemode, boolean flying)
+-    {
+-        //prolly half of that crap is not necessary, but it works
+-        ServerLevel worldIn = server.getLevel(dimensionId);
+-        server.services().nameToIdCache().resolveOfflineUsers(false);
+-        GameProfile gameprofile;
++    private static final ConcurrentHashMap<PendingName, CompletableFuture<EntityPlayerMPFake>> SPAWNING = new ConcurrentHashMap<>();
+ 
+-            UUID uuid = OldUsersConverter.convertMobOwnerIfNecessary(server, username);
+-            //NameAndId res = server.services().nameToIdCache().get(username).orElseThrow(); //findByName  .orElse(null)
+-            if (uuid == null && CarpetSettings.allowSpawningOfflinePlayers) {
+-                server.services().nameToIdCache().resolveOfflineUsers(server.isDedicatedServer() && server.usesAuthentication());
+-                uuid = UUIDUtil.createOfflinePlayerUUID(username);
+-            }
+-            if (uuid == null) {
+-                return false; // no uuid, no player
+-            }
+-            gameprofile = new GameProfile(uuid, username);
++    public final boolean isAShadow;
+ 
++    private EntityPlayerMPFake(MinecraftServer server, ServerLevel level, GameProfile profile,
++                               ClientInformation information, boolean shadow) {
++        super(server, level, profile, information);
++        this.isAShadow = shadow;
++    }
+ 
+-        //GameProfile finalGP = gameprofile;
++    public static CompletableFuture<EntityPlayerMPFake> createFake(String username, MinecraftServer server, Vec3 pos,
++                                                                   float yaw, float pitch, ResourceKey<Level> dimension,
++                                                                   GameType mode, boolean flying, boolean maySpawnWhitelisted) {
++        if (server.getPlayerList().getPlayerByName(username) != null) {
++            return CompletableFuture.failedFuture(new IllegalStateException("This player is already logged on"));
++        }
++        ServerLevel world = server.getLevel(dimension);
++        if (world == null) {
++            return CompletableFuture.failedFuture(new IllegalStateException("The spawn dimension is unavailable"));
++        }
++        return request(world, username, pos, yaw, pitch, mode, flying, maySpawnWhitelisted,
++            () -> resolveProfile(server, username), Util.ioPool());
++    }
+ 
+-        // We need to mark this player as spawning so that we do not
+-        // try to spawn another player with the name while the profile
+-        // is being fetched - preventing multiple players spawning
+-        String name = gameprofile.name();
+-        spawning.add(name);
++    public static CompletableFuture<EntityPlayerMPFake> createFake(GameProfile profile, ServerLevel world, Vec3 pos,
++                                                                   float yaw, float pitch, GameType mode, boolean flying) {
++        return request(world, profile.name(), pos, yaw, pitch, mode, flying, true, () -> profile, Util.ioPool());
++    }
+ 
+-        fetchGameProfile(server, gameprofile.id()).whenCompleteAsync((p, t) -> {
+-            // Always remove the name, even if exception occurs
+-            spawning.remove(name);
+-            if (t != null)
+-            {
+-                return;
+-            }
++    public static CompletableFuture<EntityPlayerMPFake> resumeFake(MinecraftServer server, NameAndId identity) {
++        return request(server, identity.name(), true, () -> new GameProfile(identity.id(), identity.name()), Util.ioPool(),
++            data -> readSavedLocation(server, data));
++    }
+ 
+-            GameProfile current;
+-            if (p.name().isEmpty()) {
+-                current = gameprofile;
++    private static SpawnLocation readSavedLocation(MinecraftServer server, Optional<CompoundTag> saved) {
++        CompoundTag data = saved.orElseThrow(() -> new IllegalStateException("Native player data does not exist"));
++        ServerLevel world = null;
++        Optional<Long> worldMost = data.getLong("WorldUUIDMost");
++        Optional<Long> worldLeast = data.getLong("WorldUUIDLeast");
++        if (worldMost.isPresent() && worldLeast.isPresent()) {
++            UUID worldId = new UUID(worldMost.get(), worldLeast.get());
++            for (ServerLevel level : server.getAllLevels()) {
++                if (worldId.equals(level.getWorld().getUID())) {
++                    world = level;
++                    break;
++                }
+             }
+-            else {
+-                current = p;
++        }
++        if (world == null) {
++            Optional<ResourceKey<Level>> dimension = data.read("Dimension", Level.RESOURCE_KEY_CODEC);
++            world = dimension.map(server::getLevel).orElse(null);
++            if (world == null && !data.contains("Dimension") && worldMost.isEmpty() && worldLeast.isEmpty()) {
++                world = server.overworld();
+             }
+-
+-            EntityPlayerMPFake instance = new EntityPlayerMPFake(server, worldIn, current, ClientInformation.createDefault(), false);
+-            instance.fixStartingPosition = () -> instance.snapTo(pos.x, pos.y, pos.z, (float) yaw, (float) pitch);
+-            server.getPlayerList().placeNewPlayer(new FakeClientConnection(PacketFlow.SERVERBOUND), instance, createFakeCookie(current, instance.clientInformation(), false));
+-            loadPlayerData(instance);
+-            instance.stopRiding(); // otherwise the created fake player will be on the vehicle
+-            instance.teleportTo(worldIn, pos.x, pos.y, pos.z, Set.of(), (float) yaw, (float) pitch, true);
+-            instance.setHealth(20.0F);
+-            instance.unsetRemoved();
+-            instance.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(0.6F);
+-            instance.gameMode.changeGameModeForPlayer(gamemode);
+-            server.getPlayerList().broadcastAll(new ClientboundRotateHeadPacket(instance, (byte) (instance.yHeadRot * 256 / 360)), dimensionId);//instance.dimension);
+-            server.getPlayerList().broadcastAll(ClientboundEntityPositionSyncPacket.of(instance), dimensionId);//instance.dimension);
+-            //instance.world.getChunkManager(). updatePosition(instance);
+-            instance.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7f); // show all model layers (incl. capes)
+-            instance.getAbilities().flying = flying;
+-        }, server);
+-        return true;
++        }
++        if (world == null) {
++            throw new IllegalStateException("The saved spawn dimension is unavailable");
++        }
++        Vec3 position = data.read("Pos", Vec3.CODEC)
++            .orElseThrow(() -> new IllegalStateException("The native player position is missing"));
++        Vec2 rotation = data.read("Rotation", Vec2.CODEC).orElse(Vec2.ZERO);
++        GameType gameMode = data.read("playerGameType", GameType.LEGACY_ID_CODEC).orElse(server.getDefaultGameType());
++        boolean flying = data.getCompound("abilities").map(abilities -> abilities.getBooleanOr("flying", false)).orElse(false);
++        return new SpawnLocation(world, position, rotation.x, rotation.y, gameMode, flying);
+     }
+ 
+-    // Lophine - retain client settings while using Paper's initial connection state.
+-    private static CommonListenerCookie createFakeCookie(GameProfile profile, ClientInformation information, boolean transferred)
+-    {
+-        CommonListenerCookie initial = CommonListenerCookie.createInitial(profile, transferred);
+-        return new CommonListenerCookie(profile, initial.latency(), information, transferred,
+-                initial.clientBrand(), initial.channels(), initial.keepAlive());
++    private static GameProfile resolveProfile(MinecraftServer server, String username) {
++        NameAndId cached = server.services().nameToIdCache().getIfCached(username);
++        if (server.usesAuthentication()) {
++            Optional<GameProfile> resolved = cached == null
++                ? server.services().profileResolver().fetchByName(username)
++                : server.services().profileResolver().fetchById(cached.id());
++            if (resolved.isPresent()) {
++                return resolved.get();
++            }
++        }
++        if (cached != null) {
++            return new GameProfile(cached.id(), cached.name());
++        }
++        if (!server.usesAuthentication() || CarpetSettings.allowSpawningOfflinePlayers) {
++            return new GameProfile(UUIDUtil.createOfflinePlayerUUID(username), username);
++        }
++        throw new IllegalStateException("The player profile could not be resolved in online mode");
+     }
+ 
+-    private static CompletableFuture<GameProfile> fetchGameProfile(MinecraftServer server, final UUID name) {
+-        final ResolvableProfile resolvableProfile = ResolvableProfile.createUnresolved(name);
+-        return resolvableProfile.resolveProfile(server.services().profileResolver());
++    private static CompletableFuture<EntityPlayerMPFake> request(ServerLevel world, String username, Vec3 pos,
++                                                                 float yaw, float pitch, GameType mode, boolean flying,
++                                                                 boolean maySpawnWhitelisted, Supplier<GameProfile> profile,
++                                                                 Executor executor) {
++        SpawnLocation target = new SpawnLocation(world, pos, yaw, pitch, mode, flying);
++        if (!target.isValid()) {
++            return CompletableFuture.failedFuture(new IllegalStateException("The requested spawn is unavailable"));
++        }
++        return request(world.getServer(), username, maySpawnWhitelisted, profile, executor, ignored -> target);
+     }
+ 
+-    private static void loadPlayerData(EntityPlayerMPFake player)
+-    {
+-        try (ProblemReporter.ScopedCollector scopedCollector = new ProblemReporter.ScopedCollector(player.problemPath(), CarpetSettings.LOG))
+-        {
+-            Optional<ValueInput> optional = player.level().getServer().getPlayerList().loadPlayerData(player.nameAndId()).map((compoundTag) -> TagValueInput.create(scopedCollector, player.registryAccess(), compoundTag));
+-            optional.ifPresent( valueInput -> {
+-                player.load(valueInput);
+-                player.loadAndSpawnEnderPearls(valueInput);
+-                player.loadAndSpawnParentVehicle(valueInput);
++    private static CompletableFuture<EntityPlayerMPFake> request(MinecraftServer server, String username,
++                                                                 boolean maySpawnWhitelisted, Supplier<GameProfile> profile,
++                                                                 Executor executor, Function<Optional<CompoundTag>, SpawnLocation> location) {
++        if (!server.isRunning() || server.hasStopped()) {
++            return CompletableFuture.failedFuture(new IllegalStateException("The requested spawn is unavailable"));
++        }
++        PendingName name = new PendingName(server, username);
++        CompletableFuture<EntityPlayerMPFake> result = new CompletableFuture<>();
++        if (SPAWNING.putIfAbsent(name, result) != null) {
++            return CompletableFuture.failedFuture(new IllegalStateException("This player is already logging on"));
++        }
++        CompletableFuture<EntityPlayerMPFake> released = result.whenComplete((unused, failure) -> SPAWNING.remove(name, result));
++        try {
++            CompletableFuture.runAsync(() -> {
++                GameProfile identity = profile.get();
++                PlayerList players = server.getPlayerList();
++                NameAndId lookup = new NameAndId(identity);
++                if (players.getBans().isBanned(lookup)) {
++                    throw new IllegalStateException("This player is banned on this server");
++                }
++                if (!maySpawnWhitelisted && players.isUsingWhitelist() && players.isWhiteListed(lookup)) {
++                    throw new IllegalStateException("Whitelisted players can only be spawned by operators");
++                }
++                prepare(server, identity, location, result);
++            }, executor).whenComplete((unused, failure) -> {
++                if (failure != null) {
++                    result.completeExceptionally(failure);
++                }
+             });
++        } catch (RejectedExecutionException rejected) {
++            result.completeExceptionally(rejected);
+         }
++        return released.copy();
+     }
+ 
+-    public static EntityPlayerMPFake createShadow(MinecraftServer server, ServerPlayer player)
+-    {
+-        player.connection.disconnect(Component.translatable("multiplayer.disconnect.duplicate_login"));
+-        ServerLevel worldIn = player.level();//.getWorld(player.dimension);
+-        GameProfile gameprofile = player.getGameProfile();
+-        EntityPlayerMPFake playerShadow = new EntityPlayerMPFake(server, worldIn, gameprofile, player.clientInformation(), true);
+-        playerShadow.setChatSession(player.getChatSession());
+-        server.getPlayerList().placeNewPlayer(new FakeClientConnection(PacketFlow.SERVERBOUND), playerShadow, createFakeCookie(gameprofile, player.clientInformation(), true));
+-        loadPlayerData(playerShadow);
+-
+-        playerShadow.setHealth(player.getHealth());
+-        playerShadow.connection.teleport(player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
+-        playerShadow.gameMode.changeGameModeForPlayer(player.gameMode.getGameModeForPlayer());
+-        ((ServerPlayerInterface) playerShadow).getActionPack().copyFrom(((ServerPlayerInterface) player).getActionPack());
+-        // this might create problems if a player logs back in...
+-        playerShadow.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(0.6F);
+-        playerShadow.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, player.getEntityData().get(DATA_PLAYER_MODE_CUSTOMISATION));
++    private static void prepare(MinecraftServer server, GameProfile profile,
++                                Function<Optional<CompoundTag>, SpawnLocation> location,
++                                CompletableFuture<EntityPlayerMPFake> result) {
++        PlayerList players = server.getPlayerList();
++        FakeClientConnection transport = new FakeClientConnection(PacketFlow.SERVERBOUND);
++        if (!((FakePlayerAdmission) players).carpet$reserveSyntheticLogin(profile.name(), profile.id(), transport)) {
++            transport.disconnect(Component.literal("Player identity unavailable"));
++            throw new IllegalStateException("Player identity is already logged on or the login queue is full");
++        }
++        CompletableFuture<EntityPlayerMPFake> placement = new CompletableFuture<>();
++        placement.whenComplete((bot, failure) -> {
++            if (failure == null) {
++                result.complete(bot);
++                return;
++            }
++            try {
++                ServerPlayer boundPlayer = transport.getPlayer();
++                if (boundPlayer == null || players.getPlayer(profile.id()) != boundPlayer) {
++                    // Only pre-publication failures have no native region session to clean up.
++                    // Release the exact connection before exposing failure to the caller.
++                    try {
++                        transport.disconnect(Component.literal("Fake player placement failed"));
++                    } finally {
++                        players.removeConnection(profile.name(), profile.id(), transport);
++                    }
++                }
++            } finally {
++                result.completeExceptionally(failure);
++            }
++        });
+ 
++        try {
++            Optional<CompoundTag> data = players.loadPlayerData(new NameAndId(profile));
++            SpawnLocation target = location.apply(data);
++            if (!target.isValid()) {
++                throw new IllegalStateException("The saved player position is unavailable");
++            }
++            if (server.hasStopped() || !target.world().levelUnloadStateLock.acquireRead()) {
++                throw new IllegalStateException("The spawn dimension is unloading");
++            }
++            loadAndPlace(target.world(), data, transport, profile, target.position(), target.yaw(), target.pitch(),
++                target.mode(), target.flying(), placement);
++        } catch (Throwable failure) {
++            placement.completeExceptionally(failure);
++        }
++    }
+ 
+-        server.getPlayerList().broadcastAll(new ClientboundRotateHeadPacket(playerShadow, (byte) (player.yHeadRot * 256 / 360)), playerShadow.level().dimension());
+-        server.getPlayerList().broadcastAll(new ClientboundPlayerInfoUpdatePacket(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER, playerShadow));
+-        //player.world.getChunkManager().updatePosition(playerShadow);
+-        playerShadow.getAbilities().flying = player.getAbilities().flying;
+-        return playerShadow;
++    private static void loadAndPlace(ServerLevel world, Optional<CompoundTag> data, FakeClientConnection transport,
++                                     GameProfile profile, Vec3 pos, float yaw, float pitch, GameType mode, boolean flying,
++                                     CompletableFuture<EntityPlayerMPFake> placement) {
++        AtomicBoolean claimed = new AtomicBoolean();
++        BlockPos blockPos = BlockPos.containing(pos);
++        ChunkPos chunk = ChunkPos.containing(blockPos);
++        // Native mount restoration can place a saved vehicle up to five blocks away.
++        int minX = (blockPos.getX() - 8) >> 4;
++        int maxX = (blockPos.getX() + 8) >> 4;
++        int minZ = (blockPos.getZ() - 8) >> 4;
++        int maxZ = (blockPos.getZ() + 8) >> 4;
++        int required = (maxX - minX + 1) * (maxZ - minZ + 1);
++        Runnable timeout = () -> rejectPlacement(claimed, world, placement, new IllegalStateException("Timed out waiting for the spawn region"));
++        try {
++            if (world.getServer().getLevel(world.dimension()) != world) {
++                throw new IllegalStateException("The spawn dimension is unavailable");
++            }
++            CompletableFuture.delayedExecutor(30L, TimeUnit.SECONDS).execute(timeout);
++            world.moonrise$loadChunksAsync(minX, maxX, minZ, maxZ, Priority.HIGH, chunks -> {
++                if (chunks.size() != required) {
++                    rejectPlacement(claimed, world, placement, new IllegalStateException("The spawn chunks could not be loaded"));
++                    return;
++                }
++                try {
++                    synchronized (claimed) {
++                        if (claimed.get()) {
++                            return;
++                        }
++                        // Moonrise releases its individual load tickets after this callback;
++                        // the native expiring spawn ticket bridges the owner handoff.
++                        world.getChunkSource().addTicketWithRadius(TicketType.PLAYER_SPAWN, chunk, 2);
++                        RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(world, chunk.x(), chunk.z(), () -> {
++                            if (!claimed.compareAndSet(false, true)) {
++                                return;
++                            }
++                            EntityPlayerMPFake bot = null;
++                            Throwable failure = null;
++                            try {
++                                if (world.getServer().hasStopped() || !TickThread.isTickThreadFor(world, minX, minZ, maxX, maxZ)) {
++                                    throw new IllegalStateException("The spawn region is no longer available");
++                                }
++                                for (int x = minX; x <= maxX; x++) {
++                                    for (int z = minZ; z <= maxZ; z++) {
++                                        if (world.getChunkSource().getChunkAtIfLoadedImmediately(x, z) == null) {
++                                            throw new IllegalStateException("A spawn chunk unloaded before placement");
++                                        }
++                                    }
++                                }
++                                bot = place(world, profile, data, transport, pos, yaw, pitch, mode, flying);
++                            } catch (Throwable error) {
++                                failure = error;
++                            } finally {
++                                world.levelUnloadStateLock.releaseRead();
++                            }
++                            if (failure == null) {
++                                placement.complete(bot);
++                            } else {
++                                placement.completeExceptionally(failure);
++                            }
++                        });
++                    }
++                } catch (Throwable failure) {
++                    rejectPlacement(claimed, world, placement, failure);
++                }
++            });
++        } catch (Throwable failure) {
++            rejectPlacement(claimed, world, placement, failure);
++        }
+     }
+ 
+-    public static EntityPlayerMPFake respawnFake(MinecraftServer server, ServerLevel level, GameProfile profile, ClientInformation cli)
+-    {
+-        return new EntityPlayerMPFake(server, level, profile, cli, false);
++    private static void rejectPlacement(AtomicBoolean claimed, ServerLevel world,
++                                        CompletableFuture<EntityPlayerMPFake> result, Throwable failure) {
++        synchronized (claimed) {
++            if (!claimed.compareAndSet(false, true)) {
++                return;
++            }
++        }
++        world.levelUnloadStateLock.releaseRead();
++        result.completeExceptionally(failure);
+     }
+ 
+-    public static boolean isSpawningPlayer(String username)
+-    {
+-        return spawning.contains(username);
++    private static EntityPlayerMPFake place(ServerLevel world, GameProfile profile, Optional<CompoundTag> data,
++                                            FakeClientConnection transport, Vec3 pos, float yaw, float pitch,
++                                            GameType mode, boolean flying) {
++        MinecraftServer server = world.getServer();
++        ClientInformation information = ClientInformation.createDefault();
++        EntityPlayerMPFake bot = new EntityPlayerMPFake(server, world, profile, information, false);
++        CommonListenerCookie cookie = CommonListenerCookie.createInitial(profile, false);
++        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(bot.problemPath(), CarpetSettings.LOG)) {
++            Optional<ValueInput> input = data.map(tag -> TagValueInput.create(reporter, world.registryAccess(), tag));
++            input.ifPresent(bot::load);
++            bot.setUUID(profile.id());
++            // Match native PrepareSpawnTask: the explicit destination supersedes the saved position
++            // before PlayerJoinEvent and world enlistment.
++            bot.snapTo(pos, yaw, pitch);
++            bot.setYHeadRot(yaw);
++            bot.setHealth(20.0F);
++            bot.getAttribute(Attributes.STEP_HEIGHT).setBaseValue(0.6F);
++            bot.entityData.set(DATA_PLAYER_MODE_CUSTOMISATION, (byte) 0x7f);
++            server.getPlayerList().placeNewPlayer(transport, bot, cookie);
++            if (!transport.isConnected()) {
++                throw new IllegalStateException("The fake player disconnected during join");
++            }
++            bot.gameMode.changeGameModeForPlayer(mode);
++            bot.getAbilities().flying = flying && bot.getAbilities().mayfly;
++            input.ifPresent(tag -> {
++                bot.loadAndSpawnEnderPearls(tag);
++                bot.loadAndSpawnParentVehicle(tag);
++                bot.stopRiding();
++            });
++            ((MinecraftServerInterface) server).getFakePlayerRoster().placed(profile.id());
++            return bot;
++        } catch (Throwable failure) {
++            transport.disconnect(Component.literal("Fake player placement failed"));
++            // If native login registered this player, the region connection's normal tick
++            // performs quit/save and removes its connection ticket. A pre-publication failure
++            // has no player to save and must not enter the native quit path.
++            if (bot.connection != null && server.getPlayerList().getPlayer(profile.id()) != bot) {
++                world.getCurrentWorldData().removeConnection(bot);
++                bot.getTextFilter().leave();
++            }
++            throw failure;
++        }
+     }
+ 
+-    private EntityPlayerMPFake(MinecraftServer server, ServerLevel worldIn, GameProfile profile, ClientInformation cli, boolean shadow)
+-    {
+-        super(server, worldIn, profile, cli);
+-        this.isAShadow = shadow;
++    public static EntityPlayerMPFake respawnFake(MinecraftServer server, ServerLevel level,
++                                                 GameProfile profile, ClientInformation information) {
++        return new EntityPlayerMPFake(server, level, profile, information, false);
+     }
+ 
+     @Override
+-    public void onEquipItem(final EquipmentSlot slot, final ItemStack previous, final ItemStack stack)
+-    {
+-        if (!isUsingItem()) super.onEquipItem(slot, previous, stack);
++    public void onEquipItem(EquipmentSlot slot, ItemStack previous, ItemStack stack) {
++        if (!this.isUsingItem()) {
++            super.onEquipItem(slot, previous, stack);
++        }
+     }
+ 
+     @Override
+-    public void kill(ServerLevel level)
+-    {
+-        kill(Messenger.s("Killed"));
++    public void kill(ServerLevel level) {
++        this.kill(Component.literal("Killed"));
+     }
+ 
+-    public void kill(Component reason)
+-    {
+-        shakeOff();
+-
+-        if (reason.getContents() instanceof TranslatableContents text && text.getKey().equals("multiplayer.disconnect.duplicate_login")) {
+-            this.connection.onDisconnect(new DisconnectionDetails(reason));
+-        } else {
+-            this.level().getServer().schedule(new TickTask(this.level().getServer().getTickCount(), () -> {
+-                this.connection.onDisconnect(new DisconnectionDetails(reason));
+-            }));
+-        }
++    public void kill(Component reason) {
++        this.requestKill(reason);
+     }
+ 
+-    @Override
+-    public void tick()
+-    {
+-        if (this.level().getServer().getTickCount() % 10 == 0)
+-        {
+-            this.connection.resetPosition();
+-            this.level().getChunkSource().move(this);
+-        }
+-        try
+-        {
+-            super.tick();
+-            this.doTick();
+-        }
+-        catch (NullPointerException ignored)
+-        {
+-            // happens with that paper port thingy - not sure what that would fix, but hey
+-            // the game not gonna crash violently.
+-        }
++    public boolean requestKill(Component reason) {
++        return this.getBukkitEntity().getScheduler().execute(MinecraftInternalPlugin.INSTANCE, () -> {
++            if (this.connection != null && this.connection.connection.isConnected()) {
++                this.connection.connection.disconnect(new DisconnectionDetails(reason));
++            }
++        }, null, 1L);
+     }
+ 
+     @Override
+-    public boolean startRiding(Entity entityToRide, boolean force, boolean sendEventAndTriggers) {
+-        if (super.startRiding(entityToRide, force, sendEventAndTriggers)) {
+-            // from ClientPacketListener.handleSetEntityPassengersPacket
+-            if (entityToRide instanceof AbstractBoat) {
+-                this.yRotO = entityToRide.getYRot();
+-                this.setYRot(entityToRide.getYRot());
+-                this.setYHeadRot(entityToRide.getYRot());
+-            }
+-            return true;
+-        } else {
++    public boolean startRiding(Entity vehicle, boolean force, boolean sendEventAndTriggers) {
++        if (!super.startRiding(vehicle, force, sendEventAndTriggers)) {
+             return false;
+         }
+-    }
+-
+-    private void shakeOff()
+-    {
+-        if (getVehicle() instanceof Player) stopRiding();
+-        for (Entity passenger : getIndirectPassengers())
+-        {
+-            if (passenger instanceof Player) passenger.stopRiding();
++        if (vehicle instanceof AbstractBoat) {
++            this.yRotO = vehicle.getYRot();
++            this.setYRot(vehicle.getYRot());
++            this.setYHeadRot(vehicle.getYRot());
+         }
++        return true;
+     }
+ 
+     @Override
+-    public void die(DamageSource cause)
+-    {
+-        shakeOff();
++    public void die(DamageSource cause) {
+         super.die(cause);
+-        setHealth(20);
++        if (!this.isDeadOrDying() || this.isRemoved()) {
++            return;
++        }
++        Component death = this.getCombatTracker().getDeathMessage();
++        this.setHealth(20.0F);
+         this.foodData = new FoodData();
+-        kill(this.getCombatTracker().getDeathMessage());
++        this.kill(death);
+     }
+ 
+     @Override
+-    public String getIpAddress()
+-    {
++    public String getIpAddress() {
+         return "127.0.0.1";
+     }
+ 
+@@ -277,21 +435,4 @@ public class EntityPlayerMPFake extends ServerPlayer
+     public boolean allowsListing() {
+         return CarpetSettings.allowListingFakePlayers;
+     }
+-
+-    @Override
+-    public ServerPlayer teleport(TeleportTransition serverLevel)
+-    {
+-        super.teleport(serverLevel);
+-        if (wonGame) {
+-            ServerboundClientCommandPacket p = new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN);
+-            connection.handleClientCommand(p);
+-        }
+-
+-        // If above branch was taken, *this* has been removed and replaced, the new instance has been set
+-        // on 'our' connection (which is now theirs, but we still have a ref).
+-        if (connection.player.isChangingDimension()) {
+-            connection.player.hasChangedDimension();
+-        }
+-        return connection.player;
+-    }
+ }
+diff --git a/src/main/java/carpet/patches/FakeClientConnection.java b/src/main/java/carpet/patches/FakeClientConnection.java
+index 26fcb31..d105e1d 100644
+--- a/src/main/java/carpet/patches/FakeClientConnection.java
++++ b/src/main/java/carpet/patches/FakeClientConnection.java
+@@ -1,51 +1,63 @@
+ package carpet.patches;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import org.jspecify.annotations.Nullable;
+-
+-import carpet.fakes.ClientConnectionInterface;
++import carpet.lophine.fakeplayer.FakePlayerTransport;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import io.netty.channel.ChannelFutureListener;
+ import io.netty.channel.embedded.EmbeddedChannel;
++import java.net.InetAddress;
++import java.net.InetSocketAddress;
+ import net.minecraft.network.Connection;
++import net.minecraft.network.DisconnectionDetails;
+ import net.minecraft.network.PacketListener;
+ import net.minecraft.network.ProtocolInfo;
+ import net.minecraft.network.protocol.Packet;
+ import net.minecraft.network.protocol.PacketFlow;
++import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
++import org.jspecify.annotations.Nullable;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-public class FakeClientConnection extends Connection
+-{
+-    public FakeClientConnection(PacketFlow p)
+-    {
+-        super(p);
+-        // compat with adventure-platform-fabric. This does NOT trigger other vanilla handlers for establishing a channel
+-        // also makes #isOpen return true, allowing enderpearls to teleport fake players
+-        ((ClientConnectionInterface)this).setChannel(new EmbeddedChannel());
++public class FakeClientConnection extends Connection {
++    private volatile boolean closing;
++    public FakeClientConnection(PacketFlow flow) {
++        super(flow);
++        this.channel = new EmbeddedChannel();
++        this.address = new InetSocketAddress(InetAddress.getLoopbackAddress(), 0);
++        this.preparing = false;
+     }
+ 
+-    @Override
+-    public void setReadOnly()
+-    {
++    public boolean isClosing() {
++        return this.closing;
+     }
+-    
++
+     @Override
+-    public void send(Packet<?> packet, @Nullable ChannelFutureListener channelFutureListener, boolean bl)
+-    {
++    public void disconnect(DisconnectionDetails details) {
++        this.closing = true;
++        super.disconnect(details);
++    }
++
++    public void bind(PacketListener listener) {
++        ((FakePlayerTransport) this).carpet$bindSyntheticListener(listener);
+     }
+ 
+     @Override
+-    public void handleDisconnection()
+-    {
++    public void send(Packet<?> packet, @Nullable ChannelFutureListener listener, boolean flush) {
++        if (packet instanceof ClientboundDisconnectPacket && listener != null && this.isConnected()) {
++            // Paper closes the channel from this callback. Do not drop it along with the packet.
++            this.channel.newSucceededFuture().addListener(listener);
++        }
+     }
+ 
+     @Override
+-    public void setListenerForServerboundHandshake(PacketListener packetListener)
+-    {
++    public <T extends PacketListener> void setupInboundProtocol(ProtocolInfo<T> protocol, T listener) {
++        this.bind(listener);
+     }
+ 
+     @Override
+-    public <T extends PacketListener> void setupInboundProtocol(ProtocolInfo<T> protocolInfo, T packetListener)
+-    {
++    public <T extends PacketListener> void setupInboundProtocolAsync(ProtocolInfo<T> protocol, T listener,
++                                                                     @Nullable Runnable callback, boolean resumeAutoReading) {
++        this.bind(listener);
++        if (callback != null) {
++            callback.run();
++        }
+     }
+ }
+diff --git a/src/main/java/fun/bm/lophine/carpet/config/modules/FakePlayerResidenceConfig.java b/src/main/java/fun/bm/lophine/carpet/config/modules/FakePlayerResidenceConfig.java
+new file mode 100644
+index 0000000..14a130a
+--- /dev/null
++++ b/src/main/java/fun/bm/lophine/carpet/config/modules/FakePlayerResidenceConfig.java
+@@ -0,0 +1,13 @@
++package fun.bm.lophine.carpet.config.modules;
++
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import me.earthme.luminol.api.config.annotation.ConfigClassInfo;
++import me.earthme.luminol.api.config.annotation.ConfigInfo;
++import me.earthme.luminol.api.config.enums.EnumConfigCategory;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@ConfigClassInfo(category = EnumConfigCategory.ROOT, name = "fakeplayer", directory = {"carpet"})
++public class FakePlayerResidenceConfig {
++    @ConfigInfo(name = "fakePlayerResident")
++    public static volatile boolean fakePlayerResident = false;
++}

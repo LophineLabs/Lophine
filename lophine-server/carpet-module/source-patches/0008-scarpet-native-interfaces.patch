@@ -1,0 +1,259 @@
+diff --git a/src/main/java/carpet/fakes/AbstractContainerMenuInterface.java b/src/main/java/carpet/fakes/AbstractContainerMenuInterface.java
+index a9adb4e..e1dc6d0 100644
+--- a/src/main/java/carpet/fakes/AbstractContainerMenuInterface.java
++++ b/src/main/java/carpet/fakes/AbstractContainerMenuInterface.java
+@@ -6,11 +6,14 @@ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.inventory.DataSlot;
+ import net.minecraft.world.item.crafting.RecipeHolder;
++import carpet.script.value.ScreenValue;
++import java.util.List;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+ public interface AbstractContainerMenuInterface
+ {
+     DataSlot getDataSlot(int index);
++    List<ScreenValue.ScarpetScreenHandlerListener> carpetScreenListeners();
+     boolean callButtonClickListener(int button, Player player);
+     boolean callSelectRecipeListener(ServerPlayer player, RecipeHolder<?> recipe, boolean craftAll);
+ }
+diff --git a/src/main/java/carpet/lophine/scarpet/AbstractContainerMenuMixin.java b/src/main/java/carpet/lophine/scarpet/AbstractContainerMenuMixin.java
+new file mode 100644
+index 0000000..b663d8b
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/AbstractContainerMenuMixin.java
+@@ -0,0 +1,38 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.AbstractContainerMenuInterface;
++import carpet.script.value.ScreenValue;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.util.List;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.inventory.AbstractContainerMenu;
++import net.minecraft.world.inventory.ContainerListener;
++import net.minecraft.world.inventory.DataSlot;
++import net.minecraft.world.item.crafting.RecipeHolder;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = AbstractContainerMenu.class, remap = false)
++public abstract class AbstractContainerMenuMixin implements AbstractContainerMenuInterface {
++    @Shadow @Final private List<ContainerListener> containerListeners;
++    @Shadow public List<DataSlot> dataSlots;
++
++    @Override public List<ScreenValue.ScarpetScreenHandlerListener> carpetScreenListeners() {
++        return this.containerListeners.stream()
++                .filter(ScreenValue.ScarpetScreenHandlerListener.class::isInstance)
++                .map(ScreenValue.ScarpetScreenHandlerListener.class::cast).toList();
++    }
++
++    @Override public boolean callButtonClickListener(int button, Player player) {
++        throw new UnsupportedOperationException("Scarpet menu decisions require the interpreter continuation runtime");
++    }
++
++    @Override public boolean callSelectRecipeListener(ServerPlayer player, RecipeHolder<?> recipe, boolean all) {
++        throw new UnsupportedOperationException("Scarpet menu decisions require the interpreter continuation runtime");
++    }
++
++    @Override public DataSlot getDataSlot(int index) { return this.dataSlots.get(index); }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/BiomeMixin.java b/src/main/java/carpet/lophine/scarpet/BiomeMixin.java
+new file mode 100644
+index 0000000..312671c
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/BiomeMixin.java
+@@ -0,0 +1,15 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.BiomeInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.level.biome.Biome;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = Biome.class, remap = false)
++public abstract class BiomeMixin implements BiomeInterface {
++    @Shadow @Final private Biome.ClimateSettings climateSettings;
++    @Override public Biome.ClimateSettings getClimateSettings() { return this.climateSettings; }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/BlockEntityMixin.java b/src/main/java/carpet/lophine/scarpet/BlockEntityMixin.java
+new file mode 100644
+index 0000000..629d28b
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/BlockEntityMixin.java
+@@ -0,0 +1,17 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.BlockEntityInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.BlockPos;
++import net.minecraft.world.level.block.entity.BlockEntity;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Mutable;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = BlockEntity.class, remap = false)
++public abstract class BlockEntityMixin implements BlockEntityInterface {
++    @Shadow @Final @Mutable protected BlockPos worldPosition;
++    @Override public void setCMPos(BlockPos pos) { this.worldPosition = pos; }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/BlockInputMixin.java b/src/main/java/carpet/lophine/scarpet/BlockInputMixin.java
+new file mode 100644
+index 0000000..1843433
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/BlockInputMixin.java
+@@ -0,0 +1,16 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.BlockStateArgumentInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.commands.arguments.blocks.BlockInput;
++import net.minecraft.nbt.CompoundTag;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = BlockInput.class, remap = false)
++public abstract class BlockInputMixin implements BlockStateArgumentInterface {
++    @Shadow @Final private CompoundTag tag;
++    @Override public CompoundTag getCMTag() { return this.tag; }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/BrainMixin.java b/src/main/java/carpet/lophine/scarpet/BrainMixin.java
+new file mode 100644
+index 0000000..3d8a34c
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/BrainMixin.java
+@@ -0,0 +1,18 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.BrainInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.util.Map;
++import net.minecraft.world.entity.ai.Brain;
++import net.minecraft.world.entity.ai.memory.MemoryModuleType;
++import net.minecraft.world.entity.ai.memory.MemorySlot;
++import org.spongepowered.asm.mixin.Final;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = Brain.class, remap = false)
++public abstract class BrainMixin implements BrainInterface {
++    @Shadow @Final private Map<MemoryModuleType<?>, MemorySlot<?>> memories;
++    @Override public Map<MemoryModuleType<?>, MemorySlot<?>> getMemoriesCM() { return this.memories; }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/FoodDataMixin.java b/src/main/java/carpet/lophine/scarpet/FoodDataMixin.java
+new file mode 100644
+index 0000000..ff6bcba
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/FoodDataMixin.java
+@@ -0,0 +1,15 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.FoodDataInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.food.FoodData;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = FoodData.class, remap = false)
++public abstract class FoodDataMixin implements FoodDataInterface {
++    @Shadow public float exhaustionLevel;
++    @Override public float getCMExhaustionLevel() { return this.exhaustionLevel; }
++    @Override public void setExhaustion(float value) { this.exhaustionLevel = value; }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/ItemEntityMixin.java b/src/main/java/carpet/lophine/scarpet/ItemEntityMixin.java
+new file mode 100644
+index 0000000..fe1a300
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/ItemEntityMixin.java
+@@ -0,0 +1,14 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.ItemEntityInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.item.ItemEntity;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = ItemEntity.class, remap = false)
++public abstract class ItemEntityMixin implements ItemEntityInterface {
++    @Shadow public int pickupDelay;
++    @Override public int getPickupDelayCM() { return this.pickupDelay; }
++}
+diff --git a/src/main/java/carpet/lophine/scarpet/PortalProcessorMixin.java b/src/main/java/carpet/lophine/scarpet/PortalProcessorMixin.java
+new file mode 100644
+index 0000000..6e9ac3a
+--- /dev/null
++++ b/src/main/java/carpet/lophine/scarpet/PortalProcessorMixin.java
+@@ -0,0 +1,14 @@
++package carpet.lophine.scarpet;
++
++import carpet.fakes.PortalProcessorInterface;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.PortalProcessor;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "scarpet")
++@Mixin(value = PortalProcessor.class, remap = false)
++public abstract class PortalProcessorMixin implements PortalProcessorInterface {
++    @Shadow private int portalTime;
++    @Override public void setPortalTime(int time) { this.portalTime = time; }
++}
+diff --git a/src/main/java/carpet/script/value/ScreenValue.java b/src/main/java/carpet/script/value/ScreenValue.java
+index 7c1a3d6..bcc5d53 100644
+--- a/src/main/java/carpet/script/value/ScreenValue.java
++++ b/src/main/java/carpet/script/value/ScreenValue.java
+@@ -137,7 +137,7 @@ public class ScreenValue extends Value
+         this.typestring = type.toLowerCase();
+         if (callback != null)
+         {
+-            callback.checkArgs(4);
++            throw new InternalExpressionException("Scarpet screen callbacks require the interpreter continuation runtime");
+         }
+         this.callback = callback;
+         this.hostname = c.host.getName();
+@@ -209,30 +209,7 @@ public class ScreenValue extends Value
+ 
+     private boolean callListener(ServerPlayer player, String action, Map<Value, Value> data)
+     {
+-        Value playerValue = EntityValue.of(player);
+-        Value actionValue = StringValue.of(action);
+-        Value dataValue = MapValue.wrap(data);
+-        List<Value> args = Arrays.asList(this, playerValue, actionValue, dataValue);
+-        CarpetScriptHost appHost = scriptServer.getAppHostByName(this.hostname);
+-        if (appHost == null)
+-        {
+-            this.close();
+-            this.screenHandler = null;
+-            return false;
+-        }
+-        PermissionSet runPermissionLevel = Vanilla.MinecraftServer_getRunPermissionLevel(player.level().getServer());
+-        CommandSourceStack source = player.createCommandSourceStack().withPermission(runPermissionLevel);
+-        CarpetScriptHost executingHost = appHost.retrieveForExecution(source, player);
+-        try
+-        {
+-            Value cancelValue = executingHost.callUDF(source, callback, args);
+-            return cancelValue.getString().equals("cancel");
+-        }
+-        catch (NullPointerException | InvalidCallbackException | IntegrityException error)
+-        {
+-            CarpetScriptServer.LOG.error("Got exception when running screen event call ", error);
+-            return false;
+-        }
++        throw new UnsupportedOperationException("Scarpet screen callbacks require the interpreter continuation runtime");
+     }
+ 
+     private void addListenerCallback(AbstractContainerMenu screenHandler)

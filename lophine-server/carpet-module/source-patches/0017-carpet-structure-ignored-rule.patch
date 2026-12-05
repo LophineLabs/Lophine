@@ -1,0 +1,56 @@
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index b312eb5..87942e8 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -949,7 +949,7 @@ public class CarpetSettings
+             validate = StructureBlockIgnoredValidator.class,
+             strict = false
+     )
+-    public static String structureBlockIgnored = "minecraft:structure_void";
++    public static volatile String structureBlockIgnored = "minecraft:structure_void";
+ 
+     @Rule(
+             desc = "Customizable Structure Block outline render distance",
+diff --git a/src/main/java/carpet/lophine/rules5/StructureIgnoredMixin.java b/src/main/java/carpet/lophine/rules5/StructureIgnoredMixin.java
+new file mode 100644
+index 0000000..5756b7a
+--- /dev/null
++++ b/src/main/java/carpet/lophine/rules5/StructureIgnoredMixin.java
+@@ -0,0 +1,37 @@
++package carpet.lophine.rules5;
++
++import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import java.util.List;
++import java.util.stream.Stream;
++import net.minecraft.core.registries.BuiltInRegistries;
++import net.minecraft.resources.Identifier;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
++import net.minecraft.world.level.block.entity.StructureBlockEntity;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.ModifyArg;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = StructureBlockEntity.class, remap = false)
++public abstract class StructureIgnoredMixin {
++    @ModifyArg(
++        method = "saveStructure(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/resources/Identifier;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Vec3i;ZLjava/lang/String;ZLjava/util/List;)Z",
++        at = @At(
++            value = "INVOKE",
++            target = "Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;fillFromWorld(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Vec3i;ZLjava/util/List;)V"
++        ),
++        index = 4,
++        require = 1,
++        expect = 1,
++        allow = 1
++    )
++    private static List<Block> carpet$ignoredBlock(List<Block> original) {
++        String configured = CarpetSettings.structureBlockIgnored;
++        Identifier id = configured == null ? null : Identifier.tryParse(configured);
++        Block ignored = id == null ? Blocks.STRUCTURE_VOID : BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.STRUCTURE_VOID);
++        if (original.contains(ignored)) return original;
++        return Stream.concat(original.stream(), Stream.of(ignored)).toList();
++    }
++}

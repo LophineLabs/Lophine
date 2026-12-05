@@ -1,0 +1,106 @@
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index d4fa82c..2860585 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -224,7 +224,7 @@ public class CarpetSettings
+     public static boolean xpFromExplosions = false;
+ 
+     @Rule( desc = "Removes random TNT momentum when primed", category = {CREATIVE, TNT} )
+-    public static boolean tntPrimerMomentumRemoved = false;
++    public static volatile boolean tntPrimerMomentumRemoved = false;
+ 
+     @Rule( desc = "TNT causes less lag when exploding in the same spot and in liquids", category = TNT)
+     public static boolean optimizedTNT = false;
+@@ -260,7 +260,7 @@ public class CarpetSettings
+ 
+     @Rule( desc = "Sets the horizontal random angle on TNT for debugging of TNT contraptions", category = TNT, options = "-1", strict = false,
+             validate = TNTAngleValidator.class, extra = "Set to -1 for default behavior")
+-    public static double hardcodeTNTangle = -1.0D;
++    public static volatile double hardcodeTNTangle = -1.0D;
+ 
+     private static class TNTAngleValidator extends Validator<Double> {
+         @Override
+@@ -966,7 +966,7 @@ public class CarpetSettings
+             extra = {"Setting to true will prevent lightning from killing drops", "Fixes [MC-206922](https://bugs.mojang.com/browse/MC-206922)."},
+             category = BUGFIX
+     )
+-    public static boolean lightningKillsDropsFix = false;
++    public static volatile boolean lightningKillsDropsFix = false;
+ 
+     @Rule(
+             desc = "Placing an activator rail on top of a barrier block will fill the neighbor updater stack when the rail turns off.",
+diff --git a/src/main/java/carpet/lophine/rules3/ItemLightningMixin.java b/src/main/java/carpet/lophine/rules3/ItemLightningMixin.java
+new file mode 100644
+index 0000000..182c8ba
+--- /dev/null
++++ b/src/main/java/carpet/lophine/rules3/ItemLightningMixin.java
+@@ -0,0 +1,31 @@
++package carpet.lophine.rules3;
++
++import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.EntityType;
++import net.minecraft.world.entity.LightningBolt;
++import net.minecraft.world.entity.item.ItemEntity;
++import net.minecraft.world.level.Level;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = ItemEntity.class, remap = false)
++public abstract class ItemLightningMixin extends Entity {
++    @Shadow(remap = false) private int age;
++
++    protected ItemLightningMixin(EntityType<?> type, Level level) {
++        super(type, level);
++    }
++
++    // ItemEntity inherits this callback from Entity. Keep the complete native
++    // fire/damage/event path except for the historical <= 8 tick protection.
++    @Override
++    public void thunderHit(ServerLevel level, LightningBolt lightning) {
++        if (!CarpetSettings.lightningKillsDropsFix || this.age > 8) {
++            super.thunderHit(level, lightning);
++        }
++    }
++}
+diff --git a/src/main/java/carpet/lophine/rules3/PrimedTntMotionMixin.java b/src/main/java/carpet/lophine/rules3/PrimedTntMotionMixin.java
+new file mode 100644
+index 0000000..107aed9
+--- /dev/null
++++ b/src/main/java/carpet/lophine/rules3/PrimedTntMotionMixin.java
+@@ -0,0 +1,32 @@
++package carpet.lophine.rules3;
++
++import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.LivingEntity;
++import net.minecraft.world.entity.item.PrimedTnt;
++import net.minecraft.world.level.Level;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = PrimedTnt.class, remap = false)
++public abstract class PrimedTntMotionMixin {
++    @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/LivingEntity;)V",
++        at = @At("RETURN"), remap = false, require = 1, expect = 1, allow = 1)
++    private void lophine$initialMotion(Level level, double x, double y, double z, LivingEntity owner, CallbackInfo ci) {
++        // Retain the native constructor RNG call and all fuse/owner writes.
++        // Snapshot each published setting once for this constructor operation.
++        double angle = CarpetSettings.hardcodeTNTangle;
++        boolean removeMomentum = CarpetSettings.tntPrimerMomentumRemoved;
++        PrimedTnt tnt = (PrimedTnt) (Object) this;
++        if (angle != -1.0D) {
++            tnt.setDeltaMovement(-Math.sin(angle) * 0.02D, 0.2D, -Math.cos(angle) * 0.02D);
++        }
++        // Historical Carpet ordering: removal takes precedence over fixed angle.
++        if (removeMomentum) {
++            tnt.setDeltaMovement(0.0D, 0.20000000298023224D, 0.0D);
++        }
++    }
++}

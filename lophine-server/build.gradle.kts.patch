@@ -94,7 +94,7 @@
      )
  }
  
-@@ -112,10 +_,31 @@
+@@ -112,10 +_,36 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
@@ -103,8 +103,10 @@
 +        // Lophine - carpet module is imported into <repo-root>/carpet/fabric-carpet by importExtendRepos.
 +        // Default = full (compile with carpet); the clip's version-1 base compile passes -PcarpetBase to omit it.
 +        if (!providers.gradleProperty("carpetBase").isPresent) {
-+            java.srcDir(file("../carpet/fabric-carpet/src/main/java"))
++            java.srcDirs(file("../carpet/fabric-carpet/src/main/java"), file("carpet-module/src/main/java"))
 +            resources.srcDir(file("../carpet/fabric-carpet/src/main/resources"))
++            resources.srcDir(file("carpet-module/src/main/resources"))
++            resources.exclude("fabric.mod.json", "carpet.mixins.json", "carpet.accesswidener")
 +        }
 +        java {
 +            // Lophine - fakeplayer/bot is a deferred separate module; excluded from the main compile by default
@@ -129,7 +131,7 @@
      }
  }
  val log4jPlugins = sourceSets.create("log4jPlugins") {
-@@ -143,7 +_,22 @@
+@@ -143,7 +_,23 @@
  }
  
  dependencies {
@@ -143,6 +145,7 @@
 +    implementation("io.github.classgraph:classgraph:4.8.158")
 +    implementation("net.openhft:affinity:3.23.3")
 +    compileOnly("net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7") // N4c-0: Mixin API for carpet @Mixin/@Accessor interfaces
++    compileOnly("io.github.llamalad7:mixinextras-common:0.5.5")
 +    // Leaves start - leaves plugin
 +    implementation("org.spongepowered:configurate-gson:4.2.0-SNAPSHOT") {
 +        exclude(group = "com.google.code.gson", module = "gson")
@@ -230,7 +233,7 @@
  
  fill {
      project("folia")
-@@ -392,3 +_,462 @@
+@@ -392,3 +_,485 @@
          }
      }
  }
@@ -658,12 +661,12 @@
 +// Lophine end - Slim paperclip jar
 +
 +// Lophine start - two server jars (full + no-carpet base) -> two patches (vanilla->base, base->full)
-+// Runs inside the -PcarpetBase nested pass (buildDir=build-base): copies the remapped server jar to a stable path.
++// Runs inside the -PcarpetBase nested pass: copy the compiled server jar to a stable path.
 +val copyBaseServerJar = tasks.register("copyBaseServerJar") {
 +    group = "lophine"
-+    description = "Copy the remapped server jar to build/lophine-server.jar (base pass -> build-base/)."
-+    dependsOn(tasks.macheRemapJar)
-+    val srcJar = tasks.macheRemapJar.flatMap { it.outputJar }
++    description = "Copy the compiled no-carpet server jar to build-base/lophine-server.jar."
++    dependsOn(tasks.jar)
++    val srcJar = tasks.jar.flatMap { it.archiveFile }
 +    val dst = layout.buildDirectory.file("lophine-server.jar")
 +    inputs.file(srcJar)
 +    outputs.file(dst)
@@ -686,10 +689,33 @@
 +    extraProjectProperties.set(mapOf("carpetBase" to "true"))
 +}
 +
-+// Feed the isolated no-carpet base jar to paperweight so CreatePaperclipJar emits patch1 (vanilla -> base)
-+// and patch2 (base -> full); morninggloryclip.disableModule=carpet drops patch2 to yield version-1.
++// Finish the nested pass before the outer build writes any shared task outputs or imported sources.
++if (!providers.gradleProperty("carpetBase").isPresent) {
++    listOf(project, project(":lophine-api")).forEach { target ->
++        target.tasks.matching {
++            it.name in setOf("importExtendRepos", "compileJava", "processResources", "jar",
++                "compileLog4jPluginsJava", "processLog4jPluginsResources", "generateApiVersioningFile")
++        }.configureEach { mustRunAfter(compileBaseServerJar) }
++    }
++}
++
++val carpetModuleManifestFile = layout.buildDirectory.file("carpet-module/bundler-modules.json")
++val carpetMinecraftVersion = providers.gradleProperty("mcVersion")
++val writeCarpetModuleManifest = tasks.register("writeCarpetModuleManifest") {
++    inputs.property("minecraftVersion", carpetMinecraftVersion)
++    outputs.file(carpetModuleManifestFile)
++    doLast {
++        val output = carpetModuleManifestFile.get().asFile
++        output.parentFile.mkdirs()
++        output.writeText(gson.toJson(mapOf(carpetMinecraftVersion.get() to "carpet")))
++    }
++}
++
++// The entire base -> full server delta belongs to the optional Carpet module.
 +paperweight {
 +    baseServerJar.set(file("build-base/lophine-server.jar"))
++    moduleManifest.set(carpetModuleManifestFile)
 +}
-+tasks.createPaperclipJar.configure { dependsOn(compileBaseServerJar) }
++tasks.named("createBaseBundlerJar") { dependsOn(compileBaseServerJar) }
++tasks.createPaperclipJar.configure { dependsOn(compileBaseServerJar, writeCarpetModuleManifest) }
 +// Lophine end - two server jars

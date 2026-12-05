@@ -1,0 +1,121 @@
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index 2860585..91f36ee 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -824,7 +824,7 @@ public class CarpetSettings
+     public static volatile boolean renewableDeepslate = false;
+ 
+     @Rule(desc = "fixes block placement rotation issue when player rotates quickly while placing blocks", category = RuleCategory.BUGFIX)
+-    public static boolean placementRotationFix = false;
++    public static volatile boolean placementRotationFix = false;
+ 
+     @Rule(desc = "Spawning requires much less CPU and Memory", category = OPTIMIZATION)
+     public static boolean lagFreeSpawning = false;
+@@ -874,7 +874,7 @@ public class CarpetSettings
+             strict = false,
+             validate = Validators.NonNegativeNumber.class
+     )
+-    public static double creativeFlySpeed = 1.0;
++    public static volatile double creativeFlySpeed = 1.0;
+ 
+     @Rule(
+             desc = "Creative air drag",
+@@ -890,7 +890,7 @@ public class CarpetSettings
+             strict = false,
+             validate = Validators.Probablity.class
+     )
+-    public static double creativeFlyDrag = 0.09;
++    public static volatile double creativeFlyDrag = 0.09;
+ 
+     @Rule(
+             desc = "Removes obnoxious messages from the logs",
+diff --git a/src/main/java/carpet/lophine/rules4/CreativeFlyDragMixin.java b/src/main/java/carpet/lophine/rules4/CreativeFlyDragMixin.java
+new file mode 100644
+index 0000000..15eddcc
+--- /dev/null
++++ b/src/main/java/carpet/lophine/rules4/CreativeFlyDragMixin.java
+@@ -0,0 +1,25 @@
++package carpet.lophine.rules4;
++
++import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.LivingEntity;
++import net.minecraft.world.entity.player.Player;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.Constant;
++import org.spongepowered.asm.mixin.injection.ModifyConstant;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = LivingEntity.class, remap = false)
++public abstract class CreativeFlyDragMixin {
++    @ModifyConstant(method = "travelInAir(Lnet/minecraft/world/phys/Vec3;)V",
++        constant = @Constant(floatValue = 0.91F), remap = false, require = 1, expect = 1, allow = 1)
++    private float lophine$creativeFlyDrag(float original) {
++        double drag = CarpetSettings.creativeFlyDrag;
++        if (drag != 0.09D && (Object) this instanceof Player player
++            && player.getAbilities().flying && !player.onGround()) {
++            // The native AIR_DRAG_MODIFIER calculation still follows this base.
++            return (float) (1.0D - drag);
++        }
++        return original;
++    }
++}
+diff --git a/src/main/java/carpet/lophine/rules4/CreativeFlySpeedMixin.java b/src/main/java/carpet/lophine/rules4/CreativeFlySpeedMixin.java
+new file mode 100644
+index 0000000..e462e1e
+--- /dev/null
++++ b/src/main/java/carpet/lophine/rules4/CreativeFlySpeedMixin.java
+@@ -0,0 +1,27 @@
++package carpet.lophine.rules4;
++
++import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.LivingEntity;
++import net.minecraft.world.entity.player.Player;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = LivingEntity.class, remap = false)
++public abstract class CreativeFlySpeedMixin {
++    @Shadow(remap = false) protected abstract float getFlyingSpeed();
++
++    @Inject(method = "getFrictionInfluencedSpeed(F)F", at = @At("HEAD"),
++        cancellable = true, remap = false, require = 1, expect = 1, allow = 1)
++    private void lophine$creativeFlySpeed(float blockFriction, CallbackInfoReturnable<Float> cir) {
++        double multiplier = CarpetSettings.creativeFlySpeed;
++        if (multiplier != 1.0D && (Object) this instanceof Player player
++            && player.getAbilities().flying && !player.onGround()) {
++            cir.setReturnValue(this.getFlyingSpeed() * (float) multiplier);
++        }
++    }
++}
+diff --git a/src/main/java/carpet/lophine/rules4/PlacementRotationMixin.java b/src/main/java/carpet/lophine/rules4/PlacementRotationMixin.java
+new file mode 100644
+index 0000000..d81bb13
+--- /dev/null
++++ b/src/main/java/carpet/lophine/rules4/PlacementRotationMixin.java
+@@ -0,0 +1,20 @@
++package carpet.lophine.rules4;
++
++import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.Direction;
++import net.minecraft.world.entity.Entity;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Redirect;
++
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = Direction.class, remap = false)
++public abstract class PlacementRotationMixin {
++    @Redirect(method = "orderedByNearest(Lnet/minecraft/world/entity/Entity;)[Lnet/minecraft/core/Direction;",
++        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;getViewYRot(F)F", remap = false),
++        remap = false, require = 1, expect = 1, allow = 1)
++    private static float lophine$placementYaw(Entity entity, float partialTick) {
++        return CarpetSettings.placementRotationFix ? entity.getYRot(partialTick) : entity.getViewYRot(partialTick);
++    }
++}
