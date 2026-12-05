@@ -1,0 +1,257 @@
+diff --git a/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt b/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt
+index 4fa30b2..f1b0f66 100644
+--- a/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt
++++ b/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt
+@@ -7,7 +7,8 @@ import java.nio.file.Path
+ import kotlin.io.path.*
+ import org.gradle.api.file.DirectoryProperty
+ import org.gradle.api.file.RegularFileProperty
+-import org.gradle.api.tasks.InputDirectory
++import org.gradle.api.tasks.InputFiles
++import org.gradle.api.tasks.Optional
+ import org.gradle.api.tasks.OutputFile
+ import org.gradle.api.tasks.PathSensitive
+ import org.gradle.api.tasks.PathSensitivity
+@@ -25,7 +26,10 @@ import org.gradle.work.DisableCachingByDefault
+ @DisableCachingByDefault(because = "Lightweight scan of patch files")
+ abstract class ScanExtendPartsManifest : BaseTask() {
+ 
+-    @get:InputDirectory
++    // InputFiles tracks directory contents while allowing a configured directory to be absent.
++    // InputDirectory would reject it before run() can emit the empty manifest.
++    @get:InputFiles
++    @get:Optional
+     @get:PathSensitive(PathSensitivity.NONE)
+     abstract val extendPatchDir: DirectoryProperty
+ 
+diff --git a/paperweight-core/src/test/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifestTest.kt b/paperweight-core/src/test/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifestTest.kt
+new file mode 100644
+index 0000000..056a7a1
+--- /dev/null
++++ b/paperweight-core/src/test/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifestTest.kt
+@@ -0,0 +1,46 @@
++package `fun`.bm.comfreyweight.core.tasks.patching
++
++import io.papermc.paperweight.ProjectFiles
++import java.nio.file.Path
++import kotlin.io.path.*
++import kotlin.test.Test
++import kotlin.test.assertEquals
++import org.gradle.testkit.runner.TaskOutcome
++import org.junit.jupiter.api.io.TempDir
++
++class ScanExtendPartsManifestTest {
++
++    @Test
++    fun `missing optional patch directory produces empty manifest and tracks later patches`(@TempDir tempDir: Path) {
++        val project = ProjectFiles(tempDir)
++        project.settingsGradle.writeText("rootProject.name = 'scan-test'\n")
++        project.buildGradle.writeText(
++            """
++            plugins { id 'fun.bm.comfreyweight.core' apply false }
++            tasks.register('scan', fun.bm.comfreyweight.core.tasks.patching.ScanExtendPartsManifest) {
++                extendPatchDir.set(layout.projectDirectory.dir('missing-patches'))
++                outputManifest.set(layout.projectDirectory.file('manifest.json'))
++            }
++            tasks.register('scanUnset', fun.bm.comfreyweight.core.tasks.patching.ScanExtendPartsManifest) {
++                outputManifest.set(layout.projectDirectory.file('unset.json'))
++            }
++            """.trimIndent()
++        )
++        val runner = project.gradleRunner()
++            // Gradle's native libraries remain loaded on Windows after the build completes.
++            // Keep its user home outside the JUnit directory that must be deleted immediately.
++            .withTestKitDir(Path.of("build/test-kit").toAbsolutePath().toFile())
++            .withArguments("scan", "scanUnset", "--max-workers=1", "--stacktrace")
++        val empty = runner.build()
++        assertEquals(TaskOutcome.SUCCESS, empty.task(":scan")?.outcome)
++        assertEquals("{}", tempDir.resolve("manifest.json").readText())
++        assertEquals("{}", tempDir.resolve("unset.json").readText())
++
++        tempDir.resolve("missing-patches/carpet.patch").createParentDirectories().writeText(
++            "+++ b/net/minecraft/Test.java\n+@ExtendModule(part = \"carpet\")\n"
++        )
++        val changed = runner.build()
++        assertEquals(TaskOutcome.SUCCESS, changed.task(":scan")?.outcome)
++        assertEquals("""{"net/minecraft/Test.java":"carpet"}""", tempDir.resolve("manifest.json").readText().replace(Regex("\\s"), ""))
++    }
++}
+diff --git a/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt b/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt
+index 7e15905..50dd123 100644
+--- a/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt
++++ b/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt
+@@ -230,14 +230,14 @@ abstract class CreatePaperclipJar : JavaLauncherZippedTask() {
+             val baseVersion = baseVersions.firstOrNull { it.id == fullVersion.id } ?: continue
+             if (fullVersion.hash == baseVersion.hash) continue
+             val module = resolveModule(moduleManifestMap, fullVersion.id, fullVersion.path, partsMapping)
+-            partJobs += partQueue.submitPatchJob(rootDir, baseBundlerRoot, fullBundlerRoot, baseVersion, fullVersion, EntryLocation.VERSION, module)
++            partJobs += partQueue.submitPatchJob(rootDir, baseBundlerRoot, fullBundlerRoot, baseVersion, fullVersion, EntryLocation.VERSION, module, "module")
+         }
+ 
+         for (fullLibrary in fullLibraries) {
+             val baseLibrary = baseLibraries.firstOrNull { it.id == fullLibrary.id } ?: continue
+             if (fullLibrary.hash == baseLibrary.hash) continue
+             val module = resolveModule(moduleManifestMap, fullLibrary.id.toString(), fullLibrary.path, partsMapping)
+-            partJobs += partQueue.submitPatchJob(rootDir, baseBundlerRoot, fullBundlerRoot, baseLibrary, fullLibrary, EntryLocation.LIBRARY, module)
++            partJobs += partQueue.submitPatchJob(rootDir, baseBundlerRoot, fullBundlerRoot, baseLibrary, fullLibrary, EntryLocation.LIBRARY, module, "module")
+         }
+ 
+         partQueue.await()
+@@ -363,11 +363,15 @@ abstract class CreatePaperclipJar : JavaLauncherZippedTask() {
+         originalEntry: FileEntry<*>,
+         newEntry: FileEntry<*>,
+         location: EntryLocation,
+-        part: String = ""
++        part: String = "",
++        patchStage: String = ""
+     ): PatchJob {
+         val outputFile = location.resolve(rootDir, newEntry.path)
+         outputFile.deleteForcefully()
+-        val patchFile = outputFile.resolveSibling(Paths.get(originalEntry.path).name + ".patch")
++        // Both stages may patch the same bundler entry. Keep the base patch resource intact
++        // when writing the base -> full delta, including when no module tag was resolved.
++        val stageSuffix = if (patchStage.isEmpty()) "" else ".$patchStage"
++        val patchFile = outputFile.resolveSibling(Paths.get(originalEntry.path).name + stageSuffix + ".patch")
+ 
+         // The original files are in a zip file system, which can't be serialized as that is going outside the JVM
+         // So we copy it out to a real file
+@@ -513,4 +517,4 @@ abstract class CreatePaperclipJar : JavaLauncherZippedTask() {
+             const val FILE = "META-INF/build-info"
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/paperweight-lib/src/test/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJarTest.kt b/paperweight-lib/src/test/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJarTest.kt
+new file mode 100644
+index 0000000..31dde71
+--- /dev/null
++++ b/paperweight-lib/src/test/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJarTest.kt
+@@ -0,0 +1,127 @@
++/*
++ * paperweight is a Gradle plugin for the PaperMC project.
++ *
++ * Copyright (c) 2023 Kyle Wood (DenWav)
++ *                    Contributors
++ *
++ * This library is free software; you can redistribute it and/or
++ * modify it under the terms of the GNU Lesser General Public
++ * License as published by the Free Software Foundation;
++ * version 2.1 only, no later versions.
++ *
++ * This library is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
++ * Lesser General Public License for more details.
++ *
++ * You should have received a copy of the GNU Lesser General Public
++ * License along with this library; if not, write to the Free Software
++ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301
++ * USA
++ */
++
++package io.papermc.paperweight.tasks
++
++import io.mockk.every
++import io.mockk.mockk
++import io.mockk.mockkObject
++import io.sigpipe.jbsdiff.Patch
++import java.io.ByteArrayOutputStream
++import java.nio.file.Path
++import java.security.MessageDigest
++import java.util.zip.ZipEntry
++import java.util.zip.ZipOutputStream
++import kotlin.io.path.*
++import kotlin.test.Test
++import kotlin.test.assertContentEquals
++import kotlin.test.assertEquals
++import kotlin.test.assertFalse
++import org.gradle.api.Action
++import org.gradle.kotlin.dsl.register
++import org.gradle.workers.WorkQueue
++import org.gradle.workers.WorkerExecutor
++import org.junit.jupiter.api.io.TempDir
++
++class CreatePaperclipJarTest : TaskTest() {
++
++    @Test
++    fun `staged patches with identical entry names reconstruct both base and full`(@TempDir tempDir: Path) {
++        val project = setupProject(tempDir.resolve("project").createDirectories())
++        project.pluginManager.apply("java")
++        val task = project.tasks.register<CreatePaperclipJar>("createClip").get()
++        val workers = mockk<WorkerExecutor>()
++        val queue = mockk<WorkQueue>()
++        mockkObject(task)
++        every { task.workerExecutor } returns workers
++        every { workers.processIsolation(any()) } returns queue
++        every { queue.await() } returns Unit
++        // Only worker scheduling is replaced. Execute the production Diff action with real
++        // Gradle-managed parameters so patch bytes and task output are exercised end to end.
++        every { queue.submit(CreatePaperclipJar.PaperclipAction::class.java, any()) } answers {
++            val parameters = project.objects.newInstance(CreatePaperclipJar.PaperclipParameters::class.java)
++            secondArg<Action<CreatePaperclipJar.PaperclipParameters>>().execute(parameters)
++            object : CreatePaperclipJar.PaperclipAction() {
++                override fun getParameters() = parameters
++            }.execute()
++        }
++
++        task.originalBundlerJar.set(bundler(tempDir, "vanilla", "vanilla server", "vanilla library").toFile())
++        task.baseBundlerJar.set(bundler(tempDir, "base", "base server", "base library").toFile())
++        task.bundlerJar.set(bundler(tempDir, "full", "full server with carpet", "full library with carpet").toFile())
++        task.libraryChangesJson.set(tempDir.resolve("changes.json").apply { writeText("[]") }.toFile())
++        task.moduleManifest.set(tempDir.resolve("modules.json").apply {
++            writeText("""{"test-version":"carpet","example:library:1":"carpet"}""")
++        }.toFile())
++        task.mcVersion.set("test")
++        task.rootProjectName.set("test")
++
++        val output = tempDir.resolve("output").createDirectories()
++        task.run(output)
++        val patches = output.resolve("META-INF/patches.list").readLines().map { it.split('\t') }
++        assertEquals(4, patches.size)
++        assertEquals(4, patches.map { "${it[0]}/${it[5]}" }.distinct().size, "Each stage needs its own patch resource")
++        assertEquals(listOf("", "", "carpet", "carpet"), patches.map { it.getOrElse(7) { "" } })
++
++        val content = mutableMapOf(
++            "versions" to "vanilla server".toByteArray(),
++            "libraries" to "vanilla library".toByteArray()
++        )
++        val expected = listOf("base server", "base library", "full server with carpet", "full library with carpet")
++        for ((index, entry) in patches.withIndex()) {
++            val input = content.getValue(entry[0])
++            val patch = output.resolve("META-INF/${entry[0]}/${entry[5]}").readBytes()
++            assertEquals(sha256(input), entry[1])
++            assertEquals(sha256(patch), entry[2])
++            val patched = ByteArrayOutputStream().use {
++                Patch.patch(input, patch, it)
++                it.toByteArray()
++            }
++            assertContentEquals(expected[index].toByteArray(), patched)
++            assertEquals(sha256(patched), entry[3])
++            content[entry[0]] = patched
++        }
++        assertFalse(output.resolve("META-INF/versions/test/server.jar").exists())
++        assertFalse(output.resolve("META-INF/libraries/example/library/1/library.jar").exists())
++    }
++
++    private fun bundler(root: Path, name: String, server: String, library: String): Path {
++        val entries = mapOf(
++            "META-INF/versions.list" to "${sha256(server.toByteArray())}\ttest-version\ttest/server.jar\n",
++            "META-INF/libraries.list" to "${sha256(library.toByteArray())}\texample:library:1\texample/library/1/library.jar\n",
++            "META-INF/versions/test/server.jar" to server,
++            "META-INF/libraries/example/library/1/library.jar" to library
++        )
++        return root.resolve("$name.jar").also { jar ->
++            ZipOutputStream(jar.outputStream()).use { zip ->
++                for ((path, text) in entries) {
++                    zip.putNextEntry(ZipEntry(path))
++                    zip.write(text.toByteArray())
++                    zip.closeEntry()
++                }
++            }
++        }
++    }
++
++    private fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256")
++        .digest(bytes).joinToString("") { "%02x".format(it) }
++}

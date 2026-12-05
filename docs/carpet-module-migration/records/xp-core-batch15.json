@@ -1,0 +1,2311 @@
+{
+  "status": "COMPLETE",
+  "expectedChecks": 23,
+  "actualChecks": 23,
+  "supplementaryImplemented": [],
+  "supplementaryPending": [
+    "O01",
+    "O02",
+    "O03",
+    "O04",
+    "O05",
+    "O06",
+    "O07",
+    "O08",
+    "O09",
+    "O10",
+    "O11"
+  ],
+  "metadata": {
+    "pluginSha256": "4CE617C561447A01439D91D4F7CC6BDFB826DCAFC721EB64865210D811AAC1E9",
+    "nativeRuntimePath": "E:\\codex\\TEMP\\lophine test\\test-server\\carpet-xp-green-build15\\versions\\26.3\\lophine-26.3.jar",
+    "nativeRuntimeSha256": "16B5BB469907C4EC92B98D7E5BFA5C6E9778AAD920F3A62787A3ADDC7555A61F",
+    "compileNativeSha256": "561FE77EB1D0D4C8026B156DECB9AFC20F5D5B80FCDE8035002B842A51826993",
+    "runManifestSha256": "980BEB3598216F6BA3919A9C6FB0A7D71EAF332022F25E701FD53E531D735B36",
+    "initialRule": false,
+    "initialVolatile": true,
+    "admission": "real createFake/ready Bukkit/UUID+name registry/connection/entity owner",
+    "fixturePlayerUuid": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+    "fixturePlayerClass": "carpet.patches.EntityPlayerMPFake",
+    "admissionOwnerThread": "Folia Region Scheduler Thread #0",
+    "admissionWorldRegistered": true,
+    "naturalPickup": "cancel outside case; fresh orbs added/called/removed synchronously in one owner callback"
+  },
+  "results": [
+    {
+      "caseId": "T23",
+      "status": "PASS",
+      "observation": {
+        "commandFalseOwnerRead": false,
+        "commandTrueOwnerRead": true,
+        "volatile": true,
+        "freshDefault": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T01",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "a580f979-254d-4297-b114-25cb94343d6c"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "a580f979-254d-4297-b114-25cb94343d6c"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 2,
+          "experienceLevel": 0,
+          "experienceProgress": 0.2857143,
+          "takeXpDelay": 2,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "a580f979-254d-4297-b114-25cb94343d6c"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "a580f979-254d-4297-b114-25cb94343d6c",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "a580f979-254d-4297-b114-25cb94343d6c",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "a580f979-254d-4297-b114-25cb94343d6c",
+            "owner": true,
+            "source": "a580f979-254d-4297-b114-25cb94343d6c",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "a580f979-254d-4297-b114-25cb94343d6c",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T02",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "cd64f287-4912-4bed-8185-11ef9d505c1e"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "cd64f287-4912-4bed-8185-11ef9d505c1e"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 2,
+          "experienceLevel": 0,
+          "experienceProgress": 0.2857143,
+          "takeXpDelay": 2,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 2,
+              "uuid": "cd64f287-4912-4bed-8185-11ef9d505c1e"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "cd64f287-4912-4bed-8185-11ef9d505c1e",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "cd64f287-4912-4bed-8185-11ef9d505c1e",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "cd64f287-4912-4bed-8185-11ef9d505c1e",
+            "owner": true,
+            "source": "cd64f287-4912-4bed-8185-11ef9d505c1e",
+            "input": 2,
+            "output": 2
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T03",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "16f07b14-5897-4dca-8d1b-87b0a4fa2390"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "16f07b14-5897-4dca-8d1b-87b0a4fa2390"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 6,
+          "experienceLevel": 0,
+          "experienceProgress": 0.8571429,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "16f07b14-5897-4dca-8d1b-87b0a4fa2390"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "owner": true,
+            "source": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "owner": true,
+            "source": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "owner": true,
+            "source": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "16f07b14-5897-4dca-8d1b-87b0a4fa2390",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T04",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "2570d531-88ec-49a6-8fbc-996f2764a62f"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 7,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "2570d531-88ec-49a6-8fbc-996f2764a62f"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 6,
+          "experienceLevel": 0,
+          "experienceProgress": 0.8571429,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "2570d531-88ec-49a6-8fbc-996f2764a62f"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "owner": true,
+            "source": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "owner": true,
+            "source": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "owner": true,
+            "source": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "2570d531-88ec-49a6-8fbc-996f2764a62f",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T05",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "6ecf2143-51cb-40cf-a071-07f17f4495d4"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 7,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "6ecf2143-51cb-40cf-a071-07f17f4495d4"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 7,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "6ecf2143-51cb-40cf-a071-07f17f4495d4"
+            }
+          ]
+        },
+        "eventTrace": [],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T06",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "f4159417-b2bc-4c7e-931b-5924864602db"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "f4159417-b2bc-4c7e-931b-5924864602db"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "f4159417-b2bc-4c7e-931b-5924864602db"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "f4159417-b2bc-4c7e-931b-5924864602db",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": true,
+            "type": "P"
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T07",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "6b1f0643-e509-4500-9108-fbfe0139be0f"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "6b1f0643-e509-4500-9108-fbfe0139be0f"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "6b1f0643-e509-4500-9108-fbfe0139be0f"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "6b1f0643-e509-4500-9108-fbfe0139be0f",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": true,
+            "type": "P"
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T08",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "682c96f6-2ab7-4f3a-a7ac-1448081f391e"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 7,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "682c96f6-2ab7-4f3a-a7ac-1448081f391e"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "682c96f6-2ab7-4f3a-a7ac-1448081f391e"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "682c96f6-2ab7-4f3a-a7ac-1448081f391e",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": true,
+            "type": "P"
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T09",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "8a556b21-0e21-4330-a3de-3cca2871f39d"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "8a556b21-0e21-4330-a3de-3cca2871f39d"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 2,
+          "experienceLevel": 0,
+          "experienceProgress": 0.2857143,
+          "takeXpDelay": 17,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "8a556b21-0e21-4330-a3de-3cca2871f39d"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "8a556b21-0e21-4330-a3de-3cca2871f39d",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "8a556b21-0e21-4330-a3de-3cca2871f39d",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 17
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "8a556b21-0e21-4330-a3de-3cca2871f39d",
+            "owner": true,
+            "source": "8a556b21-0e21-4330-a3de-3cca2871f39d",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "8a556b21-0e21-4330-a3de-3cca2871f39d",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T10",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "6395c98a-106d-4bab-b3f4-c5528936ba50"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "6395c98a-106d-4bab-b3f4-c5528936ba50"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 6,
+          "experienceLevel": 0,
+          "experienceProgress": 0.8571429,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "6395c98a-106d-4bab-b3f4-c5528936ba50"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 17
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "owner": true,
+            "source": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "owner": true,
+            "source": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "owner": true,
+            "source": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "6395c98a-106d-4bab-b3f4-c5528936ba50",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T11",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "c2435cbe-8e27-4eda-a3ff-151151b6ef0d"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 15,
+          "experienceLevel": 1,
+          "experienceProgress": 0.88888896,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "owner": true,
+            "source": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "input": 2,
+            "output": 5
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "owner": true,
+            "source": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "input": 2,
+            "output": 5
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "owner": true,
+            "source": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "input": 2,
+            "output": 5
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "c2435cbe-8e27-4eda-a3ff-151151b6ef0d",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T12",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "a00b01f8-4810-42dc-980e-9fcd6a63d813"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "a00b01f8-4810-42dc-980e-9fcd6a63d813"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 5,
+          "experienceLevel": 0,
+          "experienceProgress": 0.71428573,
+          "takeXpDelay": 2,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 2,
+              "uuid": "a00b01f8-4810-42dc-980e-9fcd6a63d813"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "a00b01f8-4810-42dc-980e-9fcd6a63d813",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "a00b01f8-4810-42dc-980e-9fcd6a63d813",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "a00b01f8-4810-42dc-980e-9fcd6a63d813",
+            "owner": true,
+            "source": "a00b01f8-4810-42dc-980e-9fcd6a63d813",
+            "input": 2,
+            "output": 5
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T13",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "372a395e-5251-4c19-82cd-4eef39647cbb"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 12,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "372a395e-5251-4c19-82cd-4eef39647cbb"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "372a395e-5251-4c19-82cd-4eef39647cbb"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "372a395e-5251-4c19-82cd-4eef39647cbb",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "372a395e-5251-4c19-82cd-4eef39647cbb",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 3,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "372a395e-5251-4c19-82cd-4eef39647cbb",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 4
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 2,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "372a395e-5251-4c19-82cd-4eef39647cbb",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 4
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 1,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "372a395e-5251-4c19-82cd-4eef39647cbb",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 4
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "372a395e-5251-4c19-82cd-4eef39647cbb",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T14",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "5d6271fe-8508-47c3-aa21-fee0479781c5"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 3,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "5d6271fe-8508-47c3-aa21-fee0479781c5"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 5,
+          "experienceLevel": 0,
+          "experienceProgress": 0.71428573,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "5d6271fe-8508-47c3-aa21-fee0479781c5"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 1,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 3,
+            "repairInput": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 3
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "owner": true,
+            "source": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "input": 1,
+            "output": 1
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "owner": true,
+            "source": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "owner": true,
+            "source": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "5d6271fe-8508-47c3-aa21-fee0479781c5",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T15",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "63ccebe5-601c-4736-9b87-4f6dca108332"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 12,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "63ccebe5-601c-4736-9b87-4f6dca108332"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 6,
+          "experienceLevel": 0,
+          "experienceProgress": 0.8571429,
+          "takeXpDelay": 0,
+          "damage": 12,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "63ccebe5-601c-4736-9b87-4f6dca108332"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 3,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "type": "M",
+            "cancelled": true,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 4
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "owner": true,
+            "source": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 2,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "type": "M",
+            "cancelled": true,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 4
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "owner": true,
+            "source": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 1,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "type": "M",
+            "cancelled": true,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 4
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "owner": true,
+            "source": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "63ccebe5-601c-4736-9b87-4f6dca108332",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T16",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "f419cd87-e337-45b3-b7d0-b3470920389b"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 12,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "f419cd87-e337-45b3-b7d0-b3470920389b"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 12,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "f419cd87-e337-45b3-b7d0-b3470920389b"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "f419cd87-e337-45b3-b7d0-b3470920389b",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "f419cd87-e337-45b3-b7d0-b3470920389b",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 3,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "f419cd87-e337-45b3-b7d0-b3470920389b",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 0
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 2,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "f419cd87-e337-45b3-b7d0-b3470920389b",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 0
+          },
+          {
+            "consumedExperience": 2,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 1,
+            "repairInput": 4,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "f419cd87-e337-45b3-b7d0-b3470920389b",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 0
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "f419cd87-e337-45b3-b7d0-b3470920389b",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T17",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "d19b3a95-727e-4310-b6c8-23a3e2172ef0"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 3,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "d19b3a95-727e-4310-b6c8-23a3e2172ef0"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 1,
+          "experienceLevel": 0,
+          "experienceProgress": 0.14285715,
+          "takeXpDelay": 2,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 2,
+              "uuid": "d19b3a95-727e-4310-b6c8-23a3e2172ef0"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "d19b3a95-727e-4310-b6c8-23a3e2172ef0",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "d19b3a95-727e-4310-b6c8-23a3e2172ef0",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "consumedExperience": 1,
+            "slot": "HEAD",
+            "owner": true,
+            "count": 3,
+            "repairInput": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "orb": "d19b3a95-727e-4310-b6c8-23a3e2172ef0",
+            "type": "M",
+            "cancelled": false,
+            "thread": "Folia Region Scheduler Thread #0",
+            "repairOutput": 3
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "d19b3a95-727e-4310-b6c8-23a3e2172ef0",
+            "owner": true,
+            "source": "d19b3a95-727e-4310-b6c8-23a3e2172ef0",
+            "input": 1,
+            "output": 1
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ExperienceOrb.playerTouch",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T18",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "d434f957-0811-4d1a-ab89-04fa152fa2d7",
+          "0879589b-d898-4351-8a2e-5ebbfc9a7bc4",
+          "9617771d-dbc2-45b5-9bbb-9e357987d705"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "d434f957-0811-4d1a-ab89-04fa152fa2d7"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "0879589b-d898-4351-8a2e-5ebbfc9a7bc4"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "9617771d-dbc2-45b5-9bbb-9e357987d705"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 2,
+          "experienceLevel": 0,
+          "experienceProgress": 0.2857143,
+          "takeXpDelay": 2,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "d434f957-0811-4d1a-ab89-04fa152fa2d7"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "0879589b-d898-4351-8a2e-5ebbfc9a7bc4"
+            },
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "9617771d-dbc2-45b5-9bbb-9e357987d705"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "9617771d-dbc2-45b5-9bbb-9e357987d705",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "9617771d-dbc2-45b5-9bbb-9e357987d705",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "9617771d-dbc2-45b5-9bbb-9e357987d705",
+            "owner": true,
+            "source": "9617771d-dbc2-45b5-9bbb-9e357987d705",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "9617771d-dbc2-45b5-9bbb-9e357987d705",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ServerPlayer.aiStep inherited Player.aiStep",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": false
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T19",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "f5b0783d-2174-4cf8-bce1-e072e9b426d5",
+          "b4893fef-1b56-41d8-9f81-65aa4d01450b",
+          "5408b310-3acf-49af-abdd-a9ea66e27269"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "f5b0783d-2174-4cf8-bce1-e072e9b426d5"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "b4893fef-1b56-41d8-9f81-65aa4d01450b"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "5408b310-3acf-49af-abdd-a9ea66e27269"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 6,
+          "experienceLevel": 0,
+          "experienceProgress": 0.8571429,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "f5b0783d-2174-4cf8-bce1-e072e9b426d5"
+            },
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "b4893fef-1b56-41d8-9f81-65aa4d01450b"
+            },
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "5408b310-3acf-49af-abdd-a9ea66e27269"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "f5b0783d-2174-4cf8-bce1-e072e9b426d5",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "f5b0783d-2174-4cf8-bce1-e072e9b426d5",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "f5b0783d-2174-4cf8-bce1-e072e9b426d5",
+            "owner": true,
+            "source": "f5b0783d-2174-4cf8-bce1-e072e9b426d5",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "f5b0783d-2174-4cf8-bce1-e072e9b426d5",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          },
+          {
+            "owner": true,
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "b4893fef-1b56-41d8-9f81-65aa4d01450b",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "b4893fef-1b56-41d8-9f81-65aa4d01450b",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "b4893fef-1b56-41d8-9f81-65aa4d01450b",
+            "owner": true,
+            "source": "b4893fef-1b56-41d8-9f81-65aa4d01450b",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "b4893fef-1b56-41d8-9f81-65aa4d01450b",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          },
+          {
+            "owner": true,
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "5408b310-3acf-49af-abdd-a9ea66e27269",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "5408b310-3acf-49af-abdd-a9ea66e27269",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "5408b310-3acf-49af-abdd-a9ea66e27269",
+            "owner": true,
+            "source": "5408b310-3acf-49af-abdd-a9ea66e27269",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "5408b310-3acf-49af-abdd-a9ea66e27269",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ServerPlayer.aiStep inherited Player.aiStep",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T20",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+          "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+          "eee113e3-e0f7-4d46-9386-2df578153eaa"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "e35faf50-f8ff-40da-a2bf-f48fb099f12b"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "606b0444-4669-4dfb-b968-30e4a7a00eb5"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 3,
+              "uuid": "eee113e3-e0f7-4d46-9386-2df578153eaa"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 18,
+          "experienceLevel": 2,
+          "experienceProgress": 0.18181819,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "e35faf50-f8ff-40da-a2bf-f48fb099f12b"
+            },
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "606b0444-4669-4dfb-b968-30e4a7a00eb5"
+            },
+            {
+              "value": 2,
+              "removed": true,
+              "count": 0,
+              "uuid": "eee113e3-e0f7-4d46-9386-2df578153eaa"
+            }
+          ]
+        },
+        "eventTrace": [
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "owner": true,
+            "source": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "owner": true,
+            "source": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "owner": true,
+            "source": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "e35faf50-f8ff-40da-a2bf-f48fb099f12b",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          },
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "owner": true,
+            "source": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "owner": true,
+            "source": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "owner": true,
+            "source": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "606b0444-4669-4dfb-b968-30e4a7a00eb5",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          },
+          {
+            "owner": true,
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cancelledBefore": false,
+            "orb": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "thread": "Folia Region Scheduler Thread #0",
+            "cancelledAfter": false,
+            "type": "P"
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "C",
+            "orb": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "owner": true,
+            "reason": "PICKUP_ORB",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 3,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "owner": true,
+            "source": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 2,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "owner": true,
+            "source": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "thread": "Folia Region Scheduler Thread #0",
+            "count": 1,
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "type": "X",
+            "orb": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "owner": true,
+            "source": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "input": 2,
+            "output": 2
+          },
+          {
+            "player": "a44d29f8-c05c-459b-9074-c5fac7bba561",
+            "cause": "PICKUP",
+            "orb": "eee113e3-e0f7-4d46-9386-2df578153eaa",
+            "thread": "Folia Region Scheduler Thread #0",
+            "type": "R",
+            "owner": true
+          }
+        ],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ServerPlayer.aiStep inherited Player.aiStep",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T21",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "d8ee00c7-e30f-42eb-8a39-0ff8eb7ad9d4",
+          "5f1f2233-cde4-4458-b7c6-abd8de3e7c7c",
+          "6af00887-e9cb-4628-8c48-faf41f6fdb60"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "d8ee00c7-e30f-42eb-8a39-0ff8eb7ad9d4"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "5f1f2233-cde4-4458-b7c6-abd8de3e7c7c"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "6af00887-e9cb-4628-8c48-faf41f6fdb60"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "d8ee00c7-e30f-42eb-8a39-0ff8eb7ad9d4"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "5f1f2233-cde4-4458-b7c6-abd8de3e7c7c"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "6af00887-e9cb-4628-8c48-faf41f6fdb60"
+            }
+          ]
+        },
+        "eventTrace": [],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ServerPlayer.aiStep inherited Player.aiStep",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    },
+    {
+      "caseId": "T22",
+      "status": "PASS",
+      "observation": {
+        "nativePickupOrder": [
+          "7da6f832-9895-4f04-82a6-666ca7c8bc41",
+          "e60ebf53-a3c8-4a0d-ba79-94c46c749ab1",
+          "1f1862c9-06fa-4f0e-8f16-0d3633411279"
+        ],
+        "before": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "7da6f832-9895-4f04-82a6-666ca7c8bc41"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "e60ebf53-a3c8-4a0d-ba79-94c46c749ab1"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "1f1862c9-06fa-4f0e-8f16-0d3633411279"
+            }
+          ]
+        },
+        "after": {
+          "totalExperience": 0,
+          "experienceLevel": 0,
+          "experienceProgress": 0.0,
+          "takeXpDelay": 0,
+          "damage": 0,
+          "orbs": [
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "7da6f832-9895-4f04-82a6-666ca7c8bc41"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "e60ebf53-a3c8-4a0d-ba79-94c46c749ab1"
+            },
+            {
+              "value": 2,
+              "removed": false,
+              "count": 1,
+              "uuid": "1f1862c9-06fa-4f0e-8f16-0d3633411279"
+            }
+          ]
+        },
+        "eventTrace": [],
+        "ownerThread": "Folia Region Scheduler Thread #0",
+        "nativeCall": "ServerPlayer.aiStep inherited Player.aiStep",
+        "cleanup": "orbs removed; rule/inventory/XP/delay/health/mode/motion restored on owner",
+        "rule": true
+      },
+      "differences": []
+    }
+  ]
+}
