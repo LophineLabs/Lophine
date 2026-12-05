@@ -75,7 +75,7 @@ index 75c3971..78b604e 100644
  
  import java.util.Map;
  import java.util.function.BooleanSupplier;
-+import carpet.lophine.fakeplayer.FakePlayerRoster;
++import fun.bm.carpet.lophine.fakeplayer.FakePlayerRoster;
  import carpet.script.CarpetScriptServer;
  import net.minecraft.core.RegistryAccess;
  import net.minecraft.resources.ResourceKey;
@@ -85,13 +85,13 @@ index 75c3971..78b604e 100644
      CarpetScriptServer getScriptServer();
 +    FakePlayerRoster getFakePlayerRoster();
  }
-diff --git a/src/main/java/carpet/lophine/LophineCarpetLifecycle.java b/src/main/java/carpet/lophine/LophineCarpetLifecycle.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/LophineCarpetLifecycle.java b/src/main/java/fun/bm/carpet/lophine/LophineCarpetLifecycle.java
 new file mode 100644
 index 0000000..8889b0c
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/LophineCarpetLifecycle.java
++++ b/src/main/java/fun/bm/carpet/lophine/LophineCarpetLifecycle.java
 @@ -0,0 +1,47 @@
-+package carpet.lophine;
++package fun.bm.carpet.lophine;
 +
 +import carpet.CarpetServer;
 +import carpet.CarpetSettings;
@@ -138,16 +138,16 @@ index 0000000..8889b0c
 +        }
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/mixin/CommandsMixin.java b/src/main/java/carpet/lophine/mixin/CommandsMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/mixin/CommandsMixin.java b/src/main/java/fun/bm/carpet/lophine/mixin/CommandsMixin.java
 new file mode 100644
 index 0000000..9819fe4
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/mixin/CommandsMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/mixin/CommandsMixin.java
 @@ -0,0 +1,35 @@
-+package carpet.lophine.mixin;
++package fun.bm.carpet.lophine.mixin;
 +
 +import carpet.CarpetServer;
-+import carpet.lophine.LophineCarpetLifecycle;
++import fun.bm.carpet.lophine.LophineCarpetLifecycle;
 +import com.mojang.brigadier.CommandDispatcher;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.commands.CommandBuildContext;
@@ -179,19 +179,19 @@ index 0000000..9819fe4
 +        CarpetServer.registerCarpetCommands(this.dispatcher, selection, context);
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java b/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/mixin/MinecraftServerMixin.java b/src/main/java/fun/bm/carpet/lophine/mixin/MinecraftServerMixin.java
 new file mode 100644
 index 0000000..dfc9b6d
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/mixin/MinecraftServerMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/mixin/MinecraftServerMixin.java
 @@ -0,0 +1,148 @@
-+package carpet.lophine.mixin;
++package fun.bm.carpet.lophine.mixin;
 +
 +import carpet.CarpetServer;
 +import carpet.CarpetSettings;
 +import carpet.fakes.MinecraftServerInterface;
-+import carpet.lophine.LophineCarpetLifecycle;
-+import carpet.lophine.fakeplayer.FakePlayerRoster;
++import fun.bm.carpet.lophine.LophineCarpetLifecycle;
++import fun.bm.carpet.lophine.fakeplayer.FakePlayerRoster;
 +import carpet.script.CarpetScriptServer;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import io.papermc.paper.threadedregions.RegionShutdownThread;
@@ -333,15 +333,15 @@ index 0000000..dfc9b6d
 +        throw new UnsupportedOperationException("Scarpet direct world-registry replacement is unavailable on Folia");
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/mixin/RegionizedServerMixin.java b/src/main/java/carpet/lophine/mixin/RegionizedServerMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/mixin/RegionizedServerMixin.java b/src/main/java/fun/bm/carpet/lophine/mixin/RegionizedServerMixin.java
 new file mode 100644
 index 0000000..3b5fbd0
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/mixin/RegionizedServerMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/mixin/RegionizedServerMixin.java
 @@ -0,0 +1,19 @@
-+package carpet.lophine.mixin;
++package fun.bm.carpet.lophine.mixin;
 +
-+import carpet.lophine.LophineCarpetLifecycle;
++import fun.bm.carpet.lophine.LophineCarpetLifecycle;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import io.papermc.paper.threadedregions.RegionizedServer;
 +import net.minecraft.server.MinecraftServer;

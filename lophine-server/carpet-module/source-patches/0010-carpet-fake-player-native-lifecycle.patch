@@ -380,13 +380,13 @@ index 7d4d636..f34235d 100644
 +        return 0;
 +    }
  }
-diff --git a/src/main/java/carpet/lophine/fakeplayer/FakePlayerAdmission.java b/src/main/java/carpet/lophine/fakeplayer/FakePlayerAdmission.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerAdmission.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerAdmission.java
 new file mode 100644
 index 0000000..0e504b9
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/FakePlayerAdmission.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerAdmission.java
 @@ -0,0 +1,10 @@
-+package carpet.lophine.fakeplayer;
++package fun.bm.carpet.lophine.fakeplayer;
 +
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import java.util.UUID;
@@ -396,13 +396,13 @@ index 0000000..0e504b9
 +public interface FakePlayerAdmission {
 +    boolean carpet$reserveSyntheticLogin(String name, UUID id, Connection connection);
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/FakePlayerRoster.java b/src/main/java/carpet/lophine/fakeplayer/FakePlayerRoster.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerRoster.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerRoster.java
 new file mode 100644
 index 0000000..e5a134a
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/FakePlayerRoster.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerRoster.java
 @@ -0,0 +1,193 @@
-+package carpet.lophine.fakeplayer;
++package fun.bm.carpet.lophine.fakeplayer;
 +
 +import carpet.CarpetSettings;
 +import carpet.patches.EntityPlayerMPFake;
@@ -595,13 +595,13 @@ index 0000000..e5a134a
 +        return server.getWorldPath(LevelResource.ROOT).resolve("carpet/fake_players.dat");
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/FakePlayerTransport.java b/src/main/java/carpet/lophine/fakeplayer/FakePlayerTransport.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerTransport.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerTransport.java
 new file mode 100644
 index 0000000..1c77e31
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/FakePlayerTransport.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/FakePlayerTransport.java
 @@ -0,0 +1,9 @@
-+package carpet.lophine.fakeplayer;
++package fun.bm.carpet.lophine.fakeplayer;
 +
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.network.PacketListener;
@@ -610,15 +610,15 @@ index 0000000..1c77e31
 +public interface FakePlayerTransport {
 +    void carpet$bindSyntheticListener(PacketListener listener);
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java
 new file mode 100644
 index 0000000..2754e8b
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ConnectionMixin.java
 @@ -0,0 +1,19 @@
-+package carpet.lophine.fakeplayer.mixin;
++package fun.bm.carpet.lophine.fakeplayer.mixin;
 +
-+import carpet.lophine.fakeplayer.FakePlayerTransport;
++import fun.bm.carpet.lophine.fakeplayer.FakePlayerTransport;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.network.Connection;
 +import net.minecraft.network.PacketListener;
@@ -635,13 +635,13 @@ index 0000000..2754e8b
 +        this.packetListener = listener;
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java
 new file mode 100644
 index 0000000..9b7af39
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/PlayerDataStorageMixin.java
 @@ -0,0 +1,35 @@
-+package carpet.lophine.fakeplayer.mixin;
++package fun.bm.carpet.lophine.fakeplayer.mixin;
 +
 +import carpet.fakes.MinecraftServerInterface;
 +import carpet.patches.EntityPlayerMPFake;
@@ -676,15 +676,15 @@ index 0000000..9b7af39
 +        }
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java
 new file mode 100644
 index 0000000..feb1ad7
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/PlayerListMixin.java
 @@ -0,0 +1,39 @@
-+package carpet.lophine.fakeplayer.mixin;
++package fun.bm.carpet.lophine.fakeplayer.mixin;
 +
-+import carpet.lophine.fakeplayer.FakePlayerAdmission;
++import fun.bm.carpet.lophine.fakeplayer.FakePlayerAdmission;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import java.util.Locale;
 +import java.util.Map;
@@ -721,13 +721,13 @@ index 0000000..feb1ad7
 +        }
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java
 new file mode 100644
 index 0000000..bffde9f
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ServerGamePacketListenerMixin.java
 @@ -0,0 +1,78 @@
-+package carpet.lophine.fakeplayer.mixin;
++package fun.bm.carpet.lophine.fakeplayer.mixin;
 +
 +import ca.spottedleaf.moonrise.common.util.TickThread;
 +import carpet.patches.EntityPlayerMPFake;
@@ -805,13 +805,13 @@ index 0000000..bffde9f
 +        }
 +    }
 +}
-diff --git a/src/main/java/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java
 new file mode 100644
 index 0000000..b6a989a
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/fakeplayer/mixin/ServerPlayerMixin.java
 @@ -0,0 +1,49 @@
-+package carpet.lophine.fakeplayer.mixin;
++package fun.bm.carpet.lophine.fakeplayer.mixin;
 +
 +import carpet.fakes.ServerPlayerInterface;
 +import carpet.helpers.EntityPlayerActionPack;
@@ -871,7 +871,7 @@ index 0b5e20e..b127dce 100644
  
  import carpet.CarpetSettings;
 +import carpet.fakes.MinecraftServerInterface;
-+import carpet.lophine.fakeplayer.FakePlayerAdmission;
++import fun.bm.carpet.lophine.fakeplayer.FakePlayerAdmission;
 +import ca.spottedleaf.concurrentutil.util.Priority;
 +import ca.spottedleaf.moonrise.common.util.TickThread;
  import com.mojang.authlib.GameProfile;
@@ -1521,7 +1521,7 @@ index 26fcb31..d105e1d 100644
 -import org.jspecify.annotations.Nullable;
 -
 -import carpet.fakes.ClientConnectionInterface;
-+import carpet.lophine.fakeplayer.FakePlayerTransport;
++import fun.bm.carpet.lophine.fakeplayer.FakePlayerTransport;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
  import io.netty.channel.ChannelFutureListener;
  import io.netty.channel.embedded.EmbeddedChannel;

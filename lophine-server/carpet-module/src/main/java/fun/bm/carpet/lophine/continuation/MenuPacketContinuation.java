@@ -1,6 +1,6 @@
 // Adapted from the menu subset of ScarpetNativeContinuations and ScarpetRuntime.deferAcceptedDecisions
 // at Lophine ee503265c3b885f5a01f35f0a0ecaaaa67a8f24f. VM submission remains an explicit prerequisite.
-package carpet.lophine.continuation;
+package fun.bm.carpet.lophine.continuation;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import fun.bm.morninggloryclip.annotation.ExtendModule;

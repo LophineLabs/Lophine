@@ -69,13 +69,13 @@ index 93c8513..ecacc09 100644
  
      @Rule(
              desc = "Removes fog from client in the nether and the end",
-diff --git a/src/main/java/carpet/lophine/rules2/AmethystDropsMixin.java b/src/main/java/carpet/lophine/rules2/AmethystDropsMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/AmethystDropsMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/AmethystDropsMixin.java
 new file mode 100644
 index 0000000..00cd748
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/AmethystDropsMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/AmethystDropsMixin.java
 @@ -0,0 +1,31 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.core.BlockPos;
@@ -106,13 +106,13 @@ index 0000000..00cd748
 +  }
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/DesertShrubsMixin.java b/src/main/java/carpet/lophine/rules2/DesertShrubsMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/DesertShrubsMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/DesertShrubsMixin.java
 new file mode 100644
 index 0000000..fd49b4d
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/DesertShrubsMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/DesertShrubsMixin.java
 @@ -0,0 +1,32 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import ca.spottedleaf.moonrise.common.util.TickThread;
 +import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
@@ -144,13 +144,13 @@ index 0000000..fd49b4d
 +  ci.cancel();
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/EntityCollisionLimitMixin.java b/src/main/java/carpet/lophine/rules2/EntityCollisionLimitMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/EntityCollisionLimitMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/EntityCollisionLimitMixin.java
 new file mode 100644
 index 0000000..bdc4cea
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/EntityCollisionLimitMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/EntityCollisionLimitMixin.java
 @@ -0,0 +1,46 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import com.llamalad7.mixinextras.sugar.Share;
 +import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
@@ -196,13 +196,13 @@ index 0000000..bdc4cea
 +  return candidates;
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/ForceLoadLimitMixin.java b/src/main/java/carpet/lophine/rules2/ForceLoadLimitMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/ForceLoadLimitMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/ForceLoadLimitMixin.java
 new file mode 100644
 index 0000000..5ec050d
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/ForceLoadLimitMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/ForceLoadLimitMixin.java
 @@ -0,0 +1,19 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import com.llamalad7.mixinextras.sugar.Share;
 +import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
@@ -221,13 +221,13 @@ index 0000000..5ec050d
 + @ModifyConstant(method="lambda$changeForceLoad$0",constant=@Constant(intValue=256),require=1,expect=1,allow=1)
 + private static int carpet$forceLoadError(int original,@Share("carpetLimit") LocalIntRef limit) { return limit.get(); }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/GuardianConversionMixin.java b/src/main/java/carpet/lophine/rules2/GuardianConversionMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/GuardianConversionMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/GuardianConversionMixin.java
 new file mode 100644
 index 0000000..9b95070
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/GuardianConversionMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/GuardianConversionMixin.java
 @@ -0,0 +1,34 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import ca.spottedleaf.moonrise.common.util.TickThread;
 +import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
@@ -261,13 +261,13 @@ index 0000000..9b95070
 +  super.thunderHit(supplied,lightning);
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/MissingToolsMixin.java b/src/main/java/carpet/lophine/rules2/MissingToolsMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/MissingToolsMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/MissingToolsMixin.java
 new file mode 100644
 index 0000000..501f1f0
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/MissingToolsMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/MissingToolsMixin.java
 @@ -0,0 +1,25 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.core.component.DataComponents;
@@ -292,13 +292,13 @@ index 0000000..501f1f0
 +  }
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/MovableAmethystMixin.java b/src/main/java/carpet/lophine/rules2/MovableAmethystMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/MovableAmethystMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/MovableAmethystMixin.java
 new file mode 100644
 index 0000000..32a561a
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/MovableAmethystMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/MovableAmethystMixin.java
 @@ -0,0 +1,20 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.world.level.block.BuddingAmethystBlock;
@@ -318,13 +318,13 @@ index 0000000..32a561a
 +  if(CarpetSettings.movableAmethyst && this.getBlock() instanceof BuddingAmethystBlock)cir.setReturnValue(PushReaction.PUSH_PULL);
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/ServerMotdMixin.java b/src/main/java/carpet/lophine/rules2/ServerMotdMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/ServerMotdMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/ServerMotdMixin.java
 new file mode 100644
 index 0000000..0d30c88
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/ServerMotdMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/ServerMotdMixin.java
 @@ -0,0 +1,17 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
@@ -341,13 +341,13 @@ index 0000000..0d30c88
 +  if(configured!=null && !configured.equals("_")) ((PaperServerListPingEvent)(Object)this).motd(net.kyori.adventure.text.Component.text(configured));
 + }
 +}
-diff --git a/src/main/java/carpet/lophine/rules2/WitherBlueSkullsMixin.java b/src/main/java/carpet/lophine/rules2/WitherBlueSkullsMixin.java
+diff --git a/src/main/java/fun/bm/carpet/lophine/rules2/WitherBlueSkullsMixin.java b/src/main/java/fun/bm/carpet/lophine/rules2/WitherBlueSkullsMixin.java
 new file mode 100644
 index 0000000..0325ac7
 --- /dev/null
-+++ b/src/main/java/carpet/lophine/rules2/WitherBlueSkullsMixin.java
++++ b/src/main/java/fun/bm/carpet/lophine/rules2/WitherBlueSkullsMixin.java
 @@ -0,0 +1,13 @@
-+package carpet.lophine.rules2;
++package fun.bm.carpet.lophine.rules2;
 +import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
 +import net.minecraft.world.entity.boss.wither.WitherBoss;

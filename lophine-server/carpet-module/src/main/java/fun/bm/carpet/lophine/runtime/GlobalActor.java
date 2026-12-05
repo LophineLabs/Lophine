@@ -1,4 +1,4 @@
-package carpet.lophine.runtime;
+package fun.bm.carpet.lophine.runtime;
 
 import carpet.script.CarpetScriptServer;
 import fun.bm.morninggloryclip.annotation.ExtendModule;

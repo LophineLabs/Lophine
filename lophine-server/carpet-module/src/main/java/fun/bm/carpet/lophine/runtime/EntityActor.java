@@ -1,4 +1,4 @@
-package carpet.lophine.runtime;
+package fun.bm.carpet.lophine.runtime;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.CarpetScriptServer;

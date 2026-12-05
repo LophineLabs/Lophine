@@ -1,4 +1,4 @@
-package carpet.lophine.runtime;
+package fun.bm.carpet.lophine.runtime;
 
 import net.minecraft.world.entity.Entity;
 

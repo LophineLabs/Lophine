@@ -1,5 +1,5 @@
 // Adapted from ScarpetRuntime.runReplaying at Lophine ee503265c3b885f5a01f35f0a0ecaaaa67a8f24f.
-package carpet.lophine.continuation;
+package fun.bm.carpet.lophine.continuation;
 
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import java.util.Collections;
