@@ -4,6 +4,8 @@
 
 本次提交包含已集成到第 17 批测试构建的持久代码、Clip/Weight 配套补丁、代码改动说明和测试记录。不包含构建缓存、服务器世界、运行包、认证信息或尚未集成的 phase7B 扫描候选。
 
+同一协作仓库中，[clip](https://github.com/Suisuroru/Lophine/tree/clip) 与 [weight](https://github.com/Suisuroru/Lophine/tree/weight) 分支分别保存对应工具的实际源码和原历史；本分支继续保存 Lophine。
+
 ## 阅读顺序
 
 1. [当前状态与未完成范围](STATUS.md)

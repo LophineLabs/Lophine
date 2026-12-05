@@ -1,6 +1,15 @@
 # Clip / Weight 配套改动
 
-本仓库只接收 Lophine 提交；下面两份补丁用于复现本次测试所用的配套仓库改动，没有向其他远程仓库推送。
+当前迁移分支保存 Lophine 源码；配套工具的实际源码已按独立源码树和原历史分别放到同一协作仓库的 [clip](https://github.com/Suisuroru/Lophine/tree/clip) 与 [weight](https://github.com/Suisuroru/Lophine/tree/weight) 分支。下面两份固定基线补丁继续保留，便于重放和核对；未向官方工具仓库推送。
+
+可直接克隆对应协作分支，无须再次应用下表补丁：
+
+```powershell
+git clone --single-branch --branch clip https://github.com/Suisuroru/Lophine.git MorninggloryClip
+git clone --single-branch --branch weight https://github.com/Suisuroru/Lophine.git ComfreyWeight
+```
+
+分支中的功能变更与下面的补丁一致，另外附有各自的改动及测试说明。若选择下文的官方固定基线方式，才需要手动应用补丁；不要重复应用。
 
 | 仓库 | 固定基线 | 补丁 |
 | --- | --- | --- |
