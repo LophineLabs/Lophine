@@ -1,0 +1,232 @@
+# 可选地毯（carpet）模块化改造 —— 进度与接管说明
+
+> 面向接手的开发者。记录已完成的架构、可复现管线、当前状态、剩余工作与操作方式。
+> 分支：Lophine `exp/new-module-framework-test`；配套插件 ComfreyWeight（同机 `D:/Git-Objects/ComfreyWeight`）。
+> 版本：`mcVersion=26.3`、`weightVersion=1.0.6-SNAPSHOT`、`clipVersion=1.0.6-SNAPSHOT`、`foliaRef=b5c780830a3987889675871592c76668f37d88cb`。
+
+---
+
+## 1. 最终架构（务必先理解，勿再反复）
+
+- **carpet = 一个依赖 MC 源码编译的独立模块**（“地毯依赖我们”，不是主干包含地毯）。
+- **主干 `lophine-server/src/minecraft/java` 保持无地毯**（R1 曾把 `0131-0134` 等地毯 MC 补丁烘进主干，已回退）。carpet 对 MC 的改动改用 **mixin 编译期注入**（而非把钩子写进主干 MC 源码），否则会出现 main↔carpet 编译期循环依赖。
+- **dev 构建始终含地毯（full）**；**version-1（无地毯）由 clip 的 base/full 两段生成**：
+  - patch1 = vanilla → base（无地毯）
+  - patch2 = base → base+carpet（full）
+  - 运行期 `-Dmorninggloryclip.disableModule=carpet` 丢 patch2 → 得无地毯版。
+- carpet 源码来自 **pristine 上游 fabric-carpet**，钉提交 `c6d48ab48551f28d367cfcce8a948414c2ca5f74`（= tag v26.3）。导入后逐文件移植（fabric-strip / AT / redirect / mixin）。
+
+---
+
+## 2. 当前状态（已验证）
+
+- **主干无地毯 base 编译：绿**（`applyAllPatches` 干净 + `:lophine-server:compileJava -PcarpetBase` BUILD SUCCESSFUL）。
+- **含地毯 full 编译：carpet 错误已从 101 降到 34**（见下表），仅剩 5 个文件（语义移植）。
+- 所有 carpet 移植改动 **持久可重放**（source-patches + AT 文件都在主仓），重导入不会丢。
+
+### 收敛过程（full 编译 carpet 错误行数）
+| 阶段 | 动作 | 错误 |
+|---|---|---|
+| N4a | 首次拿到 carpet 真实错误面 | 101 |
+| N4b-1 | `[blacklist]` 排 client/render 文件 | 74 |
+| N4b-2 | fabric-strip CarpetServer/CarpetSettings/SettingsManager | 59 |
+| N4c-0 | compileOnly sponge-mixin + 重加 4 个 mixin accessor 接口 | 46 |
+| N4c-2 | blacklist CarpetRulePrinter（Fabric bootstrap） | 41 |
+| N4c-3 | `build-data/lophine.at` widen 3 个 private/protected 成员 | 38 |
+| N4c-4 | EquipmentInventory Container overrides + WorldAccess 天气签名 | 34 |
+
+### 剩余 5 个 carpet 文件（待处理）
+- `carpet/patches/EntityPlayerMPFake.java` —— `CommonListenerCookie` record 构造签名变化（按当前 MC 记录组件补齐参数）。
+- `carpet/script/value/ScreenValue.java` —— `LecternMenu(...)` 构造不匹配 + `Container` 抽象方法 + client 屏（screen/handler）。
+- `carpet/network/ServerNetworkHandler.java` —— 引用被 blacklist 的 `CarpetClient` 常量（需 client/server 拆分：把 HELLO/HI/CarpetPayload 等 server 侧常量抽到不受 client 影响处）。
+- `carpet/script/external/Carpet.java`、`Vanilla.java` —— Fabric mod 元数据（`FabricLoader.getInstance().getModContainer/getAllMods/VersionPredicate/SemanticVersion`）→ Paper 插件等价（或直接桩化）。
+
+> 后续 N3：让 `createMorninggloryclipJar` 真正产出两份 jar → patch1/patch2，并跑 `disableModule=carpet` 端到端验证（见 §5）。
+
+---
+
+## 3. 关键机制与文件位置
+
+### 3.1 导入（ComfreyWeight 插件）
+- 任务 `importExtendRepos`（core 插件，注册在 lophine-server）。
+- 顶层配置：`build-data/comfreyweight.conf`
+  - `[settings] importDir = carpet`（**导入到仓库根** `D:/Git-Objects/Lophine/carpet`）
+  - `[imports] carpet = comfreyweight/carpet.conf`
+- 每仓配置：`build-data/comfreyweight/carpet.conf`
+  - `[repo] url / ref / module=carpet / part=carpet / path=fabric-carpet / patchDir=carpet-module/source-patches`
+  - `[sources] src/main`（只导代码；合并进 `<importDir>/<path>`，保留 `src/main/java/...`）
+  - `[redirect]`（yarn→mojmap 的 `class`/`var` 重命名，**目前为空**，按需填）
+  - `[blacklist]`（不导入的文件 glob；已排 mixins/client/部分 client 文件/CarpetRulePrinter 等）
+- 导入结果落在 **仓库根 `carpet/fabric-carpet`**，是独立 git 仓；主仓 `.gitignore` 忽略 `/carpet/`。
+- **导入是破坏性重克隆**：`deleteIfPresent` + 重新 clone → 任何直接改在树里的内容都会被冲掉。**必须用 source-patches 持久化**（见 3.2）。
+- 已验证：重导入后 `importExtendRepos` 依次提交 base（含 `@ExtendModule`）→ 自动 `git apply source-patches/*.patch` → 提交 “Apply N carpet source patch(es)”。
+
+### 3.2 carpet 移植改动的持久化：source-patches
+- 目录：**`lophine-server/carpet-module/source-patches/`**（主仓跟踪）。
+- 现有补丁（按序应用）：
+  - `0001-fabric-strip-core.patch` —— CarpetServer/CarpetSettings/SettingsManager 去 Fabric（版本常量、`EnvType.CLIENT`→false、`getConfigDir`→`config/`、`isDevelopmentEnvironment`→false）。
+  - `0002-mixin-accessors.patch` —— 重加 4 个 `carpet/mixins/*Accessor` 接口（ExplosionAccessor/Objective_scarpetMixin/PoiRecord_scarpetMixin/Scoreboard_scarpetMixin）+ 去掉 BlockPistonBehaviourInterface 对已删 mixin 的死 import。
+  - `0003-container-weather-adapt.patch` —— EquipmentInventory 补 Container 抽象方法；WorldAccess `setWeatherParameters(ServerLevel,...)`。
+- 应用时机：`importExtendRepos` 在 base 提交后 `git apply`（`--whitespace=fix`），成功再 commit。补丁路径是 **相对 carpet 仓根**（`src/main/java/carpet/...`）。
+
+### 3.3 访问变换器（AT）
+- 文件：**`build-data/lophine.at`**（activeFork=lophine → `additionalAts` = `buildDataDir/lophine.at`；buildDataDir = 仓库根/build-data）。
+- 流程：`collectLophineATsFromPatches` + `mergeLophineATs(firstFile=lophine.at)` → `runLophineSetup`（JST 应用到 `src/minecraft/java`）。
+- **格式 = FML/Forge AT**（不是 Fabric AW）：
+  - 字段：`public-f <类.点分> <字段名>`（**无 JVM 描述符**！例 `public-f net.minecraft.commands.CommandSourceStack namesProvider`）
+  - 方法：`public <类> <方法>(<描述符>)<返回>`
+  - 类/嵌套类：`public <类>` 或 `public <Outer>$<Inner>`
+  - 参考 paper.at：`public-f net.minecraft.server.MinecraftServer storageSource`
+- 当前已含：`CommandSourceStack$NamesProvider`、`CommandSourceStack namesProvider`、`BlockBehaviour UPDATE_SHAPE_ORDER`、`MinecraftServer$ReloadableResources`。
+- ⚠️ 描述符写成 `L...;` 会让 `mergeLophineATs` 报 `Invalid FML access transformer line`。
+- 生效需 `applyAllPatches` 让 `runLophineSetup` 真正重跑（改 `.at` 会失效该链）。
+
+### 3.4 Mixin API
+- carpet 里的 `@Mixin/@Accessor/@Invoker` 接口需要 Mixin API 在编译类路径：
+  - 根 `build.gradle.kts` repositories 已加 `https://maven.fabricmc.net/`。
+  - `lophine-server/build.gradle.kts(.patch)` 已加 `compileOnly("net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7")`。
+- 运行时 mixin 注入由 MorninggloryClip 负责（本阶段只解决编译）。
+
+### 3.5 编译开关（在 `lophine-server/build.gradle.kts.patch`）
+- `-PcarpetBase`：**默认 full（含地毯）**；置该属性 → 排除 carpet 源集 + `buildDir` 改到 `lophine-server/build-base`（隔离，供 clip 的无地毯 base 二次编译）。
+- `-PfakeplayerModule`：**默认排除** fakeplayer/bot 源（其 lophine-api 已删，26.4 计划移除）；置该属性才纳入。
+- sourceSets.main 里 carpet：`java.srcDir(file("../carpet/fabric-carpet/src/main/java"))` + resources（**路径是 `../carpet/...`**，因为导入在仓库根）。
+- `.gitignore`：`/carpet/`、`/lophine-server/build-base/`。
+
+### 3.6 clip 两补丁骨架（已搭，未端到端验证）
+- `coreExt.baseServerJar`（`build.gradle.kts` 里设）→ `createBaseBundlerJar`（无 ExtendModule 的 version-1）→ `createPaperclipJar` staged（base→part）→ patch1/patch2。
+- `createMorninggloryclipJar` 已加：`compileBaseServerJar`（RunNestedBuild，`extraProjectProperties=carpetBase=true`）跑 `:lophine-server:copyBaseServerJar` 把无地毯 server jar 拷到 `build-base/lophine-server.jar`；`paperweight.baseServerJar` 指向它；`createPaperclipJar dependsOn compileBaseServerJar`。
+
+---
+
+## 4. 提交清单（便于对照）
+
+**Lophine（`exp/new-module-framework-test`，倒序）：**
+```
+56122fd N4c-4 batch1: EquipmentInventory + WorldAccess (38->34)
+ef87e7b N4c-3: fix lophine.at to FML format
+1297aba N4c-3: add build-data/lophine.at
+70d73e9 N4c-2 batch: blacklist CarpetRulePrinter (46->41)
+5eedbb0 N4c-0: fabric maven + compileOnly sponge-mixin + accessors (46)
+e8ef7a2 carpet.conf: [repo] patchDir
+4f414d1 N4b-2: fabric-strip core (74->59)
+a7bed39 N4b: blacklist client/render (101->74)
+ee6f5fc -PfakeplayerModule toggle
+d722d2f Revert fakeplayer api restore (改用编译期排除)
+35df0b3 (被 d722d2f 回退) restore fakeplayer api  —— 半成品，勿再走
+f08a7bf carpet 移到仓库根
+64cbf46 gitignore build-base
+dc74f3d N5 exclude fakeplayer (base 编绿)
+bef59fd N2 骨架 (两份 jar / patch1/patch2)
+c0e77c0 gate carpet srcDir / 修路径
+39a5367 rebuild patches (用户；重编号，解决旧 0084 冷冲突)
+22d8143 用户改动
+8653c5b N1 mixin 注入清单导出 (398 类/1434 处)
+94fa76d Revert R1 (回退主干地毯 MC 补丁)
+```
+**ComfreyWeight（倒序关键项）：**
+```
+a833d01 importExtendRepos 应用 [repo]patchDir source-patches
+b3a2903 import 到仓库根（importRootDir）
+49db45d RunNestedBuild extraProjectProperties（传 -P）
+429eef4 compileJava/processResources dependsOn importExtendRepos
+ffc3072 处理后的基线提交（@ExtendModule 属源码不进补丁）
+522dd52 weight: importRepo(name) DSL（单仓刷新；调用点未接，见 §6）
+daa3e13 保留 src/main/java 布局
+d2c47cc/d92ad69 只导入 [sources]、落追踪 git 仓
+e782ef0 每仓配置文件 + [imports] 索引
+4cfbfb1 [blacklist] 生效
+```
+
+**参考工作单**：`lophine-server/carpet-module/mixin-injections.md`（MC 侧待转 mixin 的 398 类/1434 注入点清单，从旧 `carpet-module/extend/0131-0134,0158` 导出）。
+
+---
+
+## 5. 剩余工作（建议顺序）
+
+1. **N4c-4 batch2**：`EntityPlayerMPFake`（CommonListenerCookie 构造）、`ScreenValue`（LecternMenu 构造 + Container override + client 屏）。
+2. **N4c-5**：`ServerNetworkHandler` ↔ `CarpetClient` 拆分；`script/external/Carpet`/`Vanilla` 的 Fabric mod 元数据 → Paper 等价。
+3. **补全 mixin**：把 `mixin-injections.md` 里的 MC 侧注入逐条做成 carpet 模块的 `@Mixin`（配 mixin.json 注册，让 MorninggloryClip 运行时注入）——这是让 carpet **功能**真正生效（不只是编译过）的大工程。
+4. **N3 端到端**：full 编过后，跑 `createMorninggloryclipJar` 产出 base/full 两份 jar + patch1/patch2，验证 `disableModule=carpet` 丢 patch2。
+5. fakeplayer 作为独立模块正式接回（含 lophine-api + MC 侧）。
+
+---
+
+## 6. 已知遗留 / 注意
+
+- **`weight.importRepo(name)` 方法**已加（单仓刷新任务），但在 `lophine-server` 的 `paperweight { importRepo("carpet") }` 调用**未解析**（`PAPERWEIGHT_EXTENSION` 名被 core/patcher/source-generator 多插件复用）。要用需换独立访问器名或确认扩展绑定；当前靠 `compileJava` 触发 `importExtendRepos` 全量导入。
+- ComfreyWeight 测试的 `reposDir` 约定会落到 `paperweight-core/carpet`，跑测试后需清理 / 指到 temp。
+
+---
+
+## 7. 每批改动的标准工作流（务必照做，否则丢改动）
+
+1. 编辑 `carpet/fabric-carpet/src/main/java/...` 目标文件（或用 `generateRedirectDraft` 生成 `[redirect]` 候选填 `carpet.conf`）。
+2. 快速验证（**跳过重导入，保留你的在树编辑**）：
+   ```powershell
+   .\gradlew.bat :lophine-server:compileJava -x importExtendRepos --no-configuration-cache --console=plain --no-daemon
+   ```
+3. 满意后导出为补丁（**必须用 `--output`，PowerShell 的 `>` 会变 UTF-16 破坏字节**）：
+   ```powershell
+   git -C carpet/fabric-carpet add -A
+   git -C carpet/fabric-carpet diff --cached --output="D:/Git-Objects/Lophine/lophine-server/carpet-module/source-patches/000N-xxx.patch"
+   git -C carpet/fabric-carpet reset -q
+   ```
+4. 提交该补丁到主仓；跑普通 `:lophine-server:compileJava`（会触发重导入 + 自动应用 0001..000N）确认可重放、错误数不回弹。
+
+### 常用验证命令
+```powershell
+# 完整重推导（AT/source-patches/补丁），较久
+.\gradlew.bat applyAllPatches --no-configuration-cache --console=plain --no-daemon
+# 无地毯 base 编译（应绿）
+.\gradlew.bat :lophine-server:compileJava -PcarpetBase --no-configuration-cache --console=plain --no-daemon
+# 含地毯 full 编译（看 carpet 错误数）
+.\gradlew.bat :lophine-server:compileJava --no-configuration-cache --console=plain --no-daemon
+# 单独重导入（改了 carpet.conf 的 [blacklist]/[redirect]/patchDir 后）
+.\gradlew.bat :lophine-server:importExtendRepos --refresh-dependencies --no-configuration-cache --console=plain --no-daemon
+# 改了 ComfreyWeight 后需重装到 mavenLocal
+cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenLocal --console=plain --no-daemon
+```
+
+---
+
+## 8. 踩过的坑（避免重复）
+
+- **carpet 在仓库根**，不是 `lophine-server/carpet`；srcDir 用 `../carpet/fabric-carpet/...`。
+- **改 ComfreyWeight 后**：Lophine 通过 mavenLocal 取 `1.0.6-SNAPSHOT`，通常 `--refresh-dependencies` 生效；若扩展方法（如 importRepo）不解析，见 §6 的名冲突。
+- **PowerShell**：不支持 `&&`/三元；`Out-File`/`>` 破坏字节（导出补丁用 `git ... --output`）；`Stop-Process` 清卡死的 decompiler fork；日志里中文错误是 GBK 乱码（`Get-Content -Encoding Default`）。
+- **`macheRemapJar` 报 `final_output.jar already exists`** → 删 `lophine-server/build/tmp/macheRemapJar` 重跑。
+- **全量清缓存后**冷重建偶发 `macheDecompileJar` 卡死 → 杀残留 java 进程 + 删 `build/tmp/macheDecompileJar` 重跑。
+- **`applyAllPatches`（patcher RunNestedBuild）不会触发 `importExtendRepos`**；靠 `compileJava/processResources dependsOn importExtendRepos` 保证导入先跑。
+- **`compileJava` 与 `applyAllPatches` 同跑会乱序**（外层 compile 可能用未重推导的旧树）；验证 AT/重导入生效时，先单独 `applyAllPatches`，再单独 `compileJava`。
+- **单文件多抽象方法**（如 Container）时 javac 一次报一个 → 直接把接口全部抽象方法读出来一次性补齐。
+- **@Mixin 接口**需 compileOnly sponge-mixin；但**直接成员访问**（private/protected）用 **AT（lophine.at）**，不是 accessor 接口。
+
+---
+
+## 9. 快速自检：接手后先跑
+
+```powershell
+# 1) 主干无地毯应能干净应用 + 编绿
+.\gradlew.bat applyAllPatches --no-configuration-cache --console=plain --no-daemon
+.\gradlew.bat :lophine-server:compileJava -PcarpetBase --console=plain --no-daemon   # 期望 BUILD SUCCESSFUL
+# 2) 含地毯 full 当前约 34 个 carpet 编译错误（5 个文件），见 §2 剩余清单
+.\gradlew.bat :lophine-server:compileJava --console=plain --no-daemon
+```
+
+有问题按 §7 工作流继续推进即可。
+
+---
+
+## 10. 修订方向（2026-12-06，覆盖 §1 的 mixin 部分）
+
+经复查，此前“把 fabric-carpet 原生 `carpet/mixins/**` 全部 `[blacklist]` 删掉、再由 Lophine 在 `fun.bm.carpet.lophine.*`（rules/rules2/player/scarpet/fakeplayer/xp 等 `*Mixin`）重写一整套 mixin”的做法予以推翻，改为：
+
+1. **用原生 mixin**：`carpet.conf [blacklist]` 去掉 `carpet/mixins/**`，让 fabric-carpet 自带 mixin 进入导入；逐条把 `@Shadow/@Accessor/@Inject` 的目标从 yarn 适配到 mojmap；提供 `mixin.json` + `META-INF/lophine/module-mixins.list` 让 MorninggloryClip 在激活模块时注册。只有确实无法复用的才自写。
+2. **Lophine 新类放独立文件**：Lophine 自写的生命周期/协议/辅助（以及少量必须自写的 mixin）作为独立文件放在 `lophine-server/carpet-module/src/main/java`（已在编译源集），**不再由 source-patch 以 `new file` 注入导入树**（当前 `carpet/fabric-carpet/src/main/java/{carpet,fun/bm}/carpet/lophine/**` 就是被注入进去的，应迁出并删除）。
+
+**前置阻塞（必须先解）**：当前 clean `importExtendRepos` 只应用 10/17 source-patches（0002/0004/0005/0007/0008/0010/0013 失败）——这些补丁把新文件 create 之后又被后续 hunk modify，且改已有文件的 hunk 上下文与 fresh base 不符。要么先让 17/17 干净重放，要么（更符合修订方向）直接把这些 new-file 从补丁里拿出、改成独立文件，补丁只保留对原生已有文件的修改。
+
+**建议执行顺序**：① 修好补丁可重放 / 把新类移出补丁 → ② 取消 mixin blacklist、纳入原生、写 mixin.json → ③ 逐条适配原生 mixin 到 mojmap → ④ 删除重写的那批 `fun.bm.carpet.lophine.*Mixin`、Lophine 非 mixin 类移 `carpet-module` → ⑤ full 编译收敛，再走 §2/§N3 的两段补丁验证。
+
+命名现状：`carpet.lophine` 已重命名为 `fun.bm.carpet.lophine`（Lophine `cc5beebd`）；clip/weight 新类已置于 `fun.bm.morninggloryclip` / `fun.bm.comfreyweight` 并强推到 `ps`（clip `e42c0b28`、weight `044f2a68`）。改用原生 mixin 后，重写的 rules-mixin 那批可删。
