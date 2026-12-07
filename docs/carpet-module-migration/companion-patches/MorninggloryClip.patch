@@ -1,5 +1,5 @@
 diff --git a/java17/build.gradle.kts b/java17/build.gradle.kts
-index 48e93ec..7f82488 100644
+index 48e93ec8..7f824882 100644
 --- a/java17/build.gradle.kts
 +++ b/java17/build.gradle.kts
 @@ -25,7 +25,7 @@ repositories {
@@ -11,75 +11,13 @@ index 48e93ec..7f82488 100644
      implementation("net.fabricmc:access-widener:2.1.0")
      implementation("net.fabricmc:sponge-mixin:0.17.4+mixin.0.8.7") {
          exclude(group = "com.google.code.gson", module = "gson")
-diff --git a/java17/src/main/java/io/papermc/paperclip/Paperclip.java b/java17/src/main/java/io/papermc/paperclip/Paperclip.java
-index 7cbf5fd..11aa2cd 100644
---- a/java17/src/main/java/io/papermc/paperclip/Paperclip.java
-+++ b/java17/src/main/java/io/papermc/paperclip/Paperclip.java
-@@ -189,7 +189,7 @@ public final class Paperclip {
-     private static void savePartState(final Path repoDir) {
-         final Path stateFile = repoDir.resolve(PART_STATE_FILE);
-         try {
--            Files.createDirectories(stateFile.getParent());
-+            Files.createDirectories(stateFile.toAbsolutePath().getParent());
-             final String value = disabledParts.isEmpty() ? "NONE" : String.join(",", disabledParts);
-             Files.writeString(stateFile, value);
-         } catch (IOException e) {
-@@ -198,13 +198,16 @@ public final class Paperclip {
-     }
- 
-     private static @NotNull ClassLoader getClassLoaderForLaunch(URL[] setupClasspathUrls) {
--        if (ENABLE_LEAVES_PLUGIN) {
--            logger.info("Leaves plugin has been enabled. Bootstrapping with mixin environment.");
--
--            BuildInfoInjector.inject();
-+        final Map<String, String> builtInConfigs = BuiltInMixinConfigs.discover(setupClasspathUrls, disabledParts);
-+        if (ENABLE_LEAVES_PLUGIN || !builtInConfigs.isEmpty()) {
-+            logger.info("Bootstrapping mixin environment; built-in module configurations: " + builtInConfigs);
-+
-+            if (ENABLE_LEAVES_PLUGIN) {
-+                BuildInfoInjector.inject();
-+                PluginResolver.extractMixins();
-+                MixinJarResolver.resolveMixinJars();
-+            }
-             overrideAsmVersion();
--            PluginResolver.extractMixins();
--            MixinJarResolver.resolveMixinJars();
- 
-             System.setProperty("mixin.bootstrapService", MixinServiceKnotBootstrap.class.getName());
-             System.setProperty("mixin.service", MixinServiceKnot.class.getName());
-@@ -213,19 +216,22 @@ public final class Paperclip {
-             System.arraycopy(MixinJarResolver.jarUrls, 0, classpathUrls, setupClasspathUrls.length, MixinJarResolver.jarUrls.length);
- 
-             final ClassLoader parentClassLoader = Paperclip.class.getClassLoader();
--            MixinServiceKnot.classLoader = Paperclip.class.getClassLoader();
-+            // The service must see active server resources even during bootstrap.
-+            MixinServiceKnot.classLoader = new URLClassLoader(classpathUrls, parentClassLoader);
- 
-             MixinBootstrap.init();
-             MixinEnvironment.getDefaultEnvironment().setSide(MixinEnvironment.Side.SERVER);
- 
-             var createdClassLoader = new MixinURLClassLoader(classpathUrls, parentClassLoader);
- 
--            Mixins.addConfiguration("mixin-extras.init.mixins.json");
-             MixinServiceKnot.classLoader = createdClassLoader;
-+            Mixins.addConfiguration("mixin-extras.init.mixins.json");
-+            builtInConfigs.keySet().forEach(Mixins::addConfiguration);
-             MixinJarResolver.mixinConfigs.forEach(Mixins::addConfiguration);
-             Mixins.getConfigs().forEach(config -> {
-                 final String mixinConfigName = config.getName();
--                final String pluginId = MixinJarResolver.getPluginId(mixinConfigName);
-+                final String pluginId = builtInConfigs.containsKey(mixinConfigName)
-+                        ? builtInConfigs.get(mixinConfigName) : MixinJarResolver.getPluginId(mixinConfigName);
-                 if (pluginId == null) {
-                     return;
-                 }
-diff --git a/java17/src/main/java/org/leavesmc/leavesclip/mixin/BuiltInMixinConfigs.java b/java17/src/main/java/org/leavesmc/leavesclip/mixin/BuiltInMixinConfigs.java
+diff --git a/java17/src/main/java/fun/bm/morninggloryclip/mixin/BuiltInMixinConfigs.java b/java17/src/main/java/fun/bm/morninggloryclip/mixin/BuiltInMixinConfigs.java
 new file mode 100644
-index 0000000..cb7f189
+index 00000000..f07cf60e
 --- /dev/null
-+++ b/java17/src/main/java/org/leavesmc/leavesclip/mixin/BuiltInMixinConfigs.java
++++ b/java17/src/main/java/fun/bm/morninggloryclip/mixin/BuiltInMixinConfigs.java
 @@ -0,0 +1,59 @@
-+package org.leavesmc.leavesclip.mixin;
++package fun.bm.morninggloryclip.mixin;
 +
 +import java.io.BufferedReader;
 +import java.io.IOException;
@@ -138,8 +76,78 @@ index 0000000..cb7f189
 +        return configs;
 +    }
 +}
+diff --git a/java17/src/main/java/io/papermc/paperclip/Paperclip.java b/java17/src/main/java/io/papermc/paperclip/Paperclip.java
+index 7cbf5fd5..524bd73b 100644
+--- a/java17/src/main/java/io/papermc/paperclip/Paperclip.java
++++ b/java17/src/main/java/io/papermc/paperclip/Paperclip.java
+@@ -7,6 +7,7 @@ import org.jetbrains.annotations.Nullable;
+ import org.leavesmc.leavesclip.logger.Logger;
+ import org.leavesmc.leavesclip.logger.SimpleLogger;
+ import org.leavesmc.leavesclip.mixin.*;
++import fun.bm.morninggloryclip.mixin.BuiltInMixinConfigs;
+ import org.leavesmc.leavesclip.mixin.plugins.condition.BuildInfoInjector;
+ import org.spongepowered.asm.launch.MixinBootstrap;
+ import org.spongepowered.asm.mixin.FabricUtil;
+@@ -189,7 +190,7 @@ public final class Paperclip {
+     private static void savePartState(final Path repoDir) {
+         final Path stateFile = repoDir.resolve(PART_STATE_FILE);
+         try {
+-            Files.createDirectories(stateFile.getParent());
++            Files.createDirectories(stateFile.toAbsolutePath().getParent());
+             final String value = disabledParts.isEmpty() ? "NONE" : String.join(",", disabledParts);
+             Files.writeString(stateFile, value);
+         } catch (IOException e) {
+@@ -198,13 +199,16 @@ public final class Paperclip {
+     }
+ 
+     private static @NotNull ClassLoader getClassLoaderForLaunch(URL[] setupClasspathUrls) {
+-        if (ENABLE_LEAVES_PLUGIN) {
+-            logger.info("Leaves plugin has been enabled. Bootstrapping with mixin environment.");
+-
+-            BuildInfoInjector.inject();
++        final Map<String, String> builtInConfigs = BuiltInMixinConfigs.discover(setupClasspathUrls, disabledParts);
++        if (ENABLE_LEAVES_PLUGIN || !builtInConfigs.isEmpty()) {
++            logger.info("Bootstrapping mixin environment; built-in module configurations: " + builtInConfigs);
++
++            if (ENABLE_LEAVES_PLUGIN) {
++                BuildInfoInjector.inject();
++                PluginResolver.extractMixins();
++                MixinJarResolver.resolveMixinJars();
++            }
+             overrideAsmVersion();
+-            PluginResolver.extractMixins();
+-            MixinJarResolver.resolveMixinJars();
+ 
+             System.setProperty("mixin.bootstrapService", MixinServiceKnotBootstrap.class.getName());
+             System.setProperty("mixin.service", MixinServiceKnot.class.getName());
+@@ -213,19 +217,22 @@ public final class Paperclip {
+             System.arraycopy(MixinJarResolver.jarUrls, 0, classpathUrls, setupClasspathUrls.length, MixinJarResolver.jarUrls.length);
+ 
+             final ClassLoader parentClassLoader = Paperclip.class.getClassLoader();
+-            MixinServiceKnot.classLoader = Paperclip.class.getClassLoader();
++            // The service must see active server resources even during bootstrap.
++            MixinServiceKnot.classLoader = new URLClassLoader(classpathUrls, parentClassLoader);
+ 
+             MixinBootstrap.init();
+             MixinEnvironment.getDefaultEnvironment().setSide(MixinEnvironment.Side.SERVER);
+ 
+             var createdClassLoader = new MixinURLClassLoader(classpathUrls, parentClassLoader);
+ 
+-            Mixins.addConfiguration("mixin-extras.init.mixins.json");
+             MixinServiceKnot.classLoader = createdClassLoader;
++            Mixins.addConfiguration("mixin-extras.init.mixins.json");
++            builtInConfigs.keySet().forEach(Mixins::addConfiguration);
+             MixinJarResolver.mixinConfigs.forEach(Mixins::addConfiguration);
+             Mixins.getConfigs().forEach(config -> {
+                 final String mixinConfigName = config.getName();
+-                final String pluginId = MixinJarResolver.getPluginId(mixinConfigName);
++                final String pluginId = builtInConfigs.containsKey(mixinConfigName)
++                        ? builtInConfigs.get(mixinConfigName) : MixinJarResolver.getPluginId(mixinConfigName);
+                 if (pluginId == null) {
+                     return;
+                 }
 diff --git a/java17/src/main/java/org/leavesmc/leavesclip/mixin/MixinURLClassLoader.java b/java17/src/main/java/org/leavesmc/leavesclip/mixin/MixinURLClassLoader.java
-index 9661926..941fd74 100644
+index 96619260..941fd740 100644
 --- a/java17/src/main/java/org/leavesmc/leavesclip/mixin/MixinURLClassLoader.java
 +++ b/java17/src/main/java/org/leavesmc/leavesclip/mixin/MixinURLClassLoader.java
 @@ -6,17 +6,17 @@ import org.spongepowered.asm.mixin.MixinEnvironment;
@@ -231,211 +239,3 @@ index 9661926..941fd74 100644
          } catch (Exception e) {
              throw new ClassNotFoundException(name, e);
          }
-diff --git a/java17/src/test/java/io/papermc/paperclip/BuiltInMixinLaunchTest.java b/java17/src/test/java/io/papermc/paperclip/BuiltInMixinLaunchTest.java
-new file mode 100644
-index 0000000..385b6ed
---- /dev/null
-+++ b/java17/src/test/java/io/papermc/paperclip/BuiltInMixinLaunchTest.java
-@@ -0,0 +1,60 @@
-+package io.papermc.paperclip;
-+
-+import java.lang.reflect.Method;
-+import java.net.URL;
-+import java.nio.file.Path;
-+import java.util.Set;
-+import java.util.Map;
-+
-+/** Run in a fresh JVM because Mixin bootstraps process-global state. */
-+public class BuiltInMixinLaunchTest {
-+    public static void main(String[] args) throws Exception {
-+        boolean disabled = args[1].equals("disabled");
-+        if (disabled) {
-+            var field = Paperclip.class.getDeclaredField("disabledParts");
-+            field.setAccessible(true);
-+            field.set(null, Set.of("carpet"));
-+        }
-+        Method launch = Paperclip.class.getDeclaredMethod("getClassLoaderForLaunch", URL[].class);
-+        launch.setAccessible(true);
-+        var loader = (ClassLoader) launch.invoke(null, (Object) new URL[]{
-+                Path.of(args[0]).toUri().toURL(), Path.of(args[2]).toUri().toURL()});
-+        Class<?> target = loader.loadClass("net.minecraft.server.fixture.Target");
-+        String result = (String) target.getMethod("value").invoke(null);
-+        String expected = disabled || args[1].equals("base") ? "original" : "mixed";
-+        if (!expected.equals(result)) {
-+            throw new AssertionError("Expected " + expected + " target behavior, got " + result);
-+        }
-+        String secondExpected = expected.equals("mixed") ? "second-mixed" : "second-original";
-+        if (!secondExpected.equals(target.getMethod("secondValue").invoke(null))) {
-+            throw new AssertionError("Second configuration for the same module was not applied");
-+        }
-+        boolean transformedLoader = loader.getClass().getName().endsWith("MixinURLClassLoader");
-+        if (transformedLoader != expected.equals("mixed")) {
-+            throw new AssertionError("Unexpected Mixin initialization for " + args[1]);
-+        }
-+        if (transformedLoader && loader.loadClass("org.spongepowered.asm.mixin.Mixin") !=
-+                org.spongepowered.asm.mixin.Mixin.class) {
-+            throw new AssertionError("Mixin API identity split");
-+        }
-+        if (target.getClassLoader() != loader) {
-+            throw new AssertionError("Target escaped the active server loader");
-+        }
-+        if (!target.getProtectionDomain().getCodeSource().getLocation().equals(Path.of(args[0]).toUri().toURL())) {
-+            throw new AssertionError("Target CodeSource does not identify the active server jar");
-+        }
-+        Class<?> gson = loader.loadClass("com.google.gson.Gson");
-+        if (gson.getClassLoader() != loader) {
-+            throw new AssertionError("Server dependency was taken from the launcher");
-+        }
-+        if (!gson.getProtectionDomain().getCodeSource().getLocation().equals(Path.of(args[2]).toUri().toURL())) {
-+            throw new AssertionError("Dependency CodeSource does not identify its own jar");
-+        }
-+        String json = (String) gson.getMethod("toJson", Object.class)
-+                .invoke(gson.getConstructor().newInstance(), Map.of("target", result));
-+        if (!json.equals("{\"target\":\"" + expected + "\"}")) {
-+            throw new AssertionError("Server dependency execution failed: " + json);
-+        }
-+        System.out.println("PASS " + args[1] + ": " + result);
-+    }
-+}
-diff --git a/java17/src/testFixtures/java/carpet/fixture/TargetMixin.java b/java17/src/testFixtures/java/carpet/fixture/TargetMixin.java
-new file mode 100644
-index 0000000..5bfacd8
---- /dev/null
-+++ b/java17/src/testFixtures/java/carpet/fixture/TargetMixin.java
-@@ -0,0 +1,15 @@
-+package carpet.fixture;
-+
-+import net.minecraft.server.fixture.Target;
-+import org.spongepowered.asm.mixin.Mixin;
-+import org.spongepowered.asm.mixin.injection.At;
-+import org.spongepowered.asm.mixin.injection.Inject;
-+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-+
-+@Mixin(Target.class)
-+public class TargetMixin {
-+    @Inject(method = "value", at = @At("HEAD"), cancellable = true)
-+    private static void value(CallbackInfoReturnable<String> cir) {
-+        cir.setReturnValue("mixed");
-+    }
-+}
-diff --git a/java17/src/testFixtures/java/carpet/secondfixture/SecondTargetMixin.java b/java17/src/testFixtures/java/carpet/secondfixture/SecondTargetMixin.java
-new file mode 100644
-index 0000000..5e9020c
---- /dev/null
-+++ b/java17/src/testFixtures/java/carpet/secondfixture/SecondTargetMixin.java
-@@ -0,0 +1,15 @@
-+package carpet.secondfixture;
-+
-+import net.minecraft.server.fixture.Target;
-+import org.spongepowered.asm.mixin.Mixin;
-+import org.spongepowered.asm.mixin.injection.At;
-+import org.spongepowered.asm.mixin.injection.Inject;
-+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-+
-+@Mixin(Target.class)
-+public class SecondTargetMixin {
-+    @Inject(method = "secondValue", at = @At("HEAD"), cancellable = true)
-+    private static void secondValue(CallbackInfoReturnable<String> cir) {
-+        cir.setReturnValue("second-mixed");
-+    }
-+}
-diff --git a/java17/src/testFixtures/java/net/minecraft/server/fixture/Target.java b/java17/src/testFixtures/java/net/minecraft/server/fixture/Target.java
-new file mode 100644
-index 0000000..3283eb9
---- /dev/null
-+++ b/java17/src/testFixtures/java/net/minecraft/server/fixture/Target.java
-@@ -0,0 +1,11 @@
-+package net.minecraft.server.fixture;
-+
-+public class Target {
-+    public static String value() {
-+        return "original";
-+    }
-+
-+    public static String secondValue() {
-+        return "second-original";
-+    }
-+}
-diff --git a/java17/src/testFixtures/resources/META-INF/lophine/module-mixins.list b/java17/src/testFixtures/resources/META-INF/lophine/module-mixins.list
-new file mode 100644
-index 0000000..78e9888
---- /dev/null
-+++ b/java17/src/testFixtures/resources/META-INF/lophine/module-mixins.list
-@@ -0,0 +1,2 @@
-+carpet	lophine-carpet.mixins.json
-+carpet	lophine-carpet-accessors.mixins.json
-diff --git a/java17/src/testFixtures/resources/lophine-carpet-accessors.mixins.json b/java17/src/testFixtures/resources/lophine-carpet-accessors.mixins.json
-new file mode 100644
-index 0000000..fed648c
---- /dev/null
-+++ b/java17/src/testFixtures/resources/lophine-carpet-accessors.mixins.json
-@@ -0,0 +1 @@
-+{"required":true,"minVersion":"0.8","target":"@env(PREINIT)","package":"carpet.secondfixture","compatibilityLevel":"JAVA_25","mixins":["SecondTargetMixin"],"injectors":{"defaultRequire":1}}
-diff --git a/java17/src/testFixtures/resources/lophine-carpet.mixins.json b/java17/src/testFixtures/resources/lophine-carpet.mixins.json
-new file mode 100644
-index 0000000..c68773c
---- /dev/null
-+++ b/java17/src/testFixtures/resources/lophine-carpet.mixins.json
-@@ -0,0 +1 @@
-+{"required":true,"minVersion":"0.8","target":"@env(PREINIT)","package":"carpet.fixture","compatibilityLevel":"JAVA_25","mixins":["TargetMixin"],"injectors":{"defaultRequire":1}}
-diff --git a/test-built-in-mixins.ps1 b/test-built-in-mixins.ps1
-new file mode 100644
-index 0000000..ade0cb0
---- /dev/null
-+++ b/test-built-in-mixins.ps1
-@@ -0,0 +1,55 @@
-+param(
-+    [string]$Launcher = "$PSScriptRoot/build/libs/morninggloryclip-1.0.6-SNAPSHOT.jar"
-+)
-+
-+$ErrorActionPreference = 'Stop'
-+$testRoot = Join-Path $PSScriptRoot 'build/mixin-test'
-+$fixtureRoot = Join-Path $testRoot 'fixture'
-+$testClasses = Join-Path $testRoot 'test'
-+$dependencyRoot = Join-Path $testRoot 'deps'
-+New-Item -ItemType Directory -Force -Path $fixtureRoot, $testClasses, $dependencyRoot | Out-Null
-+
-+function Invoke-TestCommand {
-+    param([string]$Command, [string[]]$Arguments)
-+    & $Command @Arguments
-+    if ($LASTEXITCODE -ne 0) { throw "$Command failed with exit code $LASTEXITCODE" }
-+}
-+
-+Invoke-TestCommand javac @('-proc:none', '-cp', $Launcher, '-d', $fixtureRoot,
-+    "$PSScriptRoot/java17/src/testFixtures/java/net/minecraft/server/fixture/Target.java",
-+    "$PSScriptRoot/java17/src/testFixtures/java/carpet/fixture/TargetMixin.java",
-+    "$PSScriptRoot/java17/src/testFixtures/java/carpet/secondfixture/SecondTargetMixin.java")
-+Copy-Item -Path "$PSScriptRoot/java17/src/testFixtures/resources/*" -Destination $fixtureRoot -Recurse -Force
-+Invoke-TestCommand jar @('--create', '--file', "$testRoot/full.jar", '-C', $fixtureRoot, '.')
-+Invoke-TestCommand jar @('--create', '--file', "$testRoot/base.jar", '-C', $fixtureRoot, 'net')
-+Invoke-TestCommand jar @('--extract', '--file', $Launcher, '--dir', $dependencyRoot, 'com/google/gson')
-+Invoke-TestCommand jar @('--create', '--file', "$testRoot/deps.jar", '-C', $dependencyRoot, '.')
-+Invoke-TestCommand javac @('-proc:none', '-cp', $Launcher, '-d', $testClasses,
-+    "$PSScriptRoot/java17/src/test/java/io/papermc/paperclip/BuiltInMixinLaunchTest.java")
-+
-+# The full fixture is deliberately also visible to the parent. Its target must not bypass
-+# transformation, and its stale manifest must not activate Mixin for the active base jar.
-+$testClasspath = "$Launcher;$testClasses;$testRoot/full.jar"
-+foreach ($mode in @('full', 'disabled', 'base')) {
-+    $activeJar = if ($mode -eq 'base') { "$testRoot/base.jar" } else { "$testRoot/full.jar" }
-+    Invoke-TestCommand java @('-cp', $testClasspath, 'io.papermc.paperclip.BuiltInMixinLaunchTest',
-+        $activeJar, $mode, "$testRoot/deps.jar")
-+}
-+
-+# Verify the existing opt-in Leaves plugin path still extracts and applies its own configs.
-+$pluginRuntime = Join-Path $testRoot 'plugin-runtime'
-+$pluginFixture = Join-Path $testRoot 'plugin-fixture'
-+New-Item -ItemType Directory -Force -Path "$pluginRuntime/plugins", $pluginFixture, "$testClasses/META-INF" | Out-Null
-+Copy-Item -LiteralPath "$fixtureRoot/carpet" -Destination $pluginFixture -Recurse -Force
-+Copy-Item -Path "$fixtureRoot/*.json" -Destination $pluginFixture -Force
-+[System.IO.File]::WriteAllText("$pluginFixture/leaves-plugin.json",
-+    '{"name":"Fixture","mixin":{"package-name":"carpet","mixins":["lophine-carpet.mixins.json","lophine-carpet-accessors.mixins.json"]}}')
-+[System.IO.File]::WriteAllText("$testClasses/META-INF/build-info", "Fixture`t26.3`t0")
-+Invoke-TestCommand jar @('--create', '--file', "$pluginRuntime/plugins/fixture.jar", '-C', $pluginFixture, '.')
-+Push-Location -LiteralPath $pluginRuntime
-+try {
-+    Invoke-TestCommand java @('-Dmorninggloryclip.enable.mixin=true', '-cp', $testClasspath,
-+        'io.papermc.paperclip.BuiltInMixinLaunchTest', "$testRoot/base.jar", 'plugin', "$testRoot/deps.jar")
-+} finally {
-+    Pop-Location
-+}

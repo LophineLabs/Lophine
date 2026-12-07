@@ -1,5 +1,30 @@
+diff --git a/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/ImportExtendRepos.kt b/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/ImportExtendRepos.kt
+index 9a0a8f0a..fe456bbd 100644
+--- a/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/ImportExtendRepos.kt
++++ b/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/ImportExtendRepos.kt
+@@ -170,11 +170,19 @@ abstract class ImportExtendRepos : BaseTask() {
+                     }
+                     var applied = 0
+                     for (patch in patchFiles) {
++                        // Normalize CRLF -> LF so a Windows core.autocrlf checkout of the .patch files cannot
++                        // break git apply against the LF imported tree. ISO-8859-1 keeps the bytes unchanged.
++                        val normalized = String(Files.readAllBytes(patch), Charsets.ISO_8859_1)
++                            .replace("\r\n", "\n").toByteArray(Charsets.ISO_8859_1)
++                        val tmp = Files.createTempFile("cw-sourcepatch-", ".patch")
+                         try {
+-                            Git(target)("apply", "--whitespace=fix", patch.toAbsolutePath().toString()).executeSilently(silenceErr = true)
++                            Files.write(tmp, normalized)
++                            Git(target)("apply", "--whitespace=fix", tmp.toAbsolutePath().toString()).executeSilently(silenceErr = true)
+                             applied++
+                         } catch (e: Throwable) {
+                             logger.warn("  source patch '" + patch.fileName + "' failed to apply on " + repo.name + ": " + e.message)
++                        } finally {
++                            Files.deleteIfExists(tmp)
+                         }
+                     }
+                     if (applied > 0) {
 diff --git a/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt b/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt
-index 4fa30b2..f1b0f66 100644
+index 4fa30b26..f1b0f66e 100644
 --- a/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt
 +++ b/paperweight-core/src/main/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifest.kt
 @@ -7,7 +7,8 @@ import java.nio.file.Path
@@ -26,7 +51,7 @@ index 4fa30b2..f1b0f66 100644
  
 diff --git a/paperweight-core/src/test/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifestTest.kt b/paperweight-core/src/test/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifestTest.kt
 new file mode 100644
-index 0000000..056a7a1
+index 00000000..056a7a10
 --- /dev/null
 +++ b/paperweight-core/src/test/kotlin/fun/bm/comfreyweight/core/tasks/patching/ScanExtendPartsManifestTest.kt
 @@ -0,0 +1,46 @@
@@ -77,7 +102,7 @@ index 0000000..056a7a1
 +    }
 +}
 diff --git a/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt b/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt
-index 7e15905..50dd123 100644
+index 7e15905f..50dd1238 100644
 --- a/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt
 +++ b/paperweight-lib/src/main/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJar.kt
 @@ -230,14 +230,14 @@ abstract class CreatePaperclipJar : JavaLauncherZippedTask() {
@@ -122,35 +147,16 @@ index 7e15905..50dd123 100644
 -}
 \ No newline at end of file
 +}
-diff --git a/paperweight-lib/src/test/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJarTest.kt b/paperweight-lib/src/test/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJarTest.kt
+diff --git a/paperweight-lib/src/test/kotlin/fun/bm/comfreyweight/tasks/CreatePaperclipJarTest.kt b/paperweight-lib/src/test/kotlin/fun/bm/comfreyweight/tasks/CreatePaperclipJarTest.kt
 new file mode 100644
-index 0000000..31dde71
+index 00000000..743b4d91
 --- /dev/null
-+++ b/paperweight-lib/src/test/kotlin/io/papermc/paperweight/tasks/CreatePaperclipJarTest.kt
-@@ -0,0 +1,127 @@
-+/*
-+ * paperweight is a Gradle plugin for the PaperMC project.
-+ *
-+ * Copyright (c) 2023 Kyle Wood (DenWav)
-+ *                    Contributors
-+ *
-+ * This library is free software; you can redistribute it and/or
-+ * modify it under the terms of the GNU Lesser General Public
-+ * License as published by the Free Software Foundation;
-+ * version 2.1 only, no later versions.
-+ *
-+ * This library is distributed in the hope that it will be useful,
-+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
-+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
-+ * Lesser General Public License for more details.
-+ *
-+ * You should have received a copy of the GNU Lesser General Public
-+ * License along with this library; if not, write to the Free Software
-+ * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301
-+ * USA
-+ */
++++ b/paperweight-lib/src/test/kotlin/fun/bm/comfreyweight/tasks/CreatePaperclipJarTest.kt
+@@ -0,0 +1,108 @@
++package `fun`.bm.comfreyweight.tasks
 +
-+package io.papermc.paperweight.tasks
++import io.papermc.paperweight.tasks.CreatePaperclipJar
++import io.papermc.paperweight.tasks.TaskTest
 +
 +import io.mockk.every
 +import io.mockk.mockk
