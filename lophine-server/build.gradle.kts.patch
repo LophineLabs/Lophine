@@ -702,12 +702,12 @@
 +val carpetModuleManifestFile = layout.buildDirectory.file("carpet-module/bundler-modules.json")
 +val carpetMinecraftVersion = providers.gradleProperty("mcVersion")
 +val writeCarpetModuleManifest = tasks.register("writeCarpetModuleManifest") {
-+    inputs.property("minecraftVersion", carpetMinecraftVersion)
-+    outputs.file(carpetModuleManifestFile)
++    val version = carpetMinecraftVersion; val manifest = carpetModuleManifestFile
++    inputs.property("minecraftVersion", version)
++    outputs.file(manifest)
 +    doLast {
-+        val output = carpetModuleManifestFile.get().asFile
-+        output.parentFile.mkdirs()
-+        output.writeText(gson.toJson(mapOf(carpetMinecraftVersion.get() to "carpet")))
++        val output = manifest.get().asFile; output.parentFile.mkdirs()
++        output.writeText("{\"" + version.get() + "\":\"carpet\"}")
 +    }
 +}
 +
