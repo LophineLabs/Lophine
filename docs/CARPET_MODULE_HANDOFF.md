@@ -230,3 +230,13 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 **建议执行顺序**：① 修好补丁可重放 / 把新类移出补丁 → ② 取消 mixin blacklist、纳入原生、写 mixin.json → ③ 逐条适配原生 mixin 到 mojmap → ④ 删除重写的那批 `fun.bm.carpet.lophine.*Mixin`、Lophine 非 mixin 类移 `carpet-module` → ⑤ full 编译收敛，再走 §2/§N3 的两段补丁验证。
 
 命名现状：`carpet.lophine` 已重命名为 `fun.bm.carpet.lophine`（Lophine `cc5beebd`）；clip/weight 新类已置于 `fun.bm.morninggloryclip` / `fun.bm.comfreyweight` 并强推到 `ps`（clip `e42c0b28`、weight `044f2a68`）。改用原生 mixin 后，重写的 rules-mixin 那批可删。
+
+---
+
+## 11. 配置缓存与 CI 打包状态（2026-12-07）
+
+- `gradle.properties` 全局设 `org.gradle.configuration-cache=true`；`.github/workflows/build.yml` 的 `applyAllPatches` / `createMorninggloryclipJar` / `generateDevelopmentBundle publish` 各步**都不带** `--no-configuration-cache`（那只是本地排障临时加的），也就是说 CI 一直是**带配置缓存**在跑，没有可“去掉”的 flag。
+- 本次迁移唯一的配置缓存违规点是 `writeCarpetModuleManifest`：它的 `doLast` 闭包捕获了脚本级对象（`gson` 以及顶层 `val`），触发 “cannot serialize Gradle script object references”。已在 Lophine `bc8e5c43` 修复——去掉 gson（改字符串模板），并把 `carpetMinecraftVersion` / `carpetModuleManifestFile` hoist 成 `register { }` 块内的局部 `val`，使闭包只捕获 Provider。
+- 验证：`:lophine-server:createMorninggloryclipJar` 带配置缓存运行 `BUILD SUCCESSFUL` 且打印 “Configuration cache entry stored.”（0 problems）。`applyAllPatches` 的任务图**不含** `writeCarpetModuleManifest`（该任务只挂在 `createPaperclipJar` 上），未受影响、仍 CC-clean。
+- 结论：**CI 无需任何 flag 改动即可带配置缓存构建**，既不用加也不用删 `--no-configuration-cache`。
+- 补丁字节层面的 CRLF→LF 稳健性由 weight 侧 `ImportExtendRepos`（`ps/weight` `b2439228`）在应用前归一化保证，**不依赖 `.gitattributes`**（因此已回滚 `834ceefd` 的 eol=lf 规则）。
