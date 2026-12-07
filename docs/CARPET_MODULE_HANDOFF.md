@@ -240,3 +240,28 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 - 验证：`:lophine-server:createMorninggloryclipJar` 带配置缓存运行 `BUILD SUCCESSFUL` 且打印 “Configuration cache entry stored.”（0 problems）。`applyAllPatches` 的任务图**不含** `writeCarpetModuleManifest`（该任务只挂在 `createPaperclipJar` 上），未受影响、仍 CC-clean。
 - 结论：**CI 无需任何 flag 改动即可带配置缓存构建**，既不用加也不用删 `--no-configuration-cache`。
 - 补丁字节层面的 CRLF→LF 稳健性由 weight 侧 `ImportExtendRepos`（`ps/weight` `b2439228`）在应用前归一化保证，**不依赖 `.gitattributes`**（因此已回滚 `834ceefd` 的 eol=lf 规则）。
+
+---
+
+## 12. 原生 mixin 注册与去重（方法/规则级，进行中）（2026-12-08）
+
+当前状态：`:lophine-server:compileJava` 已绿（hybrid，提交 `cd17eb2d`）。原生 mixin 已【编译进模块但未接线】——`module-mixins.list` 仅挂 13 个重写 `lophine-carpet*.mixins.json`，原生未激活 → 无双重注入，运行行为不变。
+
+原生 `carpet.mixins.json`：169 server + 15 client；导入树含 162 server（7 个被 carpet.conf 排除：ServerGamePacketListenerImpl/_connection、CustomPacketPayload_networkStuff、ServerLevel_scarpet/tick、LevelChunk_movableBE、PlayerList_fakePlayers）。可按“present 且 server”生成 `carpet-native-server.mixins.json`（package `carpet.mixins`，162 条）。
+
+方法级重叠（原生 125 目标类 ∩ 重写 47 → 39 共享类），但**方法重叠 ≠ 规则重叠**，已用 `CarpetSettings.<rule>` token 核对：
+
+- **确认可删（native 有同名规则，删重写 + 接 native 对应 mixin，行为等价）：8 个**
+  MovableAmethyst(`movableAmethyst`)、MissingTools(`missingTools`)、EntityCollisionLimit(`maxEntityCollisions`)、CreativeFlySpeed(`creativeFlySpeed`)、PoweredRail(`railPowerLimit`)、PrimedTntMotion(`tntPrimerMomentumRemoved`/`hardcodeTNTangle`)、DesertShrubs(`desertShrubs`)、WitherBlueSkulls(`moreBlueSkulls`)。
+- **假阳性（方法重叠但 native 无此规则，必须保留重写）：1 个** — StructureIgnored(`structureBlockIgnored`)，无对应 native 规则 mixin；按方法重叠删会静默丢该规则。
+- **TRIM（含 Folia 独有方法 + 一个与 native 同名方法）：3 个** — MinecraftServer(`runServer` dup，保 `loadLevel/stopPart2/stopServer`)、PlayerList(`placeNewPlayer` dup，保 `remove`)、Connection(`sendPacket` dup，保 `channelRead0`)。处理：从 native 配置里【排除】注入该同名方法的那个 native mixin，重写整份保留，避免那一个方法双重注入。
+- **KEEP（37）：** 多为 accessor/abstract 或 Lophine/Folia 独有注入方法，native 不注入这些方法 → 无冲突，保留。
+
+**正确落地步骤（每一步都要运行期验证；编译与 createMorninggloryclipJar 都【不会】报出错误接线）：**
+1. 生成 native 配置，但【排除】任何与“保留重写”共享 (类, 方法) 的 native mixin（尤其 TRIM 3 的对应原生）；
+2. 写入 `module-mixins.list`；
+3. 仅删确认的 8 个真重复重写 mixin 文件 + 从对应 `lophine-carpet-rules*.json` 移除其条目；StructureIgnored 与 TRIM/KEEP 全保留；
+4. 重编 + `createMorninggloryclipJar`；
+5. 受控启服（`runMorninggloryclip`，单独目录 + eula，短启即停）看 mixin 注入日志有无 duplicate/conflict，并抽验那 8 条规则仍生效。
+
+**决策：** 已生成过 162 条 native 配置做静态核对，发现按方法重叠盲删会误删 StructureIgnored 等 Lophine/AMS/TIS 规则；且完全接线需逐 (类,方法,规则) 排除 + 运行期验证。当前环境（僵尸 gradle worker 反复重启、IDE 索引）不宜做静默运行时改动，故停在“native 编译进、未接线”的绿色安全态，按上表推进才是稳当路径。
