@@ -265,3 +265,18 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 5. 受控启服（`runMorninggloryclip`，单独目录 + eula，短启即停）看 mixin 注入日志有无 duplicate/conflict，并抽验那 8 条规则仍生效。
 
 **决策：** 已生成过 162 条 native 配置做静态核对，发现按方法重叠盲删会误删 StructureIgnored 等 Lophine/AMS/TIS 规则；且完全接线需逐 (类,方法,规则) 排除 + 运行期验证。当前环境（僵尸 gradle worker 反复重启、IDE 索引）不宜做静默运行时改动，故停在“native 编译进、未接线”的绿色安全态，按上表推进才是稳当路径。
+
+### 12.1 实际交换 + 审查后的关键教训（2026-12-08）
+
+已安全交换 **5 条**规则到原生（`Item_missingToolsMixin`/`WitherBoss_moreBlueMixin`/`SaplingBlock_desertShrubsMixin`/`BlockBehaviourBlockStateBase_mixin`/`PoweredRailBlock_powerLimitMixin`，提交 `3d8e4b68`，审查回退 2 条后为 `e2f51be6`）；接线文件为 `lophine-server/carpet-module/src/main/resources/carpet-native-rules.mixins.json`，已写入 `module-mixins.list`。
+
+**教训 —— 按“方法重叠”删重写有两类隐蔽风险，必须逐条比对注入语义，不能只看规则名/方法名重叠：**
+1. **重写接了 Paper/Folia 专有 API**：`EntityCollisionLimitMixin` 读 `io.papermc.paper.configuration.WorldConfig$Collisions.maxEntityCollisions`（按世界 paper 配置）+ `Level.getPushableEntities`（Paper 方法）；而原生 `LivingEntity_maxCollisionsMixin` 读全局 `CarpetSettings`。按方法重叠换过去会**丢失 Lophine 的按世界配置集成** → 已回退。
+2. **原生 mixin 是重写的超集（注入更多方法/规则）**：原生 `PrimedTntMixin` 除 `<init>` 动量外还注入 `tick`（mergeTNT）、`explode`；重写 `PrimedTntMotionMixin` 只做 `<init>`。换过去会**过度激活**上游 mergeTNT 等规则 → 已回退。
+
+**安全交换某条重写的最小准则（三条全满足才做，且仍需运行期确认）：**
+- (a) 原生与重写的 `@Mixin` 目标类相同；
+- (b) 重写注入的每个 `(方法, @At/机制)` 都被原生**等价覆盖**，且原生**不引入重写没有的额外注入**（否则＝过度激活/行为变更）；
+- (c) 原生不丢失重写依赖的 Paper/Folia 专有 API 来源；且不与任何“保留重写”共享 `(类, 方法)`（否则＝双重注入）。
+
+另：`StructureIgnored`（`structureBlockIgnored`）是**假阳性**——方法重叠但原生无该规则，必须保留重写。
