@@ -268,7 +268,7 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 
 ### 12.1 实际交换 + 审查后的关键教训（2026-12-08）
 
-已安全交换 **5 条**规则到原生（`Item_missingToolsMixin`/`WitherBoss_moreBlueMixin`/`SaplingBlock_desertShrubsMixin`/`BlockBehaviourBlockStateBase_mixin`/`PoweredRailBlock_powerLimitMixin`，提交 `3d8e4b68`，审查回退 2 条后为 `e2f51be6`）；接线文件为 `lophine-server/carpet-module/src/main/resources/carpet-native-rules.mixins.json`，已写入 `module-mixins.list`。
+已安全交换 **5 条**规则到原生（批次 1；批次 2 后累计 **13 条**，见 §12.2）（`Item_missingToolsMixin`/`WitherBoss_moreBlueMixin`/`SaplingBlock_desertShrubsMixin`/`BlockBehaviourBlockStateBase_mixin`/`PoweredRailBlock_powerLimitMixin`，提交 `3d8e4b68`，审查回退 2 条后为 `e2f51be6`）；接线文件为 `lophine-server/carpet-module/src/main/resources/carpet-native-rules.mixins.json`，已写入 `module-mixins.list`。
 
 **教训 —— 按“方法重叠”删重写有两类隐蔽风险，必须逐条比对注入语义，不能只看规则名/方法名重叠：**
 1. **重写接了 Paper/Folia 专有 API**：`EntityCollisionLimitMixin` 读 `io.papermc.paper.configuration.WorldConfig$Collisions.maxEntityCollisions`（按世界 paper 配置）+ `Level.getPushableEntities`（Paper 方法）；而原生 `LivingEntity_maxCollisionsMixin` 读全局 `CarpetSettings`。按方法重叠换过去会**丢失 Lophine 的按世界配置集成** → 已回退。
@@ -280,3 +280,24 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 - (c) 原生不丢失重写依赖的 Paper/Folia 专有 API 来源；且不与任何“保留重写”共享 `(类, 方法)`（否则＝双重注入）。
 
 另：`StructureIgnored`（`structureBlockIgnored`）是**假阳性**——方法重叠但原生无该规则，必须保留重写。
+
+### 12.2 已交换清单与批次方法学（2026-12-09）
+
+累计已把 **13 条**规则从重写切到原生（`carpet-native-rules.mixins.json` 现 14 个原生 mixin 类，因 LiquidBlock 由两条原生合并替换），提交：批次 1 `e2f51be6`、批次 2 `eff7c6aa`。
+- **批次 1（5）**：missingTools、moreBlueSkulls、desertShrubs、movableAmethyst、railPowerLimit。
+- **批次 2（8）**：liquidDamageDisabled、silverFishDropGravel、shulkerBoxStackSize、renewableDeepslate（LavaFluid+LiquidBlock）、renewableBlackstone、tntDoNotUpdate、placementRotationFix、xpNoCooldown。
+
+**可复用的静态筛选流水线（只读代码、不运行）：**
+1. 索引原生（`carpet/fabric-carpet/src/main/java/carpet/mixins/*.java`，present 且 server）：目标类 → 注入方法集（解析 `@Mixin` 与 `@Inject|@Redirect|@Modify*` 的 `method=`）。
+2. 索引当前保留重写（`carpet-module/src/main/java/fun/bm/carpet/lophine/**/*.java`）。
+3. 对每个重写 R（目标类 T、方法集 Ms），逐条判定（**全部满足**才纳入 swap）：
+   - R 未使用 Paper/Folia 专有 API（`io.papermc` / `getPushableEntities` / `WorldConfig` / region / folia）；
+   - R 有 @Inject（非纯 accessor/abstract）；
+   - T 上的原生方法集 **== Ms**（重写被完全覆盖，**且原生不是超集**，否则＝过度激活，如 PrimedTnt）；
+   - 规则 token 一致（`CarpetSettings.<rule>` 同名）——**区分“真重复 vs 同方法不同规则”的关键**（StructureIgnored 假阳性就栽在这）；
+   - 该原生 `(T,方法)` 不与其他保留重写重合（否则＝双重注入）；
+   - 无接口耦合（`implements carpet.fakes.*Interface` 且被别处 cast 消费需单独判，如 ConnectionPacketCounter）。
+4. 满足则：删重写 `.java` + 从对应 `lophine-carpet-*.json` 移条目 + 原生类加入 `carpet-native-rules.mixins.json` + 接 `module-mixins.list`。
+5. `:lophine-server:compileJava` + `createMorninggloryclipJar` 复验（0 冲突 / 0 错误），**最后必须受控启服**确认无 `Mixin apply failed`/duplicate 且规则数值/时序一致——静态判据到此为止，运行期是唯一最终裁断。
+
+**尚未处理**：TRIM 3（MinecraftServer/PlayerList/Connection，保留重写并从 native 排除同名方法）、CreativeFlySpeed（与 CreativeFlyDrag 在 travelInAir 冲突）、StructureIgnored（原生无该规则）、ConnectionPacketCounter（接口/日志耦合）、其余 accessor/Folia-only 重写。
