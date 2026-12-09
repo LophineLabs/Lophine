@@ -327,3 +327,22 @@ Validation:
 - The actual `BuiltInMixinConfigs.discover` retains the accessor configuration when enabled and filters Carpet configurations when `carpet` is disabled. A negative control that omits the three replacement registrations fails at the missing `BiomeInterface` cast.
 - Native Biome shadow metadata emits a missing-`@Final` warning; the focused injection and getter still pass. No imported-source metadata was changed in this batch.
 - `git diff --check` passes. Full source preparation is blocked before server compilation: `applyAllPatches` fails at the existing `0061-Anonymous-Object-Leaves-lithium-sleeping-block-entit.patch` with a missing three-way-merge blob for `ChunkData.java`. This batch does not alter that patch. The frozen-runtime checks are not a rebuild, integrated startup test, or base/full launch matrix for the latest branch; those remain pending.
+
+## 13. 运行期修复:mixin config `@env(PREINIT)` 导致整层不生效（2026-12-09，已启服验证）
+
+**症状**：含 carpet 的产物启动后，`/carpet`、scarpet `/run`、所有 carpet 规则**全部失效**（模块 mixin 整层 inert），但服务器正常启动、不崩。
+
+**根因**：13 份 `lophine-carpet*.mixins.json` + `carpet-native-rules.mixins.json` 都写了 `"target": "@env(PREINIT)"`。但 MorninggloryClip 的 `Paperclip.getClassLoaderForLaunch` 只做了 `MixinBootstrap.init()` + `MixinEnvironment.getDefaultEnvironment().setSide(SERVER)`，再把 `module-mixins.list` 读到的 config 通过 `Mixins.addConfiguration` 加入 **DEFAULT 环境**；**从未注册名为 “PREINIT” 的 MixinEnvironment**（`MixinServiceKnot.getInitialPhase()` 返回的是 `Phase.PREINIT`，那是**阶段**不是**环境名**）。sponge-mixin 解析 `@env(NAME)` 是按已注册环境名匹配，“PREINIT” 找不到 → 整份 config 被跳过 → 其中所有 `@Mixin`（含 `CommandsMixin`）从未 apply。
+
+**排除项**（均静态核实）：
+- 不是缺 Bukkit 桥接：玩家命令走 `server.getCommands().getDispatcher()`，正是 `CommandsMixin` 注入的同一 `Commands.dispatcher`；`PaperBrigadier.moveBukkitCommands` 是把插件命令并入这个 dispatcher。
+- 不是 `settingsManager==null` 早退：`CarpetServer.onGameStarted()` **第一行**就是 `settingsManager = new SettingsManager(...)`；若它招异常会直接抹崩启动，而非静默无命令。
+- 不是 `ce18c50b` 格式化（仅重排，签名未变）。
+
+**判据经验**：当整层功能(不只一个命令)集体失效时，先查“config 是否被接受”（boot 日志中 Paperclip 的 `built-in module configurations` 是否列出、有无 `Unable to locate target environment` 跳过），而不是先查单个 mixin 或注入时序。
+
+**修复（提交 `28c2a9b1`，已验证）**：14 份 config 的 `@env(PREINIT)` 全部改为 `@env(DEFAULT)`，接回活动中的默认环境。启服确认 `/carpet` 与 scarpet 均恢复。
+
+**备选正解**：若确需保留 PREINIT 阶段语义，应在 clip 里注册一个名为 “PREINIT” 的 `MixinEnvironment`（属改 clip，需新提交推 `ps/clip`）。但这些目标类（`Commands`/`MinecraftServer` 等）在 bootstrap 之后才加载，`@env(DEFAULT)` 已足够。
+
+**状态**：至此原生 mixin 切换（§12）在运行期真正生效：carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留。
