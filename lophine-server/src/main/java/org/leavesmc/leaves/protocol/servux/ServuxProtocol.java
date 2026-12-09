@@ -17,7 +17,7 @@
 
 package org.leavesmc.leaves.protocol.servux;
 
-import io.papermc.paper.ServerBuildInfo;
+import fun.bm.lophine.utils.VersionInfo;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
@@ -32,8 +32,7 @@ public class ServuxProtocol {
     public static final String PROTOCOL_ID = "servux";
     public static final Logger LOGGER = LoggerFactory.getLogger(PROTOCOL_ID.toUpperCase());
     // Masa clients validate this prefix before accepting a Servux handshake.
-    public static final String SERVUX_STRING = "servux-fabric-" + ServerBuildInfo.buildInfo().minecraftVersionId()
-            + "-lophine-" + ServerBuildInfo.buildInfo().asString(ServerBuildInfo.StringRepresentation.VERSION_SIMPLE);
+    public static final String SERVUX_STRING = "servux-fabric-" + VersionInfo.VERSION;
 
     public static boolean hasPermissionLevel(ServerPlayer player, int level) {
         int safeLevel = Mth.clamp(level, 0, PermissionLevel.OWNERS.id());

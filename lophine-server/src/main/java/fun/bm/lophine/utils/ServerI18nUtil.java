@@ -9,7 +9,6 @@ import fun.bm.lophine.config.modules.function.LanguageConfig;
 import fun.bm.lophine.utils.markdown.MarkdownArgs;
 import fun.bm.lophine.utils.markdown.MarkdownI18n;
 import fun.bm.lophine.utils.markdown.MarkdownTemplate;
-import io.papermc.paper.ServerBuildInfo;
 import me.earthme.luminol.config.ConfigManager;
 import me.earthme.luminol.config.ConfigsInstance;
 import net.kyori.adventure.text.Component;
@@ -41,8 +40,7 @@ import java.util.function.BiConsumer;
  */
 public class ServerI18nUtil {
     private static final Logger logger = LogUtils.getClassLogger();
-    private static final String VERSION = ServerBuildInfo.buildInfo().minecraftVersionId();
-    private static final String BASE_PATH = "cache/lophine/" + VERSION + "/";
+    private static final String BASE_PATH = "cache/lophine/" + VersionInfo.MINECRAFT_VERSION + "/";
     private static final Set<String> registeredLanguageBasePath = register();
     private static final String defaultLophineLangName = "en_us";
     private static final String manifestUrl = "https://launchermeta.mojang.com/mc/game/version_manifest.json";
@@ -132,7 +130,7 @@ public class ServerI18nUtil {
 
     public static void preInit() {
         assetsPath = BASE_PATH + "assets.json";
-        versionPath = BASE_PATH + VERSION + ".json";
+        versionPath = BASE_PATH + VersionInfo.MINECRAFT_VERSION + ".json";
         manifestPath = BASE_PATH + "manifest.json";
         packMcmetaPath = BASE_PATH + "pack.mcmeta";
         preloadTask = CompletableFuture.runAsync(() -> preLoadI18n(2));
@@ -272,7 +270,7 @@ public class ServerI18nUtil {
         for (JsonElement element : json.getAsJsonArray("versions")) {
             String id = element.getAsJsonObject().get("id").getAsString();
             String url = element.getAsJsonObject().get("url").getAsString();
-            if (VERSION.equals(id)) {
+            if (VersionInfo.MINECRAFT_VERSION.equals(id)) {
                 versionUrl = url;
                 break;
             }
