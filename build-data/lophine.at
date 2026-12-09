@@ -1,26 +1,15 @@
-# Lophine fork access transformers (build-data/lophine.at) -> mergeLophineATs -> runLophineSetup.
-# FML/Forge AT format used by Lophine: "<access>[-f] <class> <member>" with NO JVM descriptor for fields
-# (see paper.at: "public-f net.minecraft.server.MinecraftServer storageSource"). -f = field.
-# Widens private/protected Minecraft members the imported carpet module accesses directly.
-
-# SnoopyCommandSource: nested NamesProvider type + the private namesProvider field.
+# This file is auto generated, any changes may be overridden!
+# See CONTRIBUTING.md on how to add access transformers.
 public net.minecraft.commands.CommandSourceStack$NamesProvider
-public-f net.minecraft.commands.CommandSourceStack namesProvider
-
-# RedstoneWireTurbo: protected static BlockBehaviour.UPDATE_SHAPE_ORDER (reached via Block).
-public-f net.minecraft.world.level.block.state.BlockBehaviour UPDATE_SHAPE_ORDER
-
-# MinecraftServerInterface: private nested MinecraftServer.ReloadableResources type.
 public net.minecraft.server.MinecraftServer$ReloadableResources
-
-# Native fabric-carpet accesswidener (converted AW->FML), for the imported native carpet mixins.
-# (namesProvider / UPDATE_SHAPE_ORDER / MinecraftServer$ReloadableResources already above; client-only BlockEntityRenderDispatcher omitted.)
 public net.minecraft.server.level.ChunkMap$DistanceManager
 public net.minecraft.server.level.ThreadedLevelLightEngine$TaskType
-public net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap
-public net.minecraft.world.level.border.WorldBorder$BorderExtent
-public net.minecraft.world.level.border.WorldBorder$StaticBorderExtent
 public net.minecraft.world.level.biome.Biome$ClimateSettings
 public net.minecraft.world.level.block.entity.SculkSensorBlockEntity$VibrationUser
 public net.minecraft.world.level.border.WorldBorder getListeners()Ljava/util/List;
+public net.minecraft.world.level.border.WorldBorder$BorderExtent
+public net.minecraft.world.level.border.WorldBorder$StaticBorderExtent
+public net.minecraft.world.level.lighting.BlockLightSectionStorage$BlockDataLayerStorageMap
 public net.minecraft.world.level.redstone.DefaultRedstoneWireEvaluator calculateTargetStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)I
+public-f net.minecraft.commands.CommandSourceStack namesProvider
+public-f net.minecraft.world.level.block.state.BlockBehaviour UPDATE_SHAPE_ORDER
