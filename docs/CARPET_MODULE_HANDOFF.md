@@ -302,7 +302,17 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 
 **尚未处理**：TRIM 3（MinecraftServer/PlayerList/Connection，保留重写并从 native 排除同名方法）、CreativeFlySpeed（与 CreativeFlyDrag 在 travelInAir 冲突）、StructureIgnored（原生无该规则）、ConnectionPacketCounter（接口/日志耦合）、其余 accessor/Folia-only 重写。
 
-### 12.3 Native field-bridge batch (2026-12-09)
+### 12.3 假阳性 #2 与“纯增补”候选（2026-12-09）
+
+**假阳性 #2 — `ConnectionPacketCounterMixin`（方法相同但计数子系统不同，必须保留）**：重写 `@Mixin(Connection)` 注入 `channelRead0`/`sendPacket` → 调 `fun.bm.lophine.carpet.CarpetPacketCounter.received()/sent()`（**Lophine 自己的包统计**）；原生 `Connection_packetCounterMixin` 同两个方法 → `carpet.logging.logHelpers.PacketCounter.totalIn/totalOut++`（carpet 的 /log 计数）+ `implements ClientConnectionInterface`。方法重叠但**写入目标不同**，删重写会断 Lophine 包统计 → 保留。教训：**(类,方法) 相同不代表同目的**，删前必须读两侧注入体（计数/写入目的地）。故静态可删重写的集合到此**穷尽于 13 条**。
+
+**“纯增补”候选（不是去重，而是启用 Lophine 未重写的上游 carpet 规则）**：经静态筛选，当前有 **132 个 present server 原生 mixin**（105 个目标类）注入的 `(类,方法)` 与保留重写**零冲突**，接线只会新增上游行为、不会双重注入。属**产品取舍**（Lophine 之前可能故意不启用）+ **逐个确认依赖**（`*_scarpet*` 需 Scarpet 活跃；`Player_fakePlayersMixin`/`TickRateManager_fakePlayersMixin` 等属已暂缓的 fakeplayer 模块；涉 client/`CarpetClient` 的需先确认）+ **运行期验证**。
+
+构建候选名单的方法（只读代码）：对每个 present 原生 mixin，若其所有注入 `(类,方法)` 均不在“保留重写”的 `(类,方法)` 集合内 → 候选。例（部分）：`AbstractArrowMixin`、`BlockEntity_movableBEMixin`、`Entity_scarpetEventsMixin`、`Explosion_optimizedTntMixin`、`Level_tickMixin`、`Level_movableBEMixin`、`MobMixin`、`NaturalSpawnerMixin`、`PistonBaseBlock_movableBEMixin`、`ServerGamePacketListenerImpl_coreMixin`、`ServerPlayer_scarpetEventMixin`、`ThreadedLevelLightEngine_scarpetChunkCreationMixin` 等。完整 132 条可用上述脚本重新列出。
+
+**建议**：先完成已交换 13 条的运行期验证；再按产品优先级分批开启“纯增补”（每批同样走 compileJava + createMorninggloryclipJar + 受控启服）。
+
+### 12.4 Native field-bridge batch (2026-12-09)
 
 Replaced three standalone Scarpet field bridges with their existing imported Carpet mixins:
 - `scarpet.BiomeMixin` -> `Biome_scarpetMixin`.
