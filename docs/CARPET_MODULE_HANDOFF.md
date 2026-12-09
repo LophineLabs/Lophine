@@ -346,3 +346,17 @@ Validation:
 **备选正解**：若确需保留 PREINIT 阶段语义，应在 clip 里注册一个名为 “PREINIT” 的 `MixinEnvironment`（属改 clip，需新提交推 `ps/clip`）。但这些目标类（`Commands`/`MinecraftServer` 等）在 bootstrap 之后才加载，`@env(DEFAULT)` 已足够。
 
 **状态**：至此原生 mixin 切换（§12）在运行期真正生效：carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留。
+
+## 14. clip 侧 runMorninggloryclip 启动崩溃修复（2026-12-10，已 publish）
+
+**症状**：`runMorninggloryclip` 在 "Applying patches" 后崩溃：`java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null` 于 `Paperclip.savePartState`（`Files.createDirectories`），服务器未起。与 carpet 无关。
+
+**根因**：`Paperclip.setupClasspath` 里 `repoDir = Path.of(System.getProperty("bundlerRepoDir", ""))`。`runMorninggloryclip` 任务未设 `bundlerRepoDir` → repoDir 为空/相对 → 旧 `savePartState` 对相对 `stateFile` 取 `getParent()==null` → `Files.createDirectories(null)` → NPE。
+
+**修复（clip 分支，两个新提交，均已 `publishToMavenLocal`）**：
+- `08d1eee9`：`savePartState` 加 null/空父目录防护（`repoDir==null` 或 `parent==null` 直接 return），`stateFile` 走 `toAbsolutePath()`。空/相对 repoDir 时落盘到 cwd，不再 NPE。
+- `ab183ac8`：`invalidateStalePartOutputs` 的 `repoDir.resolve(...)`（stateFile 与 stale 输出）统一加 `.toAbsolutePath()`，使读侧与写侧路径一致（`readPartState` 接收已绝对化的 stateFile）。
+
+**影响面**：`bundlerRepoDir` 有值时行为不变；仅防御 + 对称化。审查已确认：part-state 正常落盘不受影响（toAbsolutePath 不改变目标位置），读写指向同一文件。
+
+**待做**：IDE 重跑 `runMorninggloryclip`（必要时刷新依赖取新 `1.0.6-SNAPSHOT` 快照）确认不再 NPE 且服务器正常启动。（note：`08d1eee9` 的提交标题带 UTF-8 BOM，属显示问题；`ab183ac8` 已无。）
