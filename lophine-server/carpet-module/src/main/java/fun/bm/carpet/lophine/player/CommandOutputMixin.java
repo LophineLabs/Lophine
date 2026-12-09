@@ -1,7 +1,6 @@
 package fun.bm.carpet.lophine.player;
 
 import fun.bm.carpet.lophine.command.CarpetCommandCapture;
-
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.protocol.Packet;

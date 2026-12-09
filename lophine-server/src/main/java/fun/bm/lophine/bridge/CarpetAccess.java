@@ -1,9 +1,10 @@
 package fun.bm.lophine.bridge;
 
+import me.earthme.luminol.api.config.ConfigsInstanceHooks;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import me.earthme.luminol.api.config.ConfigsInstanceHooks;
 
 /**
  * Always-compiled accessor for a few Lophine/carpet primitives that core (Leaves/Luminol) code
@@ -26,7 +27,9 @@ public final class CarpetAccess {
     // CarpetConfigHooks.INSTANCE -> ConfigsInstanceHooks (static field); null when carpet module absent.
     private static final Object CARPET_CONFIG_HOOKS = staticInstance("fun.bm.lophine.carpet.CarpetConfigHooks", "INSTANCE");
 
-    /** Game tick used for hopper-counter timing; -1 when the carpet clock is unavailable (feature off). */
+    /**
+     * Game tick used for hopper-counter timing; -1 when the carpet clock is unavailable (feature off).
+     */
     public static long gameTime() {
         if (GAME_TIME == null) {
             return -1L;
@@ -38,7 +41,9 @@ public final class CarpetAccess {
         }
     }
 
-    /** Whether the wool hopper-counter carpet rule is enabled; false when the module is absent. */
+    /**
+     * Whether the wool hopper-counter carpet rule is enabled; false when the module is absent.
+     */
     public static boolean woolHopperCounterEnabled() {
         if (WOOL_HOPPER_COUNTERS == null) {
             return false;
@@ -50,7 +55,9 @@ public final class CarpetAccess {
         }
     }
 
-    /** Carpet's config-hooks instance (implements the core ConfigsInstanceHooks), or null when absent. */
+    /**
+     * Carpet's config-hooks instance (implements the core ConfigsInstanceHooks), or null when absent.
+     */
     public static ConfigsInstanceHooks carpetConfigHooks() {
         return CARPET_CONFIG_HOOKS instanceof ConfigsInstanceHooks hooks ? hooks : null;
     }
@@ -61,7 +68,9 @@ public final class CarpetAccess {
     private static final MethodHandle ORG_SHADOW_MANAGED = staticMethod("fun.bm.lophine.carpet.org.OrgItemShadowGroups", "managed", MethodType.methodType(boolean.class, net.minecraft.world.item.ItemStack.class));
     private static final MethodHandle ORG_SHADOW_REVISION = staticMethod("fun.bm.lophine.carpet.org.OrgItemShadowGroups", "revision", MethodType.methodType(long.class, net.minecraft.world.item.ItemStack.class));
 
-    /** Vanilla max stack size honouring ORG overstack; falls back to the stack's own max when the module is absent. */
+    /**
+     * Vanilla max stack size honouring ORG overstack; falls back to the stack's own max when the module is absent.
+     */
     public static int orgVanillaMaxStackSize(net.minecraft.world.item.ItemStack stack) {
         if (ORG_VANILLA_MAX_STACK == null) {
             return stack.getMaxStackSize();
@@ -73,7 +82,9 @@ public final class CarpetAccess {
         }
     }
 
-    /** ORG empty-container predicate; defaults to "no non-empty stacks" when the module is absent. */
+    /**
+     * ORG empty-container predicate; defaults to "no non-empty stacks" when the module is absent.
+     */
     public static boolean orgEmptyContainer(net.minecraft.world.item.component.ItemContainerContents contents) {
         if (ORG_EMPTY_CONTAINER == null) {
             return !contents.nonEmptyItems().iterator().hasNext();
@@ -85,7 +96,9 @@ public final class CarpetAccess {
         }
     }
 
-    /** Whether ORG manages this stack's shadow group; false when the module is absent. */
+    /**
+     * Whether ORG manages this stack's shadow group; false when the module is absent.
+     */
     public static boolean orgItemShadowManaged(net.minecraft.world.item.ItemStack stack) {
         if (ORG_SHADOW_MANAGED == null) {
             return false;
@@ -97,7 +110,9 @@ public final class CarpetAccess {
         }
     }
 
-    /** ORG shadow-group revision; 0 when the module is absent. */
+    /**
+     * ORG shadow-group revision; 0 when the module is absent.
+     */
     public static long orgItemShadowRevision(net.minecraft.world.item.ItemStack stack) {
         if (ORG_SHADOW_REVISION == null) {
             return 0L;
@@ -131,7 +146,9 @@ public final class CarpetAccess {
     // ---- CarpetMessenger ----
     private static final MethodHandle CARPET_PRINT_SERVER_MSG = staticMethod("fun.bm.lophine.carpet.CarpetMessenger", "print_server_message", MethodType.methodType(void.class, net.minecraft.server.MinecraftServer.class, net.minecraft.network.chat.Component.class));
 
-    /** Routes a server chat message through Carpet's messenger; no-op when the module is absent. */
+    /**
+     * Routes a server chat message through Carpet's messenger; no-op when the module is absent.
+     */
     public static void carpetPrintServerMessage(net.minecraft.server.MinecraftServer server, net.minecraft.network.chat.Component message) {
         if (CARPET_PRINT_SERVER_MSG == null || server == null) {
             return;
@@ -145,7 +162,9 @@ public final class CarpetAccess {
     // ---- CarpetAlternativeBlockPlacement ----
     private static final MethodHandle CARPET_FIRST_DIR_PROP = staticMethod("org.leavesmc.leaves.protocol.CarpetAlternativeBlockPlacement", "getFirstDirectionProperty", MethodType.methodType(net.minecraft.world.level.block.state.properties.EnumProperty.class, net.minecraft.world.level.block.state.BlockState.class));
 
-    /** First directional property of a block state, matching the carpet alternative-placement helper; vanilla fallback when absent. */
+    /**
+     * First directional property of a block state, matching the carpet alternative-placement helper; vanilla fallback when absent.
+     */
     @SuppressWarnings({"unchecked", "rawtypes"})
     public static net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction> firstDirectionProperty(net.minecraft.world.level.block.state.BlockState state) {
         if (CARPET_FIRST_DIR_PROP != null) {
@@ -156,7 +175,7 @@ public final class CarpetAccess {
         }
         for (net.minecraft.world.level.block.state.properties.Property<?> property : state.getBlock().getStateDefinition().getProperties()) {
             if (property instanceof net.minecraft.world.level.block.state.properties.EnumProperty<?> enumProperty
-                && enumProperty.getValueClass() == net.minecraft.core.Direction.class) {
+                    && enumProperty.getValueClass() == net.minecraft.core.Direction.class) {
                 return (net.minecraft.world.level.block.state.properties.EnumProperty<net.minecraft.core.Direction>) (net.minecraft.world.level.block.state.properties.EnumProperty) enumProperty;
             }
         }

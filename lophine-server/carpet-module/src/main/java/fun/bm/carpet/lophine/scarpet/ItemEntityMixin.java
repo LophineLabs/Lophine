@@ -9,6 +9,11 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "scarpet")
 @Mixin(value = ItemEntity.class, remap = false)
 public abstract class ItemEntityMixin implements ItemEntityInterface {
-    @Shadow public int pickupDelay;
-    @Override public int getPickupDelayCM() { return this.pickupDelay; }
+    @Shadow
+    public int pickupDelay;
+
+    @Override
+    public int getPickupDelayCM() {
+        return this.pickupDelay;
+    }
 }

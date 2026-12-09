@@ -4,18 +4,22 @@ import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.CarpetScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
 
-/** Published native scheduler endpoints only; no foreign lazy wrapper creation or entity mutation. */
+/**
+ * Published native scheduler endpoints only; no foreign lazy wrapper creation or entity mutation.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class EntityActor {
-    private EntityActor() {}
+    private EntityActor() {
+    }
 
     public static boolean isMarker(ScarpetInterpreter interpreter, Entity candidate, String markerTag) {
         var frame = interpreter.currentContext();
@@ -40,18 +44,24 @@ public final class EntityActor {
         boolean schedule(Consumer<E> run, Runnable retired);
     }
 
-    /** The endpoint supplies the current entity after transfer; retirement performs metadata settlement only. */
+    /**
+     * The endpoint supplies the current entity after transfer; retirement performs metadata settlement only.
+     */
     static <E, T> T read(ScarpetInterpreter interpreter, Endpoint<E> endpoint,
                          Consumer<E> ownerCheck, Function<E, T> reader) {
         var call = new ReadCall<>(endpoint, ownerCheck, reader);
-        return interpreter.callOwner(call::dispatch, call::read, () -> {});
+        return interpreter.callOwner(call::dispatch, call::read, () -> {
+        });
     }
 
-    /** Internal actual enrollment, sharing the synchronous endpoint claim and owner checks. */
+    /**
+     * Internal actual enrollment, sharing the synchronous endpoint claim and owner checks.
+     */
     static <E, T> ScarpetInterpreter.OwnerReceipt<T> readAsync(ScarpetInterpreter interpreter, CloseScope.Ticket producer, Endpoint<E> endpoint,
-                                                              Consumer<E> ownerCheck, Function<E, T> reader) {
+                                                               Consumer<E> ownerCheck, Function<E, T> reader) {
         var call = new ReadCall<>(endpoint, ownerCheck, reader);
-        return interpreter.callOwnerAsync(producer, call::dispatch, call::read, () -> {});
+        return interpreter.callOwnerAsync(producer, call::dispatch, call::read, () -> {
+        });
     }
 
     private static final class ReadCall<E, T> {

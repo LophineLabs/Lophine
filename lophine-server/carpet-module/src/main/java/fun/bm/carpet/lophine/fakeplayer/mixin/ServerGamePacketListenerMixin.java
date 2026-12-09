@@ -24,15 +24,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = ServerGamePacketListenerImpl.class, remap = false)
 abstract class ServerGamePacketListenerMixin {
-    @Shadow public ServerPlayer player;
-    @Shadow private int awaitingTeleport;
-    @Shadow private @Nullable Vec3 awaitingPositionFromClient;
+    @Shadow
+    public ServerPlayer player;
+    @Shadow
+    private int awaitingTeleport;
+    @Shadow
+    private @Nullable Vec3 awaitingPositionFromClient;
 
-    @Shadow public abstract void handleAcceptTeleportPacket(ServerboundAcceptTeleportationPacket packet);
-    @Shadow public abstract void resetPosition();
+    @Shadow
+    public abstract void handleAcceptTeleportPacket(ServerboundAcceptTeleportationPacket packet);
+
+    @Shadow
+    public abstract void resetPosition();
 
     @Inject(method = "<init>(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/network/Connection;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/network/CommonListenerCookie;)V",
-        at = @At("RETURN"), require = 1, expect = 1, allow = 1)
+            at = @At("RETURN"), require = 1, expect = 1, allow = 1)
     private void carpet$bindFakeSession(MinecraftServer server, Connection connection, ServerPlayer player,
                                         CommonListenerCookie cookie, CallbackInfo ci) {
         if (player instanceof EntityPlayerMPFake && connection instanceof FakeClientConnection fake) {
@@ -59,7 +65,7 @@ abstract class ServerGamePacketListenerMixin {
                     // listener must initialize them before its native acknowledgement.
                     this.resetPosition();
                     this.handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(this.awaitingTeleport,
-                        awaiting.x(), awaiting.y(), awaiting.z(), fake.getYRot(), fake.getXRot()));
+                            awaiting.x(), awaiting.y(), awaiting.z(), fake.getYRot(), fake.getXRot()));
                 }
                 if (fake.connection.connection.isConnected()) {
                     fake.doTick();

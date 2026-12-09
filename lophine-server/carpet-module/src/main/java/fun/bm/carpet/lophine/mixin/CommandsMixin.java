@@ -1,8 +1,8 @@
 package fun.bm.carpet.lophine.mixin;
 
 import carpet.CarpetServer;
-import fun.bm.carpet.lophine.LophineCarpetLifecycle;
 import com.mojang.brigadier.CommandDispatcher;
+import fun.bm.carpet.lophine.LophineCarpetLifecycle;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -17,19 +17,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = Commands.class, remap = false)
 public abstract class CommandsMixin {
-    @Shadow @Final private CommandDispatcher<CommandSourceStack> dispatcher;
+    @Shadow
+    @Final
+    private CommandDispatcher<CommandSourceStack> dispatcher;
 
     // The two-argument constructor delegates here; the modern overload is also
     // built separately by Paper, so bootstrap must be process-wide and idempotent.
     @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("HEAD"))
     private static void lophine$gameStarted(Commands.CommandSelection selection, CommandBuildContext context,
-                                    boolean modern, CallbackInfo ci) {
+                                            boolean modern, CallbackInfo ci) {
         LophineCarpetLifecycle.gameStarted();
     }
 
     @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("RETURN"))
     private void lophine$registerCommands(Commands.CommandSelection selection, CommandBuildContext context,
-                                         boolean modern, CallbackInfo ci) {
+                                          boolean modern, CallbackInfo ci) {
         CarpetServer.registerCarpetCommands(this.dispatcher, selection, context);
     }
 }

@@ -1,6 +1,7 @@
 package fun.bm.carpet.lophine.runtime;
 
 import fun.bm.morninggloryclip.annotation.ExtendModule;
+
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 
@@ -26,7 +27,9 @@ public final class CloseScope {
         }
     }
 
-    /** Seals only root producers; already enrolled producers may still append real children. */
+    /**
+     * Seals only root producers; already enrolled producers may still append real children.
+     */
     public CompletableFuture<Void> seal() {
         synchronized (admission) {
             sealed = true;
@@ -64,13 +67,16 @@ public final class CloseScope {
     public final class Ticket implements AutoCloseable {
         private boolean closed;
 
-        private Ticket() {}
+        private Ticket() {
+        }
 
         private void requireOpen() {
             if (closed) throw new IllegalStateException("Close scope producer is closed");
         }
 
-        /** Transfer append authority before dispatching an asynchronous descendant. */
+        /**
+         * Transfer append authority before dispatching an asynchronous descendant.
+         */
         public Ticket fork() {
             synchronized (admission) {
                 requireOpen();
@@ -79,7 +85,9 @@ public final class CloseScope {
             }
         }
 
-        /** Enroll a real receipt before the producer closes; its failure never drops siblings. */
+        /**
+         * Enroll a real receipt before the producer closes; its failure never drops siblings.
+         */
         public void record(CompletableFuture<?> actual) {
             Objects.requireNonNull(actual);
             synchronized (admission) {

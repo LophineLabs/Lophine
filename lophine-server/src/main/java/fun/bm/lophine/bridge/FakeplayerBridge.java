@@ -1,9 +1,10 @@
 package fun.bm.lophine.bridge;
 
+import net.minecraft.world.entity.Entity;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
-import net.minecraft.world.entity.Entity;
 
 /**
  * Always-compiled accessor for the optional fakeplayer/bot module primitives that kept core code
@@ -20,7 +21,9 @@ public final class FakeplayerBridge {
     // Entity.isFakePlayer() is contributed by the fakeplayer module; null when absent.
     private static final MethodHandle IS_FAKE_PLAYER = virtualMethod("net.minecraft.world.entity.Entity", "isFakePlayer", MethodType.methodType(boolean.class));
 
-    /** Whether the entity is a fake player; false when the fakeplayer module is absent. */
+    /**
+     * Whether the entity is a fake player; false when the fakeplayer module is absent.
+     */
     public static boolean isFakePlayer(Entity entity) {
         if (entity == null) {
             return false;
@@ -34,7 +37,9 @@ public final class FakeplayerBridge {
         return isServerBot(entity);
     }
 
-    /** Whether the object is a {@code org.leavesmc.leaves.bot.ServerBot}; false when the module is absent. */
+    /**
+     * Whether the object is a {@code org.leavesmc.leaves.bot.ServerBot}; false when the module is absent.
+     */
     public static boolean isServerBot(Object object) {
         if (object == null) {
             return false;

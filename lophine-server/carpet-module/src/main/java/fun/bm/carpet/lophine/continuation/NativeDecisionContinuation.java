@@ -2,6 +2,7 @@
 package fun.bm.carpet.lophine.continuation;
 
 import fun.bm.morninggloryclip.annotation.ExtendModule;
+
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -9,10 +10,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/** Guest decisions never run native bodies; owner admission owns replay and its real completion. */
+/**
+ * Guest decisions never run native bodies; owner admission owns replay and its real completion.
+ */
 @ExtendModule(module = "carpet", part = "scarpet")
 public final class NativeDecisionContinuation {
-    public enum Outcome { REPLAYED, RESYNCHRONIZED }
+    public enum Outcome {REPLAYED, RESYNCHRONIZED}
 
     @FunctionalInterface
     public interface OwnerScheduler {
@@ -47,15 +50,19 @@ public final class NativeDecisionContinuation {
             this.resynchronize = Objects.requireNonNull(resynchronize);
         }
 
-        /** A view cannot prematurely cancel the actual native operation's completion receipt. */
+        /**
+         * A view cannot prematurely cancel the actual native operation's completion receipt.
+         */
         public CompletionStage<Outcome> completion() {
             return this.completion.minimalCompletionStage();
         }
 
-        /** Host invalidation may cancel unadmitted work, never a running native body or its tails. */
+        /**
+         * Host invalidation may cancel unadmitted work, never a running native body or its tails.
+         */
         public boolean cancelPending(Throwable failure) {
             Objects.requireNonNull(failure);
-            for (;;) {
+            for (; ; ) {
                 int current = this.phase.get();
                 if (current >= RUNNING) return false;
                 if (this.phase.compareAndSet(current, FINISHED)) {
@@ -102,7 +109,8 @@ public final class NativeDecisionContinuation {
         private void finished(Outcome outcome, Throwable decisionFailure, Throwable nativeFailure) {
             if (!this.phase.compareAndSet(RUNNING, FINISHED)) return;
             if (nativeFailure != null) {
-                if (decisionFailure != null && nativeFailure != decisionFailure) nativeFailure.addSuppressed(decisionFailure);
+                if (decisionFailure != null && nativeFailure != decisionFailure)
+                    nativeFailure.addSuppressed(decisionFailure);
                 this.completion.completeExceptionally(nativeFailure);
             } else if (decisionFailure != null) {
                 this.completion.completeExceptionally(decisionFailure);

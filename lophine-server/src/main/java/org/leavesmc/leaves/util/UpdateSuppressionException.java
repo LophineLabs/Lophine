@@ -18,6 +18,7 @@
 package org.leavesmc.leaves.util;
 
 import fun.bm.lophine.LophineLogger;
+import fun.bm.lophine.bridge.FakeplayerBridge;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -28,7 +29,6 @@ import org.bukkit.entity.Player;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import fun.bm.lophine.bridge.FakeplayerBridge;
 import org.leavesmc.leaves.event.player.UpdateSuppressionEvent;
 
 import java.util.ArrayList;

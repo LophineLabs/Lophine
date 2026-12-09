@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = PrimedTnt.class, remap = false)
 public abstract class PrimedTntMotionMixin {
     @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/LivingEntity;)V",
-        at = @At("RETURN"), remap = false, require = 1, expect = 1, allow = 1)
+            at = @At("RETURN"), remap = false, require = 1, expect = 1, allow = 1)
     private void lophine$initialMotion(Level level, double x, double y, double z, LivingEntity owner, CallbackInfo ci) {
         // Retain the native constructor RNG call and all fuse/owner writes.
         // Snapshot each published setting once for this constructor operation.

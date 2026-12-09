@@ -3,17 +3,21 @@ package fun.bm.carpet.lophine.runtime;
 import carpet.script.CarpetScriptServer;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.papermc.paper.threadedregions.RegionizedServer;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 
-/** Immutable handle snapshots only. Each later world actor must acquire its own unload lease. */
+/**
+ * Immutable handle snapshots only. Each later world actor must acquire its own unload lease.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class GlobalActor {
-    private GlobalActor() {}
+    private GlobalActor() {
+    }
 
     public static List<ServerLevel> snapshotWorlds(ScarpetInterpreter interpreter) {
         var frame = interpreter.currentContext();
@@ -28,12 +32,13 @@ public final class GlobalActor {
     }
 
     static <E> List<E> snapshot(ScarpetInterpreter interpreter, Consumer<Runnable> dispatch,
-                              Supplier<? extends Iterable<E>> source, Runnable ownerCheck) {
+                                Supplier<? extends Iterable<E>> source, Runnable ownerCheck) {
         return interpreter.callOwner(dispatch, () -> {
             ownerCheck.run();
             var captured = new ArrayList<E>();
             source.get().forEach(captured::add);
             return List.copyOf(captured);
-        }, () -> {});
+        }, () -> {
+        });
     }
 }

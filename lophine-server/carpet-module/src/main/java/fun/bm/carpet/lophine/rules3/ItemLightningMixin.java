@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = ItemEntity.class, remap = false)
 public abstract class ItemLightningMixin extends Entity {
-    @Shadow(remap = false) private int age;
+    @Shadow(remap = false)
+    private int age;
 
     protected ItemLightningMixin(EntityType<?> type, Level level) {
         super(type, level);

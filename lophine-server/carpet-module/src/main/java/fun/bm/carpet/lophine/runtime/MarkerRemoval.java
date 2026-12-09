@@ -4,22 +4,26 @@ import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.CarpetScriptServer;
 import carpet.script.exception.InternalExpressionException;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
-import java.util.function.Supplier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 
-/** Dormant exact-class marker provider; package-private mutation admission until native validation. */
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+
+/**
+ * Dormant exact-class marker provider; package-private mutation admission until native validation.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 final class MarkerRemoval {
-    enum Outcome { SKIPPED, REMOVED }
+    enum Outcome {SKIPPED, REMOVED}
 
-    private MarkerRemoval() {}
+    private MarkerRemoval() {
+    }
 
     static Outcome remove(ScarpetInterpreter interpreter, Entity candidate, String markerTag) {
         var frame = interpreter.currentContext();
@@ -80,8 +84,11 @@ final class MarkerRemoval {
         try {
             NativeWork.record(leaseReleased);
         } catch (Throwable enrollmentFailure) {
-            try { release.run(); }
-            catch (Throwable releaseFailure) { enrollmentFailure.addSuppressed(releaseFailure); }
+            try {
+                release.run();
+            } catch (Throwable releaseFailure) {
+                enrollmentFailure.addSuppressed(releaseFailure);
+            }
             throw enrollmentFailure;
         }
         var value = new AtomicReference<T>();
@@ -95,13 +102,21 @@ final class MarkerRemoval {
                 return result;
             });
         } catch (Throwable setupFailure) {
-            try { release.run(); leaseReleased.complete(null); }
-            catch (Throwable releaseFailure) { leaseReleased.completeExceptionally(releaseFailure); }
+            try {
+                release.run();
+                leaseReleased.complete(null);
+            } catch (Throwable releaseFailure) {
+                leaseReleased.completeExceptionally(releaseFailure);
+            }
             throw setupFailure;
         }
         actual.whenComplete((ignored, nativeFailure) -> {
-            try { release.run(); leaseReleased.complete(null); }
-            catch (Throwable releaseFailure) { leaseReleased.completeExceptionally(releaseFailure); }
+            try {
+                release.run();
+                leaseReleased.complete(null);
+            } catch (Throwable releaseFailure) {
+                leaseReleased.completeExceptionally(releaseFailure);
+            }
         });
         // Parent NativeWork already observes actual and leaseReleased. It cannot publish
         // this value successfully before both native descendants and release settle.

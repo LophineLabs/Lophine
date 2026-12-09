@@ -13,7 +13,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** These callbacks run on the player's owning region, after successful placement. */
+/**
+ * These callbacks run on the player's owning region, after successful placement.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = PlayerList.class, remap = false)
 public abstract class PlayerListMixin {
@@ -27,7 +29,7 @@ public abstract class PlayerListMixin {
 
     @Inject(method = "remove(Lnet/minecraft/server/level/ServerPlayer;Lnet/kyori/adventure/text/Component;)Lnet/kyori/adventure/text/Component;", at = @At("HEAD"))
     private void carpet$left(ServerPlayer player, net.kyori.adventure.text.Component message,
-                            CallbackInfoReturnable<net.kyori.adventure.text.Component> cir) {
+                             CallbackInfoReturnable<net.kyori.adventure.text.Component> cir) {
         ServerNetworkHandler.onPlayerLoggedOut(player);
         LoggerRegistry.playerDisconnected(player);
     }

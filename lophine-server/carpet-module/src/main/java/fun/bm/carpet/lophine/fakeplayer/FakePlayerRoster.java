@@ -5,21 +5,6 @@ import carpet.patches.EntityPlayerMPFake;
 import carpet.patches.FakeClientConnection;
 import fun.bm.lophine.carpet.config.modules.FakePlayerResidenceConfig;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.RejectedExecutionException;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
@@ -30,6 +15,16 @@ import net.minecraft.server.players.NameAndId;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelResource;
 import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.RejectedExecutionException;
 
 @ExtendModule(module = "carpet", part = "carpet")
 public final class FakePlayerRoster {
@@ -49,13 +44,13 @@ public final class FakePlayerRoster {
         }
         try {
             CompletableFuture.supplyAsync(() -> readForRestore(server), Util.ioPool())
-                .thenCompose(entries -> restoreSequentially(server, entries))
-                .exceptionally(failure -> {
-                    if (!server.hasStopped()) {
-                        CarpetSettings.LOG.error("Cannot load the Carpet fake player roster", unwrap(failure));
-                    }
-                    return null;
-                });
+                    .thenCompose(entries -> restoreSequentially(server, entries))
+                    .exceptionally(failure -> {
+                        if (!server.hasStopped()) {
+                            CarpetSettings.LOG.error("Cannot load the Carpet fake player roster", unwrap(failure));
+                        }
+                        return null;
+                    });
         } catch (RejectedExecutionException rejected) {
             CarpetSettings.LOG.error("Cannot schedule Carpet fake player roster loading", rejected);
         }
@@ -67,7 +62,7 @@ public final class FakePlayerRoster {
             List<NameAndId> entries = new ArrayList<>();
             for (String name : roster.keySet().stream().sorted().toList()) {
                 identity(roster, name).ifPresentOrElse(entries::add,
-                    () -> CarpetSettings.LOG.warn("Ignoring invalid Carpet fake player roster entry {}", name));
+                        () -> CarpetSettings.LOG.warn("Ignoring invalid Carpet fake player roster entry {}", name));
             }
             return entries;
         } catch (IOException failure) {
@@ -101,8 +96,8 @@ public final class FakePlayerRoster {
         List<NameAndId> identities = new ArrayList<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player instanceof EntityPlayerMPFake fake && !fake.isAShadow
-                && player.connection != null
-                && player.connection.connection instanceof FakeClientConnection transport && !transport.isClosing()) {
+                    && player.connection != null
+                    && player.connection.connection instanceof FakeClientConnection transport && !transport.isClosing()) {
                 identities.add(new NameAndId(player.getGameProfile()));
             }
         }

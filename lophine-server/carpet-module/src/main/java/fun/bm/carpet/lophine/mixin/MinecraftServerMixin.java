@@ -3,14 +3,11 @@ package fun.bm.carpet.lophine.mixin;
 import carpet.CarpetServer;
 import carpet.CarpetSettings;
 import carpet.fakes.MinecraftServerInterface;
+import carpet.script.CarpetScriptServer;
 import fun.bm.carpet.lophine.LophineCarpetLifecycle;
 import fun.bm.carpet.lophine.fakeplayer.FakePlayerRoster;
-import carpet.script.CarpetScriptServer;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.papermc.paper.threadedregions.RegionShutdownThread;
-import java.util.Collections;
-import java.util.Map;
-import java.util.function.BooleanSupplier;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -24,18 +21,30 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
+import java.util.Collections;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = MinecraftServer.class, remap = false)
 public abstract class MinecraftServerMixin implements MinecraftServerInterface {
-    @Shadow public LevelStorageSource.LevelStorageAccess storageSource;
-    @Shadow private MinecraftServer.ReloadableResources resources;
-    @Shadow private volatile Map<ResourceKey<Level>, ServerLevel> levels;
+    @Shadow
+    public LevelStorageSource.LevelStorageAccess storageSource;
+    @Shadow
+    private MinecraftServer.ReloadableResources resources;
+    @Shadow
+    private volatile Map<ResourceKey<Level>, ServerLevel> levels;
 
-    @Unique private final FakePlayerRoster lophine$fakePlayerRoster = new FakePlayerRoster();
-    @Unique private CarpetScriptServer lophine$scriptServer;
-    @Unique private boolean lophine$carpetLoaded;
-    @Unique private boolean lophine$carpetWorldsLoaded;
-    @Unique private boolean lophine$carpetClosed;
+    @Unique
+    private final FakePlayerRoster lophine$fakePlayerRoster = new FakePlayerRoster();
+    @Unique
+    private CarpetScriptServer lophine$scriptServer;
+    @Unique
+    private boolean lophine$carpetLoaded;
+    @Unique
+    private boolean lophine$carpetWorldsLoaded;
+    @Unique
+    private boolean lophine$carpetClosed;
 
     @Inject(method = "loadLevel(Ljava/lang/String;)V", at = @At("HEAD"))
     private void lophine$serverLoaded(String levelId, CallbackInfo ci) {

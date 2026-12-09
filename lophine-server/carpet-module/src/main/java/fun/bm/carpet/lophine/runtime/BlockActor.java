@@ -8,10 +8,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Only immutable block state crosses back to the guest. No chunk load is requested by the owner read. */
+/**
+ * Only immutable block state crosses back to the guest. No chunk load is requested by the owner read.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class BlockActor {
-    private BlockActor() {}
+    private BlockActor() {
+    }
 
     public static BlockState readLoaded(ScarpetInterpreter interpreter, ServerLevel world, BlockPos position) {
         var context = interpreter.currentContext();

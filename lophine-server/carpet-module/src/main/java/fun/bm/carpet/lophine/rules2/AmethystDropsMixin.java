@@ -1,4 +1,5 @@
 package fun.bm.carpet.lophine.rules2;
+
 import carpet.CarpetSettings;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import net.minecraft.core.BlockPos;
@@ -18,14 +19,15 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-@ExtendModule(module="carpet",part="carpet")
-@Mixin(value=Block.class,remap=false)
+
+@ExtendModule(module = "carpet", part = "carpet")
+@Mixin(value = Block.class, remap = false)
 public abstract class AmethystDropsMixin {
- @Inject(method="playerDestroy(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/item/ItemStack;ZZ)V",at=@At("TAIL"),require=1)
- private void carpet$silkAmethyst(ServerLevel level,ServerPlayer player,BlockPos pos,BlockState state,BlockEntity entity,ItemStack tool,boolean includeDrops,boolean dropExp,CallbackInfo ci) {
-  if(includeDrops && CarpetSettings.movableAmethyst && (Object)this instanceof BuddingAmethystBlock && tool.is(ItemTags.PICKAXES)
-     && EnchantmentHelper.getItemEnchantmentLevel(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH),tool)>0) {
-   Block.popResource(level,pos,Items.BUDDING_AMETHYST.getDefaultInstance());
-  }
- }
+    @Inject(method = "playerDestroy(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/entity/BlockEntity;Lnet/minecraft/world/item/ItemStack;ZZ)V", at = @At("TAIL"), require = 1)
+    private void carpet$silkAmethyst(ServerLevel level, ServerPlayer player, BlockPos pos, BlockState state, BlockEntity entity, ItemStack tool, boolean includeDrops, boolean dropExp, CallbackInfo ci) {
+        if (includeDrops && CarpetSettings.movableAmethyst && (Object) this instanceof BuddingAmethystBlock && tool.is(ItemTags.PICKAXES)
+                && EnchantmentHelper.getItemEnchantmentLevel(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), tool) > 0) {
+            Block.popResource(level, pos, Items.BUDDING_AMETHYST.getDefaultInstance());
+        }
+    }
 }

@@ -10,7 +10,8 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = Connection.class, remap = false)
 abstract class ConnectionMixin implements FakePlayerTransport {
-    @Shadow private volatile PacketListener packetListener;
+    @Shadow
+    private volatile PacketListener packetListener;
 
     @Override
     public void carpet$bindSyntheticListener(PacketListener listener) {

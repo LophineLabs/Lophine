@@ -9,18 +9,21 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "scarpet")
 @Mixin(value = LivingEntity.class, remap = false)
 public abstract class LivingEntityMixin implements LivingEntityInterface {
-    @Shadow protected boolean jumping;
-    @Shadow public abstract void jumpFromGround();
+    @Shadow
+    protected boolean jumping;
+
+    @Shadow
+    public abstract void jumpFromGround();
 
     @Override
     public void doJumpCM() {
-        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
+        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
         this.jumpFromGround();
     }
 
     @Override
     public boolean isJumpingCM() {
-        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
+        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
         return this.jumping;
     }
 }

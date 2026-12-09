@@ -4,18 +4,19 @@ package fun.bm.carpet.lophine.continuation;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
-import java.util.function.Supplier;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.function.Supplier;
 
 /**
  * Dormant menu packet adapter. No Mixin invokes it until the serialized interpreter callback bridge is ready.
@@ -32,22 +33,22 @@ public final class MenuPacketContinuation {
     }
 
     public static NativeDecisionContinuation.Operation click(ServerGamePacketListenerImpl connection,
-            ServerboundContainerClickPacket packet, Supplier<? extends CompletionStage<Boolean>> decision) {
+                                                             ServerboundContainerClickPacket packet, Supplier<? extends CompletionStage<Boolean>> decision) {
         return defer(connection, packet, packet.containerId(), decision, () -> connection.handleContainerClick(packet));
     }
 
     public static NativeDecisionContinuation.Operation button(ServerGamePacketListenerImpl connection,
-            ServerboundContainerButtonClickPacket packet, Supplier<? extends CompletionStage<Boolean>> decision) {
+                                                              ServerboundContainerButtonClickPacket packet, Supplier<? extends CompletionStage<Boolean>> decision) {
         return defer(connection, packet, packet.containerId(), decision, () -> connection.handleContainerButtonClick(packet));
     }
 
     public static NativeDecisionContinuation.Operation recipe(ServerGamePacketListenerImpl connection,
-            ServerboundPlaceRecipePacket packet, Supplier<? extends CompletionStage<Boolean>> decision) {
+                                                              ServerboundPlaceRecipePacket packet, Supplier<? extends CompletionStage<Boolean>> decision) {
         return defer(connection, packet, packet.containerId(), decision, () -> connection.handlePlaceRecipe(packet));
     }
 
     private static NativeDecisionContinuation.Operation defer(ServerGamePacketListenerImpl connection, Object packet,
-            int container, Supplier<? extends CompletionStage<Boolean>> decision, Runnable replay) {
+                                                              int container, Supplier<? extends CompletionStage<Boolean>> decision, Runnable replay) {
         Objects.requireNonNull(decision);
         ServerPlayer player = connection.player;
         TickThread.ensureTickThread(player, "Scarpet menu packet admission must own its player");
@@ -73,7 +74,8 @@ public final class MenuPacketContinuation {
                         PacketReplay.run(packet, replay);
                         return CompletableFuture.completedFuture(null);
                     }, () -> {
-                        if (player.connection == connection && !player.hasDisconnected()) player.containerMenu.sendAllDataToRemote();
+                        if (player.connection == connection && !player.hasDisconnected())
+                            player.containerMenu.sendAllDataToRemote();
                         return CompletableFuture.completedFuture(null);
                     });
             pending.put(packet, new Pending(player.level().getServer(), operation));
@@ -98,7 +100,9 @@ public final class MenuPacketContinuation {
         return operation;
     }
 
-    /** Called by the coordinated runtime shutdown, before retiring its pending owner schedulers. */
+    /**
+     * Called by the coordinated runtime shutdown, before retiring its pending owner schedulers.
+     */
     public static void cancelPending(MinecraftServer server, Throwable failure) {
         NativeDecisionContinuation.Operation[] operations;
         synchronized (PENDING) {

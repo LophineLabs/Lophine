@@ -15,11 +15,26 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "scarpet")
 @Mixin(value = CommandSourceStack.class, remap = false)
 public abstract class CommandSourceStackMixin implements CommandSourceStackInterface {
-    @Shadow @Final @Mutable private boolean silent;
-    @Shadow @Final @Mutable private CommandResultCallback resultCallback;
-    @Shadow @Final @Mutable private EntityAnchorArgument.Anchor anchor;
-    @Shadow @Final @Mutable private CommandSigningContext signingContext;
-    @Shadow @Final @Mutable private TaskChainer chatMessageChainer;
+    @Shadow
+    @Final
+    @Mutable
+    private boolean silent;
+    @Shadow
+    @Final
+    @Mutable
+    private CommandResultCallback resultCallback;
+    @Shadow
+    @Final
+    @Mutable
+    private EntityAnchorArgument.Anchor anchor;
+    @Shadow
+    @Final
+    @Mutable
+    private CommandSigningContext signingContext;
+    @Shadow
+    @Final
+    @Mutable
+    private TaskChainer chatMessageChainer;
 
     @Override
     public void setupPrivates(

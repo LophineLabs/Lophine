@@ -3,13 +3,16 @@ package fun.bm.carpet.lophine.continuation;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
-/** Owner-only capture and validation; no live slot or carried stack escapes into guest code. */
+import java.util.List;
+
+/**
+ * Owner-only capture and validation; no live slot or carried stack escapes into guest code.
+ */
 @ExtendModule(module = "carpet", part = "scarpet")
 public final class MenuSnapshot {
     private final AbstractContainerMenu menu;

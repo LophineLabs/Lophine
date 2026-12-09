@@ -4,7 +4,6 @@ import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.CarpetSettings;
 import fun.bm.carpet.lophine.xpguard.XpPickupOwner;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.util.List;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -16,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
 
+import java.util.List;
+
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = Player.class, remap = false)
 public abstract class PlayerXpMixin {
@@ -25,9 +26,9 @@ public abstract class PlayerXpMixin {
     }
 
     @Inject(method = "aiStep()V",
-        at = @At(value = "INVOKE", target = "Ljava/util/List;isEmpty()Z"),
-        locals = LocalCapture.CAPTURE_FAILHARD, cancellable = true,
-        remap = false, require = 1, expect = 1, allow = 1)
+            at = @At(value = "INVOKE", target = "Ljava/util/List;isEmpty()Z"),
+            locals = LocalCapture.CAPTURE_FAILHARD, cancellable = true,
+            remap = false, require = 1, expect = 1, allow = 1)
     private void lophine$touchAllXp(CallbackInfo ci, AABB pickupArea, List<Entity> entities, List<Entity> orbs) {
         if (!CarpetSettings.xpNoCooldown) {
             return;

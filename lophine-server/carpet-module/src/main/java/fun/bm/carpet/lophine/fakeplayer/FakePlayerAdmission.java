@@ -1,8 +1,9 @@
 package fun.bm.carpet.lophine.fakeplayer;
 
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.util.UUID;
 import net.minecraft.network.Connection;
+
+import java.util.UUID;
 
 @ExtendModule(module = "carpet", part = "carpet")
 public interface FakePlayerAdmission {

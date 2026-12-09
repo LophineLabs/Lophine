@@ -17,8 +17,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = ServerPlayer.class, remap = false)
 abstract class ServerPlayerMixin implements ServerPlayerInterface {
-    @Unique private EntityPlayerActionPack carpet$actionPack;
-    @Unique private volatile boolean carpet$invalidEntity;
+    @Unique
+    private EntityPlayerActionPack carpet$actionPack;
+    @Unique
+    private volatile boolean carpet$invalidEntity;
 
     @Override
     public EntityPlayerActionPack getActionPack() {
@@ -36,7 +38,7 @@ abstract class ServerPlayerMixin implements ServerPlayerInterface {
     }
 
     @Inject(method = "<init>(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/server/level/ServerLevel;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/level/ClientInformation;)V",
-        at = @At("RETURN"), require = 1, expect = 1, allow = 1)
+            at = @At("RETURN"), require = 1, expect = 1, allow = 1)
     private void carpet$initActionPack(MinecraftServer server, ServerLevel level, GameProfile profile,
                                        ClientInformation information, CallbackInfo ci) {
         this.carpet$actionPack = new EntityPlayerActionPack((ServerPlayer) (Object) this);

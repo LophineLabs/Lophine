@@ -3,15 +3,18 @@ package carpet.logging;
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.papermc.paper.threadedregions.TickRegionScheduler;
-import java.util.UUID;
-import java.util.function.Consumer;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 
-/** An immutable identity for one successful native login, with owner-local HUD state. */
+import java.util.UUID;
+import java.util.function.Consumer;
+
+/**
+ * An immutable identity for one successful native login, with owner-local HUD state.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 final class LogRecipient {
     final String name;

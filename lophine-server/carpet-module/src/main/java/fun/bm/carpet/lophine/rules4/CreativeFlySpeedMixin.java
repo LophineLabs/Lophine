@@ -13,14 +13,15 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = LivingEntity.class, remap = false)
 public abstract class CreativeFlySpeedMixin {
-    @Shadow(remap = false) protected abstract float getFlyingSpeed();
+    @Shadow(remap = false)
+    protected abstract float getFlyingSpeed();
 
     @Inject(method = "getFrictionInfluencedSpeed(F)F", at = @At("HEAD"),
-        cancellable = true, remap = false, require = 1, expect = 1, allow = 1)
+            cancellable = true, remap = false, require = 1, expect = 1, allow = 1)
     private void lophine$creativeFlySpeed(float blockFriction, CallbackInfoReturnable<Float> cir) {
         double multiplier = CarpetSettings.creativeFlySpeed;
         if (multiplier != 1.0D && (Object) this instanceof Player player
-            && player.getAbilities().flying && !player.onGround()) {
+                && player.getAbilities().flying && !player.onGround()) {
             cir.setReturnValue(this.getFlyingSpeed() * (float) multiplier);
         }
     }

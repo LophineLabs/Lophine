@@ -1,16 +1,17 @@
 package fun.bm.carpet.lophine.runtime;
 
 import carpet.script.Context;
-import carpet.script.ScriptServer;
 import carpet.script.ScriptHost;
-import carpet.script.exception.InternalExpressionException;
+import carpet.script.ScriptServer;
 import carpet.script.exception.ExitStatement;
+import carpet.script.exception.InternalExpressionException;
 import carpet.script.value.Value;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
+
 import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -18,7 +19,9 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Server-local guest execution. Native actors receive an operation and never acquire the guest permit. */
+/**
+ * Server-local guest execution. Native actors receive an operation and never acquire the guest permit.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class ScarpetInterpreter {
     private static final ThreadLocal<ScarpetInterpreter> ACTIVE = new ThreadLocal<>();
@@ -61,7 +64,9 @@ public final class ScarpetInterpreter {
         return submit(context, action, null, false);
     }
 
-    /** Opaque coordinator-only grant; ordinary host/context APIs cannot construct it. */
+    /**
+     * Opaque coordinator-only grant; ordinary host/context APIs cannot construct it.
+     */
     static final class ClosingEpoch {
         private final ScarpetInterpreter interpreter;
         private final ScriptHost host;
@@ -129,13 +134,17 @@ public final class ScarpetInterpreter {
         validate(frame);
     }
 
-    /** Checkpoints use the active execution's VM, including duplicated/UDF/task frames. */
+    /**
+     * Checkpoints use the active execution's VM, including duplicated/UDF/task frames.
+     */
     public void checkpoint(Context frame) {
         if (activeGuest() != this) throw new IllegalStateException("Checkpoint requires the active guest");
         validateContinuation(frame);
     }
 
-    /** Expected lifecycle cancellation is control flow inside an expression, not a code error. */
+    /**
+     * Expected lifecycle cancellation is control flow inside an expression, not a code error.
+     */
     private void validateContinuation(Context frame) {
         synchronized (admission) {
             if (frame.host == null || frame.host.scriptServer() != scripts || scripts.interpreter() != this)
@@ -144,7 +153,7 @@ public final class ScarpetInterpreter {
             boolean cancelled = stopping || (closing == null
                     ? ordinaryFrozen || frame.host.isTerminating() || frame.executionEpoch() != frame.host.executionEpoch()
                     : closing.revoked || closing.host != frame.host || closing.epoch != frame.executionEpoch()
-                        || closing.epoch != frame.host.executionEpoch() || !frame.host.isTerminating());
+                    || closing.epoch != frame.host.executionEpoch() || !frame.host.isTerminating());
             if (cancelled) throw new ExitStatement(Value.NULL);
             validate(frame);
         }
@@ -209,7 +218,9 @@ public final class ScarpetInterpreter {
         return view;
     }
 
-    /** The caller's active execution, independent of how a task value was originally created. */
+    /**
+     * The caller's active execution, independent of how a task value was originally created.
+     */
     public static ScarpetInterpreter activeGuest() {
         ScarpetInterpreter interpreter = ACTIVE.get();
         return interpreter != null && interpreter.permit.isHeldByCurrentThread() ? interpreter : null;
@@ -228,9 +239,13 @@ public final class ScarpetInterpreter {
     }
 
     @FunctionalInterface
-    public interface InterruptibleSupplier<T> { T get() throws InterruptedException; }
+    public interface InterruptibleSupplier<T> {
+        T get() throws InterruptedException;
+    }
 
-    /** Only a managed guest can release its interpreter permit around a blocking wait. */
+    /**
+     * Only a managed guest can release its interpreter permit around a blocking wait.
+     */
     public <T> T suspend(InterruptibleSupplier<T> operation) throws InterruptedException {
         Context frame = currentContext();
         permit.unlock();
@@ -246,7 +261,9 @@ public final class ScarpetInterpreter {
         }
     }
 
-    /** Retains the existing Scarpet monitor, but never waits for it while holding the guest permit. */
+    /**
+     * Retains the existing Scarpet monitor, but never waits for it while holding the guest permit.
+     */
     public <T> T withMonitor(Object monitor, java.util.function.Supplier<T> operation) {
         Context frame = currentContext();
         permit.unlock();
@@ -273,8 +290,9 @@ public final class ScarpetInterpreter {
     public <T> T awaitGuest(java.util.concurrent.CompletableFuture<T> future) {
         try {
             return suspend(() -> {
-                try { return future.get(); }
-                catch (java.util.concurrent.ExecutionException failed) {
+                try {
+                    return future.get();
+                } catch (java.util.concurrent.ExecutionException failed) {
                     Throwable cause = failed.getCause();
                     if (cause instanceof RuntimeException runtime) throw runtime;
                     if (cause instanceof Error error) throw error;
@@ -297,11 +315,15 @@ public final class ScarpetInterpreter {
         void dispatch(Runnable operation, Consumer<Throwable> reject);
     }
 
-    /** Runtime-only enrollment handle. Callers cannot complete or cancel the actual receipt. */
+    /**
+     * Runtime-only enrollment handle. Callers cannot complete or cancel the actual receipt.
+     */
     static final class OwnerReceipt<T> {
         private final CompletableFuture<T> actual;
 
-        private OwnerReceipt(CompletableFuture<T> actual) { this.actual = actual; }
+        private OwnerReceipt(CompletableFuture<T> actual) {
+            this.actual = actual;
+        }
 
         CompletableFuture<T> view() {
             var view = actual.copy();
@@ -309,10 +331,14 @@ public final class ScarpetInterpreter {
             return view;
         }
 
-        void record(CloseScope.Ticket producer) { producer.record(actual); }
+        void record(CloseScope.Ticket producer) {
+            producer.record(actual);
+        }
     }
 
-    /** Publishes owner work without waiting for its body or descendants. Trusted runtime only. */
+    /**
+     * Publishes owner work without waiting for its body or descendants. Trusted runtime only.
+     */
     <T> OwnerReceipt<T> callOwnerAsync(CloseScope.Ticket producer, OwnerDispatcher dispatch, Supplier<T> body, Runnable release) {
         Context frame = ownerFrame(release);
         OwnerCall<T> job = submitOwner(frame, dispatch, body, release, producer, true);
@@ -324,14 +350,17 @@ public final class ScarpetInterpreter {
         try {
             return currentContext();
         } catch (Throwable failure) {
-            try { release.run(); }
-            catch (Throwable cleanupFailure) { addFailure(failure, cleanupFailure); }
+            try {
+                release.run();
+            } catch (Throwable cleanupFailure) {
+                addFailure(failure, cleanupFailure);
+            }
             throw failure;
         }
     }
 
     private <T> OwnerCall<T> submitOwner(Context frame, OwnerDispatcher dispatch, Supplier<T> body, Runnable release,
-                                       CloseScope.Ticket producer, boolean async) {
+                                         CloseScope.Ticket producer, boolean async) {
         OwnerCall<T> job = new OwnerCall<>(frame, body, release);
         Throwable dispatchFailure = null;
         try {
@@ -364,7 +393,9 @@ public final class ScarpetInterpreter {
         return job;
     }
 
-    /** Native retirement may reject only unclaimed work; running native bodies keep their actual receipts. */
+    /**
+     * Native retirement may reject only unclaimed work; running native bodies keep their actual receipts.
+     */
     <T> T callOwner(OwnerDispatcher dispatch, Supplier<T> body, Runnable release) {
         Context frame = ownerFrame(release);
         OwnerCall<T> job = submitOwner(frame, dispatch, body, release, null, false);
@@ -466,7 +497,9 @@ public final class ScarpetInterpreter {
         return primary;
     }
 
-    /** Closing one app cancels its suspended guests; active native bodies retain their actual receipts. */
+    /**
+     * Closing one app cancels its suspended guests; active native bodies retain their actual receipts.
+     */
     public void closeHost(carpet.script.ScriptHost host) {
         List<Thread> closing;
         List<OwnerCall<?>> pending;
@@ -501,7 +534,9 @@ public final class ScarpetInterpreter {
         return ordinaryDrained.copy();
     }
 
-    /** Stops all admission. Already admitted native bodies and their descendant receipts own the drain. */
+    /**
+     * Stops all admission. Already admitted native bodies and their descendant receipts own the drain.
+     */
     public CompletableFuture<Void> stop() {
         List<Thread> pendingGuests;
         List<OwnerCall<?>> pendingActors;

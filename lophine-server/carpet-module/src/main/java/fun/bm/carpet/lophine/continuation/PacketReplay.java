@@ -2,11 +2,14 @@
 package fun.bm.carpet.lophine.continuation;
 
 import fun.bm.morninggloryclip.annotation.ExtendModule;
+
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.Set;
 
-/** Replay permission belongs to this packet object on this owner invocation only. */
+/**
+ * Replay permission belongs to this packet object on this owner invocation only.
+ */
 @ExtendModule(module = "carpet", part = "scarpet")
 public final class PacketReplay {
     private static final ThreadLocal<Set<Object>> ACTIVE = new ThreadLocal<>();

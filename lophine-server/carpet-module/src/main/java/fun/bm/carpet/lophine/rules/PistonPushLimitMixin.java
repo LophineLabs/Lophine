@@ -1,7 +1,7 @@
 package fun.bm.carpet.lophine.rules;
 
-import carpet.CarpetSettings;
 import ca.spottedleaf.moonrise.common.util.TickThread;
+import carpet.CarpetSettings;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
@@ -10,18 +10,16 @@ import net.minecraft.world.level.block.piston.PistonStructureResolver;
 import net.minecraft.world.level.block.state.BlockState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.*;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @ExtendModule(module = "carpet", part = "carpet")
 @Mixin(value = PistonStructureResolver.class, priority = 420, remap = false)
 public abstract class PistonPushLimitMixin {
-    @Unique private boolean lophine$pushAdmissionFailed;
-    @Unique private int lophine$pushLimitForResolve;
+    @Unique
+    private boolean lophine$pushAdmissionFailed;
+    @Unique
+    private int lophine$pushLimitForResolve;
 
     @Inject(method = "resolve()Z", at = @At("HEAD"), require = 1)
     private void lophine$resetPushAdmission(CallbackInfoReturnable<Boolean> cir) {
@@ -40,28 +38,28 @@ public abstract class PistonPushLimitMixin {
     }
 
     @ModifyConstant(method = "addBlockLine(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
-        constant = @Constant(intValue = 12), require = 3, expect = 3, allow = 3)
+            constant = @Constant(intValue = 12), require = 3, expect = 3, allow = 3)
     private int lophine$pushLimit(int original) {
         return this.lophine$pushLimitForResolve == 12 ? original : this.lophine$pushLimitForResolve;
     }
 
     @Redirect(method = "resolve()Z",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
-        require = 2, expect = 2, allow = 2)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
+            require = 2, expect = 2, allow = 2)
     private BlockState lophine$ownedResolvePath(Level level, BlockPos pos) {
         return this.lophine$readOwnedPushPath(level, pos);
     }
 
     @Redirect(method = "addBlockLine(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
-        require = 4, expect = 4, allow = 4)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
+            require = 4, expect = 4, allow = 4)
     private BlockState lophine$ownedBlockLine(Level level, BlockPos pos) {
         return this.lophine$readOwnedPushPath(level, pos);
     }
 
     @Redirect(method = "addBranchingBlocks(Lnet/minecraft/core/BlockPos;)Z",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
-        require = 2, expect = 2, allow = 2)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
+            require = 2, expect = 2, allow = 2)
     private BlockState lophine$ownedStickyBranches(Level level, BlockPos pos) {
         return this.lophine$readOwnedPushPath(level, pos);
     }

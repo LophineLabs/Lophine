@@ -15,11 +15,17 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "scarpet")
 @Mixin(value = ServerPlayerGameMode.class, remap = false)
 public abstract class ServerPlayerGameModeMixin implements ServerPlayerInteractionManagerInterface {
-    @Shadow protected ServerLevel level;
-    @Shadow @Final protected ServerPlayer player;
-    @Shadow private boolean isDestroyingBlock;
-    @Shadow private BlockPos destroyPos;
-    @Shadow private int lastSentState;
+    @Shadow
+    protected ServerLevel level;
+    @Shadow
+    @Final
+    protected ServerPlayer player;
+    @Shadow
+    private boolean isDestroyingBlock;
+    @Shadow
+    private BlockPos destroyPos;
+    @Shadow
+    private int lastSentState;
 
     @Override
     public @Nullable BlockPos getCurrentBreakingBlock() {

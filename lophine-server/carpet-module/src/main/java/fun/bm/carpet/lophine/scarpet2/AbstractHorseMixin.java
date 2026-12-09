@@ -11,11 +11,12 @@ import org.spongepowered.asm.mixin.Shadow;
 @ExtendModule(module = "carpet", part = "scarpet")
 @Mixin(value = AbstractHorse.class, remap = false)
 public abstract class AbstractHorseMixin implements InventoryBearerInterface {
-    @Shadow public SimpleContainer inventory;
+    @Shadow
+    public SimpleContainer inventory;
 
     @Override
     public Container getCMInventory() {
-        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity)(Object)this, "Scarpet native bridge requires the entity owner");
+        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
         return this.inventory;
     }
 }

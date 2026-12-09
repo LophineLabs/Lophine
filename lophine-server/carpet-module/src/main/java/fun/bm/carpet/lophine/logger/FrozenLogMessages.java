@@ -7,7 +7,9 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentSerialization;
 
-/** An owned wire copy of a logger's components, including siblings and styles. */
+/**
+ * An owned wire copy of a logger's components, including siblings and styles.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class FrozenLogMessages {
     private final byte[][] encoded;

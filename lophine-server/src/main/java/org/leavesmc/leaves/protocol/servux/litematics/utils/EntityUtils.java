@@ -78,7 +78,7 @@ public class EntityUtils {
     public static void spawnEntityAndPassengersInWorld(Entity entity, Level world) {
         if (world instanceof net.minecraft.server.level.ServerLevel serverWorld) {
             java.util.concurrent.CompletableFuture<Void> nativeResult =
-                fun.bm.lophine.bridge.ScarpetBridge.spawnEntityAndPassengersNativeAsync(entity, serverWorld);
+                    fun.bm.lophine.bridge.ScarpetBridge.spawnEntityAndPassengersNativeAsync(entity, serverWorld);
             if (nativeResult != null) {
                 return;
             }
@@ -92,7 +92,7 @@ public class EntityUtils {
      */
     public static java.util.concurrent.CompletableFuture<Void> carpetSpawnEntityAndPassengersNativeAsync(Entity entity, net.minecraft.server.level.ServerLevel originalWorld) {
         java.util.concurrent.CompletableFuture<Void> nativeResult =
-            fun.bm.lophine.bridge.ScarpetBridge.spawnEntityAndPassengersNativeAsync(entity, originalWorld);
+                fun.bm.lophine.bridge.ScarpetBridge.spawnEntityAndPassengersNativeAsync(entity, originalWorld);
         if (nativeResult != null) {
             return nativeResult;
         }

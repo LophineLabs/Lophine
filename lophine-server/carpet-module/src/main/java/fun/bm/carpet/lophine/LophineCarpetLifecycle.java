@@ -8,7 +8,9 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.papermc.paper.threadedregions.RegionizedServer;
 import net.minecraft.server.MinecraftServer;
 
-/** Lifecycle work shared by the optional module's Mixin hooks. */
+/**
+ * Lifecycle work shared by the optional module's Mixin hooks.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class LophineCarpetLifecycle {
     private static boolean gameStarted;

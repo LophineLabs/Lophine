@@ -1,7 +1,7 @@
 package fun.bm.carpet.lophine.command;
 
+import carpet.network.CarpetProtocol;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
-import java.util.concurrent.CompletableFuture;
 import net.minecraft.commands.CommandResultCallback;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
@@ -15,14 +15,19 @@ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import carpet.network.CarpetProtocol;
 
-/** Scoped native admission and execution; requests are never associated by command text. */
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Scoped native admission and execution; requests are never associated by command text.
+ */
 @ExtendModule(module = "carpet", part = "carpet")
 public final class CarpetCommandCapture {
     private static final ThreadLocal<Frame> ADMITTING = new ThreadLocal<>();
     private static final ThreadLocal<Frame> EXECUTING = new ThreadLocal<>();
-    private CarpetCommandCapture() {}
+
+    private CarpetCommandCapture() {
+    }
 
     @ExtendModule(module = "carpet", part = "carpet")
     public static final class Frame {
@@ -30,11 +35,13 @@ public final class CarpetCommandCapture {
         public final CarpetCommandRequest request;
         private CommandSource nativeSource;
         private boolean parsed;
+
         private Frame(Object listener, CarpetCommandRequest request) {
             this.listener = listener;
             this.request = request;
         }
     }
+
     public static CompletableFuture<CarpetCommandRequest.Result> submit(ServerGamePacketListenerImpl listener, String id, String command) {
         ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(listener.player, "Carpet command admission must run on the owning player region");
         Connection connection = listener.connection;
@@ -54,6 +61,7 @@ public final class CarpetCommandCapture {
         admit(listener, request, () -> listener.handleChatCommand(new ServerboundChatCommandPacket(command)));
         return terminal;
     }
+
     public static void admit(Object exactListener, CarpetCommandRequest request, Runnable nativeAdmission) {
         Frame previous = ADMITTING.get();
         ADMITTING.set(new Frame(exactListener, request));
@@ -67,17 +75,20 @@ public final class CarpetCommandCapture {
             request.rejectIfUnscheduled();
         }
     }
+
     public static Frame admitting(Object exactListener) {
         Frame frame = ADMITTING.get();
         return frame != null && frame.listener == exactListener ? frame : null;
     }
+
     public static void execute(Frame frame, Runnable nativeCommand) {
         frame.request.execute(() -> {
             Frame previous = EXECUTING.get();
             EXECUTING.set(frame);
             try {
                 nativeCommand.run();
-                if (!frame.parsed) frame.request.failure("Native command was cancelled or disconnected before parsing.");
+                if (!frame.parsed)
+                    frame.request.failure("Native command was cancelled or disconnected before parsing.");
             } finally {
                 // Completion may run CompletableFuture dependents synchronously. They are
                 // outside the native command and must never inherit packet capture scope.
@@ -85,6 +96,7 @@ public final class CarpetCommandCapture {
             }
         });
     }
+
     public static CommandSourceStack decorate(Object exactListener, CommandSourceStack original) {
         Frame frame = executing(exactListener);
         if (frame == null) return original;
@@ -96,17 +108,20 @@ public final class CarpetCommandCapture {
         capture.bypassSelectorPermissions = original.bypassSelectorPermissions;
         return capture;
     }
+
     public static boolean capturePacket(Object exactListener, Packet<?> packet) {
         Frame frame = executing(exactListener);
         if (frame == null || !(packet instanceof ClientboundSystemChatPacket chat) || chat.overlay()) return false;
         return captureMessage(exactListener, chat.content(), false);
     }
+
     public static boolean captureMessage(Object exactListener, Component message, boolean overlay) {
         Frame frame = executing(exactListener);
         if (frame == null || overlay) return false;
         frame.request.output(message.getString());
         return true;
     }
+
     public static void captureFailure(CommandSourceStack stack, Component message) {
         Frame frame = EXECUTING.get();
         // The injection runs only at the guarded native emission site. Keep the
@@ -114,13 +129,17 @@ public final class CarpetCommandCapture {
         if (frame != null && frame.nativeSource == stack.source && !stack.isSilent() && stack.source.acceptsFailure())
             frame.request.failure(message.getString());
     }
+
     private static Frame executing(Object exactListener) {
         Frame frame = EXECUTING.get();
         return frame != null && frame.listener == exactListener ? frame : null;
     }
+
     private static void restore(ThreadLocal<Frame> storage, Frame previous) {
-        if (previous == null) storage.remove(); else storage.set(previous);
+        if (previous == null) storage.remove();
+        else storage.set(previous);
     }
+
     private static ClientboundCustomPayloadPacket reply(CarpetCommandRequest.Result result) {
         CompoundTag body = new CompoundTag();
         body.putString("id", result.id());
