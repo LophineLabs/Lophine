@@ -301,3 +301,19 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 5. `:lophine-server:compileJava` + `createMorninggloryclipJar` 复验（0 冲突 / 0 错误），**最后必须受控启服**确认无 `Mixin apply failed`/duplicate 且规则数值/时序一致——静态判据到此为止，运行期是唯一最终裁断。
 
 **尚未处理**：TRIM 3（MinecraftServer/PlayerList/Connection，保留重写并从 native 排除同名方法）、CreativeFlySpeed（与 CreativeFlyDrag 在 travelInAir 冲突）、StructureIgnored（原生无该规则）、ConnectionPacketCounter（接口/日志耦合）、其余 accessor/Folia-only 重写。
+
+### 12.3 Native field-bridge batch (2026-12-09)
+
+Replaced three standalone Scarpet field bridges with their existing imported Carpet mixins:
+- `scarpet.BiomeMixin` -> `Biome_scarpetMixin`.
+- `scarpet.BlockEntityMixin` -> `BlockEntity_movableBEMixin`.
+- `scarpet.BlockInputMixin` -> `BlockInput_scarpetMixin`.
+
+The native classes are registered in `lophine-carpet-accessors.mixins.json`; the three old registrations and source files are removed. The imported implementations only expose climate settings, write the block-entity position, and expose block-input NBT. Registering the block-entity bridge does not enable the separate movable-block-entity piston mixins. Module ownership remains `carpet`. There are now 42 custom mixins, 14 native rule mixins and 7 native accessors (63 registered classes in total).
+
+Validation:
+- Rebuilt Clip `e42c0b28` and Weight `b2439228` into the local Maven repository successfully.
+- Compiled the three imported mixins and their interfaces with JDK 25. A focused harness used the production accessor configuration and the current Clip transformer against the previously validated 26.3 named server JAR (SHA-256 `20d615ddb7f38e6ec4a5593caab8776e4bce4afab9ab36c386579ca176ee18c0`). It passed six checks: climate-field identity; NBT identity, subsequent mutation and null; and two position writes. The position check uses an unregistered object allocated without its constructor; it does not test moving a live block entity or piston behavior.
+- The actual `BuiltInMixinConfigs.discover` retains the accessor configuration when enabled and filters Carpet configurations when `carpet` is disabled. A negative control that omits the three replacement registrations fails at the missing `BiomeInterface` cast.
+- Native Biome shadow metadata emits a missing-`@Final` warning; the focused injection and getter still pass. No imported-source metadata was changed in this batch.
+- `git diff --check` passes. Full source preparation is blocked before server compilation: `applyAllPatches` fails at the existing `0061-Anonymous-Object-Leaves-lithium-sleeping-block-entit.patch` with a missing three-way-merge blob for `ChunkData.java`. This batch does not alter that patch. The frozen-runtime checks are not a rebuild, integrated startup test, or base/full launch matrix for the latest branch; those remain pending.
