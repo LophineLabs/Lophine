@@ -227,7 +227,7 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 
 **前置阻塞（必须先解）**：当前 clean `importExtendRepos` 只应用 10/17 source-patches（0002/0004/0005/0007/0008/0010/0013 失败）——这些补丁把新文件 create 之后又被后续 hunk modify，且改已有文件的 hunk 上下文与 fresh base 不符。要么先让 17/17 干净重放，要么（更符合修订方向）直接把这些 new-file 从补丁里拿出、改成独立文件，补丁只保留对原生已有文件的修改。
 
-**建议执行顺序**：① 修好补丁可重放 / 把新类移出补丁 → ② 取消 mixin blacklist、纳入原生、写 mixin.json → ③ 逐条适配原生 mixin 到 mojmap → ④ 删除重写的那批 `fun.bm.carpet.lophine.*Mixin`、Lophine 非 mixin 类移 `carpet-module` → ⑤ full 编译收敛，再走 §2/§N3 的两段补丁验证。
+**建议执行顺序**：① 修好补丁可重放 / 把新类移出补丁 → ② 取消 mixin blacklist、纳入原生、写 mixin.json → ③ 逐条适配原生 mixin 到 mojmap → ④ 删除重写的那批 `fun.bm.carpet.lophine.*Mixin`、Lophine 非 mixin 类移 `carpet-module` → ⑤ full 编译收敛，再走 §2/§5 的 N3 两段补丁验证。
 
 命名现状：`carpet.lophine` 已重命名为 `fun.bm.carpet.lophine`（Lophine `cc5beebd`）；clip/weight 新类已置于 `fun.bm.morninggloryclip` / `fun.bm.comfreyweight` 并强推到 `ps`（clip `e42c0b28`、weight `044f2a68`）。改用原生 mixin 后，重写的 rules-mixin 那批可删。
 
