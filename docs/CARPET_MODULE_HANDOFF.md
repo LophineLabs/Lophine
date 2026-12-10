@@ -332,7 +332,7 @@ Validation:
 
 **症状**：含 carpet 的产物启动后，`/carpet`、scarpet `/run`、所有 carpet 规则一度全部失效（模块 mixin 整层未 apply），但服务器能正常启动、不崩。
 
-**真实根因（更正此前误判）**：失效来自 **Gradle 解析到旧的远端 MorninggloryClip 快照**（`repo.bacteriawa.com` 上的 `fun.bm:morninggloryclip:1.0.6-SNAPSHOT`），而那次 `morninggloryclip(...)` 依赖只在 `subprojects.repositories`（无 `mavenLocal()`）里解析 → 命中远端旧包。该旧 clip **不含 `BuiltInMixinConfigs` 的 module-mixin 引导**（不读 `META-INF/lophine/module-mixins.list`、不调 `Mixins.addConfiguration`），于是 `lophine-carpet*.mixins.json` 等模块 config 从未被注册 → 其中所有 `@Mixin`（含 `CommandsMixin`）不 apply。真正修复 = 让构建解析到**含 module-mixin 引导的正确 clip**（本地 `publishToMavenLocal`，并把 `mavenLocal()` 纳入 `subprojects` 依赖解析仓库 + `--refresh-dependencies`，见 §17 与提交 `f9b51f7f`；跨机/CI 长期须把 clip 发布到 bacteriawa）。
+**真实根因（更正此前误判）**：失效来自 **Gradle 解析到旧的远端 MorninggloryClip 快照**（`repo.bacteriawa.com` 上的 `fun.bm:morninggloryclip:1.0.6-SNAPSHOT`），而那次 `morninggloryclip(...)` 依赖只在 `subprojects.repositories`（无 `mavenLocal()`）里解析 → 命中远端旧包。该旧 clip **不含 `BuiltInMixinConfigs` 的 module-mixin 引导**（不读 `META-INF/lophine/module-mixins.list`、不调 `Mixins.addConfiguration`），于是 `lophine-carpet*.mixins.json` 等模块 config 从未被注册 → 其中所有 `@Mixin`（含 `CommandsMixin`）不 apply。真正修复 = 让构建解析到**含 module-mixin 引导的正确 clip**（本地 `publishToMavenLocal`，并把 `mavenLocal()` 纳入 `subprojects` 依赖解析仓库 + `--refresh-dependencies`，见 §18 与提交 `f9b51f7f`；跨机/CI 长期须把 clip 发布到 bacteriawa）。
 
 **关于 `@env(PREINIT)`（撤销“config 被跳过”的误判）**：各模块 config 的 `"target": "@env(PREINIT)"` **本就有效**——`MixinServiceKnot.getInitialPhase()` 返回 `Phase.PREINIT`，引导期默认环境处于 PREINIT 阶段，sponge-mixin 按该阶段匹配 `@env(PREINIT)`，config 正常被接受并 apply。我此前一度判定“`@env(PREINIT)` 因无同名环境被跳过、是整层失效根因”，并把 config 改成 `@env(DEFAULT)`（提交 `28c2a9b1`）——那是**误诊**：真正的开关是 clip 是否引导 `module-mixins.list`。现已改回 `@env(PREINIT)`（提交 `faee047a` “Restore Carpet Mixin activation”），与引导阶段一致、起服验证生效。
 
@@ -341,7 +341,7 @@ Validation:
 - 非 `settingsManager==null` 早退：`CarpetServer.onGameStarted()` 第一行即 `settingsManager = new SettingsManager(...)`；若它抛异常会直接崩服，而非静默无命令。
 - 非 `ce18c50b` 格式化（仅重排，签名未变）。
 
-**判据经验（更新）**：整层功能（不只一个命令）集体失效时，先确认**运行期实际解析到的 clip 是否含 module-mixin 引导**——boot 日志里 Paperclip 的 `Bootstrapping mixin environment; built-in module configurations: {…}` 是否列出这些 config；再看 `@env` / 单个 mixin / 注入时序。SNAPSHOT 依赖要防“远端旧快照遮蔽本地”（见 §17 依赖解析注意）。
+**判据经验（更新）**：整层功能（不只一个命令）集体失效时，先确认**运行期实际解析到的 clip 是否含 module-mixin 引导**——boot 日志里 Paperclip 的 `Bootstrapping mixin environment; built-in module configurations: {…}` 是否列出这些 config；再看 `@env` / 单个 mixin / 注入时序。SNAPSHOT 依赖要防“远端旧快照遮蔽本地”（见 §18 依赖解析注意）。
 
 **状态**：clip 修正后 carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留；后续原生切换见 §15/§16。
 
@@ -488,7 +488,7 @@ implementation and 2 with distinct semantics). No direct replacement candidate
 remains in the reviewed inventory. These are registered class counts, not patch
 file counts, and the eight candidates are not yet approved runtime migrations.
 
-## 17. carpet 补丁的 feature-patch 化与维护者签名（2026-12-11）
+## 18. carpet 补丁的 feature-patch 化与维护者签名（2026-12-11）
 
 weight `aa774daa` + `045dee1b`：把 `carpet-module/source-patches/*.patch` 改成**和 MC feature patches 一样**的逐补丁提交模型。
 
