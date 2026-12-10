@@ -328,39 +328,36 @@ Validation:
 - Native Biome shadow metadata emits a missing-`@Final` warning; the focused injection and getter still pass. No imported-source metadata was changed in this batch.
 - `git diff --check` passes. Full source preparation is blocked before server compilation: `applyAllPatches` fails at the existing `0061-Anonymous-Object-Leaves-lithium-sleeping-block-entit.patch` with a missing three-way-merge blob for `ChunkData.java`. This batch does not alter that patch. The frozen-runtime checks are not a rebuild, integrated startup test, or base/full launch matrix for the latest branch; those remain pending.
 
-## 13. 运行期修复:mixin config `@env(PREINIT)` 导致整层不生效（2026-12-09，已启服验证）
+## 13. 运行期排障：carpet 模块 mixin 整层失效的真实根因（更正，2026-12-11）
 
-**症状**：含 carpet 的产物启动后，`/carpet`、scarpet `/run`、所有 carpet 规则**全部失效**（模块 mixin 整层 inert），但服务器正常启动、不崩。
+**症状**：含 carpet 的产物启动后，`/carpet`、scarpet `/run`、所有 carpet 规则一度全部失效（模块 mixin 整层未 apply），但服务器能正常启动、不崩。
 
-**根因**：13 份 `lophine-carpet*.mixins.json` + `carpet-native-rules.mixins.json` 都写了 `"target": "@env(PREINIT)"`。但 MorninggloryClip 的 `Paperclip.getClassLoaderForLaunch` 只做了 `MixinBootstrap.init()` + `MixinEnvironment.getDefaultEnvironment().setSide(SERVER)`，再把 `module-mixins.list` 读到的 config 通过 `Mixins.addConfiguration` 加入 **DEFAULT 环境**；**从未注册名为 “PREINIT” 的 MixinEnvironment**（`MixinServiceKnot.getInitialPhase()` 返回的是 `Phase.PREINIT`，那是**阶段**不是**环境名**）。sponge-mixin 解析 `@env(NAME)` 是按已注册环境名匹配，“PREINIT” 找不到 → 整份 config 被跳过 → 其中所有 `@Mixin`（含 `CommandsMixin`）从未 apply。
+**真实根因（更正此前误判）**：失效来自 **Gradle 解析到旧的远端 MorninggloryClip 快照**（`repo.bacteriawa.com` 上的 `fun.bm:morninggloryclip:1.0.6-SNAPSHOT`），而那次 `morninggloryclip(...)` 依赖只在 `subprojects.repositories`（无 `mavenLocal()`）里解析 → 命中远端旧包。该旧 clip **不含 `BuiltInMixinConfigs` 的 module-mixin 引导**（不读 `META-INF/lophine/module-mixins.list`、不调 `Mixins.addConfiguration`），于是 `lophine-carpet*.mixins.json` 等模块 config 从未被注册 → 其中所有 `@Mixin`（含 `CommandsMixin`）不 apply。真正修复 = 让构建解析到**含 module-mixin 引导的正确 clip**（本地 `publishToMavenLocal`，并把 `mavenLocal()` 纳入 `subprojects` 依赖解析仓库 + `--refresh-dependencies`，见 §17 与提交 `f9b51f7f`；跨机/CI 长期须把 clip 发布到 bacteriawa）。
 
-**排除项**（均静态核实）：
-- 不是缺 Bukkit 桥接：玩家命令走 `server.getCommands().getDispatcher()`，正是 `CommandsMixin` 注入的同一 `Commands.dispatcher`；`PaperBrigadier.moveBukkitCommands` 是把插件命令并入这个 dispatcher。
-- 不是 `settingsManager==null` 早退：`CarpetServer.onGameStarted()` **第一行**就是 `settingsManager = new SettingsManager(...)`；若它招异常会直接抹崩启动，而非静默无命令。
-- 不是 `ce18c50b` 格式化（仅重排，签名未变）。
+**关于 `@env(PREINIT)`（撤销“config 被跳过”的误判）**：各模块 config 的 `"target": "@env(PREINIT)"` **本就有效**——`MixinServiceKnot.getInitialPhase()` 返回 `Phase.PREINIT`，引导期默认环境处于 PREINIT 阶段，sponge-mixin 按该阶段匹配 `@env(PREINIT)`，config 正常被接受并 apply。我此前一度判定“`@env(PREINIT)` 因无同名环境被跳过、是整层失效根因”，并把 config 改成 `@env(DEFAULT)`（提交 `28c2a9b1`）——那是**误诊**：真正的开关是 clip 是否引导 `module-mixins.list`。现已改回 `@env(PREINIT)`（提交 `faee047a` “Restore Carpet Mixin activation”），与引导阶段一致、起服验证生效。
 
-**判据经验**：当整层功能(不只一个命令)集体失效时，先查“config 是否被接受”（boot 日志中 Paperclip 的 `built-in module configurations` 是否列出、有无 `Unable to locate target environment` 跳过），而不是先查单个 mixin 或注入时序。
+**其它排除项**（静态核实，仍成立）：
+- 不缺 Bukkit 桥接：玩家命令走 `server.getCommands().getDispatcher()`，正是 `CommandsMixin` 注入的同一 `Commands.dispatcher`；`PaperBrigadier.moveBukkitCommands` 把插件命令并入该 dispatcher。
+- 非 `settingsManager==null` 早退：`CarpetServer.onGameStarted()` 第一行即 `settingsManager = new SettingsManager(...)`；若它抛异常会直接崩服，而非静默无命令。
+- 非 `ce18c50b` 格式化（仅重排，签名未变）。
 
-**修复（提交 `28c2a9b1`，已验证）**：14 份 config 的 `@env(PREINIT)` 全部改为 `@env(DEFAULT)`，接回活动中的默认环境。启服确认 `/carpet` 与 scarpet 均恢复。
+**判据经验（更新）**：整层功能（不只一个命令）集体失效时，先确认**运行期实际解析到的 clip 是否含 module-mixin 引导**——boot 日志里 Paperclip 的 `Bootstrapping mixin environment; built-in module configurations: {…}` 是否列出这些 config；再看 `@env` / 单个 mixin / 注入时序。SNAPSHOT 依赖要防“远端旧快照遮蔽本地”（见 §17 依赖解析注意）。
 
-**备选正解**：若确需保留 PREINIT 阶段语义，应在 clip 里注册一个名为 “PREINIT” 的 `MixinEnvironment`（属改 clip，需新提交推 `ps/clip`）。但这些目标类（`Commands`/`MinecraftServer` 等）在 bootstrap 之后才加载，`@env(DEFAULT)` 已足够。
-
-**状态**：至此原生 mixin 切换（§12）在运行期真正生效：carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留。
+**状态**：clip 修正后 carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留；后续原生切换见 §15/§16。
 
 ## 14. clip 侧 runMorninggloryclip 启动崩溃修复（2026-12-10，已 publish）
 
-**症状**：`runMorninggloryclip` 在 "Applying patches" 后崩溃：`java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null` 于 `Paperclip.savePartState`（`Files.createDirectories`），服务器未起。与 carpet 无关。
+**症状**：`runMorninggloryclip` 在 "Applying patches" 后崩溃：`java.lang.NullPointerException: Cannot invoke "java.nio.file.Path.getFileSystem()" because "path" is null` 于 `Paperclip.savePartState`（`Files.createDirectories`），服务器未起。
 
-**根因**：`Paperclip.setupClasspath` 里 `repoDir = Path.of(System.getProperty("bundlerRepoDir", ""))`。`runMorninggloryclip` 任务未设 `bundlerRepoDir` → repoDir 为空/相对 → 旧 `savePartState` 对相对 `stateFile` 取 `getParent()==null` → `Files.createDirectories(null)` → NPE。
+**根因**：`Paperclip.setupClasspath` 里 `repoDir = Path.of(System.getProperty("bundlerRepoDir", ""))`；`runMorninggloryclip` 任务未设 `bundlerRepoDir` → repoDir 为空/相对 → 旧 `savePartState` 对相对 `stateFile` 取 `getParent()==null` → `Files.createDirectories(null)` → NPE。
 
 **修复（clip 分支，两个新提交，均已 `publishToMavenLocal`）**：
 - `08d1eee9`：`savePartState` 加 null/空父目录防护（`repoDir==null` 或 `parent==null` 直接 return），`stateFile` 走 `toAbsolutePath()`。空/相对 repoDir 时落盘到 cwd，不再 NPE。
-- `ab183ac8`：`invalidateStalePartOutputs` 的 `repoDir.resolve(...)`（stateFile 与 stale 输出）统一加 `.toAbsolutePath()`，使读侧与写侧路径一致（`readPartState` 接收已绝对化的 stateFile）。
+- `ab183ac8`：`invalidateStalePartOutputs` 的 `repoDir.resolve(...)`（stateFile 与 stale 输出）统一 `.toAbsolutePath()`，使读侧与写侧路径一致。
 
-**影响面**：`bundlerRepoDir` 有值时行为不变；仅防御 + 对称化。审查已确认：part-state 正常落盘不受影响（toAbsolutePath 不改变目标位置），读写指向同一文件。
+**影响面**：`bundlerRepoDir` 有值时行为不变；仅防御 + 对称化。审查确认 part-state 正常落盘不受影响（toAbsolutePath 不改变目标位置），读写指向同一文件。
 
-**待做**：IDE 重跑 `runMorninggloryclip`（必要时刷新依赖取新 `1.0.6-SNAPSHOT` 快照）确认不再 NPE 且服务器正常启动。（note：`08d1eee9` 的提交标题带 UTF-8 BOM，属显示问题；`ab183ac8` 已无。）
-
+**与 §13 的关系（重要）**：这是一处**独立的启动 NPE**，与 §13 的“mixin 整层失效”没有因果——修 NPE 只让 `runMorninggloryclip` 能起服；carpet 是否 apply 取决于解析到的 clip 是否含 module-mixin 引导（§13）。此前把二者混为一条因果链是错的。（note：`08d1eee9` 提交标题带 UTF-8 BOM，属显示问题；`ab183ac8` 已无。）
 
 ## 15. Native command-source bridge (2026-12-10)
 
@@ -491,7 +488,7 @@ implementation and 2 with distinct semantics). No direct replacement candidate
 remains in the reviewed inventory. These are registered class counts, not patch
 file counts, and the eight candidates are not yet approved runtime migrations.
 
-## 16. carpet 补丁的 feature-patch 化与维护者签名（2026-12-11）
+## 17. carpet 补丁的 feature-patch 化与维护者签名（2026-12-11）
 
 weight `aa774daa` + `045dee1b`：把 `carpet-module/source-patches/*.patch` 改成**和 MC feature patches 一样**的逐补丁提交模型。
 
