@@ -1,5 +1,11 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ComfreyWeight <comfreyweight@localhost>
+Date: Fri, 11 Dec 2026 01:15:46 +0800
+Subject: [PATCH] scarpet-interpreter-owner-boundary
+
+
 diff --git a/src/main/java/carpet/script/CarpetContext.java b/src/main/java/carpet/script/CarpetContext.java
-index f36f81f..9af00c2 100644
+index f36f81f9ee6114c741d3475e26a3f901e14c4208..9af00c259179f86d4fff04110e9619355ae2bd51 100644
 --- a/src/main/java/carpet/script/CarpetContext.java
 +++ b/src/main/java/carpet/script/CarpetContext.java
 @@ -36,7 +36,14 @@ public class CarpetContext extends Context
@@ -19,7 +25,7 @@ index f36f81f..9af00c2 100644
  
      @Override
 diff --git a/src/main/java/carpet/script/Context.java b/src/main/java/carpet/script/Context.java
-index 42019af..57d1c93 100644
+index 42019afb399a234da27cb310f536ea6b73308808..2b199f64713e3ade8288b7376821b873c08cdbb1 100644
 --- a/src/main/java/carpet/script/Context.java
 +++ b/src/main/java/carpet/script/Context.java
 @@ -33,12 +33,39 @@ public class Context
@@ -93,7 +99,7 @@ index 42019af..57d1c93 100644
  
      public ScriptHost.ErrorSnooper getErrorSnooper()
 diff --git a/src/main/java/carpet/script/ScriptHost.java b/src/main/java/carpet/script/ScriptHost.java
-index cc3de1a..9874c62 100644
+index cc3de1a2d4a580a59afba93bfc1bb7b8f3ad0f05..9874c626e3593a5b48eb4d2eda9d825099b89ba0 100644
 --- a/src/main/java/carpet/script/ScriptHost.java
 +++ b/src/main/java/carpet/script/ScriptHost.java
 @@ -38,7 +38,19 @@ public abstract class ScriptHost
@@ -154,7 +160,7 @@ index cc3de1a..9874c62 100644
          for (ScriptHost uh : userHosts.values())
          {
 diff --git a/src/main/java/carpet/script/ScriptServer.java b/src/main/java/carpet/script/ScriptServer.java
-index 9890089..2ecea36 100644
+index 9890089b69e2d0d8660f4c67bb047799c7274f9b..d1607d180c7e7df543bc8b13f3a1c94da3b381ed 100644
 --- a/src/main/java/carpet/script/ScriptServer.java
 +++ b/src/main/java/carpet/script/ScriptServer.java
 @@ -12,6 +12,13 @@ import carpet.script.value.Value;
@@ -172,7 +178,7 @@ index 9890089..2ecea36 100644
  
      public abstract Path resolveResource(String suffix);
 diff --git a/src/main/java/carpet/script/language/Loops.java b/src/main/java/carpet/script/language/Loops.java
-index f36ad2d..70ad135 100644
+index f36ad2d477a6a48674a32be2be8fd9a912a97575..70ad1356b16e3901c16d71e71f072700932b0fdd 100644
 --- a/src/main/java/carpet/script/language/Loops.java
 +++ b/src/main/java/carpet/script/language/Loops.java
 @@ -64,6 +64,7 @@ public class Loops
@@ -256,7 +262,7 @@ index f36ad2d..70ad135 100644
                  if(next == Value.EOL) {
                      continue;
 diff --git a/src/main/java/carpet/script/language/Threading.java b/src/main/java/carpet/script/language/Threading.java
-index c5eb10d..bce3e8a 100644
+index c5eb10d914c94f5443e06b9064ec85916436050d..bce3e8a1920abac0ec60d472aac14a713460e21e 100644
 --- a/src/main/java/carpet/script/language/Threading.java
 +++ b/src/main/java/carpet/script/language/Threading.java
 @@ -93,6 +93,13 @@ public class Threading
@@ -286,7 +292,7 @@ index c5eb10d..bce3e8a 100644
                  Thread.yield();
              }
 diff --git a/src/main/java/carpet/script/value/ThreadValue.java b/src/main/java/carpet/script/value/ThreadValue.java
-index 01adbcb..2ae7852 100644
+index 01adbcb958b0d36694005f127da31b4c9c907696..a01bb57759157b09a3b4a150d462a134ea34e7d2 100644
 --- a/src/main/java/carpet/script/value/ThreadValue.java
 +++ b/src/main/java/carpet/script/value/ThreadValue.java
 @@ -26,14 +26,18 @@ public class ThreadValue extends LazyListValue

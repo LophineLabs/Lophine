@@ -1,5 +1,11 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ComfreyWeight <comfreyweight@localhost>
+Date: Fri, 11 Dec 2026 01:15:39 +0800
+Subject: [PATCH] carpet-local-rules
+
+
 diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
-index 2ccad3f..93c8513 100644
+index 703279e834a5d9dea933a150fbe826532ad07b47..aff86d1b6c587602e2ea04b5d9b0fd8f6219e5dd 100644
 --- a/src/main/java/carpet/CarpetSettings.java
 +++ b/src/main/java/carpet/CarpetSettings.java
 @@ -214,8 +214,8 @@ public class CarpetSettings
@@ -91,7 +97,7 @@ index 2ccad3f..93c8513 100644
 +    public static volatile FungusGrowthMode thickFungusGrowth = FungusGrowthMode.FALSE;
  }
 diff --git a/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java b/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java
-index f070436..8632b88 100644
+index f0704369320fcb959b39b64d7249968026d0afaa..8632b88084a522a4f897d012d6f58bc73928c00a 100644
 --- a/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java
 +++ b/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java
 @@ -25,7 +25,7 @@ public interface ItemStack_stackableShulkerBoxesMixin
@@ -104,11 +110,11 @@ index f070436..8632b88 100644
              cir.setReturnValue(CarpetSettings.shulkerBoxStackSize);
          }
 diff --git a/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java b/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java
-index d850d5a..aadb34c 100644
+index d850d5a478f3aebec7f4e3480f4cf3265b175c2f..aadb34c5aaa89cd70733d157cbba626b5a2ed319 100644
 --- a/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java
 +++ b/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java
 @@ -4,32 +4,26 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
-
+ 
  import carpet.CarpetSettings;
  import net.minecraft.core.BlockPos;
 -import net.minecraft.core.Direction;
@@ -125,7 +131,7 @@ index d850d5a..aadb34c 100644
 -import org.spongepowered.asm.mixin.injection.Inject;
 -import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 +import org.spongepowered.asm.mixin.injection.Redirect;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
 -@Mixin(LavaFluid.class)
 +@Mixin(value = LavaFluid.class, remap = false)
@@ -152,12 +158,12 @@ index d850d5a..aadb34c 100644
      }
  }
 diff --git a/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java b/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java
-index 5e386e2..0cfc363 100644
+index 5e386e21be6c0fdb500a1a0345eacebbde3e7756..0cfc36376994be33112c78c9456660ec600be2e0 100644
 --- a/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java
 +++ b/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java
 @@ -3,47 +3,41 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
-
-
+ 
+ 
  import carpet.CarpetSettings;
 +import ca.spottedleaf.moonrise.common.util.TickThread;
  import net.minecraft.core.BlockPos;
@@ -178,7 +184,7 @@ index 5e386e2..0cfc363 100644
  import org.spongepowered.asm.mixin.injection.At;
  import org.spongepowered.asm.mixin.injection.Inject;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
 -@Mixin(LiquidBlock.class)
 +@Mixin(value = LiquidBlock.class, remap = false)
@@ -223,7 +229,7 @@ index 5e386e2..0cfc363 100644
          }
      }
 diff --git a/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java b/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java
-index be35bd2..017ac45 100644
+index be35bd2d8bfa06898ef5732e3a64dd1e5c5ae781..017ac45f8438c1da60fb01ada64c1eb168c5a3e2 100644
 --- a/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java
 +++ b/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java
 @@ -5,31 +5,27 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
@@ -241,7 +247,7 @@ index be35bd2..017ac45 100644
 -import org.spongepowered.asm.mixin.injection.Inject;
 -import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 +import org.spongepowered.asm.mixin.injection.Redirect;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
 -@Mixin(LiquidBlock.class)
 +@Mixin(value = LiquidBlock.class, remap = false)

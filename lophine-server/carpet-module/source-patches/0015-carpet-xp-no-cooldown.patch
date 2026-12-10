@@ -1,5 +1,11 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ComfreyWeight <comfreyweight@localhost>
+Date: Fri, 11 Dec 2026 01:15:52 +0800
+Subject: [PATCH] carpet-xp-no-cooldown
+
+
 diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
-index 91f36ee..b312eb5 100644
+index 54186a4903765929307688c0b67356722c661c97..72cfb0a97eaf8ba7b4abbe572d1ee449c2f95941 100644
 --- a/src/main/java/carpet/CarpetSettings.java
 +++ b/src/main/java/carpet/CarpetSettings.java
 @@ -174,7 +174,7 @@ public class CarpetSettings
@@ -12,14 +18,14 @@ index 91f36ee..b312eb5 100644
      public static class StackableShulkerBoxValidator extends Validator<String> 
      {
 diff --git a/src/main/java/carpet/mixins/ExperienceOrb_xpNoCooldownMixin.java b/src/main/java/carpet/mixins/ExperienceOrb_xpNoCooldownMixin.java
-index 36362c9..c434f3e 100644
+index 36362c91db50c1e18b93ab1bf2d41de5ff2c215c..c434f3ec6ade8318e6336e653d0bfde6c567edf8 100644
 --- a/src/main/java/carpet/mixins/ExperienceOrb_xpNoCooldownMixin.java
 +++ b/src/main/java/carpet/mixins/ExperienceOrb_xpNoCooldownMixin.java
 @@ -1,49 +1,109 @@
  package carpet.mixins;
 -import fun.bm.morninggloryclip.annotation.ExtendModule;
 -
-
+ 
 +import ca.spottedleaf.moonrise.common.util.TickThread;
  import carpet.CarpetSettings;
 +import fun.bm.carpet.lophine.xpguard.XpPickupOwner;
@@ -38,7 +44,7 @@ index 36362c9..c434f3e 100644
  import org.spongepowered.asm.mixin.injection.Inject;
 +import org.spongepowered.asm.mixin.injection.Redirect;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
 -@Mixin(ExperienceOrb.class)
 -public abstract class ExperienceOrb_xpNoCooldownMixin extends Entity
@@ -49,13 +55,13 @@ index 36362c9..c434f3e 100644
 +public abstract class ExperienceOrb_xpNoCooldownMixin {
 +    // Lophine - preserve Paper events and region ownership while consuming merged XP.
 +    @Shadow(remap = false) public int count;
-
+ 
 -    public ExperienceOrb_xpNoCooldownMixin(EntityType<?> type, Level world)
 -    {
 -        super(type, world);
 -    }
 +    @Shadow(remap = false) public abstract int getValue();
-
+ 
 -    @Shadow
 -    protected abstract int repairPlayerItems(ServerPlayer player, int amount);
 +    // The target is private; an abstract/protected shadow changes its JVM contract.
@@ -63,7 +69,7 @@ index 36362c9..c434f3e 100644
 +    private int repairPlayerItems(ServerPlayer player, int amount) {
 +        throw new AssertionError("Mixin shadow");
 +    }
-
+ 
 -    @Shadow public abstract int getValue();
 +    @Inject(method = "playerTouch(Lnet/minecraft/world/entity/player/Player;)V",
 +        at = @At("HEAD"), cancellable = true, remap = false, require = 1, expect = 1, allow = 1)
@@ -79,7 +85,7 @@ index 36362c9..c434f3e 100644
 +        }
 +        player.takeXpDelay = 0;
 +    }
-
+ 
 -    @Inject(method = "playerTouch", at = @At("HEAD"))
 -    private void addXP(Player player, CallbackInfo ci) {
 -        if (CarpetSettings.xpNoCooldown && !level().isClientSide()) {

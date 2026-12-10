@@ -1,5 +1,11 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: ComfreyWeight <comfreyweight@localhost>
+Date: Fri, 11 Dec 2026 01:15:36 +0800
+Subject: [PATCH] container-weather-adapt
+
+
 diff --git a/src/main/java/carpet/script/api/WorldAccess.java b/src/main/java/carpet/script/api/WorldAccess.java
-index b5d511f..8a3995c 100644
+index b5d511f95f55137803b3d6ac8b2bd08228cddc8b..0930379170d46f56b438311c6761eead9cbdb75e 100644
 --- a/src/main/java/carpet/script/api/WorldAccess.java
 +++ b/src/main/java/carpet/script/api/WorldAccess.java
 @@ -464,9 +464,9 @@ public class WorldAccess
@@ -11,12 +17,12 @@ index b5d511f..8a3995c 100644
 -                    case "thunder" -> server.setWeatherParameters(
 +                    case "clear" -> server.setWeatherParameters(world, ticks, 0, false, false);
 +                    case "rain" -> server.setWeatherParameters(world, 0, ticks, true, false);
-+                    case "thunder" -> server.setWeatherParameters(world, 
++                    case "thunder" -> server.setWeatherParameters(world,
                              0,
                              ticks,//this is used to set thunder time, idk why...
                              true,
 diff --git a/src/main/java/carpet/script/utils/EquipmentInventory.java b/src/main/java/carpet/script/utils/EquipmentInventory.java
-index c043572..a782daf 100644
+index c043572d24c952d31222c3ca87d339fa63a03e9a..a782daf093a8bbd29dd055a52c60fd92e516311f 100644
 --- a/src/main/java/carpet/script/utils/EquipmentInventory.java
 +++ b/src/main/java/carpet/script/utils/EquipmentInventory.java
 @@ -32,6 +32,42 @@ public class EquipmentInventory implements Container
