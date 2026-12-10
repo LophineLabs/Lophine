@@ -384,3 +384,44 @@ formatting or version changes. The earlier runtime results are not an integrated
 runtime acceptance of that newer baseline. Controlled phase checks still found
 a PREINIT/DEFAULT selection discrepancy with the tested Clip launcher; resolving
 that separately recorded issue is outside this bridge change.
+
+
+## 16. Paper/Folia contracts in native rule mixins (2026-12-10)
+
+Keep the native registrations and restore five compatibility groups through
+existing imported-source patches, without adding another patch or standalone
+mixin:
+
+- `0006-carpet-local-rules.patch`: treat padded empty shulker contents as empty;
+  preserve Paper block-form events, cancellation and fizz behavior for renewable
+  deepslate/blackstone; check loaded region ownership before reading neighbors.
+- `0015-carpet-local-rules-fourth-batch.patch`: use the entity body yaw for
+  placement rotation without requiring an unavailable `EntityInterface` bridge.
+  Leave the existing native cactus behavior unchanged.
+- `0016-carpet-xp-no-cooldown.patch`: retain pickup/cooldown/experience events,
+  per-unit mending order and merged-orb consumption. Recheck ownership, world and
+  removal after callbacks; cancellation must not consume extra orb units.
+
+Historical comparison used the same 33 frozen cases before batch 2
+(`fcb76181`: 33 PASS) and after it (`eff7c6aa`: 16 PASS, 17 failures).
+Both needed the same existing 0061 context-only repair to build. Relevant
+Minecraft sources and runtime dependencies matched. This isolates the five
+regression groups to that native-rule switch rather than the later field bridge.
+
+The repaired local baseline was `c6e5ff29` plus the command-source bridge above,
+with PREINIT configurations and locally built Clip/Weight. JDK 25 targeted
+compilation, clean replay of all 16 imported source patches and
+`createMorninggloryclipJar` (base/full) passed. The same frozen suite improved
+from 16/33 to 33/33, with no previously passing case failing. Disabled and
+re-enabled launches completed and stopped normally with exit code 0. A separate
+loopback client session by the operator also behaved as expected. The tested
+full-server SHA-256 is
+`5cb8d3e1436d50a89895645a20466396646d739097166246bbe18d49a6f21017`.
+
+These results do not establish integrated acceptance of the newer DEFAULT-phase
+baseline. Shulker wire decoding, live multi-region fluid boundaries, arbitrary
+Scarpet scripts and additional XP stress scenarios were not covered. The
+shulker regression case uses a padded-empty constructor edge; ordinary empty
+and non-empty boxes already passed. No Clip/Weight source or CI configuration
+changes are included. Diagnosis, implementation and harness work were
+AI-assisted; automated results were supplemented by the operator's client test.

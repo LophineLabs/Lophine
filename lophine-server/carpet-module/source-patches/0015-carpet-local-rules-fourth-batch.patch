@@ -29,3 +29,24 @@ index 2860585..91f36ee 100644
  
      @Rule(
              desc = "Removes obnoxious messages from the logs",
+diff --git a/src/main/java/carpet/mixins/DirectionMixin.java b/src/main/java/carpet/mixins/DirectionMixin.java
+index 0371e87..dde01aa 100644
+--- a/src/main/java/carpet/mixins/DirectionMixin.java
++++ b/src/main/java/carpet/mixins/DirectionMixin.java
+@@ -3,7 +3,6 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+
+ import carpet.CarpetSettings;
+-import carpet.fakes.EntityInterface;
+ import carpet.helpers.BlockRotator;
+ import net.minecraft.core.Direction;
+ import net.minecraft.world.entity.Entity;
+@@ -25,7 +24,7 @@ public abstract class DirectionMixin
+         }
+         else
+         {
+-            yaw = ((EntityInterface) entity).getMainYaw(float_1);
++            yaw = entity.getYRot(); // Lophine - use body yaw without requiring the Entity event mixin.
+         }
+         if (BlockRotator.flippinEligibility(entity))
+         {

@@ -90,3 +90,184 @@ index 2ccad3f..93c8513 100644
 -    public static FungusGrowthMode thickFungusGrowth = FungusGrowthMode.FALSE;
 +    public static volatile FungusGrowthMode thickFungusGrowth = FungusGrowthMode.FALSE;
  }
+diff --git a/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java b/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java
+index f070436..8632b88 100644
+--- a/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java
++++ b/src/main/java/carpet/mixins/ItemStack_stackableShulkerBoxesMixin.java
+@@ -25,7 +25,7 @@ public interface ItemStack_stackableShulkerBoxesMixin
+                 && ((ItemInstance)((Object)this)) instanceof final ItemStack itemStack
+                 && itemStack.getItem() instanceof BlockItem blockItem
+                 && blockItem.getBlock() instanceof ShulkerBoxBlock
+-                && ((ItemStack) ((Object) this)).getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).itemCopies().findAny().isEmpty()
++                && !((ItemStack) ((Object) this)).getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).nonEmptyItems().iterator().hasNext() // Lophine - empty padding contains no items.
+         ) {
+             cir.setReturnValue(CarpetSettings.shulkerBoxStackSize);
+         }
+diff --git a/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java b/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java
+index d850d5a..aadb34c 100644
+--- a/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java
++++ b/src/main/java/carpet/mixins/LavaFluid_renewableDeepslateMixin.java
+@@ -4,32 +4,26 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ import carpet.CarpetSettings;
+ import net.minecraft.core.BlockPos;
+-import net.minecraft.core.Direction;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.LevelAccessor;
+ import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.state.BlockState;
+-import net.minecraft.world.level.material.FluidState;
+ import net.minecraft.world.level.material.LavaFluid;
++import org.bukkit.craftbukkit.event.CraftEventFactory;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.Redirect;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LavaFluid.class)
++@Mixin(value = LavaFluid.class, remap = false)
+ public abstract class LavaFluid_renewableDeepslateMixin {
+-    @Shadow protected abstract void fizz(LevelAccessor world, BlockPos pos);
+-
+-    @Inject(method = "spreadTo", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;defaultBlockState()Lnet/minecraft/world/level/block/state/BlockState;"), cancellable = true)
+-    private void generateDeepslate(LevelAccessor world, BlockPos pos, BlockState state, Direction direction, FluidState fluidState, CallbackInfo ci)
+-    {
+-        if(CarpetSettings.renewableDeepslate && ((Level)world).dimension() == Level.OVERWORLD && pos.getY() < 0)
+-        {
+-            world.setBlock(pos, Blocks.DEEPSLATE.defaultBlockState(), 3);
+-            this.fizz(world, pos);
+-            ci.cancel();
++    @Redirect(method = "spreadTo(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/Direction;Lnet/minecraft/world/level/material/FluidState;)V",
++        at = @At(value = "INVOKE", target = "Lorg/bukkit/craftbukkit/event/CraftEventFactory;handleBlockFormEvent(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"), require = 1)
++    private boolean lophine$renewableDeepslate(Level level, BlockPos pos, BlockState formedState, int flags) {
++        // Lophine - keep native downward-lava/water checks, event cancellation and fizz.
++        if (CarpetSettings.renewableDeepslate && formedState.is(Blocks.STONE)
++            && level.dimension() == Level.OVERWORLD && pos.getY() < 0) {
++            formedState = Blocks.DEEPSLATE.defaultBlockState();
+         }
++        return CraftEventFactory.handleBlockFormEvent(level, pos, formedState, flags);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java b/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java
+index 5e386e2..0cfc363 100644
+--- a/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java
++++ b/src/main/java/carpet/mixins/LiquidBlock_renewableBlackstoneMixin.java
+@@ -3,47 +3,41 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+
+ import carpet.CarpetSettings;
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.tags.FluidTags;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.LevelAccessor;
++import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.LiquidBlock;
+ import net.minecraft.world.level.block.state.BlockState;
+-import net.minecraft.world.level.material.FlowingFluid;
+-import org.spongepowered.asm.mixin.Final;
++import net.minecraft.world.level.block.LevelEvent;
++import org.bukkit.craftbukkit.event.CraftEventFactory;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LiquidBlock.class)
++@Mixin(value = LiquidBlock.class, remap = false)
+ public abstract class LiquidBlock_renewableBlackstoneMixin
+ {
+-    @Shadow @Final protected FlowingFluid fluid;
+-
+-    @Shadow protected abstract void fizz(LevelAccessor world, BlockPos pos);
+-
+-    @Inject(method = "shouldSpreadLiquid", at = @At("TAIL"), cancellable = true)
+-    private void receiveFluidToBlackstone(Level world, BlockPos pos, BlockState state, CallbackInfoReturnable<Boolean> cir)
+-    {
+-        if (CarpetSettings.renewableBlackstone)
+-        {
+-            if (fluid.is(FluidTags.LAVA)) {
+-                for(Direction direction : Direction.values())
+-                {
+-                    if (direction != Direction.DOWN) {
+-                        BlockPos blockPos = pos.relative(direction); // offset
+-                        if (world.getBlockState(blockPos).is(Blocks.BLUE_ICE)) {
+-                            world.setBlockAndUpdate(pos, Blocks.BLACKSTONE.defaultBlockState());
+-                            fizz(world, pos);
+-                            cir.setReturnValue(false);
+-                        }
+-                    }
++    @Inject(method = "shouldSpreadLiquid(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
++        at = @At("TAIL"), cancellable = true, require = 1)
++    private void lophine$renewableBlackstone(Level level, BlockPos pos, BlockState state, CallbackInfoReturnable<Boolean> cir) {
++        if (!CarpetSettings.renewableBlackstone || !state.getFluidState().is(FluidTags.LAVA)) return;
++        for (Direction direction : Direction.values()) {
++            if (direction == Direction.DOWN) continue;
++            BlockPos neighbor = pos.relative(direction);
++            if (!TickThread.isTickThreadFor(level, neighbor)) continue;
++            BlockState neighborState = level.getBlockStateIfLoaded(neighbor);
++            if (neighborState != null && neighborState.is(Blocks.BLUE_ICE)) {
++                if (CraftEventFactory.handleBlockFormEvent(level, pos, Blocks.BLACKSTONE.defaultBlockState(), Block.UPDATE_ALL)) {
++                    level.levelEvent(LevelEvent.LAVA_FIZZ, pos, 0);
+                 }
++                cir.setReturnValue(false);
++                return;
+             }
+         }
+     }
+diff --git a/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java b/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java
+index be35bd2..017ac45 100644
+--- a/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java
++++ b/src/main/java/carpet/mixins/LiquidBlock_renewableDeepslateMixin.java
+@@ -5,31 +5,27 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import carpet.CarpetSettings;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.LevelAccessor;
+ import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.LiquidBlock;
+ import net.minecraft.world.level.block.state.BlockState;
++import org.bukkit.craftbukkit.event.CraftEventFactory;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++import org.spongepowered.asm.mixin.injection.Redirect;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LiquidBlock.class)
++@Mixin(value = LiquidBlock.class, remap = false)
+ public abstract class LiquidBlock_renewableDeepslateMixin {
+-
+-    @Shadow protected abstract void fizz(LevelAccessor world, BlockPos pos);
+-
+-    @Inject(method = "shouldSpreadLiquid", at = @At(value = "INVOKE",target = "Lnet/minecraft/world/level/material/FluidState;isSource()Z"), cancellable = true)
+-    private void receiveFluidToDeepslate(Level world, BlockPos pos, BlockState state, CallbackInfoReturnable<Boolean> cir)
+-    {
+-        if(CarpetSettings.renewableDeepslate && !world.getFluidState(pos).isSource() && world.dimension() == Level.OVERWORLD && pos.getY() < 0)
+-        {
+-            world.setBlockAndUpdate(pos, Blocks.COBBLED_DEEPSLATE.defaultBlockState());
+-            this.fizz(world, pos);
+-            cir.setReturnValue(false);
+-            cir.cancel();
++    @Redirect(method = "shouldSpreadLiquid(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Z",
++        at = @At(value = "INVOKE", target = "Lorg/bukkit/craftbukkit/event/CraftEventFactory;handleBlockFormEvent(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;I)Z"),
++        require = 2, expect = 2, allow = 2)
++    private boolean lophine$renewableCobbledDeepslate(Level level, BlockPos pos, BlockState formedState, int flags) {
++        // The native water-contact branch already chose cobblestone only for
++        // flowing lava. Source lava still forms obsidian; basalt is unchanged.
++        if (CarpetSettings.renewableDeepslate && formedState.is(Blocks.COBBLESTONE)
++            && level.dimension() == Level.OVERWORLD && pos.getY() < 0) {
++            formedState = Blocks.COBBLED_DEEPSLATE.defaultBlockState();
+         }
++        return CraftEventFactory.handleBlockFormEvent(level, pos, formedState, flags);
+     }
+ }
