@@ -490,3 +490,17 @@ or contracts (17 Folia, 6 compatibility, 3 without an equivalent native
 implementation and 2 with distinct semantics). No direct replacement candidate
 remains in the reviewed inventory. These are registered class counts, not patch
 file counts, and the eight candidates are not yet approved runtime migrations.
+
+## 16. carpet 补丁的 feature-patch 化与维护者签名（2026-12-11）
+
+weight `aa774daa` + `045dee1b`：把 `carpet-module/source-patches/*.patch` 改成**和 MC feature patches 一样**的逐补丁提交模型。
+
+- **`importExtendRepos`**：base 提交后打 tag **`cw-source-base`**；每个 `.patch` 各成一提交 —— `git apply --whitespace=fix`（只取 diff 主体、忽略 mbox 邮件头）+ `git add -A` + `git commit --author=<维护者> -m "<去掉 NNNN- 前缀的文件名词干>"`。失败回滚该补丁。取代旧的一次性「Apply N carpet source patch(es)」合并提交。仍保留 CRLF→LF 归一。
+- **维护者身份**：新增 `@Input` 属性 `authorName`/`authorEmail`（默认 `Helvetica Volubi` / `suisuroro@blue-millennium.fun`，与 MC feature patches 一致）；target 仓库 `user.name/email` 用它。用 `git apply`+`commit --author`（而非 `git am`）以保证作者**由配置决定**、不被旧补丁里的 `From: ComfreyWeight` 继承。
+- **新任务 `rebuildExtendSourcePatches`**（CoreTasks 注册，group=general，dependsOn importExtendRepos）：对每个有 `patchDir` 且打了 `cw-source-base` 的导入仓库执行 `git format-patch --diff-algorithm=myers --zero-commit --full-index --no-signature --no-stat -N -o <patchDir> cw-source-base`（等价 MC 的 `RebuildGitPatches`）。
+
+**编辑流程**：`importExtendRepos` → 在生成的 `carpet/fabric-carpet` 临时树里改/重组提交（`git rebase -i cw-source-base` / `amend`，保留 `cw-source-base`）→ `rebuildExtendSourcePatches` → review 并把刷新的 `.patch` 提交进 exp。补丁编号 positional（0001-…）。
+
+**依赖生效**：Lophine 侧需解析到含此逻辑的 weight 快照（走 mavenLocal，见 `build.gradle.kts`/`settings.gradle.kts` 仓库顺序 + `--refresh-dependencies`）；要让他人/CI 生效须把 weight 发布到 bacteriawa。
+
+**验证**：import → rebuild → 再 import，导入树 git tree hash 不变（`00c8adda`）、`compileJava` 绿、每个补丁 `From:` 均为维护者。exp：`f0c738d5` 迁移成 format-patch mbox（闭合旧 0011 空号、重排 0001-0016）；`62d2bdec` 以维护者身份重签。
