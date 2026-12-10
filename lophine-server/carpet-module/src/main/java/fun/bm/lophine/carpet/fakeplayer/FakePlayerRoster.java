@@ -3,7 +3,6 @@ package fun.bm.lophine.carpet.fakeplayer;
 import carpet.CarpetSettings;
 import carpet.patches.EntityPlayerMPFake;
 import carpet.patches.FakeClientConnection;
-import fun.bm.lophine.carpet.config.modules.FakePlayerResidenceConfig;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
@@ -33,13 +32,13 @@ public final class FakePlayerRoster {
     private @Nullable List<NameAndId> shutdownSnapshot;
 
     public void placed(UUID id) {
-        if (FakePlayerResidenceConfig.fakePlayerResident) {
+        if (CarpetSettings.fakePlayerResident) {
             this.placed.add(id);
         }
     }
 
     public void restore(MinecraftServer server) {
-        if (!FakePlayerResidenceConfig.fakePlayerResident) {
+        if (!CarpetSettings.fakePlayerResident) {
             return;
         }
         try {
@@ -74,7 +73,7 @@ public final class FakePlayerRoster {
         CompletableFuture<Void> restored = CompletableFuture.completedFuture(null);
         for (NameAndId identity : entries) {
             restored = restored.thenCompose(ignored -> {
-                if (!server.isRunning() || server.hasStopped() || !FakePlayerResidenceConfig.fakePlayerResident) {
+                if (!server.isRunning() || server.hasStopped() || !CarpetSettings.fakePlayerResident) {
                     return CompletableFuture.completedFuture(null);
                 }
                 return EntityPlayerMPFake.resumeFake(server, identity).handle((bot, failure) -> {
@@ -90,7 +89,7 @@ public final class FakePlayerRoster {
 
     // Called on RegionShutdownThread before PlayerList sends its shutdown disconnect packets.
     public void capture(MinecraftServer server) {
-        if (!FakePlayerResidenceConfig.fakePlayerResident || org.spigotmc.SpigotConfig.disablePlayerDataSaving) {
+        if (!CarpetSettings.fakePlayerResident || org.spigotmc.SpigotConfig.disablePlayerDataSaving) {
             return;
         }
         List<NameAndId> identities = new ArrayList<>();
