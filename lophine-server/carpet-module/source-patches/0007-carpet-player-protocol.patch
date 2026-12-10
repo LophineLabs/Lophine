@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Helvetica Volubi <suisuroru@blue-millennium.fun>
-Date: Fri, 11 Dec 2026 02:02:00 +0800
+Date: Fri, 11 Dec 2026 03:05:29 +0800
 Subject: [PATCH] carpet-player-protocol
 
 
@@ -461,7 +461,7 @@ index 40286ff6d6e4344bc9df1b1ac6ed7982406430c7..60aaa581b25866820c831cf68e4cd054
      }
  }
 diff --git a/src/main/java/carpet/network/ServerNetworkHandler.java b/src/main/java/carpet/network/ServerNetworkHandler.java
-index 9adf5be9f9cd888cf4c01db4541f67998554eb87..cab9d5c1a40b0edff78f5e715140faf40635b630 100644
+index 9adf5be9f9cd888cf4c01db4541f67998554eb87..203d2ec580ac235e6154db0e096edf1eb30361af 100644
 --- a/src/main/java/carpet/network/ServerNetworkHandler.java
 +++ b/src/main/java/carpet/network/ServerNetworkHandler.java
 @@ -7,31 +7,25 @@ import carpet.CarpetSettings;
@@ -565,7 +565,7 @@ index 9adf5be9f9cd888cf4c01db4541f67998554eb87..cab9d5c1a40b0edff78f5e715140faf4
 -        }
 -        player.connection.send(DataBuilder.create(player.level().getServer()).withCustomNbt("clientCommand", result).build());
 -        // run command plug to command output,
-+        ((fun.bm.carpet.lophine.command.CommandAdmissionBridge)player.connection).carpet$runClientCommand(
++        ((fun.bm.lophine.carpet.command.CommandAdmissionBridge)player.connection).carpet$runClientCommand(
 +                commandData.getString("id").orElseThrow(), commandData.getString("command").orElseThrow());
      }
  

@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Helvetica Volubi <suisuroru@blue-millennium.fun>
-Date: Fri, 11 Dec 2026 02:02:03 +0800
+Date: Fri, 11 Dec 2026 03:05:31 +0800
 Subject: [PATCH] scarpet-interpreter-owner-boundary
 
 
@@ -25,7 +25,7 @@ index f36f81f9ee6114c741d3475e26a3f901e14c4208..9af00c259179f86d4fff04110e961935
  
      @Override
 diff --git a/src/main/java/carpet/script/Context.java b/src/main/java/carpet/script/Context.java
-index 42019afb399a234da27cb310f536ea6b73308808..2b199f64713e3ade8288b7376821b873c08cdbb1 100644
+index 42019afb399a234da27cb310f536ea6b73308808..d80dd27c54c36bbf063171137affcb94924695ea 100644
 --- a/src/main/java/carpet/script/Context.java
 +++ b/src/main/java/carpet/script/Context.java
 @@ -33,12 +33,39 @@ public class Context
@@ -74,7 +74,7 @@ index 42019afb399a234da27cb310f536ea6b73308808..2b199f64713e3ade8288b7376821b873
  
 +    public void checkTermination()
 +    {
-+        var interpreter = fun.bm.carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        var interpreter = fun.bm.lophine.carpet.runtime.ScarpetInterpreter.activeGuest();
 +        if (interpreter != null)
 +        {
 +            if (Thread.currentThread().isInterrupted())
@@ -160,16 +160,16 @@ index cc3de1a2d4a580a59afba93bfc1bb7b8f3ad0f05..9874c626e3593a5b48eb4d2eda9d8250
          for (ScriptHost uh : userHosts.values())
          {
 diff --git a/src/main/java/carpet/script/ScriptServer.java b/src/main/java/carpet/script/ScriptServer.java
-index 9890089b69e2d0d8660f4c67bb047799c7274f9b..d1607d180c7e7df543bc8b13f3a1c94da3b381ed 100644
+index 9890089b69e2d0d8660f4c67bb047799c7274f9b..5220d17e76340551a7c90ddea6660a3619fec59d 100644
 --- a/src/main/java/carpet/script/ScriptServer.java
 +++ b/src/main/java/carpet/script/ScriptServer.java
 @@ -12,6 +12,13 @@ import carpet.script.value.Value;
  @ExtendModule(module = "carpet", part = "carpet")
  public abstract class ScriptServer
  {
-+    private final fun.bm.carpet.lophine.runtime.ScarpetInterpreter interpreter = new fun.bm.carpet.lophine.runtime.ScarpetInterpreter(this);
++    private final fun.bm.lophine.carpet.runtime.ScarpetInterpreter interpreter = new fun.bm.lophine.carpet.runtime.ScarpetInterpreter(this);
 +
-+    public final fun.bm.carpet.lophine.runtime.ScarpetInterpreter interpreter()
++    public final fun.bm.lophine.carpet.runtime.ScarpetInterpreter interpreter()
 +    {
 +        return interpreter;
 +    }
@@ -292,7 +292,7 @@ index c5eb10d914c94f5443e06b9064ec85916436050d..bce3e8a1920abac0ec60d472aac14a71
                  Thread.yield();
              }
 diff --git a/src/main/java/carpet/script/value/ThreadValue.java b/src/main/java/carpet/script/value/ThreadValue.java
-index 01adbcb958b0d36694005f127da31b4c9c907696..a01bb57759157b09a3b4a150d462a134ea34e7d2 100644
+index 01adbcb958b0d36694005f127da31b4c9c907696..1e8375d606ce0be8464c9970069ab3681790c3bb 100644
 --- a/src/main/java/carpet/script/value/ThreadValue.java
 +++ b/src/main/java/carpet/script/value/ThreadValue.java
 @@ -26,14 +26,18 @@ public class ThreadValue extends LazyListValue
@@ -301,7 +301,7 @@ index 01adbcb958b0d36694005f127da31b4c9c907696..a01bb57759157b09a3b4a150d462a134
      private final long id;
 -    private static long sequence = 0L;
 +    private static final java.util.concurrent.atomic.AtomicLong sequence = new java.util.concurrent.atomic.AtomicLong();
-+    private final fun.bm.carpet.lophine.runtime.ScarpetInterpreter managedInterpreter;
++    private final fun.bm.lophine.carpet.runtime.ScarpetInterpreter managedInterpreter;
      private final Deque<Value> coState = new ArrayDeque<>();
      private final AtomicReference<Value> coLock = new AtomicReference<>(Value.EOL);
      public final boolean isCoroutine;
@@ -342,7 +342,7 @@ index 01adbcb958b0d36694005f127da31b4c9c907696..a01bb57759157b09a3b4a150d462a134
  
      public Value join()
      {
-+        var caller = fun.bm.carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        var caller = fun.bm.lophine.carpet.runtime.ScarpetInterpreter.activeGuest();
 +        if (caller != null) return caller.awaitGuest(taskFuture);
          try
          {
@@ -358,7 +358,7 @@ index 01adbcb958b0d36694005f127da31b4c9c907696..a01bb57759157b09a3b4a150d462a134
      @Override
      public Value next()
 +    {
-+        var caller = fun.bm.carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        var caller = fun.bm.lophine.carpet.runtime.ScarpetInterpreter.activeGuest();
 +        if (caller == null) return nextLegacy(false);
 +        try { return caller.suspend(() -> nextLegacy(true)); }
 +        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new InternalExpressionException("Scarpet coroutine interrupted"); }
@@ -381,7 +381,7 @@ index 01adbcb958b0d36694005f127da31b4c9c907696..a01bb57759157b09a3b4a150d462a134
  
      public Value ping(Value value, boolean lock)
 +    {
-+        var caller = fun.bm.carpet.lophine.runtime.ScarpetInterpreter.activeGuest();
++        var caller = fun.bm.lophine.carpet.runtime.ScarpetInterpreter.activeGuest();
 +        if (caller == null) return pingLegacy(value, lock, false);
 +        try { return caller.suspend(() -> pingLegacy(value, lock, true)); }
 +        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); throw new InternalExpressionException("Scarpet coroutine interrupted"); }

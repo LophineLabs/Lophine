@@ -1,6 +1,6 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Helvetica Volubi <suisuroru@blue-millennium.fun>
-Date: Fri, 11 Dec 2026 02:02:02 +0800
+Date: Fri, 11 Dec 2026 03:05:31 +0800
 Subject: [PATCH] carpet-fake-player-native-lifecycle
 
 
@@ -387,7 +387,7 @@ index 7d4d6363d980ebc376603c12407a61d9ac769f2f..f34235dd79dce54ba9d83b5d9760ad44
 +    }
  }
 diff --git a/src/main/java/carpet/patches/EntityPlayerMPFake.java b/src/main/java/carpet/patches/EntityPlayerMPFake.java
-index 0b5e20e94cf5a6a518bddafb8922385b736712d3..0b67d4dbfc3b1f1a1880415b15736d6ccb31ecd1 100644
+index 0b5e20e94cf5a6a518bddafb8922385b736712d3..ea8f74333d21e7e06080309606378a86d6718276 100644
 --- a/src/main/java/carpet/patches/EntityPlayerMPFake.java
 +++ b/src/main/java/carpet/patches/EntityPlayerMPFake.java
 @@ -1,275 +1,433 @@
@@ -397,7 +397,7 @@ index 0b5e20e94cf5a6a518bddafb8922385b736712d3..0b67d4dbfc3b1f1a1880415b15736d6c
  
  import carpet.CarpetSettings;
 +import carpet.fakes.MinecraftServerInterface;
-+import fun.bm.carpet.lophine.fakeplayer.FakePlayerAdmission;
++import fun.bm.lophine.carpet.fakeplayer.FakePlayerAdmission;
 +import ca.spottedleaf.concurrentutil.util.Priority;
 +import ca.spottedleaf.moonrise.common.util.TickThread;
  import com.mojang.authlib.GameProfile;
@@ -1036,7 +1036,7 @@ index 0b5e20e94cf5a6a518bddafb8922385b736712d3..0b67d4dbfc3b1f1a1880415b15736d6c
 -    }
  }
 diff --git a/src/main/java/carpet/patches/FakeClientConnection.java b/src/main/java/carpet/patches/FakeClientConnection.java
-index 26fcb3145bc9832afa69166e31cd22758aa45efe..f7a94c31ee1cfcd7e0a0b90e337131412c378298 100644
+index 26fcb3145bc9832afa69166e31cd22758aa45efe..eaa04db6f8cdf53127ecf1261c9f8572d244e616 100644
 --- a/src/main/java/carpet/patches/FakeClientConnection.java
 +++ b/src/main/java/carpet/patches/FakeClientConnection.java
 @@ -1,51 +1,63 @@
@@ -1047,7 +1047,7 @@ index 26fcb3145bc9832afa69166e31cd22758aa45efe..f7a94c31ee1cfcd7e0a0b90e33713141
 -import org.jspecify.annotations.Nullable;
 -
 -import carpet.fakes.ClientConnectionInterface;
-+import fun.bm.carpet.lophine.fakeplayer.FakePlayerTransport;
++import fun.bm.lophine.carpet.fakeplayer.FakePlayerTransport;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
  import io.netty.channel.ChannelFutureListener;
  import io.netty.channel.embedded.EmbeddedChannel;
