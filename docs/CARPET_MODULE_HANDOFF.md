@@ -57,7 +57,7 @@
   - `[sources] src/main`（只导代码；合并进 `<importDir>/<path>`，保留 `src/main/java/...`）
   - `[redirect]`（yarn→mojmap 的 `class`/`var` 重命名，**目前为空**，按需填）
   - `[blacklist]`（不导入的文件 glob；已排 mixins/client/部分 client 文件/CarpetRulePrinter 等）
-- 导入结果落在 **仓库根 `carpet/fabric-carpet`**，是独立 git 仓；主仓 `.gitignore` 忽略 `/carpet/`。
+- 导入结果落在 **仓库根 `extra-module/fabric-carpet`**，是独立 git 仓；主仓 `.gitignore` 忽略 `/extra-module/`。
 - **导入是破坏性重克隆**：`deleteIfPresent` + 重新 clone → 任何直接改在树里的内容都会被冲掉。**必须用 source-patches 持久化**（见 3.2）。
 - 已验证：重导入后 `importExtendRepos` 依次提交 base（含 `@ExtendModule`）→ 自动 `git apply source-patches/*.patch` → 提交 “Apply N carpet source patch(es)”。
 
@@ -90,8 +90,8 @@
 ### 3.5 编译开关（在 `lophine-server/build.gradle.kts.patch`）
 - `-PcarpetBase`：**默认 full（含地毯）**；置该属性 → 排除 carpet 源集 + `buildDir` 改到 `lophine-server/build-base`（隔离，供 clip 的无地毯 base 二次编译）。
 - `-PfakeplayerModule`：**默认排除** fakeplayer/bot 源（其 lophine-api 已删，26.4 计划移除）；置该属性才纳入。
-- sourceSets.main 里 carpet：`java.srcDir(file("../carpet/fabric-carpet/src/main/java"))` + resources（**路径是 `../carpet/...`**，因为导入在仓库根）。
-- `.gitignore`：`/carpet/`、`/lophine-server/build-base/`。
+- sourceSets.main 里 carpet：`java.srcDir(file("../extra-module/fabric-carpet/src/main/java"))` + resources（**路径是 `../extra-module/...`**，因为导入在仓库根）。
+- `.gitignore`：`/extra-module/`（旧 `/carpet/` 兼容保留）、`/lophine-server/build-base/`。
 
 ### 3.6 clip 两补丁骨架（已搭，未端到端验证）
 - `coreExt.baseServerJar`（`build.gradle.kts` 里设）→ `createBaseBundlerJar`（无 ExtendModule 的 version-1）→ `createPaperclipJar` staged（base→part）→ patch1/patch2。
@@ -161,16 +161,16 @@ e782ef0 每仓配置文件 + [imports] 索引
 
 ## 7. 每批改动的标准工作流（务必照做，否则丢改动）
 
-1. 编辑 `carpet/fabric-carpet/src/main/java/...` 目标文件（或用 `generateRedirectDraft` 生成 `[redirect]` 候选填 `carpet.conf`）。
+1. 编辑 `extra-module/fabric-carpet/src/main/java/...` 目标文件（或用 `generateRedirectDraft` 生成 `[redirect]` 候选填 `carpet.conf`）。
 2. 快速验证（**跳过重导入，保留你的在树编辑**）：
    ```powershell
    .\gradlew.bat :lophine-server:compileJava -x importExtendRepos --no-configuration-cache --console=plain --no-daemon
    ```
 3. 满意后导出为补丁（**必须用 `--output`，PowerShell 的 `>` 会变 UTF-16 破坏字节**）：
    ```powershell
-   git -C carpet/fabric-carpet add -A
-   git -C carpet/fabric-carpet diff --cached --output="D:/Git-Objects/Lophine/lophine-server/carpet-module/source-patches/000N-xxx.patch"
-   git -C carpet/fabric-carpet reset -q
+   git -C extra-module/fabric-carpet add -A
+   git -C extra-module/fabric-carpet diff --cached --output="D:/Git-Objects/Lophine/lophine-server/carpet-module/source-patches/000N-xxx.patch"
+   git -C extra-module/fabric-carpet reset -q
    ```
 4. 提交该补丁到主仓；跑普通 `:lophine-server:compileJava`（会触发重导入 + 自动应用 0001..000N）确认可重放、错误数不回弹。
 
@@ -192,7 +192,7 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 
 ## 8. 踩过的坑（避免重复）
 
-- **carpet 在仓库根**，不是 `lophine-server/carpet`；srcDir 用 `../carpet/fabric-carpet/...`。
+- **carpet 在仓库根**，不是 `lophine-server/carpet`；srcDir 用 `../extra-module/fabric-carpet/...`。
 - **改 ComfreyWeight 后**：Lophine 通过 mavenLocal 取 `1.0.6-SNAPSHOT`，通常 `--refresh-dependencies` 生效；若扩展方法（如 importRepo）不解析，见 §6 的名冲突。
 - **PowerShell**：不支持 `&&`/三元；`Out-File`/`>` 破坏字节（导出补丁用 `git ... --output`）；`Stop-Process` 清卡死的 decompiler fork；日志里中文错误是 GBK 乱码（`Get-Content -Encoding Default`）。
 - **`macheRemapJar` 报 `final_output.jar already exists`** → 删 `lophine-server/build/tmp/macheRemapJar` 重跑。
@@ -223,7 +223,7 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 经复查，此前“把 fabric-carpet 原生 `carpet/mixins/**` 全部 `[blacklist]` 删掉、再由 Lophine 在 `fun.bm.carpet.lophine.*`（rules/rules2/player/scarpet/fakeplayer/xp 等 `*Mixin`）重写一整套 mixin”的做法予以推翻，改为：
 
 1. **用原生 mixin**：`carpet.conf [blacklist]` 去掉 `carpet/mixins/**`，让 fabric-carpet 自带 mixin 进入导入；逐条把 `@Shadow/@Accessor/@Inject` 的目标从 yarn 适配到 mojmap；提供 `mixin.json` + `META-INF/lophine/module-mixins.list` 让 MorninggloryClip 在激活模块时注册。只有确实无法复用的才自写。
-2. **Lophine 新类放独立文件**：Lophine 自写的生命周期/协议/辅助（以及少量必须自写的 mixin）作为独立文件放在 `lophine-server/carpet-module/src/main/java`（已在编译源集），**不再由 source-patch 以 `new file` 注入导入树**（当前 `carpet/fabric-carpet/src/main/java/{carpet,fun/bm}/carpet/lophine/**` 就是被注入进去的，应迁出并删除）。
+2. **Lophine 新类放独立文件**：Lophine 自写的生命周期/协议/辅助（以及少量必须自写的 mixin）作为独立文件放在 `lophine-server/carpet-module/src/main/java`（已在编译源集），**不再由 source-patch 以 `new file` 注入导入树**（当前 `extra-module/fabric-carpet/src/main/java/{carpet,fun/bm}/carpet/lophine/**` 就是被注入进去的，应迁出并删除）。
 
 **前置阻塞（必须先解）**：当前 clean `importExtendRepos` 只应用 10/17 source-patches（0002/0004/0005/0007/0008/0010/0013 失败）——这些补丁把新文件 create 之后又被后续 hunk modify，且改已有文件的 hunk 上下文与 fresh base 不符。要么先让 17/17 干净重放，要么（更符合修订方向）直接把这些 new-file 从补丁里拿出、改成独立文件，补丁只保留对原生已有文件的修改。（历史；现已 feature-patch 化，见 §18）
 
@@ -288,7 +288,7 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 - **批次 2（8）**：liquidDamageDisabled、silverFishDropGravel、shulkerBoxStackSize、renewableDeepslate（LavaFluid+LiquidBlock）、renewableBlackstone、tntDoNotUpdate、placementRotationFix、xpNoCooldown。
 
 **可复用的静态筛选流水线（只读代码、不运行）：**
-1. 索引原生（`carpet/fabric-carpet/src/main/java/carpet/mixins/*.java`，present 且 server）：目标类 → 注入方法集（解析 `@Mixin` 与 `@Inject|@Redirect|@Modify*` 的 `method=`）。
+1. 索引原生（`extra-module/fabric-carpet/src/main/java/carpet/mixins/*.java`，present 且 server）：目标类 → 注入方法集（解析 `@Mixin` 与 `@Inject|@Redirect|@Modify*` 的 `method=`）。
 2. 索引当前保留重写（`carpet-module/src/main/java/fun/bm/carpet/lophine/**/*.java`）。
 3. 对每个重写 R（目标类 T、方法集 Ms），逐条判定（**全部满足**才纳入 swap）：
    - R 未使用 Paper/Folia 专有 API（`io.papermc` / `getPushableEntities` / `WorldConfig` / region / folia）；
@@ -496,7 +496,7 @@ weight `aa774daa` + `045dee1b`：把 `carpet-module/source-patches/*.patch` 改�
 - **维护者身份**：新增 `@Input` 属性 `authorName`/`authorEmail`（默认 `Helvetica Volubi` / `suisuroro@blue-millennium.fun`，与 MC feature patches 一致）；target 仓库 `user.name/email` 用它。用 `git apply`+`commit --author`（而非 `git am`）以保证作者**由配置决定**、不被旧补丁里的 `From: ComfreyWeight` 继承。
 - **新任务 `rebuildExtendSourcePatches`**（CoreTasks 注册，group=general，dependsOn importExtendRepos）：对每个有 `patchDir` 且打了 `cw-source-base` 的导入仓库执行 `git format-patch --diff-algorithm=myers --zero-commit --full-index --no-signature --no-stat -N -o <patchDir> cw-source-base`（等价 MC 的 `RebuildGitPatches`）。
 
-**编辑流程**：`importExtendRepos` → 在生成的 `carpet/fabric-carpet` 临时树里改/重组提交（`git rebase -i cw-source-base` / `amend`，保留 `cw-source-base`）→ `rebuildExtendSourcePatches` → review 并把刷新的 `.patch` 提交进 exp。补丁编号 positional（0001-…）。
+**编辑流程**：`importExtendRepos` → 在生成的 `extra-module/fabric-carpet` 临时树里改/重组提交（`git rebase -i cw-source-base` / `amend`，保留 `cw-source-base`）→ `rebuildExtendSourcePatches` → review 并把刷新的 `.patch` 提交进 exp。补丁编号 positional（0001-…）。
 
 **依赖生效**：Lophine 侧需解析到含此逻辑的 weight 快照（走 mavenLocal，见 `build.gradle.kts`/`settings.gradle.kts` 仓库顺序 + `--refresh-dependencies`）；要让他人/CI 生效须把 weight 发布到 bacteriawa。
 
