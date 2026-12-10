@@ -2,8 +2,8 @@ pluginManagement {
     val weightVersion = providers.gradleProperty("weightVersion").get()
 
     repositories {
-        gradlePluginPortal()
         mavenLocal()
+        gradlePluginPortal()
         maven("https://repo.papermc.io/repository/maven-public/")
         maven("https://repo.bacteriawa.com/repository/maven-public/")
     }
