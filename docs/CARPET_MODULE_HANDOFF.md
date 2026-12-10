@@ -425,3 +425,68 @@ shulker regression case uses a padded-empty constructor edge; ordinary empty
 and non-empty boxes already passed. No Clip/Weight source or CI configuration
 changes are included. Diagnosis, implementation and harness work were
 AI-assisted; automated results were supplemented by the operator's client test.
+
+
+## 17. Phase activation and native item pair (2026-12-10)
+
+The actual a11042f8 launcher with Clip ab183ac8 discovers all 14 Carpet configs,
+but its current transformer environment remains PREINIT while their targets are
+DEFAULT. The configs are not selected: CommandSourceStack/Biome interface checks
+and the Commands registration hook are absent. With the same JAR and production
+class-loader factory, changing only the config targets to PREINIT activates all
+three checks. Align those 14 targets with PREINIT; leave Clip and Weight unchanged.
+
+Correction to the explanation in section 13: the installed Mixin parser resolves
+`@env(PREINIT)` through `Phase.forName`; PREINIT is valid. Calling
+`getDefaultEnvironment().setSide(SERVER)` does not advance the current phase.
+Merely changing the service's initial-phase return value also failed in a
+controlled check; advancing after configuration registration skipped the PREINIT
+MixinExtras plugin. Those experiments are diagnostic controls, not fixes.
+
+Replace the custom `rules3.ItemLightningMixin` and `scarpet.ItemEntityMixin`
+together with the already imported `carpet.mixins.ItemEntityMixin`. Its only
+operations are the same age/rule-guarded superclass lightning call and raw pickup
+delay getter. Remove both old registrations and source files; register the native
+class once in `carpet-native-rules.mixins.json`. No imported-source patch,
+thread boundary, event path or extra rule changes are needed. There are now 36
+custom mixins, 15 native rule mixins and 11 native accessors (62 total).
+
+The PREINIT-only baseline and replacement both passed the same 54 cases: 21 item
+checks plus the existing 10 general/command-bridge and 23 XP cases. The frozen
+item probe uses registered, region-owned items. It checks pickup delays through
+both ItemEntityInterface and EntityValue's public pickup_delay query; rule on/off
+at ages -32768, 0, 8 and 9; native combust/damage order and lightning attribution;
+independent/both cancellations; and a changed 2.5-second combust duration. All 21
+observations match before/after. Both suites completed and stopped normally with
+exit code 0. This calls the actual thunderHit callback with an unregistered
+lightning object; natural weather and multiple-region stress were not tested.
+
+The replacement also passed disabled -> re-enabled startup checks, including the
+previous Brain/Food/Portal and CommandSourceStack/Snoopy consumer checks, with
+normal stop and no forced termination. Archive checks find PREINIT in all 14
+configs, one native item registration, no duplicate registrations, neither old
+item class, and no original Fabric carpet.mixins.json. The real console reports
+Carpet settings and `script run 1+1` returns 2. The earlier standalone `run`
+example was incorrect; it is not a valid missing-command diagnostic.
+
+Tested full-server SHA-256:
+`23a73e4b88b6acd1af17dc19fd7e26c2c5f03d7ce5a94948a1aa118f05f0f333`.
+Complete test-launcher SHA-256:
+`11ccb8c59af07f32ed0c44b5b2fe22e1f56d10ef57edb90f1bf0b33a9d141d14`.
+The full-only `:lophine-server:createPaperclipJar` verification completed
+successfully in 4m 23s. The optional slim-launcher task was stopped while waiting
+in Maven HTTP checks, after the complete launcher had been produced and tested. This is not a claim
+that the slim task succeeded.
+client command acceptance passed at 22:12:17-22:12:31: the player opened Carpet
+settings, ran `script run 1+1` (2), and ran `execute anchored eyes run script run
+2+3` (5). No server exception occurred in that player window. Item-specific
+client actions are not independently recorded in this log; their evidence remains
+the 21 automated cases above. Diagnosis,
+implementation and external test harness work were AI-assisted.
+
+Remaining static inventory: 36 custom mixins. Eight require adaptation or a
+coordinated replacement before further migration; 28 retain existing boundaries
+or contracts (17 Folia, 6 compatibility, 3 without an equivalent native
+implementation and 2 with distinct semantics). No direct replacement candidate
+remains in the reviewed inventory. These are registered class counts, not patch
+file counts, and the eight candidates are not yet approved runtime migrations.
