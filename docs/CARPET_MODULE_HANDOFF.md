@@ -334,7 +334,7 @@ Validation:
 
 **真实根因（更正此前误判）**：失效来自 **Gradle 解析到旧的远端 MorninggloryClip 快照**（`repo.bacteriawa.com` 上的 `fun.bm:morninggloryclip:1.0.6-SNAPSHOT`），而那次 `morninggloryclip(...)` 依赖只在 `subprojects.repositories`（无 `mavenLocal()`）里解析 → 命中远端旧包。该旧 clip **不含 `BuiltInMixinConfigs` 的 module-mixin 引导**（不读 `META-INF/lophine/module-mixins.list`、不调 `Mixins.addConfiguration`），于是 `lophine-carpet*.mixins.json` 等模块 config 从未被注册 → 其中所有 `@Mixin`（含 `CommandsMixin`）不 apply。真正修复 = 让构建解析到**含 module-mixin 引导的正确 clip**（本地 `publishToMavenLocal`，并把 `mavenLocal()` 纳入 `subprojects` 依赖解析仓库 + `--refresh-dependencies`，见 §18 与提交 `f9b51f7f`；跨机/CI 长期须把 clip 发布到 bacteriawa）。
 
-**关于 `@env(PREINIT)`（撤销“config 被跳过”的误判）**：各模块 config 的 `"target": "@env(PREINIT)"` **本就有效**——`MixinServiceKnot.getInitialPhase()` 返回 `Phase.PREINIT`，引导期默认环境处于 PREINIT 阶段，sponge-mixin 按该阶段匹配 `@env(PREINIT)`，config 正常被接受并 apply。我此前一度判定“`@env(PREINIT)` 因无同名环境被跳过、是整层失效根因”，并把 config 改成 `@env(DEFAULT)`（提交 `28c2a9b1`）——那是**误诊**：真正的开关是 clip 是否引导 `module-mixins.list`。现已改回 `@env(PREINIT)`（提交 `faee047a` “Restore Carpet Mixin activation”），与引导阶段一致、起服验证生效。
+**关于 `@env(PREINIT)`（撤销此前双重误判）**：`@env(PREINIT)` 由所装 Mixin 解析器经 `Phase.forName` 解析，**PREINIT 本身有效**；clip 引导环境的 transformer phase 即 PREINIT，config 因此被选择并 apply（精确机制与受控实验见 §17）。反倒是我之前把 config 改成 `@env(DEFAULT)`（提交 `28c2a9b1`）在拿到正确 clip 后与 PREINIT 引导环境**不匹配 → config 不被选择**（见 §17），既没把握 clip 引导这一真正开关，又反向把能用的 PREINIT 改成不匹配的 DEFAULT。现已改回 `@env(PREINIT)`（`faee047a`/§17），起服与受控检查均验证生效。注意：`getInitialPhase()` 返回值本身不足以决定（§17 受控实验：仅改 initial-phase 仍不激活，改在注册后又会跳过 PREINIT 的 MixinExtras 插件）。
 
 **其它排除项**（静态核实，仍成立）：
 - 不缺 Bukkit 桥接：玩家命令走 `server.getCommands().getDispatcher()`，正是 `CommandsMixin` 注入的同一 `Commands.dispatcher`；`PaperBrigadier.moveBukkitCommands` 把插件命令并入该 dispatcher。
@@ -343,7 +343,7 @@ Validation:
 
 **判据经验（更新）**：整层功能（不只一个命令）集体失效时，先确认**运行期实际解析到的 clip 是否含 module-mixin 引导**——boot 日志里 Paperclip 的 `Bootstrapping mixin environment; built-in module configurations: {…}` 是否列出这些 config；再看 `@env` / 单个 mixin / 注入时序。SNAPSHOT 依赖要防“远端旧快照遮蔽本地”（见 §18 依赖解析注意）。
 
-**状态**：clip 修正后 carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留；后续原生切换见 §15/§16。
+**状态**：clip 修正后 carpet 模块 mixin 全部 apply，13 条规则已接原生 + 其余重写保留；后续原生切换见 §15/§16/§17。
 
 ## 14. clip 侧 runMorninggloryclip 启动崩溃修复（2026-12-10，已 publish）
 
