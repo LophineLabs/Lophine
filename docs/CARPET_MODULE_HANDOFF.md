@@ -225,7 +225,7 @@ cd D:/Git-Objects/ComfreyWeight; .\gradlew.bat :paperweight-core:publishToMavenL
 1. **用原生 mixin**：`carpet.conf [blacklist]` 去掉 `carpet/mixins/**`，让 fabric-carpet 自带 mixin 进入导入；逐条把 `@Shadow/@Accessor/@Inject` 的目标从 yarn 适配到 mojmap；提供 `mixin.json` + `META-INF/lophine/module-mixins.list` 让 MorninggloryClip 在激活模块时注册。只有确实无法复用的才自写。
 2. **Lophine 新类放独立文件**：Lophine 自写的生命周期/协议/辅助（以及少量必须自写的 mixin）作为独立文件放在 `lophine-server/carpet-module/src/main/java`（已在编译源集），**不再由 source-patch 以 `new file` 注入导入树**（当前 `carpet/fabric-carpet/src/main/java/{carpet,fun/bm}/carpet/lophine/**` 就是被注入进去的，应迁出并删除）。
 
-**前置阻塞（必须先解）**：当前 clean `importExtendRepos` 只应用 10/17 source-patches（0002/0004/0005/0007/0008/0010/0013 失败）——这些补丁把新文件 create 之后又被后续 hunk modify，且改已有文件的 hunk 上下文与 fresh base 不符。要么先让 17/17 干净重放，要么（更符合修订方向）直接把这些 new-file 从补丁里拿出、改成独立文件，补丁只保留对原生已有文件的修改。
+**前置阻塞（必须先解）**：当前 clean `importExtendRepos` 只应用 10/17 source-patches（0002/0004/0005/0007/0008/0010/0013 失败）——这些补丁把新文件 create 之后又被后续 hunk modify，且改已有文件的 hunk 上下文与 fresh base 不符。要么先让 17/17 干净重放，要么（更符合修订方向）直接把这些 new-file 从补丁里拿出、改成独立文件，补丁只保留对原生已有文件的修改。（历史；现已 feature-patch 化，见 §18）
 
 **建议执行顺序**：① 修好补丁可重放 / 把新类移出补丁 → ② 取消 mixin blacklist、纳入原生、写 mixin.json → ③ 逐条适配原生 mixin 到 mojmap → ④ 删除重写的那批 `fun.bm.carpet.lophine.*Mixin`、Lophine 非 mixin 类移 `carpet-module` → ⑤ full 编译收敛，再走 §2/§5 的 N3 两段补丁验证。
 
