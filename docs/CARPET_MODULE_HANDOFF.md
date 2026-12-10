@@ -360,3 +360,27 @@ Validation:
 **影响面**：`bundlerRepoDir` 有值时行为不变；仅防御 + 对称化。审查已确认：part-state 正常落盘不受影响（toAbsolutePath 不改变目标位置），读写指向同一文件。
 
 **待做**：IDE 重跑 `runMorninggloryclip`（必要时刷新依赖取新 `1.0.6-SNAPSHOT` 快照）确认不再 NPE 且服务器正常启动。（note：`08d1eee9` 的提交标题带 UTF-8 BOM，属显示问题；`ab183ac8` 已无。）
+
+
+## 15. Native command-source bridge (2026-12-10)
+
+Replace the standalone `scarpet2.CommandSourceStackMixin` with the imported
+`CommandSourceStack_scarpetMixin` in the existing accessor configuration. Both
+implement `CommandSourceStackInterface.setupPrivates` for the same five fields;
+no new rule or hook is enabled. Remove the old source and registration to avoid
+double injection. The registered total remains 63 classes: 38 custom, 14 native
+rule mixins and 11 native accessors. Module ownership remains `carpet`.
+
+Validation on `c6e5ff29` with the then-current PREINIT configurations and locally
+built Clip/Weight: JDK 25 base/full compilation and `createMorninggloryclipJar`
+passed; the focused bridge harness passed 10/10, including real
+`CommandSourceStack` and `SnoopyCommandSource` construction and callback checks.
+Enabled -> disabled -> enabled startup checks exited normally with code 0.
+A negative control without the replacement registration failed at the expected
+interface cast. These checks do not establish arbitrary Scarpet script coverage.
+
+This change is ported onto `6543d8f4` without reverting its DEFAULT targets,
+formatting or version changes. The earlier runtime results are not an integrated
+runtime acceptance of that newer baseline. Controlled phase checks still found
+a PREINIT/DEFAULT selection discrepancy with the tested Clip launcher; resolving
+that separately recorded issue is outside this bridge change.
