@@ -433,8 +433,8 @@ public final class ScarpetPlayerInventoryGate {
         public void close() {
             if (closed) return;
             closed = true;
-            if (previous.isEmpty()) ACCEPTED.remove();
-            else ACCEPTED.set(previous);
+            // Restore the default empty value without removing the thread-local entry.
+            ACCEPTED.set(previous.isEmpty() ? java.util.Set.of() : previous);
         }
     }
 }

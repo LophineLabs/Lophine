@@ -62,13 +62,12 @@ public final class ScarpetAttribution {
 
     public static <T> T with(Token token, Supplier<T> operation) {
         Token previous = CURRENT.get();
-        if (token == null) CURRENT.remove();
-        else CURRENT.set(token);
+        // Keep the entry installed so empty scopes do not repeatedly rehash the thread-local map.
+        CURRENT.set(token);
         try {
             return operation.get();
         } finally {
-            if (previous == null) CURRENT.remove();
-            else CURRENT.set(previous);
+            CURRENT.set(previous);
         }
     }
 
