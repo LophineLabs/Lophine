@@ -233,21 +233,144 @@ jobs:
   lang:
     name: Crowdin Translations Sync
     runs-on: ubuntu-latest
+    env:
+      APIKEY: ${{ secrets.CROWDIN_API_TOKEN }}
+      PROJECT_ID: "953353"
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '20'
+      - name: Upload local source files to Crowdin
+        run: |
+          set -euo pipefail
+          API="https://api.crowdin.com/api/v2"
+          AUTH="Authorization: Bearer $APIKEY"
+          SRC="$GITHUB_WORKSPACE/lophine-server/src/main/resources/assets/lophine"
 
-      - name: Install Crowdin CLI
-        run: npm install -g @crowdin/cli
+          # 拉取云端现有目录与文件，构建 路径->id 映射，用于判断新增还是更新
+          curl -sf "$API/projects/$PROJECT_ID/directories?limit=500" -H "$AUTH" > /tmp/crowdin-dirs.json
+          curl -sf "$API/projects/$PROJECT_ID/files?limit=500" -H "$AUTH" > /tmp/crowdin-files.json
 
-      - name: Download translations from Crowdin
-        run: crowdin download --config .crowdin.yml --token "$APIKEY"
-        env:
-          APIKEY: ${{ secrets.CROWDIN_API_TOKEN }}
+          declare -A DIR_PARENT DIR_NAME DIR_PATH_TO_ID FILE_IDS
+          while IFS=$'\t' read -r id parent name; do
+            DIR_PARENT[$id]=$parent; DIR_NAME[$id]=$name
+          done < <(jq -r '.data[].data | [.id, (.directoryId // 0), .name] | @tsv' /tmp/crowdin-dirs.json)
+
+          # 由父目录链递归拼出目录全路径
+          for id in "${!DIR_NAME[@]}"; do
+            cur="$id"; path=""
+            while [ "$cur" != "0" ]; do
+              path="${DIR_NAME[$cur]}${path:+/$path}"
+              cur="${DIR_PARENT[$cur]}"
+            done
+            DIR_PATH_TO_ID[$path]=$id
+          done
+
+          while IFS=$'\t' read -r id dir name; do
+            FILE_IDS["$dir/$name"]=$id
+          done < <(jq -r '.data[].data | [.id, (.directoryId // 0), .name] | @tsv' /tmp/crowdin-files.json)
+
+          # 逐级确保目录存在，返回最深层目录 id（根目录为 0）
+          ensure_dir() {
+            local path="$1" parent=0 cur="" part body newid
+            IFS='/' read -ra parts <<< "$path"
+            for part in "${parts[@]}"; do
+              cur="${cur:+$cur/}$part"
+              if [ -n "${DIR_PATH_TO_ID[$cur]:-}" ]; then
+                parent="${DIR_PATH_TO_ID[$cur]}"
+              else
+                if [ "$parent" = "0" ]; then
+                  body=$(jq -n --arg n "$part" '{name:$n}')
+                else
+                  body=$(jq -n --arg n "$part" --argjson d "$parent" '{name:$n, directoryId:$d}')
+                fi
+                newid=$(curl -sf -X POST "$API/projects/$PROJECT_ID/directories" \
+                  -H "$AUTH" -H "Content-Type: application/json" -d "$body" | jq -r '.data.id')
+                DIR_PATH_TO_ID[$cur]=$newid
+                parent=$newid
+              fi
+            done
+            echo "$parent"
+          }
+
+          # 上传单个源文件：先传 storage，再按 目录id/文件名 判断更新或新建
+          upload_file() {
+            local rel="$1" f="$SRC/$1" name dirpath dirid storage fid body
+            name=$(basename "$rel"); dirpath=$(dirname "$rel")
+            if [ "$dirpath" = "." ]; then dirid=0; else dirid=$(ensure_dir "$dirpath"); fi
+            storage=$(curl -sf -X POST "$API/storages" -H "$AUTH" \
+              -H "Crowdin-API-FileName: $name" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" | jq -r '.data.id')
+            fid="${FILE_IDS["$dirid/$name"]:-}"
+            if [ -n "$fid" ]; then
+              # keep_translations：源串变更时尽量保留已有译文与审批
+              curl -sf -X PUT "$API/projects/$PROJECT_ID/files/$fid" \
+                -H "$AUTH" -H "Content-Type: application/json" \
+                -d "$(jq -n --argjson s "$storage" '{storageId:$s, updateOption:"keep_translations"}')" > /dev/null
+              echo "updated: $rel"
+            else
+              if [ "$dirid" = "0" ]; then
+                body=$(jq -n --argjson s "$storage" --arg n "$name" '{storageId:$s, name:$n}')
+              else
+                body=$(jq -n --argjson s "$storage" --arg n "$name" --argjson d "$dirid" '{storageId:$s, name:$n, directoryId:$d}')
+              fi
+              curl -sf -X POST "$API/projects/$PROJECT_ID/files" \
+                -H "$AUTH" -H "Content-Type: application/json" -d "$body" > /dev/null
+              echo "created: $rel"
+            fi
+          }
+
+          # 源语言为 zh_cn：lang/zh_cn.json 与 markdown/zh_cn/*.md
+          upload_file "lang/zh_cn.json"
+          for f in "$SRC"/markdown/zh_cn/*.md; do
+            upload_file "markdown/zh_cn/$(basename "$f")"
+          done
+
+      - name: Export and download all translations from Crowdin
+        run: |
+          set -euo pipefail
+          API="https://api.crowdin.com/api/v2"
+          AUTH="Authorization: Bearer $APIKEY"
+          # 触发全量翻译构建：使用云端已配置的导出结构，绕开 crowdin-cli 的 translation 模式匹配
+          BUILD_ID=$(curl -sf -X POST "$API/projects/$PROJECT_ID/translations/builds" \
+            -H "$AUTH" -H "Content-Type: application/json" -d '{}' | jq -r '.data.id')
+          echo "translation build id: $BUILD_ID"
+          STATUS=""
+          for _ in $(seq 1 60); do
+            STATUS=$(curl -sf "$API/projects/$PROJECT_ID/translations/builds/$BUILD_ID" -H "$AUTH" | jq -r '.data.status')
+            echo "translation build status: $STATUS"
+            if [ "$STATUS" = "finished" ]; then break; fi
+            if [ "$STATUS" = "failed" ]; then echo "translation build failed"; exit 1; fi
+            sleep 5
+          done
+          if [ "$STATUS" != "finished" ]; then echo "translation build timed out"; exit 1; fi
+          URL=$(curl -sf "$API/projects/$PROJECT_ID/translations/builds/$BUILD_ID/download" -H "$AUTH" | jq -r '.data.url')
+          curl -sf -L -o /tmp/crowdin.zip "$URL"
+          rm -rf /tmp/crowdin-out
+          mkdir -p /tmp/crowdin-out
+          unzip -o /tmp/crowdin.zip -d /tmp/crowdin-out >/dev/null
+          echo "---- bundle tree (top levels) ----"
+          find /tmp/crowdin-out -maxdepth 4 | sort
+
+      - name: Overwrite repo translation files from bundle
+        run: |
+          set -euo pipefail
+          DEST="$GITHUB_WORKSPACE/lophine-server/src/main/resources/assets/lophine"
+          mkdir -p "$DEST/lang"
+          cd /tmp/crowdin-out
+          # lang/*.json：无论外层是否包裹语言目录，按文件名覆盖到 DEST/lang/
+          find . -type f -path '*/lang/*.json' -print0 | while IFS= read -r -d '' f; do
+            cp -f "$f" "$DEST/lang/$(basename "$f")"
+          done
+          # markdown/<locale>/*.md：用内层 locale 目录名覆盖到 DEST/markdown/<locale>/
+          find . -type f -path '*/markdown/*/*.md' -print0 | while IFS= read -r -d '' f; do
+            loc=$(basename "$(dirname "$f")")
+            mkdir -p "$DEST/markdown/$loc"
+            cp -f "$f" "$DEST/markdown/$loc/$(basename "$f")"
+          done
+          echo "---- changed files ----"
+          git -C "$GITHUB_WORKSPACE" status --porcelain -- \
+            'lophine-server/src/main/resources/assets/lophine/lang/' \
+            'lophine-server/src/main/resources/assets/lophine/markdown/'
 
       - name: Check for translation changes
         id: check
