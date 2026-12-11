@@ -1,0 +1,1054 @@
+{
+  "date": "2026-12-11",
+  "baselineCommit": "d1045f110b35cae97f450fc19cd031c34ee0cb5c",
+  "status": "validated codec migration; publication authorized after focused manual checks",
+  "sourcePatches": 17,
+  "changedPatch": "0007-carpet-player-protocol.patch",
+  "codecRuns": [
+    {
+      "name": "native-codecs-baseline-20261211",
+      "summary": {
+        "status": "PASS",
+        "failure": null,
+        "runtimeSha256": "79E08AE0A5D85CEF026C902A724A34108E7931D6C3432C23F9825BCF745FE54F",
+        "phases": [
+          {
+            "status": "PASS",
+            "receiptSha256": "DF31011AEE41040F0CF348D6C1A977546AEF279EB8B1A70EEE1BEA5A23A570BD",
+            "checks": 35,
+            "name": "CodecProbe"
+          }
+        ],
+        "checks": 35,
+        "done": true,
+        "exitCode": 0,
+        "normalStop": true,
+        "forced": false
+      },
+      "receiptSha256": "DF31011AEE41040F0CF348D6C1A977546AEF279EB8B1A70EEE1BEA5A23A570BD",
+      "caseResults": [
+        {
+          "actual": {
+            "wireBytes": 115,
+            "remaining": 0,
+            "stream": 0,
+            "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}",
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+          },
+          "status": "PASS",
+          "case": "C00"
+        },
+        {
+          "actual": {
+            "wireBytes": 14,
+            "remaining": 0,
+            "stream": 0,
+            "nbt": "NULL",
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+          },
+          "status": "PASS",
+          "case": "C01"
+        },
+        {
+          "actual": {
+            "stream": 0,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.BrandPayload",
+            "brand": "codecprobe/中文"
+          },
+          "status": "PASS",
+          "case": "C02"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 0,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 7,
+            "sha256": "13CE3403BF0EC804D44556F2FCE6A75E4117680FB8791E7BC631BB7EF0D13550",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C03"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 0,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 1048576,
+            "sha256": "06B7BBFB7824AA03382051691630EB26DE85102D1B08A81E907EC0744CD8A286",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C04"
+        },
+        {
+          "actual": {
+            "wireBytes": 1048596,
+            "encoded": true,
+            "payloadBytes": 1048577,
+            "sha256": "0D09F3EABB5C78E5D435C41E3B3755F1C4D038657F739D0BE0083C24E71235DF",
+            "stream": 0
+          },
+          "status": "PASS",
+          "case": "C05"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalArgumentException: Payload may not be larger than 1048576 bytes",
+            "payloadBytes": 1048577,
+            "remaining": 1048577,
+            "max": 1048576,
+            "stream": 0
+          },
+          "status": "PASS",
+          "case": "C06"
+        },
+        {
+          "actual": {
+            "inputHex": "0a",
+            "stream": 0,
+            "exception": "net.minecraft.nbt.ReportedNbtException: Loading NBT data"
+          },
+          "status": "PASS",
+          "case": "C07"
+        },
+        {
+          "actual": {
+            "wireBytes": 115,
+            "remaining": 0,
+            "stream": 1,
+            "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}",
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+          },
+          "status": "PASS",
+          "case": "C08"
+        },
+        {
+          "actual": {
+            "wireBytes": 14,
+            "remaining": 0,
+            "stream": 1,
+            "nbt": "NULL",
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+          },
+          "status": "PASS",
+          "case": "C09"
+        },
+        {
+          "actual": {
+            "stream": 1,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.BrandPayload",
+            "brand": "codecprobe/中文"
+          },
+          "status": "PASS",
+          "case": "C10"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 1,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 7,
+            "sha256": "13CE3403BF0EC804D44556F2FCE6A75E4117680FB8791E7BC631BB7EF0D13550",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C11"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 1,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 1048576,
+            "sha256": "06B7BBFB7824AA03382051691630EB26DE85102D1B08A81E907EC0744CD8A286",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C12"
+        },
+        {
+          "actual": {
+            "wireBytes": 1048596,
+            "encoded": true,
+            "payloadBytes": 1048577,
+            "sha256": "0D09F3EABB5C78E5D435C41E3B3755F1C4D038657F739D0BE0083C24E71235DF",
+            "stream": 1
+          },
+          "status": "PASS",
+          "case": "C13"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalArgumentException: Payload may not be larger than 1048576 bytes",
+            "payloadBytes": 1048577,
+            "remaining": 1048577,
+            "max": 1048576,
+            "stream": 1
+          },
+          "status": "PASS",
+          "case": "C14"
+        },
+        {
+          "actual": {
+            "inputHex": "0a",
+            "stream": 1,
+            "exception": "net.minecraft.nbt.ReportedNbtException: Loading NBT data"
+          },
+          "status": "PASS",
+          "case": "C15"
+        },
+        {
+          "actual": {
+            "wireBytes": 115,
+            "remaining": 0,
+            "stream": 2,
+            "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}",
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+          },
+          "status": "PASS",
+          "case": "C16"
+        },
+        {
+          "actual": {
+            "wireBytes": 14,
+            "remaining": 0,
+            "stream": 2,
+            "nbt": "NULL",
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+          },
+          "status": "PASS",
+          "case": "C17"
+        },
+        {
+          "actual": {
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "stream": 2,
+            "rawHex": "11636f64656370726f62652fe4b8ade69687",
+            "id": "minecraft:brand"
+          },
+          "status": "PASS",
+          "case": "C18"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 2,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 7,
+            "sha256": "13CE3403BF0EC804D44556F2FCE6A75E4117680FB8791E7BC631BB7EF0D13550",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C19"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 2,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 32767,
+            "sha256": "60CDEBA64FF8750B011D7253D9363A54BD21645F142B72540102BCFD69BF88EB",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C20"
+        },
+        {
+          "actual": {
+            "wireBytes": 32787,
+            "encoded": true,
+            "payloadBytes": 32768,
+            "sha256": "611253A4531DEA3D840789B4F11A1AD9C4329FBBF85EE1634F2AE601E6DA6DB0",
+            "stream": 2
+          },
+          "status": "PASS",
+          "case": "C21"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalArgumentException: Payload may not be larger than 32767 bytes",
+            "payloadBytes": 32768,
+            "remaining": 32768,
+            "max": 32767,
+            "stream": 2
+          },
+          "status": "PASS",
+          "case": "C22"
+        },
+        {
+          "actual": {
+            "inputHex": "0a",
+            "stream": 2,
+            "exception": "net.minecraft.nbt.ReportedNbtException: Loading NBT data"
+          },
+          "status": "PASS",
+          "case": "C23"
+        },
+        {
+          "actual": {
+            "ids": [
+              "carpet:hello",
+              "carpet:hello",
+              "carpet:hello",
+              "carpet:hello"
+            ],
+            "sameFallbackIdentity": true,
+            "decodes": 2,
+            "encodes": 2
+          },
+          "status": "PASS",
+          "case": "C24"
+        },
+        {
+          "actual": {
+            "constructions": 4,
+            "sourceElementIdentity": true,
+            "sourceSize": 1,
+            "fallbackCalls": 0
+          },
+          "status": "PASS",
+          "case": "C25"
+        },
+        {
+          "actual": {
+            "decodedClass": "local.codecprobe.CodecProbe$Sentinel",
+            "value": 305419896,
+            "wireBytes": 17,
+            "fallbackCalls": 0
+          },
+          "status": "PASS",
+          "case": "C26"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalStateException: Duplicate key carpet:hello (attempted merging values net.minecraft.network.codec.StreamCodec$2@e1131b1 and net.minecraft.network.codec.StreamCodec$2@e1131b1)",
+            "duplicateId": "carpet:hello"
+          },
+          "status": "PASS",
+          "case": "C27"
+        },
+        {
+          "actual": {
+            "ids": [
+              "codecprobe:other",
+              "codecprobe:other"
+            ],
+            "sameFallbackIdentity": true,
+            "decodes": 1,
+            "encodes": 1
+          },
+          "status": "PASS",
+          "case": "C28"
+        },
+        {
+          "actual": {
+            "fallbackCalls": 0,
+            "callerSizeAfterMutation": 0,
+            "decodedClass": "local.codecprobe.CodecProbe$Sentinel"
+          },
+          "status": "PASS",
+          "case": "C29"
+        },
+        {
+          "actual": {
+            "decodedClass": "local.codecprobe.CodecProbe$Sentinel",
+            "sourceElementIdentity": true,
+            "inputClass": "java.util.ImmutableCollections$List12",
+            "sourceSize": 1
+          },
+          "status": "PASS",
+          "case": "C30"
+        },
+        {
+          "actual": {
+            "streamIdentitiesUnchanged": true,
+            "scope": "packet-boundary behavior; local original lists require structural audit",
+            "packetRoundtrips": [
+              {
+                "wireBytes": 115,
+                "remaining": 0,
+                "stream": 0,
+                "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}",
+                "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+              },
+              {
+                "wireBytes": 115,
+                "remaining": 0,
+                "stream": 1,
+                "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}",
+                "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+              },
+              {
+                "wireBytes": 115,
+                "remaining": 0,
+                "stream": 2,
+                "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}",
+                "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload"
+              }
+            ]
+          },
+          "status": "PASS",
+          "case": "C31"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 0,
+            "decodedClass": "org.leavesmc.leaves.protocol.jade.payload.ClientHandshakePayload",
+            "protocolVersion": "codecprobe-1",
+            "id": "jade:client_handshake",
+            "wireBytes": 35
+          },
+          "status": "PASS",
+          "case": "C32"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 1,
+            "decodedClass": "org.leavesmc.leaves.protocol.jade.payload.ClientHandshakePayload",
+            "protocolVersion": "codecprobe-1",
+            "id": "jade:client_handshake",
+            "wireBytes": 35
+          },
+          "status": "PASS",
+          "case": "C33"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 2,
+            "decodedClass": "org.leavesmc.leaves.protocol.jade.payload.ClientHandshakePayload",
+            "protocolVersion": "codecprobe-1",
+            "id": "jade:client_handshake",
+            "wireBytes": 35
+          },
+          "status": "PASS",
+          "case": "C34"
+        }
+      ],
+      "bufferCounts": {
+        "allocated": 40,
+        "released": 40
+      },
+      "limitations": [
+        "No socket/framing/client interoperability coverage",
+        "Only Jade handshake Leaves route",
+        "Packet input-list preservation additionally requires structural audit"
+      ]
+    },
+    {
+      "name": "native-codecs-replacement-20261211",
+      "summary": {
+        "status": "PASS",
+        "failure": null,
+        "runtimeSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+        "phases": [
+          {
+            "name": "CodecProbe",
+            "receiptSha256": "93F5F4B7FC2BD0E5DCB298E56101103C9D0B1904A9BE95FDC2E24C5671A89AEA",
+            "checks": 35,
+            "status": "PASS"
+          }
+        ],
+        "checks": 35,
+        "done": true,
+        "exitCode": 0,
+        "normalStop": true,
+        "forced": false
+      },
+      "receiptSha256": "93F5F4B7FC2BD0E5DCB298E56101103C9D0B1904A9BE95FDC2E24C5671A89AEA",
+      "caseResults": [
+        {
+          "actual": {
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+            "wireBytes": 115,
+            "remaining": 0,
+            "stream": 0,
+            "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}"
+          },
+          "status": "PASS",
+          "case": "C00"
+        },
+        {
+          "actual": {
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+            "wireBytes": 14,
+            "remaining": 0,
+            "stream": 0,
+            "nbt": "NULL"
+          },
+          "status": "PASS",
+          "case": "C01"
+        },
+        {
+          "actual": {
+            "stream": 0,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.BrandPayload",
+            "brand": "codecprobe/中文"
+          },
+          "status": "PASS",
+          "case": "C02"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 0,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 7,
+            "sha256": "13CE3403BF0EC804D44556F2FCE6A75E4117680FB8791E7BC631BB7EF0D13550",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C03"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 0,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 1048576,
+            "sha256": "06B7BBFB7824AA03382051691630EB26DE85102D1B08A81E907EC0744CD8A286",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C04"
+        },
+        {
+          "actual": {
+            "wireBytes": 1048596,
+            "encoded": true,
+            "payloadBytes": 1048577,
+            "sha256": "0D09F3EABB5C78E5D435C41E3B3755F1C4D038657F739D0BE0083C24E71235DF",
+            "stream": 0
+          },
+          "status": "PASS",
+          "case": "C05"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalArgumentException: Payload may not be larger than 1048576 bytes",
+            "payloadBytes": 1048577,
+            "remaining": 1048577,
+            "max": 1048576,
+            "stream": 0
+          },
+          "status": "PASS",
+          "case": "C06"
+        },
+        {
+          "actual": {
+            "exception": "net.minecraft.nbt.ReportedNbtException: Loading NBT data",
+            "inputHex": "0a",
+            "stream": 0
+          },
+          "status": "PASS",
+          "case": "C07"
+        },
+        {
+          "actual": {
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+            "wireBytes": 115,
+            "remaining": 0,
+            "stream": 1,
+            "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}"
+          },
+          "status": "PASS",
+          "case": "C08"
+        },
+        {
+          "actual": {
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+            "wireBytes": 14,
+            "remaining": 0,
+            "stream": 1,
+            "nbt": "NULL"
+          },
+          "status": "PASS",
+          "case": "C09"
+        },
+        {
+          "actual": {
+            "stream": 1,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.BrandPayload",
+            "brand": "codecprobe/中文"
+          },
+          "status": "PASS",
+          "case": "C10"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 1,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 7,
+            "sha256": "13CE3403BF0EC804D44556F2FCE6A75E4117680FB8791E7BC631BB7EF0D13550",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C11"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 1,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 1048576,
+            "sha256": "06B7BBFB7824AA03382051691630EB26DE85102D1B08A81E907EC0744CD8A286",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C12"
+        },
+        {
+          "actual": {
+            "wireBytes": 1048596,
+            "encoded": true,
+            "payloadBytes": 1048577,
+            "sha256": "0D09F3EABB5C78E5D435C41E3B3755F1C4D038657F739D0BE0083C24E71235DF",
+            "stream": 1
+          },
+          "status": "PASS",
+          "case": "C13"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalArgumentException: Payload may not be larger than 1048576 bytes",
+            "payloadBytes": 1048577,
+            "remaining": 1048577,
+            "max": 1048576,
+            "stream": 1
+          },
+          "status": "PASS",
+          "case": "C14"
+        },
+        {
+          "actual": {
+            "exception": "net.minecraft.nbt.ReportedNbtException: Loading NBT data",
+            "inputHex": "0a",
+            "stream": 1
+          },
+          "status": "PASS",
+          "case": "C15"
+        },
+        {
+          "actual": {
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+            "wireBytes": 115,
+            "remaining": 0,
+            "stream": 2,
+            "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}"
+          },
+          "status": "PASS",
+          "case": "C16"
+        },
+        {
+          "actual": {
+            "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+            "wireBytes": 14,
+            "remaining": 0,
+            "stream": 2,
+            "nbt": "NULL"
+          },
+          "status": "PASS",
+          "case": "C17"
+        },
+        {
+          "actual": {
+            "id": "minecraft:brand",
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "stream": 2,
+            "rawHex": "11636f64656370726f62652fe4b8ade69687"
+          },
+          "status": "PASS",
+          "case": "C18"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 2,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 7,
+            "sha256": "13CE3403BF0EC804D44556F2FCE6A75E4117680FB8791E7BC631BB7EF0D13550",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C19"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 2,
+            "decodedClass": "net.minecraft.network.protocol.common.custom.DiscardedPayload",
+            "payloadBytes": 32767,
+            "sha256": "60CDEBA64FF8750B011D7253D9363A54BD21645F142B72540102BCFD69BF88EB",
+            "id": "codecprobe:unknown"
+          },
+          "status": "PASS",
+          "case": "C20"
+        },
+        {
+          "actual": {
+            "wireBytes": 32787,
+            "encoded": true,
+            "payloadBytes": 32768,
+            "sha256": "611253A4531DEA3D840789B4F11A1AD9C4329FBBF85EE1634F2AE601E6DA6DB0",
+            "stream": 2
+          },
+          "status": "PASS",
+          "case": "C21"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalArgumentException: Payload may not be larger than 32767 bytes",
+            "payloadBytes": 32768,
+            "remaining": 32768,
+            "max": 32767,
+            "stream": 2
+          },
+          "status": "PASS",
+          "case": "C22"
+        },
+        {
+          "actual": {
+            "exception": "net.minecraft.nbt.ReportedNbtException: Loading NBT data",
+            "inputHex": "0a",
+            "stream": 2
+          },
+          "status": "PASS",
+          "case": "C23"
+        },
+        {
+          "actual": {
+            "ids": [
+              "carpet:hello",
+              "carpet:hello",
+              "carpet:hello",
+              "carpet:hello"
+            ],
+            "sameFallbackIdentity": true,
+            "decodes": 2,
+            "encodes": 2
+          },
+          "status": "PASS",
+          "case": "C24"
+        },
+        {
+          "actual": {
+            "fallbackCalls": 0,
+            "constructions": 4,
+            "sourceElementIdentity": true,
+            "sourceSize": 1
+          },
+          "status": "PASS",
+          "case": "C25"
+        },
+        {
+          "actual": {
+            "fallbackCalls": 0,
+            "decodedClass": "local.codecprobe.CodecProbe$Sentinel",
+            "value": 305419896,
+            "wireBytes": 17
+          },
+          "status": "PASS",
+          "case": "C26"
+        },
+        {
+          "actual": {
+            "exception": "java.lang.IllegalStateException: Duplicate key carpet:hello (attempted merging values net.minecraft.network.codec.StreamCodec$2@ddf0b02 and net.minecraft.network.codec.StreamCodec$2@ddf0b02)",
+            "duplicateId": "carpet:hello"
+          },
+          "status": "PASS",
+          "case": "C27"
+        },
+        {
+          "actual": {
+            "ids": [
+              "codecprobe:other",
+              "codecprobe:other"
+            ],
+            "sameFallbackIdentity": true,
+            "decodes": 1,
+            "encodes": 1
+          },
+          "status": "PASS",
+          "case": "C28"
+        },
+        {
+          "actual": {
+            "fallbackCalls": 0,
+            "callerSizeAfterMutation": 0,
+            "decodedClass": "local.codecprobe.CodecProbe$Sentinel"
+          },
+          "status": "PASS",
+          "case": "C29"
+        },
+        {
+          "actual": {
+            "decodedClass": "local.codecprobe.CodecProbe$Sentinel",
+            "sourceElementIdentity": true,
+            "inputClass": "java.util.ImmutableCollections$List12",
+            "sourceSize": 1
+          },
+          "status": "PASS",
+          "case": "C30"
+        },
+        {
+          "actual": {
+            "packetRoundtrips": [
+              {
+                "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+                "wireBytes": 115,
+                "remaining": 0,
+                "stream": 0,
+                "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}"
+              },
+              {
+                "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+                "wireBytes": 115,
+                "remaining": 0,
+                "stream": 1,
+                "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}"
+              },
+              {
+                "decodedClass": "carpet.network.CarpetProtocol$CarpetPayload",
+                "wireBytes": 115,
+                "remaining": 0,
+                "stream": 2,
+                "nbt": "{\"420\":420,\"69\":\"codecprobe\",bytes:[B;0B,1B,2B,127B,-128B,-1B,42B],list:[\"alpha\",\"beta\"],nested:{text:\"中文-☃\"}}"
+              }
+            ],
+            "streamIdentitiesUnchanged": true,
+            "scope": "packet-boundary behavior; local original lists require structural audit"
+          },
+          "status": "PASS",
+          "case": "C31"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 0,
+            "decodedClass": "org.leavesmc.leaves.protocol.jade.payload.ClientHandshakePayload",
+            "protocolVersion": "codecprobe-1",
+            "id": "jade:client_handshake",
+            "wireBytes": 35
+          },
+          "status": "PASS",
+          "case": "C32"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 1,
+            "decodedClass": "org.leavesmc.leaves.protocol.jade.payload.ClientHandshakePayload",
+            "protocolVersion": "codecprobe-1",
+            "id": "jade:client_handshake",
+            "wireBytes": 35
+          },
+          "status": "PASS",
+          "case": "C33"
+        },
+        {
+          "actual": {
+            "remaining": 0,
+            "stream": 2,
+            "decodedClass": "org.leavesmc.leaves.protocol.jade.payload.ClientHandshakePayload",
+            "protocolVersion": "codecprobe-1",
+            "id": "jade:client_handshake",
+            "wireBytes": 35
+          },
+          "status": "PASS",
+          "case": "C34"
+        }
+      ],
+      "bufferCounts": {
+        "allocated": 40,
+        "released": 40
+      },
+      "limitations": [
+        "No socket/framing/client interoperability coverage",
+        "Only Jade handshake Leaves route",
+        "Packet input-list preservation additionally requires structural audit"
+      ]
+    }
+  ],
+  "previousPlayer25": {
+    "status": "PASS",
+    "failure": null,
+    "runtimeSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+    "phases": [
+      {
+        "name": "ActionPackProbe",
+        "receiptSha256": "26747CE02F1EC6615A93192496BDB15171F84D1D24DCFC81C3DB61AD41B53E35",
+        "status": "PASS",
+        "checks": 10
+      },
+      {
+        "name": "NetworkProbe",
+        "receiptSha256": "157DCFC71F62F930E7C358715945F70797788F59A33376E799C378B8DB8130FD",
+        "status": "PASS",
+        "checks": 15
+      }
+    ],
+    "checks": 25,
+    "done": true,
+    "exitCode": 0,
+    "normalStop": true,
+    "forced": false
+  },
+  "previous101": {
+    "status": "PASS",
+    "checks": 101,
+    "passed": 101,
+    "regression": 10,
+    "item": 21,
+    "xp": 23,
+    "flight": 25,
+    "structure": 22,
+    "nativeSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+    "pluginSha256": {
+      "RegressionProbe": "AA9614F5B4EFC92EE450F6FD8130204CE49F606108C4A741CE4DAD036991CB5C",
+      "StructureProbe": "BA139D287E8AFE44303D9654DF39953B0896C62D9BD726CD553C3BD6E3999700",
+      "ItemPairProbe": "BB347F35EF17D54C67AC326A374E970B096189C01C0A67A2AC435AF4A357B2DE",
+      "FlightProbe": "3621655B582F30698B05F01B96915C86AC2686DD8BF47CDD77E00A0EC98236C9",
+      "NativeXpProbe": "4CE617C561447A01439D91D4F7CC6BDFB826DCAFC721EB64865210D811AAC1E9"
+    },
+    "manifestSha256": "10B509E35CC9ABA0B2E9F398A0BFD2F9426BB4ECBA841BEE073B3D39A21F904B",
+    "normalStop": true,
+    "forced": false,
+    "exitCode": 0
+  },
+  "moduleMatrix": [
+    {
+      "probe": true,
+      "exitCode": 0,
+      "nativeSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+      "normalStop": true,
+      "carpet": true,
+      "stage": "enabled",
+      "done": true,
+      "forced": false
+    },
+    {
+      "probe": true,
+      "exitCode": 0,
+      "nativeSha256": "A2A051D2566F6354FE9D7DD4CB548B13957279657B622B76092E00642B3F2161",
+      "normalStop": true,
+      "carpet": false,
+      "stage": "disabled",
+      "done": true,
+      "forced": false
+    },
+    {
+      "probe": true,
+      "exitCode": 0,
+      "nativeSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+      "normalStop": true,
+      "carpet": true,
+      "stage": "reenabled",
+      "done": true,
+      "forced": false
+    }
+  ],
+  "transformedCounts": [
+    {
+      "classSha256": "9C6DEB3D869B78E20B7C6A995158BE5FB7F3F989052F5BAD6CC9DB805BE18122",
+      "status": "PASS",
+      "copiedListAllocations": 1,
+      "expected": 2,
+      "injectedCalls": 2,
+      "class": "net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket",
+      "factoryCalls": 2
+    },
+    {
+      "classSha256": "B9A5DCDAC312AF26AFA556D733B77D5659A5D0E98841511EC3F1DF96294CBF1D",
+      "status": "PASS",
+      "copiedListAllocations": 1,
+      "expected": 1,
+      "injectedCalls": 1,
+      "class": "net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket",
+      "factoryCalls": 1
+    }
+  ],
+  "artifact": {
+    "name": "Lophine-d1045f11-native-codecs-test.jar",
+    "launcherSha256": "889E87ABABDDEFC3A2219C17FAD866EE0AC9FE17D4A953BC9748055A10337B9C",
+    "fullSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+    "baseSha256": "A2A051D2566F6354FE9D7DD4CB548B13957279657B622B76092E00642B3F2161"
+  },
+  "registry": {
+    "configs": 14,
+    "custom": 29,
+    "native": 32,
+    "total": 61,
+    "conditionalCandidates": 0
+  },
+  "injectionGuard": "Per-target require1/expect1/allow2; exact current client2/server1 verified from actual transformed classes. This is weaker than old client require2 startup guard for future host revisions.",
+  "scope": "Three packet callsites only; unrelated generic factory remains unchanged, no deduplication/recursion/size-limit change.",
+  "limits": [
+    "Focused manual Carpet/Jade checks only; no exhaustive protocol or socket framing acceptance",
+    "Leaves coverage is Jade handshake route, not every protocol",
+    "Packet-local source list preservation additionally reviewed in copied-list bytecode",
+    "No claim all Carpet features migrated"
+  ],
+  "manualClient": {
+    "date": "2026-12-11",
+    "timezone": "Asia/Shanghai",
+    "scope": "Focused real-client Carpet and Jade compatibility; not all protocols or framing",
+    "account": "IOnlyLoveNahida",
+    "clientCarpetVersion": "26.3+v260915",
+    "runtimeSha256": "BDDF9B7239CF97C1D1D331B53F0D6E4EB07596971706555670CCD63A48E875C3",
+    "checks": [
+      {
+        "name": "Carpet menu",
+        "result": "PASS",
+        "evidence": "User screenshots and /carpet server feedback before and after reconnect"
+      },
+      {
+        "name": "Flight rule synchronization",
+        "result": "Operator reported testing completed",
+        "evidence": "Commands creativeFlySpeed 2 then 1 logged at 17:09:19 and 17:09:32; no independent client speed measurement"
+      },
+      {
+        "name": "Reconnect",
+        "result": "PASS",
+        "evidence": "Voluntary disconnect 17:09:57, login 17:09:59, /carpet at 17:10:01"
+      },
+      {
+        "name": "Jade mob growth data",
+        "result": "PASS",
+        "evidence": "After enabling function.protocol.jade and restarting, user screenshot shows Growing time: 18m 57s"
+      }
+    ],
+    "setupCorrection": "Fresh test config had Jade disabled; enabled only in isolated runtime and restarted normally, no production source change",
+    "nonFeatureIssue": "openFakePlayerInventory is unknown in this experimental runtime; not implemented or accepted in this batch",
+    "serverErrorMatches": 0,
+    "warnings": "Client Carpet version differs from server build label; no protocol failure observed in focused interactions",
+    "stop": {
+      "exitCode": 0,
+      "forced": false,
+      "javaProcessGone": true,
+      "portReleased": true,
+      "exitedAt": "2026-12-11T17:14:45.4821232+08:00"
+    },
+    "logs": [
+      {
+        "file": "manual-before-jade.log",
+        "sha256": "A99E4051B7620864A325B89F2409922782614CCE0C07505B53B8DB4CB61B40C7"
+      },
+      {
+        "file": "manual-after-jade.log",
+        "sha256": "2A2EAF0BC6D3AEB531838BB875DA0968BF9412D714F620B9B9190501B6102FB3"
+      }
+    ],
+    "githubPublishedDuringManualTesting": false
+  },
+  "aiAssisted": true,
+  "buildLogSha256": "61E3687AD7FA3924320F7862985B3670AA36F4055FFDDDEC941E7921AAD75642",
+  "independentFinalReview": {
+    "sha256": "CAF64527239D823B343A5CE3A766B4488BDBB7EAF72A2648D00176BDFC592664",
+    "result": "PASS within bounded source/package/captured-test review; limits retained"
+  }
+}

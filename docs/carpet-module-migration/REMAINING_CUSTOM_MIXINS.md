@@ -1,13 +1,11 @@
 # Remaining custom Carpet mixins
 
-Snapshot after the native player bridge migration on 2026-12-11. Baseline `76ec7f57`; 31 custom classes and31 native mixins (62 total,14 configurations).
+Snapshot after the native payload codec migration on 2026-12-11. Baseline `d1045f11`; 29 custom classes and32 native mixins (61 total,14 configurations).
 
-Two codec classes are conditional migration candidates. The other 29 preserve bridge or compatibility contracts; they are not a backlog that can be removed by renaming packages. This inventory covers registered mixins, not every helper or every unimplemented Carpet feature.
+The previous conditional migration candidate list is now empty. All remaining29 preserve bridge or compatibility contracts; they are not a backlog that can be removed by renaming packages. This inventory covers registered mixins, not every helper or every unimplemented Carpet feature.
 
 | Class (`fun.bm.lophine.carpet.` prefix) | Function | Classification |
 | --- | --- | --- |
-| `player.ClientboundPayloadMixin` | 游戏和配置阶段发出的 Carpet payload codec 追加 | 可继续迁移，但须适配或成组替换 |
-| `player.ServerboundPayloadMixin` | 服务端收到的 Carpet payload codec 定点追加 | 可继续迁移，但须适配或成组替换 |
 | `player.CommandFailureMixin` | 原生失败消息路径的请求关联错误收集 | 保留原生命令回执桥（无同语义原生 Mixin） |
 | `player.CommandOutputMixin` | 当前命令域非 overlay、无回调发送的输出收集 | 保留原生命令回执桥（无同语义原生 Mixin） |
 | `player.CommandPlayerOutputMixin` | 玩家可见性准入后、传输回调创建前收集系统消息 | 保留原生命令回执桥（无同语义原生 Mixin） |
@@ -38,19 +36,10 @@ Two codec classes are conditional migration candidates. The other 29 preserve br
 | `rules.HugeFungusFeatureMixin` | thickFungusGrowth 的栽种分支与随机数消耗语义 | 保留现有规则语义，须先拆原生捆绑功能 |
 | `rules3.PrimedTntMotionMixin` | TNT 初始角度/动量规则，保留原随机数消耗 | 保留现有规则语义，须先拆原生捆绑功能 |
 
-## Conditional candidates and constraints
+## Remaining work boundary
 
-
-### `fun.bm.lophine.carpet.player.ClientboundPayloadMixin`
-
-原生 pristine 在 CustomPacketPayload.codec 全局入口递归调用并用 CarpetTaintedList 防重；自定义只复制目标 packet 的既有列表后追加 server-safe CarpetProtocol codec，保留其 fallback。原生引用已移除的客户端 CarpetClient，且其全局覆盖面与 packet 定点追加不同。这是专用服务端/协议兼容与作用域取舍，不是 Folia 线程模型必然要求自定义包；可以适配原生实现，但不能直接启用。 本项明确要求 gameplay/configuration 两处命中；只覆盖一处会丢失其中一种协议阶段。
-
-### `fun.bm.lophine.carpet.player.ServerboundPayloadMixin`
-
-原生 pristine 在 CustomPacketPayload.codec 全局入口递归调用并用 CarpetTaintedList 防重；自定义只复制目标 packet 的既有列表后追加 server-safe CarpetProtocol codec，保留其 fallback。原生引用已移除的客户端 CarpetClient，且其全局覆盖面与 packet 定点追加不同。这是专用服务端/协议兼容与作用域取舍，不是 Folia 线程模型必然要求自定义包；可以适配原生实现，但不能直接启用。
-
-
+The former two conditional codec candidates have been merged into one adapted native source while retaining packet-scoped behavior. The remaining29 custom implementations retain bridge, threading, Paper event, performance-port or rule-semantic contracts. Their future migration requires equivalent implementations, not package renaming. This does not mean all Carpet features are implemented.
 
 ## Validation boundary
 
-The native-player baseline and replacement passed the same25 checks; prior101 regressions and module enabled/disabled/reenabled passed. The operator accepted manual behavior, with logs confirming handshake, settings/script feedback and fake-player commands; separate reconnect and same-name respawn are not independently log-verified. The test server stopped normally. See [the player migration checkpoint](NATIVE_PLAYER_BRIDGES_20261211.md) and [scoped receipts](records/native-player-bridges-20261211.json). The earlier flight/structure results remain in their own checkpoint.
+Codec baseline and replacement each passed35 cases; previous25 and101 regressions and enabled/disabled/reenabled runs passed. Exact transformed client2/server1 injection counts were verified. Focused real-client Carpet menu/reconnect and Jade growth-display checks were completed; flight testing was operator-reported with rule changes logged. Both manual runs stopped normally. Publication to the existing experimental branch was authorized after these checks. See [the checkpoint](NATIVE_CODECS_20261211.md) and [receipts](records/native-codecs-20261211.json).

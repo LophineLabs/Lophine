@@ -460,6 +460,61 @@ index 40286ff6d6e4344bc9df1b1ac6ed7982406430c7..60aaa581b25866820c831cf68e4cd054
          }
      }
  }
+diff --git a/src/main/java/carpet/mixins/CustomPacketPayload_networkStuffMixin.java b/src/main/java/carpet/mixins/CustomPacketPayload_networkStuffMixin.java
+index a66e90078e2de6a229c9c6e37dca6f82ba89c79a..0e9e6694569fbd3259807b163d96f40ed5e26257 100644
+--- a/src/main/java/carpet/mixins/CustomPacketPayload_networkStuffMixin.java
++++ b/src/main/java/carpet/mixins/CustomPacketPayload_networkStuffMixin.java
+@@ -1,34 +1,30 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import carpet.helpers.CarpetTaintedList;
+-import carpet.network.CarpetClient;
++import carpet.network.CarpetProtocol;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.network.FriendlyByteBuf;
+-import net.minecraft.network.codec.StreamCodec;
++import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
++import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++import org.spongepowered.asm.mixin.injection.ModifyArg;
+ 
++import java.util.ArrayList;
+ import java.util.List;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(CustomPacketPayload.class)
+-public interface CustomPacketPayload_networkStuffMixin
++// Lophine - retain packet-scoped registration and the existing factory fallbacks.
++@Mixin(value = {ClientboundCustomPayloadPacket.class, ServerboundCustomPayloadPacket.class}, remap = false)
++public abstract class CustomPacketPayload_networkStuffMixin
+ {
+-    @Inject(method = "codec(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$FallbackProvider;Ljava/util/List;)Lnet/minecraft/network/codec/StreamCodec;", at = @At("HEAD"), cancellable = true)
+-    private static <B extends FriendlyByteBuf> void onCodec(final CustomPacketPayload.FallbackProvider<B> fallbackProvider, final List<CustomPacketPayload.TypeAndCodec<? super B, ?>> list, final CallbackInfoReturnable<StreamCodec<B, CustomPacketPayload>> cir)
++    // Lophine - clientbound has two sites and serverbound one; regression checks enforce the exact counts.
++    @ModifyArg(method = "<clinit>", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload;codec(Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$FallbackProvider;Ljava/util/List;)Lnet/minecraft/network/codec/StreamCodec;", remap = false), index = 1, require = 1, expect = 1, allow = 2, remap = false)
++    private static <B extends FriendlyByteBuf> List<CustomPacketPayload.TypeAndCodec<? super B, ?>> onCodec(final List<CustomPacketPayload.TypeAndCodec<? super B, ?>> list)
+     {
+-        // this is stupid hack to make sure carpet payloads are always registered
+-        // that might collide with other mods that do the same thing
+-        // so we may need to adjust this in the future
+-        if (!(list instanceof CarpetTaintedList))
+-        {
+-            List<CustomPacketPayload.TypeAndCodec<? super B, ?>> extendedList = new CarpetTaintedList<>(list);
+-            extendedList.add(new CustomPacketPayload.TypeAndCodec<>(CarpetClient.CarpetPayload.TYPE, CarpetClient.CarpetPayload.STREAM_CODEC));
+-            cir.setReturnValue(CustomPacketPayload.codec(fallbackProvider, extendedList));
+-        }
++        // Lophine - preserve the input list and append the server-safe payload without recursive factory entry.
++        List<CustomPacketPayload.TypeAndCodec<? super B, ?>> extendedList = new ArrayList<>(list);
++        extendedList.add(new CustomPacketPayload.TypeAndCodec<>(CarpetProtocol.CarpetPayload.TYPE, CarpetProtocol.CarpetPayload.STREAM_CODEC));
++        return extendedList;
+     }
+ }
 diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java
 index aac2de87466825208ccd6923681958b6bb97e1ee..03f4bc3015622f1450a293694db52515c1e957ca 100644
 --- a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java
