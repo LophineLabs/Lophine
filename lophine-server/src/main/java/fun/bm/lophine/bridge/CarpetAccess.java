@@ -15,12 +15,9 @@ public final class CarpetAccess {
     }
 
     private static final String CLOCK_CLASS = "fun.bm.lophine.carpet.CarpetServerClock";
-    private static final String WOOL_CONFIG_CLASS = "fun.bm.lophine.carpet.config.modules.WoolHopperCounterConfig";
 
     // CarpetServerClock.gameTime() -> long
     private static final MethodHandle GAME_TIME = staticMethod(CLOCK_CLASS, "gameTime", MethodType.methodType(long.class));
-    // WoolHopperCounterConfig.hopperCounters -> boolean (static field)
-    private static final MethodHandle WOOL_HOPPER_COUNTERS = staticField(WOOL_CONFIG_CLASS, "hopperCounters");
 
     /**
      * Game tick used for hopper-counter timing; -1 when the carpet clock is unavailable (feature off).
@@ -37,17 +34,13 @@ public final class CarpetAccess {
     }
 
     /**
-     * Whether the wool hopper-counter carpet rule is enabled; false when the module is absent.
+     * Whether the wool hopper-counter rule is enabled. Its Lophine config holder
+     * ({@code WoolHopperCounterConfig}) was removed with the TOML bridge, so this is permanently
+     * disabled here; wool hopper counting is expected to be governed by carpet's native config when
+     * reintroduced. Kept as an accessor so existing callers stay unchanged.
      */
     public static boolean woolHopperCounterEnabled() {
-        if (WOOL_HOPPER_COUNTERS == null) {
-            return false;
-        }
-        try {
-            return (boolean) WOOL_HOPPER_COUNTERS.invoke();
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return false;
     }
 
     // ---- ORG item shadow groups / overstack (fun.bm.lophine.carpet.org.*) ----
@@ -112,23 +105,13 @@ public final class CarpetAccess {
         }
     }
 
-    // ---- AMS / GeneralCompatConfig ----
-    private static final MethodHandle AMS_SUPPRESSION_SILENT = staticMethod("fun.bm.lophine.carpet.config.modules.GeneralCompatConfig", "amsUpdateSuppressionSilent", MethodType.methodType(boolean.class));
-    private static final Object AMS_SUPPRESSION_CRASHFIX = staticInstance("fun.bm.lophine.carpet.config.modules.GeneralCompatConfig", "amsUpdateSuppressionCrashFix");
-
+    // ---- AMS update-suppression (holder GeneralCompatConfig removed with the TOML bridge; defaults) ----
     public static boolean amsUpdateSuppressionSilent() {
-        if (AMS_SUPPRESSION_SILENT == null) {
-            return false;
-        }
-        try {
-            return (boolean) AMS_SUPPRESSION_SILENT.invoke();
-        } catch (Throwable ignored) {
-            return false;
-        }
+        return false;
     }
 
     public static String amsUpdateSuppressionCrashFix() {
-        return AMS_SUPPRESSION_CRASHFIX instanceof String s ? s : "false";
+        return "false";
     }
 
     // ---- CarpetMessenger ----
@@ -174,24 +157,6 @@ public final class CarpetAccess {
         try {
             Class<?> clazz = Class.forName(owner, false, CarpetAccess.class.getClassLoader());
             return MethodHandles.lookup().findStatic(clazz, name, type);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static MethodHandle staticField(String owner, String name) {
-        try {
-            Class<?> clazz = Class.forName(owner, false, CarpetAccess.class.getClassLoader());
-            return MethodHandles.lookup().findStaticGetter(clazz, name, boolean.class);
-        } catch (Throwable ignored) {
-            return null;
-        }
-    }
-
-    private static Object staticInstance(String owner, String fieldName) {
-        try {
-            Class<?> clazz = Class.forName(owner, false, CarpetAccess.class.getClassLoader());
-            return clazz.getField(fieldName).get(null);
         } catch (Throwable ignored) {
             return null;
         }
