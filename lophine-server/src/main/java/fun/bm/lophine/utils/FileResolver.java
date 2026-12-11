@@ -21,11 +21,18 @@ public final class FileResolver {
     }
 
     public static List<Resource> list(String directory, String namePattern, String... extensions) {
-        return discover(directory, false, namePattern, extensions);
+        return discover(directory, false, true, namePattern, extensions);
     }
 
     public static List<Resource> listAll(String directory, String namePattern, String... extensions) {
-        return discover(directory, true, namePattern, extensions);
+        return discover(directory, true, true, namePattern, extensions);
+    }
+
+    /**
+     * Same as {@link #list}, but returns an empty list instead of failing when nothing matches.
+     */
+    public static List<Resource> find(String directory, String namePattern, String... extensions) {
+        return discover(directory, false, false, namePattern, extensions);
     }
 
     public static InputStream open(String path) {
@@ -34,7 +41,7 @@ public final class FileResolver {
         return input;
     }
 
-    private static List<Resource> discover(String directory, boolean recursive, String namePattern, String... extensions) {
+    private static List<Resource> discover(String directory, boolean recursive, boolean required, String namePattern, String... extensions) {
         Set<String> allowed = Set.of(extensions);
         String folder = directory.startsWith("/") ? directory : "/" + directory;
         if (folder.endsWith("/")) folder = folder.substring(0, folder.length() - 1);
@@ -49,7 +56,7 @@ public final class FileResolver {
             if (namePattern != null && !namePattern.isEmpty() && !name.matches(namePattern)) continue;
             resources.add(new Resource(name, folder + "/" + slash));
         }
-        if (resources.isEmpty()) {
+        if (resources.isEmpty() && required) {
             throw new IllegalStateException("No matched files in " + folder);
         }
         return List.copyOf(resources);
