@@ -116,13 +116,19 @@ Edit existing upstream files in the target generated repository without first cr
 
 Use the existing `@ConfigClassInfo`, `@ConfigInfo`, and shared `ConfigPaths`. Check loading, defaults, runtime edits, persistence, and legacy path migration. Comment refreshes must preserve user values. Carpet extensions retain the `carpet` hierarchy and their source-specific sections.
 
-Update affected configuration names and descriptions in `lophine-server/src/main/resources/assets/lophine/lang/`, including `en_us.json`, `zh_cn.json`, `zh_tw.json`, and other affected languages. Preserve formatting placeholders:
+<!-- Lophine: AI translation start - translated from the Simplified Chinese source (docs/CONTRIBUTING.md); native-speaker review welcome -->
+
+Update affected configuration names and descriptions directly in `lophine-server/src/main/resources/assets/lophine/lang/zh_cn.json`, preserving formatting placeholders. Simplified Chinese is the Crowdin source language and the only locale contributors commit to the repository; source documents under `assets/lophine/markdown/zh_cn/` follow the same rule.
+
+Every other locale, including `en_us` and `zh_tw`, is translated on the [Crowdin project](https://crowdin.com/project/lophine). The `lang` job in `.github/workflows/auto-update-upstream.yml` uploads the Simplified Chinese sources daily, downloads all translations, overwrites the matching files under `lang/` and `markdown/`, and delivers them through the `crowdin-sync-daily` pull request. Do not hand-edit those translation files in a feature PR; the next sync replaces them. Submit translation fixes on Crowdin instead.
 
 ```powershell
 .\gradlew.bat verifyLangFiles --console=plain
 ```
 
-This task validates JSON, string values, and keys unknown to the English reference. Missing translations are reported and fall back to English; success does not establish complete translation coverage. `sortLangKeys` rewrites language file ordering. Run it when sorting is needed and review the full diff.
+This task validates only `zh_cn.json`: JSON structure, string keys, and non-blank string values. The other locale files are produced by the Crowdin sync and are not checked, so passing does not establish their coverage or key alignment. `sortLangKeys` rewrites the ordering of every language file, including Crowdin translations. Run it when sorting is needed and review the full diff.
+
+<!-- Lophine: AI translation end -->
 
 ## Validation and pull requests
 

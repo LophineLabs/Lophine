@@ -116,13 +116,19 @@ rebase の計画を確認して保存します。競合があれば各層の変�
 
 既存の `@ConfigClassInfo`、`@ConfigInfo`、共通の `ConfigPaths` を使用し、読み込み、既定値、実行時変更、保存、旧パス移行を確認します。コメント更新ではユーザー値を保持してください。Carpet 拡張は `carpet` 階層と出典別の section を使います。
 
-設定名や説明を変更したら、`lophine-server/src/main/resources/assets/lophine/lang/` の `en_us.json`、`zh_cn.json`、`zh_tw.json` と影響する言語を更新し、書式プレースホルダーを保持してください。
+<!-- Lophine: AI 翻訳ここから - 簡体字中国語の原文 (docs/CONTRIBUTING.md) を AI が翻訳した箇所です。ネイティブの方による確認を歓迎します -->
+
+設定名や説明を変更したら、`lophine-server/src/main/resources/assets/lophine/lang/zh_cn.json` の該当キーを直接更新し、書式プレースホルダーを保持してください。簡体字中国語は Crowdin の元言語であり、貢献者がリポジトリに直接コミットする唯一のロケールです。`assets/lophine/markdown/zh_cn/` 配下の原文書も同じ扱いになります。
+
+`en_us` や `zh_tw` を含むその他のすべてのロケールは [Crowdin プロジェクト](https://crowdin.com/project/lophine) で翻訳されます。`.github/workflows/auto-update-upstream.yml` の `lang` ジョブが毎日簡体字中国語のソースをアップロードし、全訳文をダウンロードして `lang/` と `markdown/` の対応ファイルを上書きし、`crowdin-sync-daily` ブランチの PR として届けます。機能 PR でこれらの訳ファイルを直接編集しないでください。次の同期で置き換えられます。訳文の修正は Crowdin 上で行ってください。
 
 ```powershell
 .\gradlew.bat verifyLangFiles --console=plain
 ```
 
-このタスクは JSON、文字列値、英語に存在しないキーを確認します。欠落翻訳は報告されて英語にフォールバックするため、成功は翻訳の完全性を意味しません。`sortLangKeys` は言語ファイルの順序を書き換えます。整列が必要なときに実行し、差分全体を確認してください。
+このタスクは `zh_cn.json` だけを検証します（JSON 構造、キーが文字列、値が空でない文字列）。他の言語ファイルは Crowdin 同期で生成されるため検証対象ではなく、成功しても各ロケールの完全性やキーの整合は保証されません。`sortLangKeys` は Crowdin 訳文を含むすべての言語ファイルの順序を書き換えます。整列が必要なときに実行し、差分全体を確認してください。
+
+<!-- Lophine: AI 翻訳ここまで -->
 
 ## 検証と PR
 
