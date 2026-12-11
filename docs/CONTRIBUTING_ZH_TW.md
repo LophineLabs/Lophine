@@ -124,7 +124,7 @@ git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
 .\gradlew.bat verifyLangFiles --console=plain
 ```
 
-該任務檢查 JSON、字串值和相對於 `en_us` 的未知鍵；缺少譯文會報告並回退至英文，成功不代表翻譯完整。由於 `en_us` 本身也由 Crowdin 同步，只加入 `zh_cn.json` 的新鍵在下一次同步落地前會被報告為 `en_us` 缺失並使校驗失敗，請在同步後重新執行。`sortLangKeys` 會重寫語言檔案順序，僅於需要排序時執行，並檢查所有修改。
+該任務只校驗 `zh_cn.json`：JSON 結構、鍵為字串、值為非空字串。其他語言檔案由 Crowdin 同步產生，不參與校驗，因此通過不代表各語種完整或與簡體中文鍵對齊。`sortLangKeys` 會重寫所有語言檔案（含 Crowdin 譯文）的順序，僅於需要排序時執行，並檢查所有修改。
 
 ## 驗證與提交 PR
 

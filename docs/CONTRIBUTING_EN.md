@@ -124,7 +124,7 @@ Every other locale, including `en_us` and `zh_tw`, is translated on the [Crowdin
 .\gradlew.bat verifyLangFiles --console=plain
 ```
 
-This task validates JSON, string values, and keys unknown to the `en_us` reference. Missing translations are reported and fall back to English; success does not establish complete translation coverage. Because `en_us` itself arrives from Crowdin, a key added only to `zh_cn.json` is reported as unknown to `en_us` and fails validation until the sync lands, so rerun the task after the sync. `sortLangKeys` rewrites language file ordering. Run it when sorting is needed and review the full diff.
+This task validates only `zh_cn.json`: JSON structure, string keys, and non-blank string values. The other locale files are produced by the Crowdin sync and are not checked, so passing does not establish their coverage or key alignment. `sortLangKeys` rewrites the ordering of every language file, including Crowdin translations. Run it when sorting is needed and review the full diff.
 
 ## Validation and pull requests
 

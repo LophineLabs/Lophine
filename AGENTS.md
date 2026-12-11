@@ -126,10 +126,11 @@ pull request. Do not hand-edit those translation files in feature work; the next
 sync replaces them, so submit translation fixes on Crowdin instead.
 
 Preserve translation placeholders and use `verifyLangFiles` to check language
-assets. That task compares against the `en_us` reference, so a key added only to
-`zh_cn.json` is reported as unknown to `en_us` and fails validation until the
-Crowdin sync supplies it; rerun the task after the sync. Run `sortLangKeys` only
-when the change calls for rewriting their order.
+assets. That task validates only `zh_cn.json`: JSON structure, string keys, and
+non-blank string values. The other locale files are Crowdin output and are not
+checked, so passing does not establish their coverage or key alignment. Run
+`sortLangKeys` only when the change calls for rewriting their order; it rewrites
+every language file, including Crowdin translations.
 
 ## Java, threading, and compatibility
 
