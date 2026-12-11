@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Fri, 11 Dec 2026 18:06:18 +0800
+Subject: [PATCH] carpet-fake-player-inventory
+
+Add default-off same-owner nearby inventory, equipment and GCA controls for Carpet fake players. Keep native inventory events and abort invalid drag distribution before native cursor cleanup. The bounded ORG menu subset is maintained in full-only module sources; do not enable the deferred Leaves bot module.
+
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index d5facf184727425f00684a88674d85b23567444f..b3ec16de5c98930bcc4b487760973d8c87c681d1 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -159,6 +159,10 @@ public class CarpetSettings
+     public static boolean fakePlayerResident = false;
+     // Lophine end
+ 
++    // Lophine - bounded fake-player inventory access, independent of the deferred Leaves bot module.
++    @Rule(desc = "Allow empty-hand access to a nearby fake player's inventory, equipment and actions on its owning region", category = FEATURE)
++    public static volatile boolean openFakePlayerInventory = false;
++
+     @Rule(desc = "Parrots don't get of your shoulders until you receive proper damage", category = {SURVIVAL, FEATURE})
+     public static boolean persistentParrots = false;
+ 
+diff --git a/src/main/java/carpet/helpers/EntityPlayerActionPack.java b/src/main/java/carpet/helpers/EntityPlayerActionPack.java
+index 2dfe7ca739f9fb76c9f73a28b7f9af517c942102..33a42c0d9645ccba0eccf9abb9f2fc8ab659be95 100644
+--- a/src/main/java/carpet/helpers/EntityPlayerActionPack.java
++++ b/src/main/java/carpet/helpers/EntityPlayerActionPack.java
+@@ -36,6 +36,7 @@ import net.minecraft.world.phys.EntityHitResult;
+ import net.minecraft.world.phys.HitResult;
+ import net.minecraft.world.phys.Vec2;
+ import net.minecraft.world.phys.Vec3;
++import org.jspecify.annotations.Nullable;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class EntityPlayerActionPack
+@@ -77,7 +78,18 @@ public class EntityPlayerActionPack
+         itemUseCooldown = other.itemUseCooldown;
+     }
+ 
+-    public EntityPlayerActionPack start(ActionType type, Action action)
++    // Lophine - nearby fake-player inventory controls, called on the player's owning region.
++    public @Nullable Action getAction(ActionType type)
++    {
++        return actions.get(type);
++    }
++
++    public void executeOnce(ActionType type)
++    {
++        type.execute(this.player, Action.once());
++    }
++
++    public EntityPlayerActionPack start(ActionType type, @Nullable Action action)
+     {
+         Action previous = actions.remove(type);
+         if (previous != null) type.stop(player, previous);
+@@ -566,6 +578,11 @@ public class EntityPlayerActionPack
+             isContinuous = continuous;
+         }
+ 
++        public boolean isContinuous()
++        {
++            return isContinuous;
++        }
++
+         public static Action once()
+         {
+             return new Action(1, 1, 0, false);
+diff --git a/src/main/java/carpet/patches/EntityPlayerMPFake.java b/src/main/java/carpet/patches/EntityPlayerMPFake.java
+index ea8f74333d21e7e06080309606378a86d6718276..3ce305c8c63217c1bf87dbc8af90b31be38e7551 100644
+--- a/src/main/java/carpet/patches/EntityPlayerMPFake.java
++++ b/src/main/java/carpet/patches/EntityPlayerMPFake.java
+@@ -3,6 +3,7 @@ package carpet.patches;
+ import carpet.CarpetSettings;
+ import carpet.fakes.MinecraftServerInterface;
+ import fun.bm.lophine.carpet.fakeplayer.FakePlayerAdmission;
++import fun.bm.lophine.carpet.org.FakePlayerInventoryMenu;
+ import ca.spottedleaf.concurrentutil.util.Priority;
+ import ca.spottedleaf.moonrise.common.util.TickThread;
+ import com.mojang.authlib.GameProfile;
+@@ -37,8 +38,11 @@ import net.minecraft.server.players.PlayerList;
+ import net.minecraft.util.ProblemReporter;
+ import net.minecraft.util.Util;
+ import net.minecraft.world.damagesource.DamageSource;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EquipmentSlot;
++import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.entity.ai.attributes.Attributes;
+ import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+ import net.minecraft.world.food.FoodData;
+@@ -377,6 +381,16 @@ public class EntityPlayerMPFake extends ServerPlayer {
+         return new EntityPlayerMPFake(server, level, profile, information, false);
+     }
+ 
++    // Lophine - keep menu admission and inventory access on the owning region.
++    @Override
++    public InteractionResult interact(Player viewer, InteractionHand hand, Vec3 location) {
++        if (hand == InteractionHand.MAIN_HAND && viewer instanceof ServerPlayer player
++                && FakePlayerInventoryMenu.open(player, this)) {
++            return InteractionResult.SUCCESS;
++        }
++        return super.interact(viewer, hand, location);
++    }
++
+     @Override
+     public void onEquipItem(EquipmentSlot slot, ItemStack previous, ItemStack stack) {
+         if (!this.isUsingItem()) {

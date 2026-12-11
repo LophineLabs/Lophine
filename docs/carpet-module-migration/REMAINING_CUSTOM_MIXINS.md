@@ -1,8 +1,8 @@
 # Remaining custom Carpet mixins
 
-Snapshot after the native payload codec migration on 2026-12-11. Baseline `d1045f11`; 29 custom classes and32 native mixins (61 total,14 configurations).
+Local snapshot after the nearby fake-player inventory addition on 2026-12-11. Baseline `30907fd8`;30 custom classes and32 native mixins (62 total,15 configurations). The previous29 compatibility classes are unchanged; one inventory safety hook is new.
 
-The previous conditional migration candidate list is now empty. All remaining29 preserve bridge or compatibility contracts; they are not a backlog that can be removed by renaming packages. This inventory covers registered mixins, not every helper or every unimplemented Carpet feature.
+The previous conditional migration candidate list is now empty. The29 previously audited classes preserve bridge or compatibility contracts; the additional class supports the newly restored inventory feature. They are not a backlog that can be removed by renaming packages. This inventory covers registered mixins, not every helper or every unimplemented Carpet feature.
 
 | Class (`fun.bm.lophine.carpet.` prefix) | Function | Classification |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ The previous conditional migration candidate list is now empty. All remaining29 
 | `fakeplayer.mixin.PlayerDataStorageMixin` | 停服假人 player-data 保存成功回执 | 保留 Folia 桥接/所有权边界 |
 | `fakeplayer.mixin.PlayerListMixin` | 假人 pending-login 身份预留与冲突准入 | 保留 Folia 桥接/所有权边界 |
 | `fakeplayer.mixin.ServerGamePacketListenerMixin` | 假人原生连接 tick、loading 与跨区 teleport ACK | 保留 Folia 桥接/所有权边界 |
+| `org.mixin.FakeInventoryDragMixin` | 假人背包拖拽事件后重新验证、取消失效分配并保留原生鼠标物品返还 | 新增功能的 Folia 菜单安全桥 |
 | `mixin.MinecraftServerMixin` | Folia 启动、恢复、最终保存、detach 生命周期 | 保留 Folia 桥接/所有权边界 |
 | `mixin.RegionizedServerMixin` | global owner 的 Carpet/Scarpet/HUD tick | 保留 Folia 桥接/所有权边界 |
 | `player.NativeClientCommandMixin` | 复用原生命令准入、实体调度与退役终态 | 保留 Folia 桥接/所有权边界 |
@@ -38,8 +39,10 @@ The previous conditional migration candidate list is now empty. All remaining29 
 
 ## Remaining work boundary
 
-The former two conditional codec candidates have been merged into one adapted native source while retaining packet-scoped behavior. The remaining29 custom implementations retain bridge, threading, Paper event, performance-port or rule-semantic contracts. Their future migration requires equivalent implementations, not package renaming. This does not mean all Carpet features are implemented.
+The former two conditional codec candidates have been merged into one adapted native source while retaining packet-scoped behavior. The previously audited29 custom implementations retain bridge, threading, Paper event, performance-port or rule-semantic contracts. The local fake-player inventory feature adds one scoped safety hook; it does not remove any of those29. Their future migration requires equivalent implementations, not package renaming. This does not mean all Carpet features are implemented.
 
 ## Validation boundary
 
 Codec baseline and replacement each passed35 cases; previous25 and101 regressions and enabled/disabled/reenabled runs passed. Exact transformed client2/server1 injection counts were verified. Focused real-client Carpet menu/reconnect and Jade growth-display checks were completed; flight testing was operator-reported with rule changes logged. Both manual runs stopped normally. Publication to the existing experimental branch was authorized after these checks. See [the checkpoint](NATIVE_CODECS_20261211.md) and [receipts](records/native-codecs-20261211.json).
+
+The [GCA six-row inventory feature](FAKE_PLAYER_GCA_20261211.md) restores equipment/offhand and action controls, with48 focused checks, prior161 checks and the module matrix passing. It adds the single drag safety hook shown above; counts are30custom/32native. The operator authorized submission after real-client interactions, without a separately reported per-control visual checklist.
