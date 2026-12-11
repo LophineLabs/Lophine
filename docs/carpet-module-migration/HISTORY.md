@@ -267,3 +267,7 @@ No main repository staging, commits, pushes or GitHub activity. All files/caches
 ## 2026-12-11 local native flight/structure checkpoint
 
 Three custom mixins were replaced by two adapted native classes in existing patches 0014/0016. Baseline and replacement passed the same 101 checks, and the module enabled/disabled/reenabled matrix passed. Focused manual speed, drag and ignored-stone GUI save/load checks passed; the test server stopped normally. The remaining inventory is 34 custom classes; see the published inventory and receipts in this checkpoint. See [the checkpoint](NATIVE_FLIGHT_STRUCTURE_20261211.md) for scope, hashes, fixture correction and validation limits.
+
+## 2026-12-11 native player bridges checkpoint
+
+Three further custom classes now use native actionPack, Connection and payload-receive mixins in existing patches0007/0010. Frozen baseline25 and replacement25 passed, prior101 regressions passed, and enabled/disabled/reenabled runs exited normally. The operator accepted manual behavior; logs confirm handshake, script/settings feedback and fake-player commands. Test server stopped normally, exit0. Remaining:31custom classes, two conditional codec candidates. See [change notes](NATIVE_PLAYER_BRIDGES_20261211.md), [scoped receipts](records/native-player-bridges-20261211.json) and [inventory](REMAINING_CUSTOM_MIXINS.md) for exact scope and limits.

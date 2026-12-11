@@ -460,6 +460,95 @@ index 40286ff6d6e4344bc9df1b1ac6ed7982406430c7..60aaa581b25866820c831cf68e4cd054
          }
      }
  }
+diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java
+index aac2de87466825208ccd6923681958b6bb97e1ee..03f4bc3015622f1450a293694db52515c1e957ca 100644
+--- a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java
++++ b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_coreMixin.java
+@@ -2,37 +2,20 @@ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+-import carpet.CarpetServer;
+ import carpet.fakes.ServerGamePacketListenerImplInterface;
+ import net.minecraft.network.Connection;
+-import net.minecraft.network.DisconnectionDetails;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.server.MinecraftServer;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.server.network.CommonListenerCookie;
+ import net.minecraft.server.network.ServerCommonPacketListenerImpl;
+-import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ServerGamePacketListenerImpl.class)
+-public abstract class ServerGamePacketListenerImpl_coreMixin extends ServerCommonPacketListenerImpl implements ServerGamePacketListenerImplInterface {
++// Lophine - Keep configuration/game accessor coverage without adding native logout callbacks.
++@Mixin(value = ServerCommonPacketListenerImpl.class, remap = false)
++public abstract class ServerGamePacketListenerImpl_coreMixin implements ServerGamePacketListenerImplInterface {
+     @Shadow
+-    public ServerPlayer player;
+-
+-    public ServerGamePacketListenerImpl_coreMixin(final MinecraftServer minecraftServer, final Connection connection, final CommonListenerCookie i)
+-    {
+-        super(minecraftServer, connection, i);
+-    }
+-
+-    @Inject(method = "onDisconnect", at = @At("HEAD"))
+-    private void onPlayerDisconnect(DisconnectionDetails reason, CallbackInfo ci) {
+-        CarpetServer.onPlayerLoggedOut(this.player, reason.reason());
+-    }
++    @Final
++    public Connection connection; // Lophine - Shadow the actual common-listener field owner.
+ 
+     @Override
+     public Connection getConnection() {
+diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerimpl_connectionMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerimpl_connectionMixin.java
+index 074b4a7829faf6e644c4df5641e12d74def2a985..a8f97fbb67784aee64ceb34bc6a4c180aecc6865 100644
+--- a/src/main/java/carpet/mixins/ServerGamePacketListenerimpl_connectionMixin.java
++++ b/src/main/java/carpet/mixins/ServerGamePacketListenerimpl_connectionMixin.java
+@@ -2,7 +2,7 @@ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+-import carpet.network.CarpetClient;
++import carpet.network.CarpetProtocol; // Lophine - Server-safe payload definition.
+ import carpet.network.ServerNetworkHandler;
+ import net.minecraft.network.protocol.PacketUtils;
+ import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+@@ -16,20 +16,22 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ServerGamePacketListenerImpl.class)
++@Mixin(value = ServerGamePacketListenerImpl.class, remap = false) // Lophine - Mojang-mapped server target.
+ public class ServerGamePacketListenerimpl_connectionMixin
+ {
+     @Shadow
+     public ServerPlayer player;
+ 
+-    @Inject(method = "handleCustomPayload", at = @At("HEAD"), cancellable = true)
++    // Lophine - Pin the native receive hook to one exact mapped method.
++    @Inject(method = "handleCustomPayload(Lnet/minecraft/network/protocol/common/ServerboundCustomPayloadPacket;)V", at = @At("HEAD"), cancellable = true, require = 1, allow = 1)
+     private void onCustomCarpetPayload(ServerboundCustomPayloadPacket serverboundCustomPayloadPacket, CallbackInfo ci)
+     {
+-        if (serverboundCustomPayloadPacket.payload() instanceof CarpetClient.CarpetPayload cpp) {
+-            // We should force onto the main thread here
+-            // ServerNetworkHandler.handleData can possibly mutate data that isn't
++        if (serverboundCustomPayloadPacket.payload() instanceof CarpetProtocol.CarpetPayload cpp) {
++            // Lophine - Reschedule natively before asserting the owning player region.
++            // ServerNetworkHandler.onClientData can possibly mutate data that isn't
+             // thread safe, and also allows for client commands to be executed
+             PacketUtils.ensureRunningOnSameThread(serverboundCustomPayloadPacket, (ServerGamePacketListener) this, player.level());
++            ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(player, "Carpet payload must run on the owning player region");
+             ServerNetworkHandler.onClientData(player, cpp.data());
+             ci.cancel();
+         }
 diff --git a/src/main/java/carpet/network/ServerNetworkHandler.java b/src/main/java/carpet/network/ServerNetworkHandler.java
 index 9adf5be9f9cd888cf4c01db4541f67998554eb87..203d2ec580ac235e6154db0e096edf1eb30361af 100644
 --- a/src/main/java/carpet/network/ServerNetworkHandler.java

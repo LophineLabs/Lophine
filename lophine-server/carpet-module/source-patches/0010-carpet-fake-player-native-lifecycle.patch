@@ -386,6 +386,57 @@ index 7d4d6363d980ebc376603c12407a61d9ac769f2f..f34235dd79dce54ba9d83b5d9760ad44
 +        return 0;
 +    }
  }
+diff --git a/src/main/java/carpet/mixins/ServerPlayer_actionPackMixin.java b/src/main/java/carpet/mixins/ServerPlayer_actionPackMixin.java
+index 66d74e2d531bbda1dfc1af2efebfe514e5fc01e4..ffd2500eab16135ec439a711f66f57f6341ff526 100644
+--- a/src/main/java/carpet/mixins/ServerPlayer_actionPackMixin.java
++++ b/src/main/java/carpet/mixins/ServerPlayer_actionPackMixin.java
+@@ -16,24 +16,43 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ServerPlayer.class)
++@Mixin(value = ServerPlayer.class, remap = false) // Lophine - mapped server targets
+ public abstract class ServerPlayer_actionPackMixin implements ServerPlayerInterface
+ {
+     @Unique
+     public EntityPlayerActionPack actionPack;
++    @Unique
++    private volatile boolean carpet$invalidEntity; // Lophine - publish invalid references across owners
+     @Override
+     public EntityPlayerActionPack getActionPack()
+     {
+         return actionPack;
+     }
+ 
+-    @Inject(method = "<init>", at = @At(value = "RETURN"))
++    // Lophine start - preserve invalidation without enabling Scarpet events
++    @Override
++    public void invalidateEntityObjectReference()
++    {
++        this.carpet$invalidEntity = true;
++    }
++
++    @Override
++    public boolean isInvalidEntityObject()
++    {
++        return this.carpet$invalidEntity;
++    }
++    // Lophine end - preserve invalidation without enabling Scarpet events
++
++    // Lophine - require exactly one mapped constructor return hook
++    @Inject(method = "<init>(Lnet/minecraft/server/MinecraftServer;Lnet/minecraft/server/level/ServerLevel;Lcom/mojang/authlib/GameProfile;Lnet/minecraft/server/level/ClientInformation;)V",
++            at = @At(value = "RETURN"), require = 1, expect = 1, allow = 1)
+     private void onServerPlayerEntityContructor(MinecraftServer minecraftServer, ServerLevel serverLevel, GameProfile gameProfile, ClientInformation cli, CallbackInfo ci)
+     {
+         this.actionPack = new EntityPlayerActionPack((ServerPlayer) (Object) this);
+     }
+ 
+-    @Inject(method = "tick", at = @At(value = "HEAD"))
++    // Lophine - require exactly one mapped tick head hook
++    @Inject(method = "tick()V", at = @At(value = "HEAD"), require = 1, expect = 1, allow = 1)
+     private void onTick(CallbackInfo ci)
+     {
+         actionPack.onUpdate();
 diff --git a/src/main/java/carpet/patches/EntityPlayerMPFake.java b/src/main/java/carpet/patches/EntityPlayerMPFake.java
 index 0b5e20e94cf5a6a518bddafb8922385b736712d3..ea8f74333d21e7e06080309606378a86d6718276 100644
 --- a/src/main/java/carpet/patches/EntityPlayerMPFake.java
