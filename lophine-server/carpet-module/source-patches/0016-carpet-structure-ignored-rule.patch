@@ -17,3 +17,73 @@ index 72cfb0a97eaf8ba7b4abbe572d1ee449c2f95941..bdff84fa7e81d713c165381d36c8e9f0
  
      @Rule(
              desc = "Customizable Structure Block outline render distance",
+diff --git a/src/main/java/carpet/mixins/StructureBlockEntity_limitsMixin.java b/src/main/java/carpet/mixins/StructureBlockEntity_limitsMixin.java
+index 1ae4bf922001f6c9a39dfe358f4d162e00ea63f9..4a20aa68d2f8b21e10adb89b5a35d71beef278e3 100644
+--- a/src/main/java/carpet/mixins/StructureBlockEntity_limitsMixin.java
++++ b/src/main/java/carpet/mixins/StructureBlockEntity_limitsMixin.java
+@@ -1,50 +1,40 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.registries.BuiltInRegistries;
++import net.minecraft.resources.Identifier;
+ import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.entity.StructureBlockEntity;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Constant;
+ import org.spongepowered.asm.mixin.injection.ModifyArg;
+-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+ 
+ import java.util.List;
+ import java.util.stream.Stream;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(StructureBlockEntity.class)
++@Mixin(value = StructureBlockEntity.class, remap = false)
+ public abstract class StructureBlockEntity_limitsMixin
+ {
+-    @ModifyConstant(
+-            method = "loadAdditional",
+-            constant = @Constant(intValue = StructureBlockEntity.MAX_SIZE_PER_AXIS)
+-    )
+-    private int positiveLimit(int original) {
+-        return CarpetSettings.structureBlockLimit;
+-    }
+-
+-    @ModifyConstant(
+-            method = "loadAdditional",
+-            constant = @Constant(intValue = -StructureBlockEntity.MAX_SIZE_PER_AXIS)
+-    )
+-    private int negativeLimit(int original) {
+-        return -CarpetSettings.structureBlockLimit;
+-    }
+-
+     @ModifyArg(
+             method = "saveStructure(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/resources/Identifier;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Vec3i;ZLjava/lang/String;ZLjava/util/List;)Z",
+             at = @At(
+                     value = "INVOKE",
+                     target = "Lnet/minecraft/world/level/levelgen/structure/templatesystem/StructureTemplate;fillFromWorld(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Vec3i;ZLjava/util/List;)V"
+             ),
+-            index = 4
++            index = 4,
++            require = 1,
++            expect = 1,
++            allow = 1
+     )
+     private static List<Block> ignoredBlock(List<Block> original) {
+-        if (original.contains(CarpetSettings.structureBlockIgnoredBlock))
+-            return original;
+-        return Stream.concat(original.stream(), Stream.of(CarpetSettings.structureBlockIgnoredBlock)).toList();
++        // Lophine - resolve one rule snapshot and preserve caller-supplied ignored blocks.
++        String configured = CarpetSettings.structureBlockIgnored;
++        Identifier id = configured == null ? null : Identifier.tryParse(configured);
++        Block ignored = id == null ? Blocks.STRUCTURE_VOID : BuiltInRegistries.BLOCK.getOptional(id).orElse(Blocks.STRUCTURE_VOID);
++        if (original.contains(ignored)) return original;
++        return Stream.concat(original.stream(), Stream.of(ignored)).toList();
+     }
+ }

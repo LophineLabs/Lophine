@@ -263,3 +263,7 @@ No main repository staging, commits, pushes or GitHub activity. All files/caches
 ## 第17批验证闭环完成
 
 新版四轮模块矩阵全部通过，full20D615.../base78C8...对应，Done/Probe=true、exit0/Forced=false。构建清单artifacts/Lophine-26.3-Carpet-batch17-build-manifest.json。结构规则native10/10、禁用默认捕获1/1和四轮切换均完成。最终独立候选复核待补，不称总体迁移或贡献审查完成。phase7B仍隔离待复核与NMS/dump/lease证据，未混入17运行包。主索引为空、未提交或推送。矩阵脚本结束后的自动JSON复制因LASTEXITCODE未设而跳过，root按四项SHA与结果重新核验后手动冻结；不影响原有实服结果。
+
+## 2026-12-11 local native flight/structure checkpoint
+
+Three custom mixins were replaced by two adapted native classes in existing patches 0014/0016. Baseline and replacement passed the same 101 checks, and the module enabled/disabled/reenabled matrix passed. Focused manual speed, drag and ignored-stone GUI save/load checks passed; the test server stopped normally. The remaining inventory is 34 custom classes; see the published inventory and receipts in this checkpoint. See [the checkpoint](NATIVE_FLIGHT_STRUCTURE_20261211.md) for scope, hashes, fixture correction and validation limits.

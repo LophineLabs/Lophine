@@ -56,3 +56,72 @@ index 0371e87ccdfe20001203906799fe746f455ba9c8..dde01aa29b357e12c818e0270915d693
          }
          if (BlockRotator.flippinEligibility(entity))
          {
+diff --git a/src/main/java/carpet/mixins/LivingEntity_creativeFlyMixin.java b/src/main/java/carpet/mixins/LivingEntity_creativeFlyMixin.java
+index 99b9ac68463896edee385b5cacb72fbe9cba9345..55a66a1fd425c1365c01f0c4cd4d4353e601d1ca 100644
+--- a/src/main/java/carpet/mixins/LivingEntity_creativeFlyMixin.java
++++ b/src/main/java/carpet/mixins/LivingEntity_creativeFlyMixin.java
+@@ -3,7 +3,6 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpet.CarpetSettings;
+-import carpet.patches.EntityPlayerMPFake;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.LivingEntity;
+@@ -18,44 +17,41 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LivingEntity.class)
++@Mixin(value = LivingEntity.class, remap = false) // Lophine - use exact host names.
+ public abstract class LivingEntity_creativeFlyMixin extends Entity
+ {
+-    @Shadow protected abstract float getFlyingSpeed();
++    @Shadow(remap = false) protected abstract float getFlyingSpeed();
+ 
+     public LivingEntity_creativeFlyMixin(EntityType<?> type, Level world)
+     {
+         super(type, world);
+     }
+ 
+-    @ModifyConstant(method = "travelInAir", constant = @Constant(floatValue = 0.91F), expect = 1)
++    @ModifyConstant(method = "travelInAir(Lnet/minecraft/world/phys/Vec3;)V", constant = @Constant(floatValue = 0.91F),
++            remap = false, require = 1, expect = 1, allow = 1) // Lophine - constrain the native base drag target.
+     private float dragAir(float original)
+     {
+-        if (CarpetSettings.creativeFlyDrag != 0.09 && (Object)this instanceof Player)
++        double drag = CarpetSettings.creativeFlyDrag; // Lophine - one volatile rule snapshot per invocation.
++        if (drag != 0.09D && (Object)this instanceof Player)
+         {
+             Player self = (Player)(Object)(this);
+             if (self.getAbilities().flying && ! onGround() )
+-                return (float)(1.0-CarpetSettings.creativeFlyDrag);
++                return (float)(1.0D-drag); // Lophine - retain the following native AIR_DRAG_MODIFIER calculation.
+         }
+         return original;
+     }
+ 
+-    @Inject(method = "getFrictionInfluencedSpeed(F)F", at = @At("HEAD"), cancellable = true)
++    @Inject(method = "getFrictionInfluencedSpeed(F)F", at = @At("HEAD"), cancellable = true,
++            remap = false, require = 1, expect = 1, allow = 1) // Lophine - constrain the native speed target.
+     private void flyingAltSpeed(float slipperiness, CallbackInfoReturnable<Float> cir)
+     {
+-        if (CarpetSettings.creativeFlySpeed != 1.0D && (Object)this instanceof Player)
++        double multiplier = CarpetSettings.creativeFlySpeed; // Lophine - one volatile rule snapshot per invocation.
++        if (multiplier != 1.0D && (Object)this instanceof Player)
+         {
+             Player self = (Player)(Object)(this);
+             if (self.getAbilities().flying && !onGround())
+-                cir.setReturnValue( getFlyingSpeed() * (float)CarpetSettings.creativeFlySpeed);
++                cir.setReturnValue( getFlyingSpeed() * (float)multiplier);
+         }
+     }
+ 
+-    @Inject(method = "canUsePortal", at = @At("HEAD"), cancellable = true)
+-    private void canChangeDimensions(CallbackInfoReturnable<Boolean> cir)
+-    {
+-        if (CarpetSettings.isCreativeFlying(this)) {
+-                cir.setReturnValue(false);
+-        }
+-    }
+ }
