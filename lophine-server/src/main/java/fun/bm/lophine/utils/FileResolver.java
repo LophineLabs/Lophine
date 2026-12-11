@@ -76,7 +76,7 @@ public final class FileResolver {
         URI jarUri = URI.create(uriString.substring(0, split));
         String dir = uriString.substring(split + 2);
         if (!dir.endsWith("/")) dir += "/";
-        FileSystem fileSystem = null;
+        FileSystem fileSystem;
         boolean created = false;
         try {
             fileSystem = FileSystems.getFileSystem(jarUri);
