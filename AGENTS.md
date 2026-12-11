@@ -112,11 +112,24 @@ section construction in individual consumers.
 
 Carpet configuration uses the `carpet` hierarchy with source-specific sections
 such as `ams`, `org`, and `tis`. Keep rule bindings aligned with the corresponding
-configuration annotations. Update names and descriptions in
-`lophine-server/src/main/resources/assets/lophine/lang/`, including `en_us.json`,
-`zh_cn.json`, and `zh_tw.json` for affected keys. Preserve translation placeholders
-and use `verifyLangFiles` to check language assets. Run `sortLangKeys` only when
-the change calls for rewriting their order.
+configuration annotations.
+
+Update names and descriptions for affected keys directly in
+`lophine-server/src/main/resources/assets/lophine/lang/zh_cn.json`; source documents
+under `assets/lophine/markdown/zh_cn/` follow the same rule. Simplified Chinese is
+the Crowdin source language and the only locale contributors commit to the
+repository. Every other locale, including `en_us` and `zh_tw`, is translated on the
+Crowdin project and synced daily by the `lang` job in
+`.github/workflows/auto-update-upstream.yml`, which overwrites the matching files
+under `lang/` and `markdown/` and delivers them through the `crowdin-sync-daily`
+pull request. Do not hand-edit those translation files in feature work; the next
+sync replaces them, so submit translation fixes on Crowdin instead.
+
+Preserve translation placeholders and use `verifyLangFiles` to check language
+assets. That task compares against the `en_us` reference, so a key added only to
+`zh_cn.json` is reported as unknown to `en_us` and fails validation until the
+Crowdin sync supplies it; rerun the task after the sync. Run `sortLangKeys` only
+when the change calls for rewriting their order.
 
 ## Java, threading, and compatibility
 

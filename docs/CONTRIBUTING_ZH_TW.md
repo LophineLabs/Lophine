@@ -116,13 +116,15 @@ git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
 
 使用現有 `@ConfigClassInfo`、`@ConfigInfo` 和共享 `ConfigPaths`，檢查讀取、預設值、執行階段修改、儲存及舊路徑遷移。註解重新整理應保留使用者值。Carpet 擴充沿用 `carpet` 層級與對應來源的 section。
 
-設定名稱或說明變更時，同步更新 `lophine-server/src/main/resources/assets/lophine/lang/` 的 `en_us.json`、`zh_cn.json`、`zh_tw.json` 和受影響語言，保留格式預留位置：
+設定名稱或說明變更時，直接更新 `lophine-server/src/main/resources/assets/lophine/lang/zh_cn.json` 中受影響的鍵，保留格式預留位置。簡體中文是 Crowdin 的源語言，也是貢獻者唯一直接提交到倉庫的語言；`assets/lophine/markdown/zh_cn/` 下的源文件同理。
+
+其他語言（含 `en_us`、`zh_tw`）在 [Crowdin 專案](https://crowdin.com/project/lophine)上翻譯。`.github/workflows/auto-update-upstream.yml` 的 `lang` 任務每日上傳簡體中文源文件，下載全部譯文覆蓋 `lang/` 與 `markdown/` 下的對應文件，並透過 `crowdin-sync-daily` 分支的 PR 送達。不要在功能 PR 中手工編輯這些譯文文件，改動會被下一次同步覆蓋；譯文修正請在 Crowdin 上提交。
 
 ```powershell
 .\gradlew.bat verifyLangFiles --console=plain
 ```
 
-該任務檢查 JSON、字串值和相對於英文的未知鍵；缺少譯文會報告並回退至英文，成功不代表翻譯完整。`sortLangKeys` 會重寫語言檔案順序，僅於需要排序時執行，並檢查所有修改。
+該任務檢查 JSON、字串值和相對於 `en_us` 的未知鍵；缺少譯文會報告並回退至英文，成功不代表翻譯完整。由於 `en_us` 本身也由 Crowdin 同步，只加入 `zh_cn.json` 的新鍵在下一次同步落地前會被報告為 `en_us` 缺失並使校驗失敗，請在同步後重新執行。`sortLangKeys` 會重寫語言檔案順序，僅於需要排序時執行，並檢查所有修改。
 
 ## 驗證與提交 PR
 
