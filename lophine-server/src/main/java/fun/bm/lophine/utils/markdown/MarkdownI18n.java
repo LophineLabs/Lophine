@@ -1,17 +1,14 @@
 package fun.bm.lophine.utils.markdown;
 
 import com.mojang.logging.LogUtils;
+import fun.bm.lophine.utils.FileResolver;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
 import java.util.*;
-import java.util.stream.Stream;
 
 public final class MarkdownI18n {
     private static final Logger LOGGER = LogUtils.getClassLogger();
@@ -51,81 +48,21 @@ public final class MarkdownI18n {
     }
 
     private void loadLang(String lang, Map<String, MarkdownTemplate> into) {
-        String directory = RESOURCE_ROOT + lang + "/";
         try {
-            for (String fileName : listFiles(lang)) {
-                String source = read(directory + fileName);
+            for (FileResolver.Resource resource : FileResolver.find(RESOURCE_ROOT + lang, null, ".md")) {
+                String source = read(resource.path());
                 if (source == null) {
                     continue;
                 }
-                into.put(fileName.substring(0, fileName.length() - 3), MarkdownParser.parse(strip(source)));
+                into.put(resource.name(), MarkdownParser.parse(strip(source)));
             }
         } catch (Exception e) {
             LOGGER.warn("Failed to load markdown for language {}", lang, e);
         }
     }
 
-    private List<String> listFiles(String lang) throws Exception {
-        Enumeration<URL> roots = MarkdownI18n.class.getClassLoader().getResources(RESOURCE_ROOT + lang);
-        LinkedHashSet<String> names = new LinkedHashSet<>();
-        while (roots.hasMoreElements()) {
-            names.addAll(listFiles(roots.nextElement()));
-        }
-        List<String> sorted = new ArrayList<>(names);
-        sorted.sort(null);
-        return sorted;
-    }
-
-    private static List<String> listFiles(URL url) throws Exception {
-        URI uri = url.toURI();
-        if ("file".equals(uri.getScheme())) {
-            return listDirectory(Path.of(uri));
-        }
-        if (!"jar".equals(uri.getScheme())) {
-            return List.of();
-        }
-        String uriString = uri.toString();
-        int split = uriString.indexOf("!/");
-        if (split < 0) {
-            return List.of();
-        }
-        URI jarUri = URI.create(uriString.substring(0, split));
-        String dir = uriString.substring(split + 2);
-        if (!dir.endsWith("/")) {
-            dir += "/";
-        }
-        FileSystem fileSystem = null;
-        boolean created = false;
-        try {
-            fileSystem = FileSystems.getFileSystem(jarUri);
-        } catch (FileSystemNotFoundException ignored) {
-            fileSystem = FileSystems.newFileSystem(jarUri, Map.of());
-            created = true;
-        }
-        try {
-            return listDirectory(fileSystem.getPath(dir));
-        } finally {
-            if (created && fileSystem != null) {
-                fileSystem.close();
-            }
-        }
-    }
-
-    private static List<String> listDirectory(Path dir) throws IOException {
-        if (!Files.isDirectory(dir)) {
-            return List.of();
-        }
-        try (Stream<Path> stream = Files.list(dir)) {
-            return stream
-                    .filter(Files::isRegularFile)
-                    .map(path -> path.getFileName().toString())
-                    .filter(name -> name.endsWith(".md"))
-                    .toList();
-        }
-    }
-
     private static String read(String path) {
-        try (InputStream stream = MarkdownI18n.class.getClassLoader().getResourceAsStream(path)) {
+        try (InputStream stream = MarkdownI18n.class.getResourceAsStream(path)) {
             if (stream == null) {
                 return null;
             }
