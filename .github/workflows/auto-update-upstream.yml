@@ -233,11 +233,55 @@ jobs:
   lang:
     name: Crowdin Translations Sync
     runs-on: ubuntu-latest
+    concurrency:
+      group: crowdin-translations-sync-${{ github.repository }}
+      cancel-in-progress: false
     env:
       APIKEY: ${{ secrets.CROWDIN_API_TOKEN }}
       PROJECT_ID: "953353"
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Locate previous Crowdin synchronization base
+        run: |
+          set -euo pipefail
+          BRANCH="crowdin-sync-daily"
+          if ! git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            echo "::error::No previous $BRANCH branch exists. Reconcile the repository with Crowdin manually once and create the synchronization branch before enabling automatic uploads."
+            exit 1
+          fi
+          git fetch --no-tags origin "$BRANCH"
+          if ! SYNC_BASE=$(git merge-base HEAD "origin/$BRANCH"); then
+            echo "::error::Cannot find a common ancestor between HEAD and origin/$BRANCH. Refusing to guess which translation changes should be uploaded."
+            exit 1
+          fi
+          echo "Three-way merge base: $SYNC_BASE"
+          echo "SYNC_BASE=$SYNC_BASE" >> "$GITHUB_ENV"
+
+      - name: Export current Crowdin translations for merge
+        run: |
+          set -euo pipefail
+          API="https://api.crowdin.com/api/v2"
+          AUTH="Authorization: Bearer $APIKEY"
+          BUILD_ID=$(curl -sf -X POST "$API/projects/$PROJECT_ID/translations/builds" \
+            -H "$AUTH" -H "Content-Type: application/json" -d '{}' | jq -r '.data.id')
+          echo "pre-merge translation build id: $BUILD_ID"
+          STATUS=""
+          for _ in $(seq 1 60); do
+            STATUS=$(curl -sf "$API/projects/$PROJECT_ID/translations/builds/$BUILD_ID" -H "$AUTH" | jq -r '.data.status')
+            echo "pre-merge translation build status: $STATUS"
+            if [ "$STATUS" = "finished" ]; then break; fi
+            if [ "$STATUS" = "failed" ]; then echo "pre-merge translation build failed"; exit 1; fi
+            sleep 5
+          done
+          if [ "$STATUS" != "finished" ]; then echo "pre-merge translation build timed out"; exit 1; fi
+          URL=$(curl -sf "$API/projects/$PROJECT_ID/translations/builds/$BUILD_ID/download" -H "$AUTH" | jq -r '.data.url')
+          curl -sf -L -o /tmp/crowdin-before.zip "$URL"
+          rm -rf /tmp/crowdin-before
+          mkdir -p /tmp/crowdin-before
+          unzip -o /tmp/crowdin-before.zip -d /tmp/crowdin-before >/dev/null
 
       - name: Upload local source files to Crowdin
         run: |
@@ -313,17 +357,293 @@ jobs:
               else
                 body=$(jq -n --argjson s "$storage" --arg n "$name" --argjson d "$dirid" '{storageId:$s, name:$n, directoryId:$d}')
               fi
-              curl -sf -X POST "$API/projects/$PROJECT_ID/files" \
-                -H "$AUTH" -H "Content-Type: application/json" -d "$body" > /dev/null
+              response=$(curl -sf -X POST "$API/projects/$PROJECT_ID/files" \
+                -H "$AUTH" -H "Content-Type: application/json" -d "$body")
+              fid=$(printf '%s' "$response" | jq -r '.data.id // empty')
+              if [[ ! "$fid" =~ ^[0-9]+$ ]]; then
+                echo "Failed to obtain Crowdin file id for $rel"
+                exit 1
+              fi
+              FILE_IDS["$dirid/$name"]=$fid
               echo "created: $rel"
             fi
+            printf '%s\t%s\n' "$rel" "$fid" >> /tmp/crowdin-source-file-ids.tsv
           }
 
+          : > /tmp/crowdin-source-file-ids.tsv
           # 源语言为 zh_cn：lang/zh_cn.json 与 markdown/zh_cn/*.md
           upload_file "lang/zh_cn.json"
           for f in "$SRC"/markdown/zh_cn/*.md; do
             upload_file "markdown/zh_cn/$(basename "$f")"
           done
+
+      - name: Merge and upload changed local translations
+        run: |
+          set -euo pipefail
+          API="https://api.crowdin.com/api/v2"
+          AUTH="Authorization: Bearer $APIKEY"
+          curl -sf "$API/projects/$PROJECT_ID" -H "$AUTH" > /tmp/crowdin-project.json
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import tempfile
+          from pathlib import Path, PurePosixPath
+
+          ROOT = Path(os.environ["GITHUB_WORKSPACE"])
+          ASSETS_REL = PurePosixPath("lophine-server/src/main/resources/assets/lophine")
+          ASSETS = ROOT / str(ASSETS_REL)
+          BEFORE = Path("/tmp/crowdin-before")
+          MERGED = Path("/tmp/crowdin-merged")
+          BASE = os.environ["SYNC_BASE"]
+          MISSING = object()
+          errors = []
+
+          def translation_info(rel):
+              path = PurePosixPath(rel)
+              try:
+                  tail = path.relative_to(ASSETS_REL)
+              except ValueError:
+                  return None
+              parts = tail.parts
+              if len(parts) == 2 and parts[0] == "lang" and tail.suffix == ".json":
+                  locale = PurePosixPath(parts[1]).stem
+                  if locale != "zh_cn":
+                      return locale, "lang/zh_cn.json", "json"
+              if len(parts) == 3 and parts[0] == "markdown" and tail.suffix == ".md":
+                  if parts[1] != "zh_cn":
+                      return parts[1], f"markdown/zh_cn/{parts[2]}", "markdown"
+              return None
+
+          def diff_names(filter_value):
+              result = subprocess.run(
+                  ["git", "diff", "--name-only", "--no-renames", "-z",
+                   f"--diff-filter={filter_value}", BASE, "HEAD", "--", str(ASSETS_REL)],
+                  cwd=ROOT, check=True, capture_output=True,
+              )
+              return [item for item in result.stdout.decode("utf-8").split("\0") if item]
+
+          changed = [(rel, translation_info(rel)) for rel in diff_names("ACMR")]
+          changed = [(rel, info) for rel, info in changed if info]
+          for rel in diff_names("D"):
+              if translation_info(rel):
+                  errors.append(
+                      f"{rel}: local file deletion cannot be uploaded safely; "
+                      "delete the corresponding translation in Crowdin instead."
+                  )
+
+          source_file_ids = {}
+          for line in Path("/tmp/crowdin-source-file-ids.tsv").read_text(encoding="utf-8").splitlines():
+              source_rel, file_id = line.rsplit("\t", 1)
+              source_file_ids[source_rel] = file_id
+
+          project = json.loads(Path("/tmp/crowdin-project.json").read_text(encoding="utf-8"))["data"]
+          languages = project.get("targetLanguages") or []
+          language_mapping = project.get("languageMapping") or {}
+
+          def normalize(value):
+              return re.sub(r"[^a-z0-9]", "", str(value).lower())
+
+          def language_aliases(language):
+              values = [language.get(key) for key in (
+                  "id", "locale", "twoLettersCode", "threeLettersCode",
+                  "androidCode", "osxCode", "osxLocale",
+              )]
+              mapping = language_mapping.get(language.get("id")) or {}
+              values.extend(value for value in mapping.values() if isinstance(value, str))
+              return {normalize(value) for value in values if value}
+
+          aliases = {language["id"]: language_aliases(language) for language in languages}
+
+          def language_id_for(locale):
+              normalized = normalize(locale)
+              matches = {language_id for language_id, values in aliases.items() if normalized in values}
+              if not matches:
+                  primary = normalize(re.split(r"[_-]", locale, maxsplit=1)[0])
+                  for language in languages:
+                      primary_codes = {
+                          normalize(language.get(key, ""))
+                          for key in ("id", "twoLettersCode") if language.get(key)
+                      }
+                      if primary in primary_codes:
+                          matches.add(language["id"])
+              if len(matches) != 1:
+                  available = ", ".join(sorted(aliases)) or "none"
+                  raise ValueError(
+                      f"cannot map locale {locale!r} to one Crowdin language; "
+                      f"matches={sorted(matches)}, available={available}"
+                  )
+              return next(iter(matches))
+
+          def base_bytes(rel):
+              result = subprocess.run(
+                  ["git", "show", f"{BASE}:{rel}"], cwd=ROOT, capture_output=True,
+              )
+              return result.stdout if result.returncode == 0 else None
+
+          def cloud_bytes(rel, info, base_raw):
+              locale, _, kind = info
+              name = PurePosixPath(rel).name
+              pattern = f"**/lang/{name}" if kind == "json" else f"**/markdown/{locale}/{name}"
+              matches = [path for path in BEFORE.glob(pattern) if path.is_file()]
+              if len(matches) > 1:
+                  raise ValueError(f"multiple cloud files match {pattern}: {matches}")
+              if not matches:
+                  if base_raw is not None:
+                      raise ValueError(
+                          "the file exists at the merge base but is absent from the cloud export; "
+                          "cannot distinguish a cloud deletion from an incomplete export"
+                      )
+                  return b""
+              return matches[0].read_bytes()
+
+          def same(left, right):
+              if left is MISSING or right is MISSING:
+                  return left is right
+              return left == right
+
+          def preview(value):
+              if value is MISSING:
+                  return "<deleted>"
+              rendered = json.dumps(value, ensure_ascii=False)
+              return rendered if len(rendered) <= 160 else rendered[:157] + "..."
+
+          class MergeConflict(Exception):
+              pass
+
+          class LocalDeletion(Exception):
+              pass
+
+          def merge_json(base, local, cloud, path):
+              if same(local, base):
+                  return cloud
+              if same(cloud, base):
+                  if local is MISSING and base is not MISSING:
+                      raise LocalDeletion(path)
+                  return local
+              if same(local, cloud):
+                  return local
+              if isinstance(local, dict) and isinstance(cloud, dict) and (
+                  base is MISSING or isinstance(base, dict)
+              ):
+                  base_dict = {} if base is MISSING else base
+                  keys = list(base_dict)
+                  keys.extend(key for key in local if key not in base_dict)
+                  keys.extend(key for key in cloud if key not in base_dict and key not in local)
+                  merged = {}
+                  for key in keys:
+                      child = f"{path}.{key}" if path else str(key)
+                      value = merge_json(
+                          base_dict.get(key, MISSING), local.get(key, MISSING),
+                          cloud.get(key, MISSING), child,
+                      )
+                      if value is not MISSING:
+                          merged[key] = value
+                  return merged
+              raise MergeConflict(
+                  f"{path}: base={preview(base)}, local={preview(local)}, cloud={preview(cloud)}"
+              )
+
+          def parse_json(raw, description):
+              try:
+                  value = json.loads(raw.decode("utf-8-sig"))
+              except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                  raise ValueError(f"invalid {description} JSON: {exc}") from exc
+              if not isinstance(value, dict):
+                  raise ValueError(f"{description} JSON root must be an object")
+              return value
+
+          def merge_markdown(base_raw, local_raw, cloud_raw):
+              with tempfile.TemporaryDirectory(prefix="crowdin-merge-") as directory:
+                  directory = Path(directory)
+                  base_path = directory / "base.md"
+                  local_path = directory / "local.md"
+                  cloud_path = directory / "cloud.md"
+                  base_path.write_bytes(base_raw)
+                  local_path.write_bytes(local_raw)
+                  cloud_path.write_bytes(cloud_raw)
+                  result = subprocess.run(
+                      ["git", "merge-file", "-p", str(local_path), str(base_path), str(cloud_path)],
+                      capture_output=True,
+                  )
+                  if result.returncode != 0:
+                      detail = result.stderr.decode("utf-8", errors="replace").strip()
+                      raise MergeConflict(
+                          "the same Markdown region was changed differently locally and in Crowdin"
+                          + (f": {detail}" if detail else "")
+                      )
+                  return result.stdout
+
+          upload_plan = []
+          for rel, info in changed:
+              locale, source_rel, kind = info
+              try:
+                  base_raw = base_bytes(rel)
+                  local_raw = (ROOT / rel).read_bytes()
+                  remote_raw = cloud_bytes(rel, info, base_raw)
+                  language_id = language_id_for(locale)
+                  file_id = source_file_ids[source_rel]
+                  if kind == "json":
+                      base_value = parse_json(base_raw, "base") if base_raw is not None else {}
+                      local_value = parse_json(local_raw, "local")
+                      cloud_value = parse_json(remote_raw, "cloud")
+                      merged_value = merge_json(base_value, local_value, cloud_value, "")
+                      if merged_value == cloud_value:
+                          print(f"Cloud already contains merged values, skipping: {rel}")
+                          continue
+                      merged_raw = (json.dumps(merged_value, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                  else:
+                      merged_raw = merge_markdown(base_raw or b"", local_raw, remote_raw)
+                      if merged_raw == remote_raw:
+                          print(f"Cloud already contains merged text, skipping: {rel}")
+                          continue
+                  merged_path = MERGED / rel
+                  merged_path.parent.mkdir(parents=True, exist_ok=True)
+                  merged_path.write_bytes(merged_raw)
+                  upload_plan.append((language_id, file_id, rel, str(merged_path)))
+              except KeyError as exc:
+                  errors.append(f"{rel}: missing Crowdin source file id for {exc.args[0]}")
+              except LocalDeletion as exc:
+                  errors.append(
+                      f"{rel}: local deletion of {exc} cannot be uploaded safely; "
+                      "delete the corresponding translation in Crowdin instead."
+                  )
+              except MergeConflict as exc:
+                  errors.append(f"{rel}: {exc}")
+              except (OSError, ValueError) as exc:
+                  errors.append(f"{rel}: {exc}")
+
+          if errors:
+              for error in errors:
+                  print(f"::error::{error}")
+              print("::error::No local translations were uploaded. Resolve the conflicts above and rerun the workflow.")
+              sys.exit(1)
+
+          with Path("/tmp/crowdin-upload-plan.tsv").open("w", encoding="utf-8") as plan:
+              for row in upload_plan:
+                  plan.write("\t".join(row) + "\n")
+          print(f"Prepared {len(upload_plan)} changed translation files for upload; all merge checks passed.")
+          PY
+
+          while IFS=$'\t' read -r language_id file_id rel merged; do
+            [ -n "$language_id" ] || continue
+            name=$(basename "$rel")
+            storage=$(curl -sf -X POST "$API/storages" -H "$AUTH" \
+              -H "Crowdin-API-FileName: $name" -H "Content-Type: application/octet-stream" \
+              --data-binary @"$merged" | jq -r '.data.id // empty')
+            if [[ ! "$storage" =~ ^[0-9]+$ ]]; then
+              echo "Failed to upload merged file to Crowdin storage: $rel"
+              exit 1
+            fi
+            curl -sf -X POST "$API/projects/$PROJECT_ID/translations/$language_id" \
+              -H "$AUTH" -H "Content-Type: application/json" \
+              -d "$(jq -n --argjson s "$storage" --argjson f "$file_id" \
+                '{storageId:$s, fileId:$f, importEqSuggestions:true, autoApproveImported:false, translateHidden:true}')" \
+              > /dev/null
+            echo "uploaded merged translation: $rel (language $language_id, file $file_id)"
+          done < /tmp/crowdin-upload-plan.tsv
 
       - name: Export and download all translations from Crowdin
         run: |
