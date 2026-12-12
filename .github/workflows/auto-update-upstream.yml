@@ -534,8 +534,13 @@ jobs:
           class LocalDeletion(Exception):
               pass
 
+          class CloudDeletion(Exception):
+              pass
+
           def merge_json(base, local, cloud, path):
               if same(local, base):
+                  if cloud is MISSING and base is not MISSING:
+                      raise CloudDeletion(path)
                   return cloud
               if same(cloud, base):
                   if local is MISSING and base is not MISSING:
@@ -563,6 +568,22 @@ jobs:
               raise MergeConflict(
                   f"{path}: base={preview(base)}, local={preview(local)}, cloud={preview(cloud)}"
               )
+
+          def find_local_json_deletion(base_value, local_value, cloud_value, path=""):
+              if not isinstance(base_value, dict) or not isinstance(local_value, dict) or not isinstance(cloud_value, dict):
+                  return None
+              for key in base_value:
+                  if key not in local_value:
+                      child = f"{path}.{key}" if path else str(key)
+                      base_child = base_value[key]
+                      cloud_child = cloud_value.get(key, MISSING)
+                      if same(cloud_child, base_child):
+                          return child
+                      if isinstance(base_child, dict) and isinstance(cloud_child, dict):
+                          nested = find_local_json_deletion(base_child, local_value.get(key, {}), cloud_child, child)
+                          if nested:
+                              return nested
+              return None
 
           def parse_json(raw, description):
               try:
@@ -605,7 +626,7 @@ jobs:
                       continue
                   try:
                       local_raw = (ROOT / rel).read_bytes()
-                      remote_raw = cloud_bytes(rel, info, local_raw)
+                      remote_raw = cloud_bytes(rel, info, None)
                       if not remote_raw:
                           errors.append(
                               f"{rel}: absent from the Crowdin export "
@@ -635,6 +656,9 @@ jobs:
                       local_value = parse_json(local_raw, "local")
                       cloud_value = parse_json(remote_raw, "cloud") if remote_raw else {}
                       merged_value = merge_json(base_value, local_value, cloud_value, "")
+                      deleted_key = find_local_json_deletion(base_value, local_value, cloud_value)
+                      if deleted_key:
+                          raise LocalDeletion(deleted_key)
                       if merged_value == cloud_value:
                           print(f"Cloud already contains merged values, skipping: {rel}")
                           continue
@@ -654,6 +678,11 @@ jobs:
                   errors.append(
                       f"{rel}: local deletion of {exc} cannot be uploaded safely; "
                       "delete the corresponding translation in Crowdin instead."
+                  )
+              except CloudDeletion as exc:
+                  errors.append(
+                      f"{rel}: translation {exc} is absent from the Crowdin export; "
+                      "verify the cloud translation was not deleted before retrying."
                   )
               except MergeConflict as exc:
                   errors.append(f"{rel}: {exc}")
