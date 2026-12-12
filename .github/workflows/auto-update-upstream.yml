@@ -248,17 +248,35 @@ jobs:
         run: |
           set -euo pipefail
           BRANCH="crowdin-sync-daily"
-          if ! git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
-            echo "::error::No previous $BRANCH branch exists. Reconcile the repository with Crowdin manually once and create the synchronization branch before enabling automatic uploads."
-            exit 1
-          fi
-          git fetch --no-tags origin "$BRANCH"
-          if ! SYNC_BASE=$(git merge-base HEAD "origin/$BRANCH"); then
-            echo "::error::Cannot find a common ancestor between HEAD and origin/$BRANCH. Refusing to guess which translation changes should be uploaded."
-            exit 1
+          SYNC_BOOTSTRAP=0
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            git fetch --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+            if git merge-base --is-ancestor "origin/$BRANCH" HEAD; then
+              SYNC_BASE=$(git rev-parse "origin/$BRANCH")
+              echo "Previous export is already contained in HEAD; using the synchronization branch tip as base"
+            elif ! SYNC_BASE=$(git merge-base HEAD "origin/$BRANCH"); then
+              echo "::error::Cannot find a common ancestor between HEAD and origin/$BRANCH. Refusing to guess which translation changes should be uploaded."
+              exit 1
+            else
+              echo "Previous export is not merged; using the common ancestor as base"
+            fi
+          else
+            SYNC_BASE=$(git log -1 --format=%H \
+              --grep='Crowdin translations update' \
+              --grep='Update translations from Crowdin' HEAD -- \
+              'lophine-server/src/main/resources/assets/lophine/lang/' \
+              'lophine-server/src/main/resources/assets/lophine/markdown/')
+            if [ -z "$SYNC_BASE" ]; then
+              SYNC_BASE=$(git rev-parse HEAD)
+              SYNC_BOOTSTRAP=1
+              echo "No previous synchronization baseline; local translations must match Crowdin before the first export"
+            else
+              echo "Synchronization branch is absent; using the last export commit in HEAD as base"
+            fi
           fi
           echo "Three-way merge base: $SYNC_BASE"
           echo "SYNC_BASE=$SYNC_BASE" >> "$GITHUB_ENV"
+          echo "SYNC_BOOTSTRAP=$SYNC_BOOTSTRAP" >> "$GITHUB_ENV"
 
       - name: Export current Crowdin translations for merge
         run: |
@@ -378,6 +396,7 @@ jobs:
           done
 
       - name: Merge and upload changed local translations
+        id: merge_upload
         run: |
           set -euo pipefail
           API="https://api.crowdin.com/api/v2"
@@ -394,7 +413,6 @@ jobs:
 
           ROOT = Path(os.environ["GITHUB_WORKSPACE"])
           ASSETS_REL = PurePosixPath("lophine-server/src/main/resources/assets/lophine")
-          ASSETS = ROOT / str(ASSETS_REL)
           BEFORE = Path("/tmp/crowdin-before")
           MERGED = Path("/tmp/crowdin-merged")
           BASE = os.environ["SYNC_BASE"]
@@ -576,6 +594,33 @@ jobs:
                       )
                   return result.stdout
 
+          if os.environ.get("SYNC_BOOTSTRAP") == "1":
+              tracked = subprocess.run(
+                  ["git", "ls-files", "-z", "--", str(ASSETS_REL / "lang"), str(ASSETS_REL / "markdown")],
+                  cwd=ROOT, check=True, capture_output=True,
+              ).stdout.decode("utf-8").split("\0")
+              for rel in (item for item in tracked if item):
+                  info = translation_info(rel)
+                  if not info:
+                      continue
+                  try:
+                      local_raw = (ROOT / rel).read_bytes()
+                      remote_raw = cloud_bytes(rel, info, local_raw)
+                      if not remote_raw:
+                          errors.append(
+                              f"{rel}: absent from the Crowdin export "
+                              "but no synchronization baseline exists"
+                          )
+                          continue
+                      if info[2] == "json":
+                          matches_cloud = parse_json(local_raw, "local") == parse_json(remote_raw, "cloud")
+                      else:
+                          matches_cloud = local_raw.replace(b"\r\n", b"\n").rstrip(b"\n") == remote_raw.replace(b"\r\n", b"\n").rstrip(b"\n")
+                      if not matches_cloud:
+                          errors.append(f"{rel}: differs from Crowdin but no synchronization baseline exists")
+                  except (OSError, ValueError) as exc:
+                      errors.append(f"{rel}: {exc}")
+
           upload_plan = []
           for rel, info in changed:
               locale, source_rel, kind = info
@@ -588,7 +633,7 @@ jobs:
                   if kind == "json":
                       base_value = parse_json(base_raw, "base") if base_raw is not None else {}
                       local_value = parse_json(local_raw, "local")
-                      cloud_value = parse_json(remote_raw, "cloud")
+                      cloud_value = parse_json(remote_raw, "cloud") if remote_raw else {}
                       merged_value = merge_json(base_value, local_value, cloud_value, "")
                       if merged_value == cloud_value:
                           print(f"Cloud already contains merged values, skipping: {rel}")
@@ -618,13 +663,19 @@ jobs:
           if errors:
               for error in errors:
                   print(f"::error::{error}")
-              print("::error::No local translations were uploaded. Resolve the conflicts above and rerun the workflow.")
+              if os.environ.get("SYNC_BOOTSTRAP") == "1":
+                  print("::error::No synchronization baseline exists. Reconcile the differing files with Crowdin, commit the merged result, and rerun the workflow.")
+              else:
+                  print("::error::No local translations were uploaded. Resolve the conflicts above and rerun the workflow.")
               sys.exit(1)
 
           with Path("/tmp/crowdin-upload-plan.tsv").open("w", encoding="utf-8") as plan:
               for row in upload_plan:
                   plan.write("\t".join(row) + "\n")
           print(f"Prepared {len(upload_plan)} changed translation files for upload; all merge checks passed.")
+          if os.environ.get("GITHUB_OUTPUT"):
+              with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                  output.write(f"reconciled={'true' if changed else 'false'}\n")
           PY
 
           while IFS=$'\t' read -r language_id file_id rel merged; do
@@ -703,23 +754,32 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # 独立于上游更新 PR，使用单独分支创建各自的 PR，互不合并。
-      # 先检查该分支是否已有 open PR：有则通过 push 更新，无则创建，避免重复建 PR。
-      - name: Create or update PR if changes
-        if: steps.check.outputs.changed == 'true'
+      # 独立于上游更新 PR。即使仓库文件没有变化，也用空提交记录已对齐的基线。
+      - name: Update synchronization branch and PR
+        if: steps.check.outputs.changed == 'true' || steps.merge_upload.outputs.reconciled == 'true' || env.SYNC_BOOTSTRAP == '1'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           BRANCH="crowdin-sync-daily"
           BASE="${{ github.event.repository.default_branch }}"
+          CHANGED="${{ steps.check.outputs.changed }}"
 
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
           git checkout -B "$BRANCH"
-          git add -- 'lophine-server/src/main/resources/assets/lophine/lang/' 'lophine-server/src/main/resources/assets/lophine/markdown/'
-          git commit -m 'Crowdin translations update'
+          if [ "$CHANGED" = "true" ]; then
+            git add -- 'lophine-server/src/main/resources/assets/lophine/lang/' 'lophine-server/src/main/resources/assets/lophine/markdown/'
+            git commit -m 'Crowdin translations update'
+          else
+            git commit --allow-empty -m 'Crowdin translations update'
+          fi
           git push origin "$BRANCH" --force
+
+          if [ "$CHANGED" != "true" ]; then
+            echo "Repository files are unchanged; synchronization baseline updated without a PR."
+            exit 0
+          fi
 
           EXISTING=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
           if [ -n "$EXISTING" ]; then
