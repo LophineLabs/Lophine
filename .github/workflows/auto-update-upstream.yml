@@ -757,13 +757,16 @@ jobs:
           DEST="$GITHUB_WORKSPACE/lophine-server/src/main/resources/assets/lophine"
           mkdir -p "$DEST/lang"
           cd /tmp/crowdin-out
-          # lang/*.json：无论外层是否包裹语言目录，按文件名覆盖到 DEST/lang/
+          # lang/*.json：源语言 zh_cn.json 由本地仓库维护，跳过覆盖
           find . -type f -path '*/lang/*.json' -print0 | while IFS= read -r -d '' f; do
-            cp -f "$f" "$DEST/lang/$(basename "$f")"
+            base=$(basename "$f")
+            [ "$base" = "zh_cn.json" ] && continue
+            cp -f "$f" "$DEST/lang/$base"
           done
-          # markdown/<locale>/*.md：用内层 locale 目录名覆盖到 DEST/markdown/<locale>/
+          # markdown/<locale>/*.md：源语言 zh_cn/ 目录由本地仓库维护，跳过覆盖
           find . -type f -path '*/markdown/*/*.md' -print0 | while IFS= read -r -d '' f; do
             loc=$(basename "$(dirname "$f")")
+            [ "$loc" = "zh_cn" ] && continue
             mkdir -p "$DEST/markdown/$loc"
             cp -f "$f" "$DEST/markdown/$loc/$(basename "$f")"
           done
