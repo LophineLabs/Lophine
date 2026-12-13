@@ -786,9 +786,9 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      # 独立于上游更新 PR。即使仓库文件没有变化，也用空提交记录已对齐的基线。
+      # 仅当仓库翻译文件真的有变化时才提交和推送，避免无意义的空提交污染分支历史。
       - name: Update synchronization branch and PR
-        if: steps.check.outputs.changed == 'true' || steps.merge_upload.outputs.reconciled == 'true' || env.SYNC_BOOTSTRAP == '1'
+        if: steps.check.outputs.changed == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
