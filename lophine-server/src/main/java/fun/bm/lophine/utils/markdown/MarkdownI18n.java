@@ -16,28 +16,32 @@ public final class MarkdownI18n {
     private static volatile Map<String, MarkdownTemplate> cache = Map.of();
 
     private final String RESOURCE_ROOT;
+    private final List<String> DEFAULT_LANG;
 
-    public MarkdownI18n(String path) {
+    public MarkdownI18n(String path, List<String> defaultLang) {
         RESOURCE_ROOT = path;
+        DEFAULT_LANG = defaultLang;
     }
 
-    public static void add(String name) {
+    public static void add(String name, List<String> defaultLang) {
         List<MarkdownI18n> list = new ArrayList<>(instances);
-        list.add(new MarkdownI18n(name));
+        list.add(new MarkdownI18n(name, defaultLang));
         instances = List.copyOf(list);
     }
 
-    public static void reload(String targetLang, String defaultLang) {
+    public static void reload(String targetLang) {
         Map<String, MarkdownTemplate> compiled = new LinkedHashMap<>();
         for (MarkdownI18n instance : instances) {
-            instance.reload(targetLang, defaultLang, compiled);
+            instance.reload(targetLang, instance.DEFAULT_LANG, compiled);
         }
         cache = Map.copyOf(compiled);
     }
 
-    public void reload(String targetLang, String defaultLang, Map<String, MarkdownTemplate> compiled) {
-        loadLang(defaultLang, compiled);
-        if (targetLang != null && !targetLang.isBlank() && !defaultLang.equals(targetLang)) {
+    public void reload(String targetLang, List<String> defaultLang, Map<String, MarkdownTemplate> compiled) {
+        for (String lang : defaultLang) {
+            loadLang(lang, compiled);
+        }
+        if (targetLang != null && !targetLang.isBlank() && !defaultLang.contains(targetLang)) {
             loadLang(targetLang, compiled);
         }
     }

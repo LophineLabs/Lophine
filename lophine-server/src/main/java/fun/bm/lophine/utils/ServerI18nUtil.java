@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import fun.bm.lophine.config.modules.function.LanguageConfig;
 import fun.bm.lophine.utils.markdown.MarkdownArgs;
@@ -30,7 +31,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.*;
 import java.time.Duration;
-import java.util.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiConsumer;
 
@@ -43,8 +47,7 @@ public class ServerI18nUtil {
     private static final Logger logger = LogUtils.getClassLogger();
     private static final String VERSION = ServerBuildInfo.buildInfo().minecraftVersionId();
     private static final String BASE_PATH = "cache/lophine/" + VERSION + "/";
-    private static final Set<String> registeredLanguageBasePath = register();
-    private static final String defaultLophineLangName = "en_us";
+    private static final Map<String, Pair<String, List<String>>> registeredLanguage = register();
     private static final String manifestUrl = "https://launchermeta.mojang.com/mc/game/version_manifest.json";
     private static final String resourceBaseUrl = "https://resources.download.minecraft.net/";
     // pre-load
@@ -60,15 +63,16 @@ public class ServerI18nUtil {
     private static String langJsonPath;
     private static String targetLangName;
 
-    private static Set<String> register() {
-        Set<String> paths = new HashSet<>();
-        register(paths, "assets/lophine/lang", "assets/lophine/markdown");
-        return Set.copyOf(paths);
+    private static Map<String, Pair<String, List<String>>> register() {
+        Map<String, Pair<String, List<String>>> paths = new HashMap<>();
+        register(paths, "lophine", "assets/lophine/lang", "assets/lophine/markdown", List.of("zh_cn", "en_us"));
+        return Map.copyOf(paths);
     }
 
-    private static void register(Set<String> paths, @Nullable String jsonBase, @Nullable String markdownBase) {
-        if (jsonBase != null) paths.add(normalizePath(jsonBase, true, true));
-        if (markdownBase != null) MarkdownI18n.add(normalizePath(markdownBase, false, true));
+    private static void register(Map<String, Pair<String, List<String>>> paths, @NotNull String registerName, @Nullable String jsonBase, @Nullable String markdownBase, @Nullable List<String> defaultLang) {
+        List<String> lang = defaultLang == null ? List.of("en_us") : defaultLang.isEmpty() ? List.of("en_us") : defaultLang;
+        if (jsonBase != null) paths.put(registerName, new Pair<>(normalizePath(jsonBase, true, true), lang));
+        if (markdownBase != null) MarkdownI18n.add(normalizePath(markdownBase, false, true), lang);
     }
 
     private static String normalizePath(String path, boolean prefix, boolean suffix) {
@@ -107,7 +111,7 @@ public class ServerI18nUtil {
 
     public static void init(boolean reload) {
         if (Objects.equals(LanguageConfig.lang, "en_us")) {
-            MarkdownI18n.reload(defaultLophineLangName, defaultLophineLangName);
+            MarkdownI18n.reload("en_us");
             loadConfigI18n();
             return;
         }
@@ -318,7 +322,7 @@ public class ServerI18nUtil {
     }
 
     private static boolean isLanguageRightToLeft(String lang) {
-        if (lang == null || lang.isEmpty() || defaultLophineLangName.equals(lang)) {
+        if (lang == null || lang.isEmpty() || "en_us".equals(lang)) {
             return false;
         }
         try {
@@ -364,7 +368,7 @@ public class ServerI18nUtil {
         parseTranslations(map::put);
         loadLophineI18n(map::put);
         deprecatedTranslationsInfo.applyToMap(map);
-        MarkdownI18n.reload(targetLangName, defaultLophineLangName);
+        MarkdownI18n.reload(targetLangName);
         final Map<String, String> map1 = Map.copyOf(map);
         final boolean defaultRightToLeft = isLanguageRightToLeft(targetLangName);
         return new Language() {
@@ -392,7 +396,7 @@ public class ServerI18nUtil {
 
     private static void loadLophineI18n(BiConsumer<String, String> bi) {
         loadLophineI18nDefault(bi);
-        for (String targetPath : registeredLanguageBasePath) {
+        for (String targetPath : registeredLanguage.keySet()) {
             String targetFile = targetPath + targetLangName + ".json";
             if (Language.class.getResource(targetFile) != null) {
                 Language.parseTranslations(bi, targetFile);
@@ -401,10 +405,13 @@ public class ServerI18nUtil {
     }
 
     public static void loadLophineI18nDefault(BiConsumer<String, String> bi) {
-        for (String targetPath : registeredLanguageBasePath) {
-            String targetFile = targetPath + defaultLophineLangName + ".json";
-            if (Language.class.getResource(targetFile) != null) {
-                Language.parseTranslations(bi, targetFile);
+        for (Map.Entry<String, Pair<String, List<String>>> entry : registeredLanguage.entrySet()) {
+            String targetPath = entry.getKey();
+            for (String lang : entry.getValue().getSecond()) {
+                String targetFile = targetPath + lang + ".json";
+                if (Language.class.getResource(targetFile) != null) {
+                    Language.parseTranslations(bi, targetFile);
+                }
             }
         }
     }
