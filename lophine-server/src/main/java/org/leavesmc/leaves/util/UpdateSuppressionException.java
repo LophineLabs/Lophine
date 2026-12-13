@@ -85,14 +85,7 @@ public class UpdateSuppressionException extends RuntimeException {
 
     public void consume() {
         submitEvent();
-        if (!fun.bm.lophine.bridge.CarpetAccess.amsUpdateSuppressionSilent()) {
-            LophineLogger.LOGGER.info(getMessage());
-            if (!"false".equals(fun.bm.lophine.bridge.CarpetAccess.amsUpdateSuppressionCrashFix())) {
-                var server = net.minecraft.server.MinecraftServer.getServer();
-                if (server != null) fun.bm.lophine.bridge.CarpetAccess.carpetPrintServerMessage(server,
-                        net.minecraft.network.chat.Component.literal(getMessage()).withStyle(net.minecraft.ChatFormatting.YELLOW));
-            }
-        }
+        LophineLogger.LOGGER.info(getMessage());
     }
 
     private void submitEvent() {

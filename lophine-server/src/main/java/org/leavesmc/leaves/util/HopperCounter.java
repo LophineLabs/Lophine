@@ -19,6 +19,7 @@ package org.leavesmc.leaves.util;
 
 import fun.bm.lophine.bridge.CarpetAccess;
 import fun.bm.lophine.utils.ServerI18nUtil;
+
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongMap;
 import net.kyori.adventure.text.Component;
@@ -353,6 +354,6 @@ public class HopperCounter {
     }
 
     public static boolean isEnabled() {
-        return CarpetAccess.woolHopperCounterEnabled() && enabled;
+        return enabled;
     }
 }

@@ -33,16 +33,6 @@ public final class CarpetAccess {
         }
     }
 
-    /**
-     * Whether the wool hopper-counter rule is enabled. Its Lophine config holder
-     * ({@code WoolHopperCounterConfig}) was removed with the TOML bridge, so this is permanently
-     * disabled here; wool hopper counting is expected to be governed by carpet's native config when
-     * reintroduced. Kept as an accessor so existing callers stay unchanged.
-     */
-    public static boolean woolHopperCounterEnabled() {
-        return false;
-    }
-
     // ---- ORG item shadow groups / overstack (fun.bm.lophine.carpet.org.*) ----
     private static final MethodHandle ORG_VANILLA_MAX_STACK = staticMethod("fun.bm.lophine.carpet.org.OrgGameplayHelper", "vanillaMaxStackSize", MethodType.methodType(int.class, net.minecraft.world.item.ItemStack.class));
     private static final MethodHandle ORG_EMPTY_CONTAINER = staticMethod("fun.bm.lophine.carpet.org.OrgGameplayHelper", "emptyContainer", MethodType.methodType(boolean.class, net.minecraft.world.item.component.ItemContainerContents.class));
@@ -103,15 +93,6 @@ public final class CarpetAccess {
         } catch (Throwable ignored) {
             return 0L;
         }
-    }
-
-    // ---- AMS update-suppression (holder GeneralCompatConfig removed with the TOML bridge; defaults) ----
-    public static boolean amsUpdateSuppressionSilent() {
-        return false;
-    }
-
-    public static String amsUpdateSuppressionCrashFix() {
-        return "false";
     }
 
     // ---- CarpetMessenger ----
