@@ -3,6 +3,7 @@ package fun.bm.lophine.utils.markdown;
 import com.mojang.logging.LogUtils;
 import fun.bm.lophine.utils.FileResolver;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -30,10 +31,15 @@ public final class MarkdownI18n {
     }
 
     public static void reload(String targetLang) {
+        reloadWithOverrides(targetLang, null, Map.of());
+    }
+
+    public static void reloadWithOverrides(String targetLang, @Nullable List<String> defaultLang, Map<String, MarkdownTemplate> overrides) {
         Map<String, MarkdownTemplate> compiled = new LinkedHashMap<>();
         for (MarkdownI18n instance : instances) {
-            instance.reload(targetLang, instance.DEFAULT_LANG, compiled);
+            instance.reload(targetLang, defaultLang == null ? instance.DEFAULT_LANG : defaultLang, compiled);
         }
+        compiled.putAll(overrides);
         cache = Map.copyOf(compiled);
     }
 

@@ -202,7 +202,7 @@ public class ConfigManager {
     }
 
     public static void reloadComments() {
-        runForEachConfig(config -> config.reload(false, false));
+        runForEachConfig(ConfigsInstance::refreshComments);
     }
 
     /**

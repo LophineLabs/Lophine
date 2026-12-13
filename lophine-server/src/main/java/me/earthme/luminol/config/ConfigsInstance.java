@@ -365,6 +365,28 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         }
     }
 
+    void refreshComments() {
+        for (Object module : allInstanced.keySet()) {
+            ConfigClassInfo classInfo = getConfigClassInfo(module);
+            if (classInfo.category() == EnumConfigCategory.REMOVED) continue;
+            handleClassLevelComments(String.join(".", buildConfigCategoryPath(classInfo)), false);
+            for (Field field : module.getClass().getDeclaredFields()) {
+                ConfigInfo info = field.getAnnotation(ConfigInfo.class);
+                if (info == null || !isManagedConfigField(field)) continue;
+                if (!info.section().isEmpty()) {
+                    handleClassLevelComments(String.join(".", ConfigPaths.section(classInfo, info)), false);
+                }
+                DoNotLoad loading = field.getAnnotation(DoNotLoad.class);
+                if (loading != null && loading.when() == EnumLoadType.ALWAYS) continue;
+                String key = ConfigPaths.resolve(classInfo, info);
+                if (configFileInstance.contains(key)) {
+                    applyFieldComment(key, field);
+                }
+            }
+        }
+        saveConfigs();
+    }
+
     /**
      * Process a single configuration field
      */

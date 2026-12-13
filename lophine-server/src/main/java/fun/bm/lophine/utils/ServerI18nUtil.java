@@ -11,6 +11,7 @@ import fun.bm.lophine.utils.markdown.MarkdownArgs;
 import fun.bm.lophine.utils.markdown.MarkdownI18n;
 import fun.bm.lophine.utils.markdown.MarkdownTemplate;
 import io.papermc.paper.ServerBuildInfo;
+import io.papermc.paper.threadedregions.RegionizedServer;
 import me.earthme.luminol.config.ConfigManager;
 import me.earthme.luminol.config.ConfigsInstance;
 import net.kyori.adventure.text.Component;
@@ -47,13 +48,14 @@ public class ServerI18nUtil {
     private static final Logger logger = LogUtils.getClassLogger();
     private static final String VERSION = ServerBuildInfo.buildInfo().minecraftVersionId();
     private static final String BASE_PATH = "cache/lophine/" + VERSION + "/";
+    private static final String CAT_LANGUAGE = "zh_jqm";
     private static final Map<String, Pair<String, List<String>>> registeredLanguage = register();
     private static final String manifestUrl = "https://launchermeta.mojang.com/mc/game/version_manifest.json";
     private static final String resourceBaseUrl = "https://resources.download.minecraft.net/";
     // pre-load
     private static CompletableFuture<Void> preloadTask;
     // final-load
-    private static boolean init;
+    private static volatile boolean init;
     // paths
     private static String langPath;
     private static String assetsPath;
@@ -61,7 +63,7 @@ public class ServerI18nUtil {
     private static String manifestPath;
     private static String packMcmetaPath;
     private static String langJsonPath;
-    private static String targetLangName;
+    private static volatile String targetLangName;
 
     private static Map<String, Pair<String, List<String>>> register() {
         Map<String, Pair<String, List<String>>> paths = new HashMap<>();
@@ -99,6 +101,14 @@ public class ServerI18nUtil {
     }
 
     public static void reload() {
+        String language = LanguageConfig.lang;
+        if (Objects.equals(language, targetLangName)) {
+            return;
+        }
+        if (CAT_LANGUAGE.equals(language) || "en_us".equals(language) || CAT_LANGUAGE.equals(targetLangName)) {
+            init();
+            return;
+        }
         if (preloadTask.isDone() || preloadTask.isCancelled()) {
             preInit();
             init();
@@ -109,29 +119,71 @@ public class ServerI18nUtil {
         init(false);
     }
 
-    public static void init(boolean reload) {
-        if (Objects.equals(LanguageConfig.lang, "en_us")) {
-            MarkdownI18n.reload("en_us");
-            loadConfigI18n();
+    public static synchronized void init(boolean reload) {
+        String language = LanguageConfig.lang;
+        if (CAT_LANGUAGE.equals(language)) {
+            loadCatLanguage();
             return;
         }
-        String newLangPath = BASE_PATH + "lang/" + LanguageConfig.lang + ".json";
+        if ("en_us".equals(language)) {
+            Language.inject(Language.DEFAULT_INSTANCE);
+            targetLangName = language;
+            langPath = null;
+            MarkdownI18n.reload("en_us");
+            loadConfigI18n();
+            init = true;
+            return;
+        }
+        String newLangPath = BASE_PATH + "lang/" + language + ".json";
 
         if (newLangPath.equals(langPath)) return;
 
         langPath = newLangPath;
-        langJsonPath = "minecraft/lang/" + LanguageConfig.lang + ".json";
-        targetLangName = LanguageConfig.lang;
-        logger.info("Starting load language: {}", LanguageConfig.lang);
-        Runnable task = () -> {
-            loadI18n(LanguageConfig.lang, 2);
-            init = true;
-        };
+        langJsonPath = "minecraft/lang/" + language + ".json";
+        targetLangName = language;
+        logger.info("Starting load language: {}", language);
+        Runnable task = () -> loadI18n(language, 2);
         if (!LanguageConfig.full_blocking_load || reload) {
             preloadTask.thenAcceptAsync(_ -> task.run());
         } else {
             task.run();
         }
+    }
+
+    private static void loadCatLanguage() {
+        Map<String, String> translations = new HashMap<>();
+        Language.parseTranslations(translations::put, "/assets/minecraft/lang/en_us.json");
+        Path chineseCache = Path.of(BASE_PATH, "lang", "zh_cn.json");
+        if (Files.isRegularFile(chineseCache)) {
+            try (InputStream stream = Files.newInputStream(chineseCache)) {
+                Map<String, String> chinese = new HashMap<>();
+                Language.loadFromJson(stream, chinese::put);
+                translations.putAll(chinese);
+            } catch (IOException | RuntimeException e) {
+                logger.warn("Unable to read cached zh_cn translations for {}", CAT_LANGUAGE, e);
+            }
+        }
+        String bundledPath = "/assets/lophine/vanilla-lang/" + CAT_LANGUAGE + ".json";
+        try (InputStream stream = Language.class.getResourceAsStream(bundledPath)) {
+            if (stream == null) {
+                throw new IOException("Missing bundled translation " + bundledPath);
+            }
+            Language.loadFromJson(stream, translations::put);
+        } catch (IOException | RuntimeException e) {
+            logger.warn("Failed to load bundled language {}", CAT_LANGUAGE, e);
+        }
+        String lophineLangPath = registeredLanguage.get("lophine").getFirst();
+        Language.parseTranslations(translations::put, lophineLangPath + "en_us.json");
+        Language.parseTranslations(translations::put, lophineLangPath + "zh_cn.json");
+        CatLocalePack pack = CatLocalePack.load(Path.of(BASE_PATH, "external"), VERSION);
+        translations.putAll(pack.translations());
+        targetLangName = CAT_LANGUAGE;
+        langPath = null;
+        Language.inject(createLangInstance(translations, false));
+        MarkdownI18n.reloadWithOverrides(CAT_LANGUAGE, List.of("zh_cn"), pack.templates());
+        logger.info("Successfully loaded language: {}", CAT_LANGUAGE);
+        loadConfigI18n();
+        init = true;
     }
 
     public static void preInit() {
@@ -169,7 +221,10 @@ public class ServerI18nUtil {
         }
     }
 
-    private static void loadI18n(String lang, int retryTime) {
+    private static synchronized void loadI18n(String lang, int retryTime) {
+        if (!lang.equals(LanguageConfig.lang) || !lang.equals(targetLangName)) {
+            return;
+        }
         try {
             if (!Files.exists(Path.of(langPath))) {
                 downloadLang(true);
@@ -187,14 +242,30 @@ public class ServerI18nUtil {
             } else {
                 logger.error("Failed to load for many times, use default lang \"en_us\" instead");
             }
+        } finally {
+            init = true;
         }
     }
 
     private static void loadConfigI18n() {
-        if (LanguageConfig.allowAutoResetComments) {
+        if (!LanguageConfig.allowAutoResetComments) {
+            return;
+        }
+        if (init) {
+            // Update the loaded config on the same scheduler as runtime config changes.
+            RegionizedServer.getInstance().addTask(ServerI18nUtil::refreshConfigComments);
+        } else {
+            refreshConfigComments();
+        }
+    }
+
+    private static void refreshConfigComments() {
+        try {
             logger.info("Start trying to load localized comments.");
             ConfigManager.reloadComments();
             logger.info("Loaded all comments.");
+        } catch (RuntimeException e) {
+            logger.warn("Failed to load localized comments", e);
         }
     }
 
@@ -363,14 +434,16 @@ public class ServerI18nUtil {
     }
 
     private static Language createLangInstance() throws IOException {
-        DeprecatedTranslationsInfo deprecatedTranslationsInfo = DeprecatedTranslationsInfo.loadFromDefaultResource();
         Map<String, String> map = new HashMap<>();
         parseTranslations(map::put);
         loadLophineI18n(map::put);
-        deprecatedTranslationsInfo.applyToMap(map);
         MarkdownI18n.reload(targetLangName);
+        return createLangInstance(map, isLanguageRightToLeft(targetLangName));
+    }
+
+    private static Language createLangInstance(Map<String, String> map, boolean defaultRightToLeft) {
+        DeprecatedTranslationsInfo.loadFromDefaultResource().applyToMap(map);
         final Map<String, String> map1 = Map.copyOf(map);
-        final boolean defaultRightToLeft = isLanguageRightToLeft(targetLangName);
         return new Language() {
             @Override
             public @NotNull String getOrDefault(@NotNull String key, @NotNull String defaultValue) {
