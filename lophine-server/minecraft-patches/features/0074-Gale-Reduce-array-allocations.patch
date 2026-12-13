@@ -150,10 +150,10 @@ index 10dfe44e7298645c120cc4cd6685febe395068c7..f5679d20870a4fc63cc2331632dd221b
                      this.getInventory().equipment.set(value, net.minecraft.world.item.ItemStack.EMPTY);
                  }
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index a1db7a3af7c7bc55b7dfa2941c35c07d51155ead..029d7af5ad8600d985b10629e0ce3347343384a2 100644
+index 69ed70e175e3d4602c5cbe5ec8888f9983c9521a..4c32e8e8f1c6c447e97ddb9ffb4f430dc9752e96 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3089,7 +3089,7 @@ public class ServerGamePacketListenerImpl
+@@ -3099,7 +3099,7 @@ public class ServerGamePacketListenerImpl
                              // SPIGOT-7136 - Allays
                              if (target instanceof net.minecraft.world.entity.animal.allay.Allay || target instanceof net.minecraft.world.entity.animal.equine.AbstractHorse) { // Paper - Fix horse armor desync
                                  ServerGamePacketListenerImpl.this.send(new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(
@@ -300,10 +300,10 @@ index a0b1d00ff3de4f4d53640bf82b8625617690c516..f72fed7cdeee795c6f537c29668b30cc
              Equippable equippable = itemStack.get(DataComponents.EQUIPPABLE);
              if (itemStack.is(item) && equippable != null && equippable.slot() == slot) {
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 2f06932b83238c2780745ebd545303e9b719ac4d..e03cdcdd54c8317725923d25914caa5fd3d422b3 100644
+index 974fb0baaf40d4136fae23d184da487c951d65fd..6107e6a889f2823f4cd8ee0fc874a150041cbcde 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
-@@ -1179,7 +1179,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1189,7 +1189,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
  
      private void addAttributeTooltips(final Consumer<Component> consumer, final TooltipDisplay display, final @Nullable Player player) {
          if (display.shows(DataComponents.ATTRIBUTE_MODIFIERS)) {

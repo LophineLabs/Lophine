@@ -8,7 +8,7 @@ is for Anarchy servers or Crystal PVP servers this allows them to pvp
 without stopping the item mid animation.
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 5be38b6673660d51b7e72525c455434392354824..b82739f86753478345629d9dba8cfe2b8f74627f 100644
+index 3a039f43ee812751725693503a947de1042d1a6a..6791c60fa0bd27919fa6c733367c77e03187eded 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -2249,7 +2249,9 @@ public class ServerGamePacketListenerImpl
@@ -21,7 +21,7 @@ index 5be38b6673660d51b7e72525c455434392354824..b82739f86753478345629d9dba8cfe2b
                                  InteractionResult interactionResult = this.player.gameMode.useItemOn(this.player, level, itemStack, hand, blockHit);
                                  if (interactionResult.consumesAction()) {
                                      CriteriaTriggers.ANY_BLOCK_USE.trigger(this.player, blockHit.getBlockPos(), itemStack);
-@@ -2447,9 +2449,13 @@ public class ServerGamePacketListenerImpl
+@@ -2457,9 +2459,13 @@ public class ServerGamePacketListenerImpl
                  return;
              }
              // CraftBukkit end

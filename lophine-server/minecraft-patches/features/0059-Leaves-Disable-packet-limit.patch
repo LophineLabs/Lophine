@@ -20,7 +20,7 @@ index c0462e5952467504b8a079737a1e7a13b71e57b1..38dc1c6cf8011ae26b54cdb6a0c1a59c
                  synchronized (PACKET_LIMIT_LOCK) {
                      if (this.allPacketCounts != null) {
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index bddb6ead2be359c1e9e25e42736b0b9eb282ce62..4e2ae5bd585448d562bfac9f6b4591bc9a5fc4df 100644
+index 57274430e5c4e422f5241f0a4fc49bb1e64199bd..0fd7315c0bc012b246c9719dcb0691f173fe6c0e 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -911,7 +911,7 @@ public class ServerGamePacketListenerImpl
@@ -40,7 +40,7 @@ index bddb6ead2be359c1e9e25e42736b0b9eb282ce62..4e2ae5bd585448d562bfac9f6b4591bc
          if (!io.papermc.paper.configuration.GlobalConfiguration.get().spamLimiter.incomingPacketThreshold.enabled()) {
              return true;
          }
-@@ -2756,6 +2757,8 @@ public class ServerGamePacketListenerImpl
+@@ -2766,6 +2767,8 @@ public class ServerGamePacketListenerImpl
  
      // Spigot start - spam exclusions
      private void detectRateSpam(final TickThrottler throttler, final String message) {
@@ -49,7 +49,7 @@ index bddb6ead2be359c1e9e25e42736b0b9eb282ce62..4e2ae5bd585448d562bfac9f6b4591bc
          if (org.spigotmc.SpigotConfig.enableSpamExclusions) {
              for (String exclude : org.spigotmc.SpigotConfig.spamExclusions) {
                  if (exclude != null && message.startsWith(exclude)) {
-@@ -3555,7 +3558,7 @@ public class ServerGamePacketListenerImpl
+@@ -3565,7 +3568,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handlePlaceRecipe(final ServerboundPlaceRecipePacket packet) {
          // Paper start - auto recipe limit

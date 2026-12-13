@@ -171,10 +171,10 @@ index 2d3b0243f061aeaa979ddfc89c0361ecc29edcde..e074fe9eb6a1e6cb30b7de522fcac673
  
      @Override
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index b82739f86753478345629d9dba8cfe2b8f74627f..bddb6ead2be359c1e9e25e42736b0b9eb282ce62 100644
+index 6791c60fa0bd27919fa6c733367c77e03187eded..57274430e5c4e422f5241f0a4fc49bb1e64199bd 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -2969,7 +2969,13 @@ public class ServerGamePacketListenerImpl
+@@ -2979,7 +2979,13 @@ public class ServerGamePacketListenerImpl
          } // Folia end - rewrite login process - move connection ownership to global region
          this.waitingForSwitchToConfig = true; // Folia - rewrite login process - fix bad ordering of this field write - moved down
          this.send(ClientboundStartConfigurationPacket.INSTANCE);
@@ -188,7 +188,7 @@ index b82739f86753478345629d9dba8cfe2b8f74627f..bddb6ead2be359c1e9e25e42736b0b9e
      }
  
      @Override
-@@ -3851,12 +3857,26 @@ public class ServerGamePacketListenerImpl
+@@ -3861,12 +3867,26 @@ public class ServerGamePacketListenerImpl
          }
  
          final ServerConfigurationPacketListenerImpl listener = new ServerConfigurationPacketListenerImpl(this.server, this.connection, this.createCookie(this.player.clientInformation())); // Paper
@@ -253,7 +253,7 @@ index eae5096f5ce28aa4bbe1cde689cb6de93fe53038..ea0282b3bc72200a394a5681f191914e
  
      @Override
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index b3f734f88f96bc1b8a46aa3c0b4b02cb937f3a26..8875b7e653a5dc7337942d0d21f8f2e0158a6cbf 100644
+index 901a9dc1de552792a94dec13964c3b55c0b25036..233892cb9d4dd2f48b931453282da9031c7122e4 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -239,9 +239,11 @@ public abstract class PlayerList {

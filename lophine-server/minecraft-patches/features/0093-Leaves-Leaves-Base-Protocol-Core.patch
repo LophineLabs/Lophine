@@ -108,7 +108,7 @@ index e074fe9eb6a1e6cb30b7de522fcac673dcb81960..ca9993d703f523cda4ede40c5360d612
          // Paper start
          org.bukkit.craftbukkit.CraftServerLinks links = new org.bukkit.craftbukkit.CraftServerLinks(serverLinks);
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 79e098662afbd3eeb8217058e7304a11b1a0e360..7ce08f44ffbb8b940ccce998c798e8a7926e4127 100644
+index 3728a3509bd2baa4e61b8592087d6b5d2923f90e..605a73fc68b6f4f00abe7d66bdf68a49106dea58 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -271,6 +271,7 @@ public abstract class PlayerList {
@@ -128,15 +128,15 @@ index 79e098662afbd3eeb8217058e7304a11b1a0e360..7ce08f44ffbb8b940ccce998c798e8a7
          final net.kyori.adventure.text.Component jm = playerJoinEvent.joinMessage();
  
          if (jm != null && !jm.equals(net.kyori.adventure.text.Component.empty())) { // Paper - Adventure
-@@ -534,6 +537,7 @@ public abstract class PlayerList {
- 
-     public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player, final net.kyori.adventure.text.Component leaveMessage) {
+@@ -533,6 +536,7 @@ public abstract class PlayerList {
+     }
+     public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player, final net.kyori.adventure.text.@Nullable Component leaveMessage) {
          try { // Lophine - drop player when a error occurred
 +        org.leavesmc.leaves.protocol.core.LeavesProtocolManager.handlePlayerLeave(player); // Leaves - protocol
          // Paper end - Fix kick event leave message not being sent
          ServerLevel level = player.level();
          player.awardStat(Stats.LEAVE_GAME);
-@@ -1445,5 +1449,6 @@ public abstract class PlayerList {
+@@ -1444,5 +1448,6 @@ public abstract class PlayerList {
              player.connection.send(recipes);
              player.getRecipeBook().sendInitialRecipeBook(player);
          }

@@ -419,10 +419,10 @@ index 778ee948a58f191efb8f1f4690dd98fde8a1b173..f1962c565a7782414f5d2e2e977f3da8
          org.bukkit.event.player.PlayerChangedWorldEvent changeEvent = new org.bukkit.event.player.PlayerChangedWorldEvent(this.getBukkitEntity(), oldLevel.getWorld());
          this.level().getCraftServer().getPluginManager().callEvent(changeEvent);
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 21ad84e205159514a6342f573fda3b2692e5ae00..d0b399d02dcbf2d4e523be1c5f0bf47108ac8292 100644
+index 0a0044615af980c664e6a50eaa46d2a3a659791d..ba5c5a9cbe05bdbad51855d77b1e7e6e2ea62cc1 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3971,7 +3971,7 @@ public class ServerGamePacketListenerImpl
+@@ -3981,7 +3981,7 @@ public class ServerGamePacketListenerImpl
      }
  
      @Deprecated @io.papermc.paper.annotation.DoNotUse // Paper - Add PlayerLoadedWorldEvent
@@ -497,7 +497,7 @@ index fb2c627a74e37f1270274d93d87f1262547dfd59..07e755ecbf55a18b63407483f91be88b
  
      // Paper start - utility method for common conversion back to the game profile
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab899efa23 100644
+index 70decf0442f7cee16547a78e3461d263f33ace5a..4d1faa20e299f125a5f59f9cdae2710db691eb2d 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -323,6 +323,19 @@ public abstract class PlayerList {
@@ -520,7 +520,7 @@ index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab
          final net.kyori.adventure.text.Component jm = playerJoinEvent.joinMessage();
  
          if (jm != null && !jm.equals(net.kyori.adventure.text.Component.empty())) { // Paper - Adventure
-@@ -825,6 +838,11 @@ public abstract class PlayerList {
+@@ -824,6 +837,11 @@ public abstract class PlayerList {
              respawnReason
          ).callEvent();
          // Paper end
@@ -532,7 +532,7 @@ index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab
  
          return player;
      }
-@@ -927,11 +945,16 @@ public abstract class PlayerList {
+@@ -926,11 +944,16 @@ public abstract class PlayerList {
  
      public String[] getPlayerNamesArray() {
          List<ServerPlayer> players = new java.util.ArrayList<>(this.players); // Folia - region threading
@@ -550,7 +550,7 @@ index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab
  
          return names;
      }
-@@ -1048,8 +1071,15 @@ public abstract class PlayerList {
+@@ -1047,8 +1070,15 @@ public abstract class PlayerList {
          return this.ops.contains(nameAndId) || this.server.isSingleplayerOwner(nameAndId) && this.server.getWorldData().isAllowCommands();
      }
  
@@ -568,7 +568,7 @@ index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab
      }
  
      public void broadcast(
-@@ -1395,7 +1425,13 @@ public abstract class PlayerList {
+@@ -1394,7 +1424,13 @@ public abstract class PlayerList {
      }
  
      public @Nullable ServerPlayer getPlayer(final UUID uuid) {
@@ -584,10 +584,10 @@ index 284ac8b7042c9f7d1ffb404f16b8556a68eddfc6..4cfa4f55afa35aee8ed1338bf1140eab
  
      public @Nullable ServerPlayer getPlayer(final String playerName) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 57499cda535b6415959982d74641134f1e75230c..4978a9321cc5028b385c67e91ba7b9e1bf89708b 100644
+index 06fbfe6b347a496828027d121b3c0486b296aa6c..7889127e0b89c55c6ecc32fc226f8ce95c456a70 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1308,7 +1308,7 @@ public abstract class Entity
+@@ -1309,7 +1309,7 @@ public abstract class Entity
  
              BlockPos effectPos = this.getOnPosLegacy();
              BlockState effectState = this.level().getBlockState(effectPos);
@@ -596,7 +596,7 @@ index 57499cda535b6415959982d74641134f1e75230c..4978a9321cc5028b385c67e91ba7b9e1
                  this.checkFallDamage(movement.y, this.onGround(), effectState, effectPos);
              }
  
-@@ -1718,7 +1718,7 @@ public abstract class Entity
+@@ -1719,7 +1719,7 @@ public abstract class Entity
          return colliders.isEmpty() ? maxDistance : -Shapes.collide(Direction.Axis.Y, aabb, colliders, -maxDistance);
      }
  
@@ -605,7 +605,7 @@ index 57499cda535b6415959982d74641134f1e75230c..4978a9321cc5028b385c67e91ba7b9e1
          // Paper start - optimise collisions
          final boolean xZero = movement.x == 0.0;
          final boolean yZero = movement.y == 0.0;
-@@ -6050,7 +6050,7 @@ public abstract class Entity
+@@ -6085,7 +6085,7 @@ public abstract class Entity
          return MoveSimulationType.AUTHORITATIVE_SIDE;
      }
  
@@ -801,10 +801,10 @@ index 2861be26fc9a25b093e43e13eae87af1ba7a35be..997335d1fe104c491a43ec338b7697fb
          final Player player, final ClickAction clickAction, final Slot slot, final ItemStack clicked, final ItemStack carried
      ) {
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 8ce6fca0a6a13964e1679a07a6cb00b249717e45..08c0c5ff316472a9b35b26457b0b94dfe48a145d 100644
+index 53b7a0dcf912b571773e316662d41c092883347a..5d94c4032944237e7265be9dc46f20704e7c0c0d 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
-@@ -459,7 +459,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -467,7 +467,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
                      placeEvent = org.bukkit.craftbukkit.event.CraftEventFactory.callBlockPlaceEvent(level, player, hand, capturedBlockStates.getFirst(), pos);
                  }
  
@@ -813,7 +813,7 @@ index 8ce6fca0a6a13964e1679a07a6cb00b249717e45..08c0c5ff316472a9b35b26457b0b94df
                      result = InteractionResult.FAIL; // cancel placement
                      // PAIL: Remove this when MC-99075 fixed
                      player.containerMenu.forceHeldSlot(hand);
-@@ -969,6 +969,20 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -979,6 +979,20 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
          }
      }
  

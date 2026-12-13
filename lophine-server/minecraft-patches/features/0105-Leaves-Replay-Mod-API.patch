@@ -311,7 +311,7 @@ index 54cfbd686e4677cae0387e81ad10eb3e5f5ee5d0..5724b8cffb4321bbd03ca3cc08b959e2
                  }
                  // Leaves end - skip
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 4cfa4f55afa35aee8ed1338bf1140eab899efa23..981217432f84bdd26ea327c515d06e0fc3e56317 100644
+index 4d1faa20e299f125a5f59f9cdae2710db691eb2d..557659968816687282581b324b223f45ddb4a9df 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -131,6 +131,7 @@ public abstract class PlayerList {
@@ -517,10 +517,10 @@ index 4cfa4f55afa35aee8ed1338bf1140eab899efa23..981217432f84bdd26ea327c515d06e0f
 +    }
 +    // Leaves end - replay mod api
 +
-     public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player) { // CraftBukkit - return string // Paper - return Component
-         // Paper start - Fix kick event leave message not being sent
-         return this.remove(player, net.kyori.adventure.text.Component.translatable("multiplayer.player.left", net.kyori.adventure.text.format.NamedTextColor.YELLOW, io.papermc.paper.configuration.GlobalConfiguration.get().messages.useDisplayNameInQuitMessage ? player.getBukkitEntity().displayName() : io.papermc.paper.adventure.PaperAdventure.asAdventure(player.getDisplayName())));
-@@ -618,6 +782,7 @@ public abstract class PlayerList {
+     // Lophine start - drop player when a error occurred
+     private void dropOnlinePlayer(final ServerPlayer player) {
+         this.players.removeIf(online -> online == player);
+@@ -617,6 +781,7 @@ public abstract class PlayerList {
          player.getBukkitEntity().packetProcessor.close(); // Folia - region threading
          player.getAdvancements().clearTriggers();
          this.players.remove(player);
@@ -528,7 +528,7 @@ index 4cfa4f55afa35aee8ed1338bf1140eab899efa23..981217432f84bdd26ea327c515d06e0f
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          if (me.earthme.luminol.config.modules.misc.UsernameCheckConfig.allowOldPlayersJoin) this.playedPlayers.remove(player.getGameProfile().name()); // Leaf - Configurable vanilla username check
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
-@@ -944,15 +1109,15 @@ public abstract class PlayerList {
+@@ -943,15 +1108,15 @@ public abstract class PlayerList {
      }
  
      public String[] getPlayerNamesArray() {

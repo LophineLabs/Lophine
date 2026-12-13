@@ -298,10 +298,10 @@ index 083a82b5200a251e85f155d1df016cd8b4f18db5..ee10694f3bc3e5e6dd83a4a56ec88b6f
      }
      // Paper end - chunk-gc config
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 420c665e8021c8092959566e2c8b138a80c2bccc..3c03bfe49255a6f97c55cc081b721215ffc68160 100644
+index 79dc92ea659b62620f416e1785499fd1af2454eb..dbed65949b914fdd3f558a802e86fe99040b069e 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -4077,6 +4077,7 @@ public class ServerGamePacketListenerImpl
+@@ -4088,6 +4088,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleChangeGameMode(final ServerboundChangeGameModePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -310,7 +310,7 @@ index 420c665e8021c8092959566e2c8b138a80c2bccc..3c03bfe49255a6f97c55cc081b721215
              LOGGER.warn(
                  "Player {} tried to change game mode to {} without required permissions",
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 38e452577f6114e7f5d32b2aaff5e551c745f627..fd02012d74417e2611c803f0a87367b1c5d6a674 100644
+index d21a46676f5814e0fe9204ac27387605774804b3..8c0b86dccd0be3bb0b8da3136cf3ef0402a2102c 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -577,6 +577,7 @@ public abstract class PlayerList {
@@ -380,10 +380,10 @@ index 6541fe108f60d2c55a47f0bb5ba3b17f270cd5fa..9ce50c3771e7f4c087245b500dc0432d
              return this.entityData.get(DATA_BABY_ID) ? -1 : 1;
          } else {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 858d7ead8f8209b1146c571ddee70b7de8454f0b..833f50f545334b0788522e3926c54c0565e64594 100644
+index 1ed6cc0ff31c583012e40ae323f74783f377d56e..bca7a359fe1ff632749997fd3f49d339cddb3c4c 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -807,7 +807,7 @@ public abstract class Entity
+@@ -808,7 +808,7 @@ public abstract class Entity
      }
  
      public Pose getPose() {
@@ -392,7 +392,7 @@ index 858d7ead8f8209b1146c571ddee70b7de8454f0b..833f50f545334b0788522e3926c54c05
      }
  
      public boolean hasPose(final Pose pose) {
-@@ -3115,7 +3115,22 @@ public abstract class Entity
+@@ -3116,7 +3116,22 @@ public abstract class Entity
      }
  
      public @Nullable ItemEntity spawnAtLocation(final ServerLevel level, final ItemStack itemStack) {
@@ -416,7 +416,7 @@ index 858d7ead8f8209b1146c571ddee70b7de8454f0b..833f50f545334b0788522e3926c54c05
      }
  
      public @Nullable ItemEntity spawnAtLocation(final ServerLevel level, final ItemStack itemStack, final Vec3 offset) {
-@@ -4926,7 +4941,8 @@ public abstract class Entity
+@@ -4937,7 +4952,8 @@ public abstract class Entity
                                      destination, finalPos, this.getDeltaMovement(), Direction.WEST.toYRot(), 0.0f, // Kaiiju - Vanilla end teleportation
                                      false, false,
                                      /*Relative.union(Relative.DELTA, Set.of(Relative.X_ROT))*/Set.of(), // Kaiiju - Vanilla end teleportation
@@ -426,7 +426,7 @@ index 858d7ead8f8209b1146c571ddee70b7de8454f0b..833f50f545334b0788522e3926c54c05
                                      org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.END_PORTAL,
                                      TeleportTransition.PassengerTeleportationMode.POSITION_RIDER
                                  )
-@@ -4963,7 +4979,8 @@ public abstract class Entity
+@@ -4974,7 +4990,8 @@ public abstract class Entity
                                      destination, finalPos, this.getDeltaMovement(), 0.0f, 0.0f, // Kaiiju - Vanilla end teleportation
                                      false, false,
                                      Relative.union(Relative.DELTA, Relative.ROTATION),
@@ -567,10 +567,10 @@ index f57c01ad3790e816f6a8662e8fb6c47e64788656..c3ddca102051c03b3fd07d1f2afa4b71
  
      public void dropFromLootTable(final ServerLevel level, final DamageSource source, final boolean playerKilled, final ResourceKey<LootTable> lootTable) {
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index c5a382df6268cecf78a15f254f9f239adf055a56..86c2e063908dbf704a365ee3521dcdee28ed5cf6 100644
+index 98f87a3a60d89d81411d27fcf28a64d9f3b76097..e4de451fa42ce58d3b5b906b9517291b8eb98f41 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
-@@ -1642,6 +1642,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
+@@ -1649,6 +1649,7 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
  
      @Override
      public boolean canBeLeashed() {
@@ -945,7 +945,7 @@ index 2d5a04a286e09e37ffec124096ad57d46cef76df..434b5be8d2c4fb39a87e7c504ecbdc46
              if (SharedConstants.DEBUG_UNLOCK_ALL_TRADES && data.level() < 5) {
                  this.increaseMerchantCareer(level);
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 18fb2ca17b5ec2ff239ebc8174fbee9ca4eef2cb..09cb1fd42c3aed31b946adc5cb5a4c665df01644 100644
+index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c4b7f31fb 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -699,10 +699,35 @@ public abstract class Player extends Avatar implements ContainerUser {
@@ -1031,7 +1031,7 @@ index 18fb2ca17b5ec2ff239ebc8174fbee9ca4eef2cb..09cb1fd42c3aed31b946adc5cb5a4c66
                  carpet.script.external.ScarpetNativeDeathActors.entity(this,()->{
                      var event=new io.papermc.paper.event.player.PrePlayerAttackEntityEvent((org.bukkit.entity.Player)this.getBukkitEntity(),read.api(),read.allowed());
                      return event.callEvent()&&read.allowed();
-@@ -1982,6 +2031,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1996,6 +2045,9 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public void awardStat(final Stat<?> stat) {
@@ -1041,7 +1041,7 @@ index 18fb2ca17b5ec2ff239ebc8174fbee9ca4eef2cb..09cb1fd42c3aed31b946adc5cb5a4c66
          this.awardStat(stat, 1);
      }
  
-@@ -2044,6 +2096,22 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2058,6 +2110,22 @@ public abstract class Player extends Avatar implements ContainerUser {
  
      @Override
      public float getSpeed() {
@@ -1064,7 +1064,7 @@ index 18fb2ca17b5ec2ff239ebc8174fbee9ca4eef2cb..09cb1fd42c3aed31b946adc5cb5a4c66
          return (float)this.getAttributeValue(Attributes.MOVEMENT_SPEED);
      }
  
-@@ -2700,7 +2768,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2714,7 +2782,9 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public boolean isWithinEntityInteractionRange(final AABB aabb, final double buffer) {
@@ -1075,7 +1075,7 @@ index 18fb2ca17b5ec2ff239ebc8174fbee9ca4eef2cb..09cb1fd42c3aed31b946adc5cb5a4c66
          double distanceToSq = aabb.distanceToSqr(this.getEyePosition());
          if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.antiCheatDisabled
              && maxRange * maxRange < 1024.0 && distanceToSq < 1024.0) {
-@@ -2714,7 +2784,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2728,7 +2798,9 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public boolean isWithinBlockInteractionRange(final BlockPos pos, final double buffer) {
@@ -1339,10 +1339,10 @@ index 9f1285c172b4c3a19587da287c3336d0f49d0172..6a5e709059e0e14b055757a86f14ea2c
      }
  
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index ac06fb820bfa7c2a729f267866b38a1cbe03d16e..68c2a1da4bb4196d923973b849287e72056fa2e8 100644
+index ad9e5f4f309711f99085f8545ad2ef5a704ef7d0..6800fc74b08aa2331e135dcdefda7e064343a47c 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
-@@ -596,6 +596,12 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -608,6 +608,12 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      private InteractionResult carpetOrgUse(final Level level, final Player player, final InteractionHand hand) {
@@ -1355,7 +1355,7 @@ index ac06fb820bfa7c2a729f267866b38a1cbe03d16e..68c2a1da4bb4196d923973b849287e72
          ItemStack stackBeforeUse = this.copy();
          boolean isInstantlyUsed = this.getUseDuration(player) <= 0;
          InteractionResult result = this.getItem().use(level, player, hand);
-@@ -708,6 +714,11 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -720,6 +726,11 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
      private int processDurabilityChange(final int amount, final ServerLevel level, final @Nullable LivingEntity player, final boolean force) {
          // Paper end - itemstack damage api

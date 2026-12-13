@@ -739,7 +739,7 @@ index 279b5072596c062a7c800510ed914a9df8ce0698..c625c12d85d81ec0c5447a9b6b4944bc
          // Paper start - Implement click callbacks with custom click action
          final io.papermc.paper.event.player.PaperPlayerCustomClickEvent event = new io.papermc.paper.event.player.PaperPlayerCustomClickEvent(io.papermc.paper.adventure.PaperAdventure.asAdventure(packet.id()), this.getApiConnection(), packet.payload().orElse(null));
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 3c03bfe49255a6f97c55cc081b721215ffc68160..b5b97e6a82635f5e9f5dc7532484bb4120098829 100644
+index dbed65949b914fdd3f558a802e86fe99040b069e..7316d316d2a4c27c41989d87f4759069fbcaee19 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -892,7 +892,10 @@ public class ServerGamePacketListenerImpl
@@ -754,7 +754,7 @@ index 3c03bfe49255a6f97c55cc081b721215ffc68160..b5b97e6a82635f5e9f5dc7532484bb41
      }
  
      @Override
-@@ -3905,11 +3908,13 @@ public class ServerGamePacketListenerImpl
+@@ -3916,11 +3919,13 @@ public class ServerGamePacketListenerImpl
              if (!this.player.containerMenu.stillValid(this.player)) {
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
              } else {
@@ -792,7 +792,7 @@ index 44f6e716afbd4ac6b543802fdd0fb2113dc7f98f..c1e5c993386081fbe2518f8d9987088f
              Optional<ValueInput> loadedData = this.server
                  .getPlayerList()
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index fd02012d74417e2611c803f0a87367b1c5d6a674..bdd2c5941d7d25f734ebd3e670ac51a4876e1f37 100644
+index 8c0b86dccd0be3bb0b8da3136cf3ef0402a2102c..3a3d2fa20db7620028e915954db6f7659c77e9fe 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -810,6 +810,21 @@ public abstract class PlayerList {
@@ -870,10 +870,10 @@ index 75c4e1966008826060047eead980b7b0f6e09ae4..15172777006c6116b50145850775ac6d
              return Component.translatable("death.attack.generic", this.mob.getDisplayName());
          } else {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 833f50f545334b0788522e3926c54c0565e64594..9abf076d4bd34d6d9148ee694f6b3b886f97751d 100644
+index bca7a359fe1ff632749997fd3f49d339cddb3c4c..d63a41fd4540d6981dee62f860fbbde9450c2ce4 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -6546,6 +6546,11 @@ public abstract class Entity
+@@ -6581,6 +6581,11 @@ public abstract class Entity
      }
  
      public float maxUpStep() {
@@ -885,7 +885,7 @@ index 833f50f545334b0788522e3926c54c0565e64594..9abf076d4bd34d6d9148ee694f6b3b88
          return 0.0F;
      }
  
-@@ -6577,6 +6582,10 @@ public abstract class Entity
+@@ -6612,6 +6617,10 @@ public abstract class Entity
          // Paper end - rewrite chunk system
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
@@ -1102,7 +1102,7 @@ index c3ddca102051c03b3fd07d1f2afa4b7155292a17..40c098562cba8d56f51d88ba64edc3cc
                      }
  
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index 86c2e063908dbf704a365ee3521dcdee28ed5cf6..a9daffbe79d7a96c4c98fab57c54211d0e56c24e 100644
+index e4de451fa42ce58d3b5b906b9517291b8eb98f41..9b3ae2942cc0e2fbafd2606e4b86d95ec3928b24 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
 @@ -280,6 +280,9 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
@@ -1423,7 +1423,7 @@ index 2ea8a969d96f38f0021cc2c04df9950373f113b5..970f15f746a156714edcb007a1a4a684
      public void setChanged() {
          this.timesChanged++;
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 09cb1fd42c3aed31b946adc5cb5a4c665df01644..3516575b8bf87b7149860082845834d2bebaf50a 100644
+index edbf77c379f63a4adc1965c982ab6e7c4b7f31fb..948eb1499e4def7278e4d8e94873edf7dec4d543 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -572,6 +572,9 @@ public abstract class Player extends Avatar implements ContainerUser {
@@ -1524,7 +1524,7 @@ index 09cb1fd42c3aed31b946adc5cb5a4c665df01644..3516575b8bf87b7149860082845834d2
          // Paper start - PlayerAttackEntityEvent
          boolean willAttack = !this.cannotAttack(entity); // Vanilla logic
          io.papermc.paper.event.player.PrePlayerAttackEntityEvent playerAttackEntityEvent = new io.papermc.paper.event.player.PrePlayerAttackEntityEvent(
-@@ -2303,6 +2373,13 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2317,6 +2387,13 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public boolean canEat(final boolean canAlwaysEat) {
@@ -1538,7 +1538,7 @@ index 09cb1fd42c3aed31b946adc5cb5a4c665df01644..3516575b8bf87b7149860082845834d2
          return this.abilities.invulnerable || canAlwaysEat || this.foodData.needsFood();
      }
  
-@@ -2756,10 +2833,17 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2770,10 +2847,17 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public double blockInteractionRange() {
@@ -1788,7 +1788,7 @@ index 0d8be525a9fc63532015af552fdce6698369d652..0ab3f4b2c9ef7d9290b423bb43150112
      }
  }
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30d30f4c23 100644
+index 6800fc74b08aa2331e135dcdefda7e064343a47c..df2cbb9b1d575357ec2e62e23ff58d4c05196155 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
 @@ -118,10 +118,14 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
@@ -1895,7 +1895,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          Player player = context.getPlayer();
          BlockPos pos = context.getClickedPos();
          if (player != null && !player.getAbilities().mayBuild && !this.canPlaceOnBlockInAdventureMode(new BlockInWorld(context.getLevel(), pos, false))) {
-@@ -585,13 +624,18 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -597,13 +636,18 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      private InteractionResult carpetScopedUse(final Level level, final Player player, final InteractionHand hand) {
@@ -1915,7 +1915,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          return this.carpetOrgUse(level, player, hand);
      }
  
-@@ -622,6 +666,16 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -634,6 +678,16 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public ItemStack finishUsingItem(final Level level, final LivingEntity livingEntity) {
@@ -1932,7 +1932,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          ItemStack stackBeforeUse = this.copy();
          ItemStack result = this.getItem().finishUsingItem(this, level, livingEntity);
          return result.applyAfterUseComponentSideEffects(livingEntity, stackBeforeUse);
-@@ -681,6 +735,15 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -693,6 +747,15 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public void hurtAndBreak(final int amount, final ServerLevel level, final @Nullable LivingEntity player, final Consumer<ItemStack> onBreak, final boolean force) { // Paper - Add EntityDamageItemEvent
@@ -1948,7 +1948,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          // Paper end
          final int originalDamage = amount; // Paper - Expand PlayerItemDamageEvent
          int newAmount = this.processDurabilityChange(amount, level, player, force); // Paper
-@@ -801,10 +864,21 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -813,10 +876,21 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
              this.hurtAndBreak(
                  amount, serverLevel, owner, brokenItem -> {if (slot != null) owner.onEquippedItemBroken(brokenItem, slot); }, force // Paper - Add EntityDamageItemEvent & itemstack damage API - do not process entity related callbacks when damaging from API
              );
@@ -1970,7 +1970,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          this.hurtAndBreak(amount, owner, slot);
          if (this.isEmpty()) {
              ItemStack replacement = this.transmuteCopyIgnoreEmpty(newItem, 1);
-@@ -887,6 +961,16 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -899,6 +973,16 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public InteractionResult interactLivingEntity(final Player player, final LivingEntity target, final InteractionHand hand) {
@@ -1987,7 +1987,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          Equippable equippable = this.get(DataComponents.EQUIPPABLE);
          if (equippable != null && equippable.equipOnInteract()) {
              InteractionResult result = equippable.equipOnTarget(player, target, this);
-@@ -904,12 +988,13 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -916,12 +1000,13 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public ItemStack copy(final boolean originalItem) {
@@ -2002,7 +2002,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          copy.setPopTime(this.getPopTime());
          return copy;
      }
-@@ -1030,8 +1115,16 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1042,8 +1127,16 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public void inventoryTick(final Level level, final Entity owner, final @Nullable EquipmentSlot slot) {
@@ -2021,7 +2021,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          }
  
          if (level instanceof ServerLevel serverLevel) {
-@@ -1057,6 +1150,15 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1069,6 +1162,15 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public void releaseUsing(final Level level, final LivingEntity entity, final int remainingTime) {
@@ -2037,7 +2037,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          ItemStack stackBeforeUsing = this.copy();
          if (this.getItem().releaseUsing(this, level, entity, remainingTime)) {
              ItemStack withSideEffects = this.applyAfterUseComponentSideEffects(entity, stackBeforeUsing);
-@@ -1075,6 +1177,14 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1087,6 +1189,14 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
  
      // Leaves start - Fakeplayer
      public boolean releaseUsingWithResult(Level level, LivingEntity livingEntity, int timeLeft) {
@@ -2052,7 +2052,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          ItemStack itemStack = this.copy();
          if (this.getItem().releaseUsing(this, level, livingEntity, timeLeft)) {
              ItemStack itemStack1 = this.applyAfterUseComponentSideEffects(livingEntity, itemStack);
-@@ -1110,10 +1220,12 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1122,10 +1232,12 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public <T, U> @Nullable T update(final DataComponentType<T> type, final T defaultValue, final U value, final BiFunction<T, U, T> combiner) {
@@ -2065,7 +2065,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          T value = this.getOrDefault(type, defaultValue);
          return this.set(type, function.apply(value));
      }
-@@ -1378,6 +1490,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1390,6 +1502,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
              this.components.lithium$unsubscribe(this);
          }
          // Leaf end - Lithium - equipment tracking
@@ -2073,7 +2073,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          this.item = item.builtInRegistryHolder();
          // Paper start - change base component prototype
          final DataComponentPatch patch = this.getComponentsPatch();
-@@ -1421,14 +1534,17 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1433,14 +1546,17 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public int getPopTime() {
@@ -2091,7 +2091,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          return this.isEmpty() ? 0 : this.count;
      }
  
-@@ -1438,6 +1554,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1450,6 +1566,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public void setCount(final int count) {
@@ -2099,7 +2099,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          // Leaf start - Lithium - equipment tracking
          if (count != this.count) {
              if (this.subscriber instanceof net.caffeinemc.mods.lithium.common.util.change_tracking.ChangeSubscriber.CountChangeSubscriber<ItemStack> countChangeSubscriber) {
-@@ -1457,12 +1574,15 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1469,12 +1586,15 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public void limitSize(final int maxStackSize) {
@@ -2115,7 +2115,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          this.setCount(this.getCount() + amount);
      }
  
-@@ -1477,12 +1597,21 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1489,12 +1609,21 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      }
  
      public ItemStack consumeAndReturn(final int amount, final @Nullable LivingEntity owner) {
@@ -2137,7 +2137,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          Consumable consumable = this.get(DataComponents.CONSUMABLE);
          if (consumable != null && consumable.shouldEmitParticlesAndSounds(ticksRemaining)) {
              consumable.emitParticlesAndSounds(livingEntity.getRandom(), livingEntity, this, 5);
-@@ -1524,6 +1653,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1536,6 +1665,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
      // Leaf start - Lithium - equipment tracking
      @Override
      public void lithium$subscribe(final net.caffeinemc.mods.lithium.common.util.change_tracking.ChangeSubscriber<ItemStack> subscriber, final int subscriberData) {
@@ -2145,7 +2145,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          if (this.isEmpty()) {
              throw new IllegalStateException("Cannot subscribe to an empty ItemStack!");
          }
-@@ -1541,6 +1671,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1553,6 +1683,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
  
      @Override
      public int lithium$unsubscribe(final net.caffeinemc.mods.lithium.common.util.change_tracking.ChangeSubscriber<ItemStack> subscriber) {
@@ -2153,7 +2153,7 @@ index 68c2a1da4bb4196d923973b849287e72056fa2e8..720d0b39349b73876c7ba0d9db249c30
          if (this.isEmpty()) {
              throw new IllegalStateException("Cannot unsubscribe from an empty ItemStack!");
          }
-@@ -1557,6 +1688,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
+@@ -1569,6 +1700,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
  
      @Override
      public void lithium$unsubscribeWithData(final net.caffeinemc.mods.lithium.common.util.change_tracking.ChangeSubscriber<ItemStack> subscriber, final int subscriberData) {

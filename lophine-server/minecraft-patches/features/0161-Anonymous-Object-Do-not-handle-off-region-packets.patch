@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 48ba176269eb8facb2306c553cf9b0c664678fee..67ebd25d7d3a6950d3359d26958b58781ad2e2f3 100644
+index f0d0e102fc90b89b19520ea58cf9b5b191f4c6c0..5c4e770851b162721efd58bc0db1d3d641b226c7 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -1014,6 +1014,11 @@ public class ServerGamePacketListenerImpl
@@ -101,7 +101,7 @@ index 48ba176269eb8facb2306c553cf9b0c664678fee..67ebd25d7d3a6950d3359d26958b5878
              if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
                  jigsaw.generate(this.player.level(), packet.levels(), packet.keepJigsaws());
              }
-@@ -3397,7 +3427,7 @@ public class ServerGamePacketListenerImpl
+@@ -3408,7 +3438,7 @@ public class ServerGamePacketListenerImpl
              if (packet.spectateEntityId().isPresent()) {
                  ServerLevel level = this.player.level();
                  Entity target = level.getEntityOrPart(packet.spectateEntityId().getAsInt());
@@ -110,7 +110,7 @@ index 48ba176269eb8facb2306c553cf9b0c664678fee..67ebd25d7d3a6950d3359d26958b5878
                      if (this.player.isWithinEntityInteractionRange(target.getBoundingBox(), io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience
                          if (target.isPickable()) {
                              this.player.setCamera(target);
-@@ -4020,6 +4050,11 @@ public class ServerGamePacketListenerImpl
+@@ -4031,6 +4061,11 @@ public class ServerGamePacketListenerImpl
          this.player.resetLastActionTime();
          ServerLevel level = this.player.level();
          BlockPos pos = packet.pos();

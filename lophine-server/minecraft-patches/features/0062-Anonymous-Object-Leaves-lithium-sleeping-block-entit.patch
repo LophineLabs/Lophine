@@ -352,7 +352,7 @@ index 6e08d50794c4af4405f3e164a3fd46f376b3f78f..942c985ff067f163b4d4434625e71c90
  
      int getContainerSize();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index c06fff3bc27b3e51d322feb88c7f82f0d95459f6..ad29e6d22c6a5f07785514caa97d401c109bc18b 100644
+index 6d64478745546b4e5b9469f5cc2da1ff224a70bb..27f6bce0e2b66267e7ee3922411a772595c16e11 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -373,7 +373,7 @@ index c06fff3bc27b3e51d322feb88c7f82f0d95459f6..ad29e6d22c6a5f07785514caa97d401c
      private final VecDeltaCodec packetPositionCodec = new VecDeltaCodec();
      public boolean needsSync;
      public boolean syncPosition;
-@@ -6525,6 +6525,13 @@ public abstract class Entity
+@@ -6560,6 +6560,13 @@ public abstract class Entity
      @Override
      public void setLevelCallback(final EntityInLevelCallback levelCallback) {
          this.levelCallback = levelCallback;
@@ -387,7 +387,7 @@ index c06fff3bc27b3e51d322feb88c7f82f0d95459f6..ad29e6d22c6a5f07785514caa97d401c
      }
  
      @Override
-@@ -6757,6 +6764,13 @@ public abstract class Entity
+@@ -6792,6 +6799,13 @@ public abstract class Entity
          return ((ServerLevel) this.level()).isPositionEntityTicking(this.blockPosition());
      }
      // Paper end
@@ -950,7 +950,7 @@ index bb584da75d693254a9843fc1c856bacfcdd7d149..a3d0837bd1546edb4c44f1d57c1885cc
              ItemStack itemStack = container.getItem(i);
              if (!itemStack.isEmpty()) {
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 9581ea1ea59af5e04dc32470ddf4cef9b62e4d97..da871a6cece784194e96b658052147c80b1b7020 100644
+index f237cb01d254b484eb60bacab111827674a7c742..4bcef8867deaf4d09f4acc70802c82c7f626adbd 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
 @@ -100,7 +100,7 @@ import org.apache.commons.lang3.mutable.MutableBoolean;
@@ -973,7 +973,7 @@ index 9581ea1ea59af5e04dc32470ddf4cef9b62e4d97..da871a6cece784194e96b658052147c8
  
      public static DataResult<ItemStack> validateStrict(final ItemStack itemStack) {
          DataResult<?> result = validateComponents(itemStack.getComponents());
-@@ -1246,10 +1250,17 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
+@@ -1256,10 +1260,17 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
      // CraftBukkit start
      @Deprecated
      public void setItem(Item item) {
@@ -991,7 +991,7 @@ index 9581ea1ea59af5e04dc32470ddf4cef9b62e4d97..da871a6cece784194e96b658052147c8
          this.applyComponents(patch);
          // Paper end - change base component prototype
      }
-@@ -1305,6 +1316,21 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
+@@ -1315,6 +1326,21 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
      }
  
      public void setCount(final int count) {
@@ -1013,7 +1013,7 @@ index 9581ea1ea59af5e04dc32470ddf4cef9b62e4d97..da871a6cece784194e96b658052147c8
          this.count = count;
      }
  
-@@ -1372,4 +1398,87 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
+@@ -1382,4 +1408,87 @@ public final class ItemStack implements DataComponentHolder, ItemInstance {
              .or(() -> Optional.ofNullable(this.getItem().getItemDamageSource(attacker)))
              .orElseGet(attacker::createDamageSource);
      }
