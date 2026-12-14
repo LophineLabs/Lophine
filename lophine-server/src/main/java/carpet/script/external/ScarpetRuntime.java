@@ -139,14 +139,13 @@ public final class ScarpetRuntime {
 
         private ContextScope(GuestFrame next) {
             this.previous = CONTEXT.get();
-            if (next == null) CONTEXT.remove();
-            else CONTEXT.set(next);
+            // Keep the nullable entry installed across native callbacks on region threads.
+            CONTEXT.set(next);
         }
 
         @Override
         public void close() {
-            if (previous == null) CONTEXT.remove();
-            else CONTEXT.set(previous);
+            CONTEXT.set(previous);
         }
     }
 
@@ -707,13 +706,13 @@ public final class ScarpetRuntime {
         if (frame != null) frame.validate();
         GuestFrame previous = CONTEXT.get();
         carpet.script.ScriptHost previousClosing = CLOSING_HOST.get();
-        CONTEXT.remove();
-        CLOSING_HOST.remove();
+        CONTEXT.set(null);
+        CLOSING_HOST.set(null);
         try {
             return inheritFlagsRunner();
         } finally {
-            if (previous != null) CONTEXT.set(previous);
-            if (previousClosing != null) CLOSING_HOST.set(previousClosing);
+            CONTEXT.set(previous);
+            CLOSING_HOST.set(previousClosing);
         }
     }
 
@@ -765,11 +764,9 @@ public final class ScarpetRuntime {
         return operation -> {
             boolean oldFill = FILL_SKIP_UPDATES.get(), oldGeneration = SKIP_GENERATION_CHECKS.get(), oldEvents = EVENT_DISABLED.get();
             NativeDecision oldDecision = NATIVE_DECISION.get();
-            if (capturedDecision == null) NATIVE_DECISION.remove();
-            else NATIVE_DECISION.set(capturedDecision);
+            NATIVE_DECISION.set(capturedDecision);
             Entity oldDamage = DAMAGE_CALLBACK.get();
-            if (capturedDamage == null) DAMAGE_CALLBACK.remove();
-            else DAMAGE_CALLBACK.set(capturedDamage);
+            DAMAGE_CALLBACK.set(capturedDamage);
             FILL_SKIP_UPDATES.set(fill);
             SKIP_GENERATION_CHECKS.set(generation);
             EVENT_DISABLED.set(eventsDisabled);
@@ -784,10 +781,8 @@ public final class ScarpetRuntime {
                 FILL_SKIP_UPDATES.set(oldFill);
                 SKIP_GENERATION_CHECKS.set(oldGeneration);
                 EVENT_DISABLED.set(oldEvents);
-                if (oldDamage == null) DAMAGE_CALLBACK.remove();
-                else DAMAGE_CALLBACK.set(oldDamage);
-                if (oldDecision == null) NATIVE_DECISION.remove();
-                else NATIVE_DECISION.set(oldDecision);
+                DAMAGE_CALLBACK.set(oldDamage);
+                NATIVE_DECISION.set(oldDecision);
             }
         };
     }
