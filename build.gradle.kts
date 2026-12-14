@@ -55,6 +55,20 @@ subprojects {
     repositories {
         mavenLocal()
         mavenCentral()
+        // Carpet extension libraries (compile-time only, never shipped with the server jar).
+        // Declared before the general mirrors so a mirror erroring with 5xx cannot shadow them.
+        maven("https://maven.fallenbreath.me/releases") {
+            content { includeGroup("me.fallenbreath") }
+        }
+        maven("https://maven.bawnorton.com/releases") {
+            content { includeGroup("com.github.bawnorton.mixinsquared") }
+        }
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.1024-byteeeee") }
+        }
+        maven("https://maven.1024byteeeee.top:1024/releases") {
+            content { includeGroup("top.1024byteeeee") }
+        }
         maven(paperMavenPublicUrl)
         maven(bacteriawaMavenPublicUrl)
         maven("https://maven.fabricmc.net/") // net.fabricmc:sponge-mixin (carpet module compile-time Mixin API)
