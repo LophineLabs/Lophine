@@ -46,11 +46,23 @@ jobs:
     environment: default
     env:
       BUILD_NUMBER: ${{ github.run_number }}
+      RELEASE_BRANCH_PREFIXES: 'ver/ exp/ dev/'
     steps:
       - name: Checkout Git Repository
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - name: Determine Release Branch
+        run: |
+          is_release_branch=false
+          for prefix in $RELEASE_BRANCH_PREFIXES; do
+            case "$GITHUB_REF_NAME" in
+              "$prefix"*) is_release_branch=true; break ;;
+            esac
+          done
+          echo "Branch: $GITHUB_REF_NAME, release branch: $is_release_branch"
+          echo "is_release_branch=$is_release_branch" >> "$GITHUB_ENV"
 
       - name: Sync to CNB
         if: github.event_name != 'pull_request'
@@ -86,6 +98,387 @@ jobs:
 
       - name: Configure Git User Details
         run: git config --global user.email "ci@lophinelabs.com" && git config --global user.name "LophinelabsCI"
+
+      - name: Crowdin sync before release build
+        if: github.event_name != 'pull_request' && env.is_release_branch == 'true'
+        continue-on-error: true
+        env:
+          APIKEY: ${{ secrets.CROWDIN_API_TOKEN }}
+          PROJECT_ID: "953353"
+        run: |
+          set -euo pipefail
+          API="https://api.crowdin.com/api/v2"
+          AUTH="Authorization: Bearer $APIKEY"
+          SRC="$GITHUB_WORKSPACE/lophine-server/src/main/resources/assets/lophine"
+
+          # --- Step B: 三方合并后上传源语言到 Crowdin，本地文件不动（构建用仓库内版本） ---
+          echo "::group::Three-way merge and upload source files to Crowdin"
+
+          # 找同步基准 commit：最近发版 tag，没有就 HEAD~1
+          BASE=""
+          if BASE=$(git describe --tags --abbrev=0 HEAD 2>/dev/null); then
+            BASE=$(git rev-parse "$BASE")
+            echo "merge base (nearest ancestor tag): $BASE"
+          else
+            LATEST_TAG_COMMIT=$(git log --all --tags --no-walk --format='%H' 2>/dev/null | head -1 || true)
+            if [ -n "$LATEST_TAG_COMMIT" ] && git merge-base --is-ancestor "$LATEST_TAG_COMMIT" HEAD; then
+              BASE="$LATEST_TAG_COMMIT"
+              echo "merge base (latest reachable tag commit): $BASE"
+            else
+              BASE=$(git rev-parse HEAD~1 2>/dev/null || echo "")
+              echo "merge base (HEAD~1 fallback): $BASE"
+            fi
+          fi
+
+          curl -sf "$API/projects/$PROJECT_ID/directories?limit=500" -H "$AUTH" > /tmp/crowdin-dirs.json
+          curl -sf "$API/projects/$PROJECT_ID/files?limit=500" -H "$AUTH" > /tmp/crowdin-files.json
+
+          declare -A DIR_PARENT DIR_NAME DIR_PATH_TO_ID FILE_IDS
+          while IFS=$'\t' read -r id parent name; do
+            DIR_PARENT[$id]=$parent; DIR_NAME[$id]=$name
+          done < <(jq -r '.data[].data | [.id, (.directoryId // 0), .name] | @tsv' /tmp/crowdin-dirs.json)
+
+          for id in "${!DIR_NAME[@]}"; do
+            cur="$id"; path=""
+            while [ "$cur" != "0" ]; do
+              path="${DIR_NAME[$cur]}${path:+/$path}"
+              cur="${DIR_PARENT[$cur]}"
+            done
+            DIR_PATH_TO_ID[$path]=$id
+          done
+
+          while IFS=$'\t' read -r id dir name; do
+            FILE_IDS["$dir/$name"]=$id
+          done < <(jq -r '.data[].data | [.id, (.directoryId // 0), .name] | @tsv' /tmp/crowdin-files.json)
+
+          ensure_dir() {
+            local path="$1" parent=0 cur="" part body newid
+            IFS='/' read -ra parts <<< "$path"
+            for part in "${parts[@]}"; do
+              cur="${cur:+$cur/}$part"
+              if [ -n "${DIR_PATH_TO_ID[$cur]:-}" ]; then
+                parent="${DIR_PATH_TO_ID[$cur]}"
+              else
+                if [ "$parent" = "0" ]; then
+                  body=$(jq -n --arg n "$part" '{name:$n}')
+                else
+                  body=$(jq -n --arg n "$part" --argjson d "$parent" '{name:$n, directoryId:$d}')
+                fi
+                newid=$(curl -sf -X POST "$API/projects/$PROJECT_ID/directories" \
+                  -H "$AUTH" -H "Content-Type: application/json" -d "$body" | jq -r '.data.id')
+                DIR_PATH_TO_ID[$cur]=$newid
+                parent=$newid
+              fi
+            done
+            echo "$parent"
+          }
+
+          # 三方合并：base 是上一个发版的源文件状态，local 是仓库当前版本，cloud 是 Crowdin 上的版本。
+          # 同 key 两边都改了 → 本地优先；两边只有一边改了 → 取改了的那边；新增 key 两边都保留。
+          merge_json() {
+            local base="$1" local_f="$2" cloud="$3" merged="$4"
+            jq -n --slurpfile b "$base" \
+                  --slurpfile l "$local_f" \
+                  --slurpfile c "$cloud" '
+              def pick($b; $l; $c; $k):
+                ($b | has($k)) as $hb | ($l | has($k)) as $hl | ($c | has($k)) as $hc |
+                if   ($hl | not) and ($hc | not) then []               # 两边都删了 → 不保留
+                elif ($hb | not) and ($hl | not) then [$c[$k]]          # base 无、本地无 → 云端新增
+                elif ($hb | not) and ($hc | not) then [$l[$k]]          # base 无、云端无 → 本地新增
+                elif ($hb | not) then [$l[$k]]                          # 两边都新增 → 本地优先
+                elif ($hl | not) then []                                # 本地删了 → 删除生效（本地优先）
+                elif ($hc | not) then                                   # 云端删了
+                  if $b[$k] == $l[$k] then [] else [$l[$k]] end         # 本地未动 → 删除生效；本地改了 → 取本地
+                elif ($b[$k] == $l[$k]) and ($b[$k] == $c[$k]) then [$b[$k]]
+                elif ($b[$k] == $l[$k]) then [$c[$k]]                   # 云端改了，本地没改
+                elif ($b[$k] == $c[$k]) then [$l[$k]]                   # 本地改了，云端没改
+                else [$l[$k]]                                           # 两边都改了同 key → 本地优先
+                end;
+              def merge($b; $l; $c):
+                if ($l | type) == "object" and ($c | type) == "object" and ($b | type) == "object" then
+                  # 保持本地文件的 key 顺序：先按本地顺序，再补上本地没有、base/云端才有的 key，
+                  # 避免 jq 重排整份文件导致 Step D 回写时产生全文件 diff
+                  reduce (($l | keys_unsorted) + ($b | keys_unsorted) + ($c | keys_unsorted) | .[]) as $k ({};
+                    if (has($k)) then .
+                    else
+                      (pick($b; $l; $c; $k)) as $v |
+                      if ($v | length) == 0 then . else . + {($k): $v[0]} end
+                    end
+                  )
+                else
+                  if   $b == $l then $c
+                  elif $b == $c then $l
+                  else $l  # 两边都改了 → 本地优先
+                  end
+                end;
+              merge(($b[0] // {}); ($l[0] // {}); ($c[0] // {}))
+            ' > "$merged"
+            # jq 失败时不要留下空文件，否则会把空内容覆盖到翻译文件上
+            if ! jq -e . "$merged" > /dev/null 2>&1; then
+              echo "merge_json failed for $local_f, falling back to local file"
+              cp -f "$local_f" "$merged"
+            fi
+          }
+
+          merge_md() {
+            local base="$1" local_f="$2" cloud="$3" merged="$4"
+            local base_has=0 local_has=0 cloud_has=0
+            if [ -f "$base" ]; then base_has=1; fi
+            if [ -f "$local_f" ]; then local_has=1; fi
+            if [ -f "$cloud" ]; then cloud_has=1; fi
+            # 用 diff 判断"有没有改动"，忽略行尾差异（CRLF/LF）
+            local local_same_base=0 local_same_cloud=0 cloud_same_base=0
+            if [ "$base_has" -eq 1 ] && [ "$local_has" -eq 1 ] && diff -q -w --strip-trailing-cr "$base" "$local_f" >/dev/null 2>&1; then
+              local_same_base=1
+            fi
+            if [ "$base_has" -eq 1 ] && [ "$cloud_has" -eq 1 ] && diff -q -w --strip-trailing-cr "$base" "$cloud" >/dev/null 2>&1; then
+              cloud_same_base=1
+            fi
+            if [ "$local_has" -eq 1 ] && [ "$cloud_has" -eq 1 ] && diff -q -w --strip-trailing-cr "$local_f" "$cloud" >/dev/null 2>&1; then
+              local_same_cloud=1
+            fi
+            if   [ "$local_same_base" -eq 1 ] && [ "$cloud_same_base" -eq 1 ]; then
+              cp -f "$local_f" "$merged"  # 两边都没改
+            elif [ "$local_same_base" -eq 1 ]; then
+              cp -f "$cloud" "$merged"    # 云端改了，本地没改
+            elif [ "$cloud_same_base" -eq 1 ]; then
+              cp -f "$local_f" "$merged"  # 本地改了，云端没改
+            elif [ "$local_same_cloud" -eq 1 ]; then
+              cp -f "$local_f" "$merged"  # 两边改成了同一内容
+            else
+              cp -f "$local_f" "$merged"  # 两边都改了 → 本地优先
+            fi
+          }
+
+          upload_source_file() {
+            local rel="$1" f="$SRC/$1" name dirpath dirid storage fid body \
+                  base_file cloud_file merged_file \
+                  base_has cloud_has merged_same_as_local
+            name=$(basename "$rel"); dirpath=$(dirname "$rel")
+            if [ "$dirpath" = "." ]; then dirid=0; else dirid=$(ensure_dir "$dirpath"); fi
+            # 用相对路径做安全编码，避免不同目录下同名文件共用临时文件名而互相覆盖
+            local key="${rel//\//_}"
+
+            # 取 base 版本（上一个发版时的文件）
+            base_file="/tmp/crowdin-base-$$-${key}"
+            base_has=0
+            if [ -n "$BASE" ]; then
+              if git show "$BASE:lophine-server/src/main/resources/assets/lophine/$rel" > "$base_file" 2>/dev/null; then
+                base_has=1
+              fi
+            fi
+
+            # 取 Crowdin 当前版本
+            fid="${FILE_IDS["$dirid/$name"]:-}"
+            cloud_file="/tmp/crowdin-cloud-$$-${key}"
+            cloud_has=0
+            if [ -n "$fid" ]; then
+              if curl -sf "$API/projects/$PROJECT_ID/files/$fid/download" -H "$AUTH" -o "$cloud_file" 2>/dev/null; then
+                cloud_has=1
+              fi
+            fi
+
+            # 如果 base 和 cloud 都没有（全新文件），直接创建
+            if [ "$base_has" -eq 0 ] && [ "$cloud_has" -eq 0 ]; then
+              storage=$(curl -sf -X POST "$API/storages" -H "$AUTH" \
+                -H "Crowdin-API-FileName: $name" -H "Content-Type: application/octet-stream" \
+                --data-binary @"$f" | jq -r '.data.id')
+              if [ "$dirid" = "0" ]; then
+                body=$(jq -n --argjson s "$storage" --arg n "$name" '{storageId:$s, name:$n}')
+              else
+                body=$(jq -n --argjson s "$storage" --arg n "$name" --argjson d "$dirid" '{storageId:$s, name:$n, directoryId:$d}')
+              fi
+              response=$(curl -sf -X POST "$API/projects/$PROJECT_ID/files" \
+                -H "$AUTH" -H "Content-Type: application/json" -d "$body")
+              fid=$(printf '%s' "$response" | jq -r '.data.id // empty')
+              [[ "$fid" =~ ^[0-9]+$ ]] || { echo "Failed to obtain Crowdin file id for $rel"; exit 1; }
+              echo "  created: $rel (brand new)"
+              rm -f "$base_file" "$cloud_file"
+              return 0
+            fi
+
+            # 合成 base/cloud/local 为三方合并做准备
+            # base 缺失 → 视作与 local 相同（认为 base 时还不存在此文件，"改了"就是指从无到有）
+            # cloud 缺失 → 视作与 base 相同（认为云端没改过，让 local 的改动直接胜出）
+            local local_base="$base_file" local_cloud="$cloud_file"
+            if [ "$base_has" -eq 0 ]; then
+              cp -f "$f" "$local_base"
+            fi
+            if [ "$cloud_has" -eq 0 ]; then
+              cp -f "$local_base" "$local_cloud"
+            fi
+
+            # 执行三方合并
+            merged_file="/tmp/crowdin-merged-$$-${key}"
+            if [ "${name##*.}" = "json" ]; then
+              merge_json "$local_base" "$f" "$local_cloud" "$merged_file"
+            else
+              merge_md    "$local_base" "$f" "$local_cloud" "$merged_file"
+            fi
+
+            # merged 和 local 相同 → 云端没什么新内容，local 就是最终版本
+            merged_same_as_local=0
+            if cmp -s "$merged_file" "$f"; then
+              merged_same_as_local=1
+            fi
+
+            if [ -n "$fid" ]; then
+              # 已存在 Crowdin 文件：PUT 更新
+              if [ "$merged_same_as_local" -eq 1 ] && [ "$cloud_has" -eq 1 ] && cmp -s "$f" "$cloud_file"; then
+                echo "  unchanged, skip: $rel"
+              else
+                storage=$(curl -sf -X POST "$API/storages" -H "$AUTH" \
+                  -H "Crowdin-API-FileName: $name" -H "Content-Type: application/octet-stream" \
+                  --data-binary @"$merged_file" | jq -r '.data.id')
+                curl -sf -X PUT "$API/projects/$PROJECT_ID/files/$fid" \
+                  -H "$AUTH" -H "Content-Type: application/json" \
+                  -d "$(jq -n --argjson s "$storage" '{storageId:$s, updateOption:"keep_translations"}')" > /dev/null
+                echo "  merged and updated: $rel"
+              fi
+            else
+              # Crowdin 无此文件但 base 有（不该发生，除非有人删了云端文件）→ 直接创建
+              storage=$(curl -sf -X POST "$API/storages" -H "$AUTH" \
+                -H "Crowdin-API-FileName: $name" -H "Content-Type: application/octet-stream" \
+                --data-binary @"$merged_file" | jq -r '.data.id')
+              if [ "$dirid" = "0" ]; then
+                body=$(jq -n --argjson s "$storage" --arg n "$name" '{storageId:$s, name:$n}')
+              else
+                body=$(jq -n --argjson s "$storage" --arg n "$name" --argjson d "$dirid" '{storageId:$s, name:$n, directoryId:$d}')
+              fi
+              response=$(curl -sf -X POST "$API/projects/$PROJECT_ID/files" \
+                -H "$AUTH" -H "Content-Type: application/json" -d "$body")
+              fid=$(printf '%s' "$response" | jq -r '.data.id // empty')
+              [[ "$fid" =~ ^[0-9]+$ ]] || { echo "Failed to obtain Crowdin file id for $rel"; exit 1; }
+              echo "  created: $rel (from merge, cloud had no record)"
+            fi
+
+            rm -f "$base_file" "$cloud_file" "$merged_file"
+          }
+
+          upload_source_file "lang/zh_cn.json"
+          if [ -d "$SRC/markdown/zh_cn" ]; then
+            for f in "$SRC"/markdown/zh_cn/*.md; do
+              [ -e "$f" ] && upload_source_file "markdown/zh_cn/$(basename "$f")"
+            done
+          fi
+          echo "::endgroup::"
+
+          # --- Step D: 拉取 Crowdin 全量导出，对非源语言翻译文件做三方合并（本地改过的优先） ---
+          echo "::group::Export Crowdin and three-way merge translation files"
+          BUILD_ID=$(curl -sf -X POST "$API/projects/$PROJECT_ID/translations/builds" \
+            -H "$AUTH" -H "Content-Type: application/json" -d '{}' | jq -r '.data.id')
+          echo "final translation build id: $BUILD_ID"
+          STATUS=""
+          for _ in $(seq 1 60); do
+            STATUS=$(curl -sf "$API/projects/$PROJECT_ID/translations/builds/$BUILD_ID" -H "$AUTH" | jq -r '.data.status')
+            if [ "$STATUS" = "finished" ]; then break; fi
+            if [ "$STATUS" = "failed" ]; then echo "final translation build failed"; exit 1; fi
+            sleep 5
+          done
+          if [ "$STATUS" != "finished" ]; then echo "final translation build timed out"; exit 1; fi
+          URL=$(curl -sf "$API/projects/$PROJECT_ID/translations/builds/$BUILD_ID/download" -H "$AUTH" | jq -r '.data.url')
+          curl -sf -L -o /tmp/crowdin.zip "$URL"
+          rm -rf /tmp/crowdin-out
+          mkdir -p /tmp/crowdin-out
+          unzip -o /tmp/crowdin.zip -d /tmp/crowdin-out >/dev/null
+
+          DEST="$GITHUB_WORKSPACE/lophine-server/src/main/resources/assets/lophine"
+          mkdir -p "$DEST/lang"
+
+          # 复用 Step B 里的 merge_json / merge_md 三方合并规则：
+          # base 是上一个发版的翻译状态，local 是仓库当前版本，cloud 是 Crowdin 最新导出。
+          # 本地改过的 → 本地优先；本地没改过的 → 用云端最新。
+
+          # 合并单个翻译文件到 DEST。参数：目标相对路径（相对 ASSETS）、云端文件路径
+          merge_translation() {
+            local rel="$1" cloud="$2" dest="$DEST/$1"
+            # 用相对路径做安全编码，避免不同目录下同名文件（如 markdown/en_us/x.md 与
+            # markdown/de_de/x.md）共用临时文件名而互相覆盖
+            local key="${rel//\//_}"
+            local base_file="/tmp/crowdin-tbase-$$-$key"
+            local merged_file="/tmp/crowdin-tmerged-$$-$key"
+            local base_has=0 local_has=0
+
+            if [ -n "$BASE" ] && git -C "$GITHUB_WORKSPACE" show \
+                 "$BASE:lophine-server/src/main/resources/assets/lophine/$rel" > "$base_file" 2>/dev/null; then
+              base_has=1
+            fi
+            if [ -f "$dest" ]; then local_has=1; fi
+
+            if [ "$local_has" -eq 0 ]; then
+              # 本地没有此翻译文件（Crowdin 新增的语言）→ 直接采用云端
+              mkdir -p "$(dirname "$dest")"
+              cp -f "$cloud" "$dest"
+              echo "  new locale: $rel"
+              rm -f "$base_file"
+              return 0
+            fi
+
+            if [ "$base_has" -eq 0 ]; then
+              # 本地有但 base 没有（上次发版后新增的翻译文件）→ 本地视为"新增"，本地优先
+              echo "  local-only (added since base), keep local: $rel"
+              rm -f "$base_file"
+              return 0
+            fi
+
+            if [ "${rel##*.}" = "json" ]; then
+              merge_json "$base_file" "$dest" "$cloud" "$merged_file"
+            else
+              merge_md   "$base_file" "$dest" "$cloud" "$merged_file"
+            fi
+
+            if ! cmp -s "$merged_file" "$dest"; then
+              cp -f "$merged_file" "$dest"
+              echo "  merged: $rel"
+            else
+              echo "  unchanged: $rel"
+            fi
+            rm -f "$base_file" "$merged_file"
+          }
+
+          cd /tmp/crowdin-out
+          # lang/*.json：源语言 zh_cn.json 由本地仓库维护，跳过；其余三方合并
+          find . -type f -path '*/lang/*.json' -print0 | while IFS= read -r -d '' f; do
+            base=$(basename "$f")
+            [ "$base" = "zh_cn.json" ] && continue
+            merge_translation "lang/$base" "$f"
+          done
+          # markdown/<locale>/*.md：源语言 zh_cn/ 目录跳过；其余三方合并
+          find . -type f -path '*/markdown/*/*.md' -print0 | while IFS= read -r -d '' f; do
+            loc=$(basename "$(dirname "$f")")
+            [ "$loc" = "zh_cn" ] && continue
+            merge_translation "markdown/$loc/$(basename "$f")" "$f"
+          done
+          echo "---- changed files after Crowdin merge ----"
+          git -C "$GITHUB_WORKSPACE" status --porcelain -- \
+            'lophine-server/src/main/resources/assets/lophine/lang/' \
+            'lophine-server/src/main/resources/assets/lophine/markdown/'
+          echo "::endgroup::"
+
+          # --- Step E: 如有变化，commit 并推回仓库，让本次发版的翻译状态有记录 ---
+          # 推送使远端仓库与本次构建所用的翻译内容保持一致（构建用仓库版本），
+          # 同时让下次发版的基准（最近 tag）能覆盖本次同步结果。
+          # 提交信息带 [skip ci]，避免推送再次触发本 workflow 造成重复构建/发版。
+          cd "$GITHUB_WORKSPACE"
+          PATHS='lophine-server/src/main/resources/assets/lophine/lang/ lophine-server/src/main/resources/assets/lophine/markdown/'
+          ORIG_HEAD_SHA=$(git rev-parse HEAD)
+          SYNC_COMMIT="$ORIG_HEAD_SHA"
+          if [ -n "$(git status --porcelain -- $PATHS)" ]; then
+            git add -- $PATHS
+            git commit -m "Crowdin sync (pre-release: upload sources + pull latest translations) [skip ci]"
+            if git push origin "HEAD:$GITHUB_REF_NAME"; then
+              SYNC_COMMIT=$(git rev-parse HEAD)
+              echo "Committed and pushed Crowdin sync changes"
+            else
+              # 推送失败时构建仍使用合并后的本地内容，但 tag 回退到远端已存在的提交，
+              # 避免发版 tag 指向远端不存在的 commit
+              echo "::warning::Failed to push Crowdin sync changes; build continues with merged translations"
+            fi
+          else
+            echo "No translation changes to commit"
+          fi
+          # 发版 tag 指向本次实际构建的提交：有合并提交则指向新提交，否则沿用触发提交
+          echo "sync_commit=$SYNC_COMMIT" >> "$GITHUB_ENV"
 
       - name: Apply All Patches
         run: ./gradlew applyAllPatches
@@ -143,19 +536,8 @@ jobs:
           fi
           echo "release_exists=${release_exists}" >> $GITHUB_ENV
 
-      - name: Check If Branch In Expectations
-        if: github.event_name != 'pull_request' && env.flag_release == 'true'
-        run: |
-          if [[ "$GITHUB_REF_NAME" == ver/* ]] || [[ "$GITHUB_REF_NAME" == exp/* ]] || [[ "$GITHUB_REF_NAME" == dev/* ]]; then
-            echo "Branch is in expected prefixes"
-            echo "unexpect=false" >> $GITHUB_ENV
-          else
-            echo "Branch is NOT in expected prefixes"
-            echo "unexpect=true" >> $GITHUB_ENV
-          fi
-
       - name: Publish To Repo and Generate Javadoc
-        if: ( github.event_name != 'pull_request' && !( env.unexpect == 'true' ) && env.flag_push_repo == 'true' && !( inputs.force-push == 'false' )) || inputs.force-push == 'true'
+        if: ( github.event_name != 'pull_request' && env.is_release_branch == 'true' && env.flag_push_repo == 'true' && !( inputs.force-push == 'false' )) || inputs.force-push == 'true'
         continue-on-error: true
         run: ./gradlew generateDevelopmentBundle publish -PpublishDevBundle=true && ./gradlew javadoc
         env:
@@ -163,7 +545,7 @@ jobs:
           PRIVATE_MAVEN_REPO_USERNAME: ${{ secrets.PRIVATE_MAVEN_REPO_USERNAME }}
 
       - name: Deploy Javadoc to Cloudflare Pages
-        if: ( github.event_name != 'pull_request' && !( env.unexpect == 'true' ) && env.flag_push_repo == 'true' && !( inputs.force-push == 'false' )) || inputs.force-push == 'true'
+        if: ( github.event_name != 'pull_request' && env.is_release_branch == 'true' && env.flag_push_repo == 'true' && !( inputs.force-push == 'false' )) || inputs.force-push == 'true'
         id: deploy
         continue-on-error: true
         uses: cloudflare/wrangler-action@v4
@@ -173,7 +555,7 @@ jobs:
           command: deploy --name lophine-javadoc --assets lophine-api/build/docs/javadoc --compatibility-date 2026-11-27
 
       - name: Deployment Summary
-        if: ( github.event_name != 'pull_request' && !( env.unexpect == 'true' ) && env.flag_push_repo == 'true' && !( inputs.force-push == 'false' )) || inputs.force-push == 'true'
+        if: ( github.event_name != 'pull_request' && env.is_release_branch == 'true' && env.flag_push_repo == 'true' && !( inputs.force-push == 'false' )) || inputs.force-push == 'true'
         continue-on-error: true
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
@@ -182,8 +564,13 @@ jobs:
           echo "Deployment: $DEPLOYMENT_URL" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Create Release - Pre Process
-        if: ( github.event_name != 'pull_request' && !( env.unexpect == 'true' ) && env.flag_release == 'true' && env.release_exists != 'true' && !(inputs.force-release == 'false')) || inputs.force-release == 'true'
+        if: ( github.event_name != 'pull_request' && env.is_release_branch == 'true' && env.flag_release == 'true' && env.release_exists != 'true' && !(inputs.force-release == 'false')) || inputs.force-release == 'true'
         run: |
+          # Crowdin 同步步骤只在 ver/exp/dev 分支推送时运行；force-release 等场景下
+          # 该变量为空，回退到当前检出提交，保证 release-action 的 commit 始终有效
+          if [ -z "${sync_commit:-}" ]; then
+            echo "sync_commit=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          fi
           if [ "${{ inputs.comments }}" == "" ]; then
             echo "No comments provided"
             echo "flag_comment=false" >> $GITHUB_ENV
@@ -198,6 +585,7 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ env.tag }}
+          commit: ${{ env.sync_commit }}
           name: ${{ env.project_id_b }} ${{ env.mcversion }} - ${{ env.commit_id }}${{ env.release_count }}
           body: |
             📦Version: `${{ env.mcversion }}` | Commit ${{ env.commit_id }} [![download](https://img.shields.io/github/downloads/LophineLabs/${{ env.project_id }}/${{ env.tag }}/total?color=red&style=flat-square)](https://github.com/LophineLabs/${{ env.project_id }}/releases/download/${{ env.tag }}/${{ env.jar }})
@@ -218,6 +606,7 @@ jobs:
         uses: ncipollo/release-action@v1
         with:
           tag: ${{ env.tag }}
+          commit: ${{ env.sync_commit }}
           name: ${{ env.project_id_b }} ${{ env.mcversion }} - ${{ env.commit_id }}${{ env.release_count }}
           body: |
             📦Version: `${{ env.mcversion }}` | Commit ${{ env.commit_id }} [![download](https://img.shields.io/github/downloads/LophineLabs/${{ env.project_id }}/${{ env.tag }}/total?color=red&style=flat-square)](https://github.com/LophineLabs/${{ env.project_id }}/releases/download/${{ env.tag }}/${{ env.jar }})
