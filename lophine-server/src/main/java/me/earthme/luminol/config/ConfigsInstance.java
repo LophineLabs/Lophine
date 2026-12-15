@@ -1296,23 +1296,30 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         for (Method method : module.getClass().getDeclaredMethods()) {
             NeedRun needRun = method.getAnnotation(NeedRun.class);
             if (needRun != null && needRun.when() == type) {
-                try {
-                    method.setAccessible(true);
-                    Class<?>[] paramTypes = method.getParameterTypes();
-                    Object[] args = new Object[paramTypes.length];
-                    for (int i = 0; i < paramTypes.length; i++) {
-                        if (CommentedFileConfig.class.isAssignableFrom(paramTypes[i])) {
-                            args[i] = configFileInstance;
-                        } else if (Set.class.isAssignableFrom(paramTypes[i])) {
-                            args[i] = exs;
+                Runnable runnable = () -> {
+                    try {
+                        method.setAccessible(true);
+                        Class<?>[] paramTypes = method.getParameterTypes();
+                        Object[] args = new Object[paramTypes.length];
+                        for (int i = 0; i < paramTypes.length; i++) {
+                            if (CommentedFileConfig.class.isAssignableFrom(paramTypes[i])) {
+                                args[i] = configFileInstance;
+                            } else if (Set.class.isAssignableFrom(paramTypes[i])) {
+                                args[i] = exs;
+                            }
                         }
+                        Object invokeTarget = Modifier.isStatic(method.getModifiers()) ? null : module.getClass().getDeclaredConstructor().newInstance();
+                        method.invoke(invokeTarget, args);
+                    } catch (Exception e) {
+                        logger.error("Failed to invoke @NeedRun({}) method {} on {}",
+                                type, method.getName(), module.getClass().getSimpleName(), e);
+                        throw new RuntimeException(e);
                     }
-                    Object invokeTarget = Modifier.isStatic(method.getModifiers()) ? null : module.getClass().getDeclaredConstructor().newInstance();
-                    method.invoke(invokeTarget, args);
-                } catch (Exception e) {
-                    logger.error("Failed to invoke @NeedRun({}) method {} on {}",
-                            type, method.getName(), module.getClass().getSimpleName(), e);
-                    throw new RuntimeException(e);
+                };
+                if (needRun.mustRunInMainThreadWhenInit()) {
+                    ConfigManager.runLater(runnable);
+                } else {
+                    runnable.run();
                 }
             }
         }

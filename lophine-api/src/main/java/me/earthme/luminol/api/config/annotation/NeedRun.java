@@ -11,4 +11,5 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface NeedRun {
     EnumRunnableType when();
+    boolean mustRunInMainThreadWhenInit() default false;
 }

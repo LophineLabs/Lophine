@@ -23,6 +23,7 @@ public class ConfigManager {
     private static final Map<String, WorldConfigHolder> worldHolders = new ConcurrentHashMap<>();
     private static final Collection<Runnable> runnableBeforeFinalLoad = new ConcurrentLinkedQueue<>();
     private static final Set<TransformingConfig> needTransformedConfigs = ConcurrentHashMap.newKeySet();
+    private static final Set<Runnable> toRunLater = ConcurrentHashMap.newKeySet();
 
     /**
      * Register extra {@link ConfigsInstance}s with {@link #registerConfig} before calling this,
@@ -219,5 +220,19 @@ public class ConfigManager {
      */
     private static void runForEachConfig(@NotNull Consumer<ConfigsInstance> action) {
         submitForEachConfig(action).join();
+        invokeRunLater();
+    }
+
+    public static void runLater(Runnable runnable) {
+        toRunLater.add(runnable);
+    }
+
+    public static void invokeRunLater() {
+        try {
+            toRunLater.forEach(Runnable::run);
+        } catch (Exception e) {
+            toRunLater.clear();
+            throw e;
+        }
     }
 }

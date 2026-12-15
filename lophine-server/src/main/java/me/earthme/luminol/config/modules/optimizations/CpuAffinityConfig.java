@@ -86,7 +86,7 @@ public class CpuAffinityConfig {
         return nettyIoRunnableWrapper == null ? in : nettyIoRunnableWrapper.wrap(in);
     }
 
-    @NeedRun(when = EnumRunnableType.BEFORE_SERVER_INIT)
+    @NeedRun(when = EnumRunnableType.BEFORE_SERVER_INIT, mustRunInMainThreadWhenInit = true)
     public void onLoaded() {
         if (inited) {
             return;
