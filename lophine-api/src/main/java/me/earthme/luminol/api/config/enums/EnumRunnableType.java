@@ -4,5 +4,5 @@ public enum EnumRunnableType {
     BEFORE_SERVER_INIT,
     ON_LOADED,
     ON_UNLOAD,
-    BEFORE_FINAL_LOAD;
+    BEFORE_FINAL_LOAD
 }
