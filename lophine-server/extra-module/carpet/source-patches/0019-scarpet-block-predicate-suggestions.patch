@@ -1,0 +1,19 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Tue, 15 Dec 2026 11:47:05 +0000
+Subject: [PATCH] scarpet-block-predicate-suggestions
+
+Use the registered argument type for completions. A command context
+only contains parsed predicate results and can be empty while typing.
+
+diff --git a/src/main/java/carpet/script/command/CommandArgument.java b/src/main/java/carpet/script/command/CommandArgument.java
+index 37c15356eac0e983d4ed7bb18c03a2664c2da8c0..b5b423fa375a246b4d8b957201095843751e4a7d 100644
+--- a/src/main/java/carpet/script/command/CommandArgument.java
++++ b/src/main/java/carpet/script/command/CommandArgument.java
+@@ -147,5 +147,5 @@ public abstract class CommandArgument
+             new VanillaUnconfigurableArgument("blockpredicate", BlockPredicateArgument::blockPredicate,
+                     (c, p) -> ValueConversions.ofBlockPredicate(c.getSource().getServer().registryAccess(), BlockPredicateArgument.getBlockPredicate(c, p)),
+-                    param -> (ctx, builder) -> ctx.getArgument(param, BlockPredicateArgument.class).listSuggestions(ctx, builder)
++                    ignored -> null // Lophine - Let Brigadier use the block predicate type for suggestions
+             ),
+             new VanillaUnconfigurableArgument("teamcolor", TeamColorArgument::teamColor,
