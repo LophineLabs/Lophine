@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import fun.bm.lophine.utils.markdown.MarkdownParser;
 import fun.bm.lophine.utils.markdown.MarkdownTemplate;
 import net.minecraft.locale.Language;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
 import java.io.ByteArrayInputStream;
@@ -26,35 +27,61 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-record CatLocalePack(Map<String, String> translations, Map<String, MarkdownTemplate> templates) {
+final class CustomLocaleLoader {
+    record Pack(Map<String, String> translations, Map<String, MarkdownTemplate> templates) {}
+
     private static final Logger LOGGER = LogUtils.getClassLogger();
-    private static final String REPOSITORY = "wdsj-cmd/-";
+    private static final String REPOSITORY = "LophineLabs/custom-lang";
+    private static final String LEGACY_LANGUAGE = "zh_jqm";
     private static final Pattern VERSION = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]*");
     private static final Pattern RELEASE_TAG = Pattern.compile("[A-Za-z0-9._-]+");
     private static final Pattern TEMPLATE = Pattern.compile("lophine\\.command\\.tps\\.[a-z_.]+\\.md");
     private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
     private static final int MAX_BYTES = 2 * 1024 * 1024;
-    private static CatLocalePack loaded;
+    private final Path root;
+    private final String version;
+    private final Map<String, Pack> loaded = new HashMap<>();
+    private JsonObject languages;
 
-    static synchronized CatLocalePack load(Path cache, String version) {
-        if (loaded != null) return loaded;
-        String branch = "ver/" + version;
-        String asset = "lophine-" + version + "-zh_jqm.zip";
-        String directory = "locale/" + version + "/zh_jqm/";
+    CustomLocaleLoader(Path root, String version) {
+        this.root = root;
+        this.version = version;
+    }
+
+    private JsonObject fetchLanguages() throws IOException {
+        if (!VERSION.matcher(version).matches()) throw new IOException("Invalid Minecraft version");
+        JsonObject manifest = fetchJson("https://raw.githubusercontent.com/" + REPOSITORY
+                + "/refs/heads/ver/" + version + "/release.json", 64 * 1024);
+        if (manifest.has("languages")) return manifest.getAsJsonObject("languages");
+        // Releases published before the multi-language index only specified a tag.
+        if (!manifest.has("tag")) throw new IOException("Missing language index");
+        JsonObject legacy = new JsonObject();
+        legacy.add(LEGACY_LANGUAGE, manifest.get("tag"));
+        return legacy;
+    }
+
+    // A null result delegates to Mojang. An indexed language stays custom even if its download fails.
+    synchronized @Nullable Pack load(String language) {
+        Pack existing = loaded.get(language);
+        if (existing != null) return existing;
+        // Keep the original single-language cache readable across upgrades.
+        Path cache = LEGACY_LANGUAGE.equals(language) ? root : root.resolve(language);
+        String asset = "lophine-" + version + "-" + language + ".zip";
+        String directory = "locale/" + version + "/" + language + "/";
         Path current = cache.resolve("current.sha256");
         try {
-            if (!VERSION.matcher(version).matches()) throw new IOException("Invalid Minecraft version");
-            JsonObject manifest = fetchJson("https://raw.githubusercontent.com/" + REPOSITORY + "/refs/heads/" + branch + "/release.json", 4096);
-            String tag = manifest.get("tag").getAsString();
-            if (!RELEASE_TAG.matcher(tag).matches() || !tag.startsWith(version + "-zh_jqm-")) {
-                throw new IOException("Invalid Release tag for " + branch);
+            if (languages == null) languages = fetchLanguages();
+            if (!languages.has(language)) return null;
+            String tag = languages.get(language).getAsString();
+            if (!RELEASE_TAG.matcher(tag).matches() || !tag.startsWith(version + "-" + language + "-")) {
+                throw new IOException("Invalid Release tag for " + version + "/" + language);
             }
             JsonObject release = fetchJson("https://api.github.com/repos/" + REPOSITORY + "/releases/tags/" + tag, 256 * 1024);
             if (!tag.equals(release.get("tag_name").getAsString())) throw new IOException("Release tag mismatch");
             String hash = assetHash(release, asset);
             Path zip = cache.resolve(hash + ".zip");
             boolean downloaded = false;
-            CatLocalePack pack;
+            Pack pack;
             try {
                 pack = readCached(cache, hash, directory);
             } catch (IOException | RuntimeException missingOrInvalid) {
@@ -75,20 +102,28 @@ record CatLocalePack(Map<String, String> translations, Map<String, MarkdownTempl
                     }
                 }
             }
-            loaded = pack;
-            LOGGER.info("Verified Release {} from {} SHA-256 {} ({}): {} translations, {} TPS templates", tag, branch, hash,
+            loaded.put(language, pack);
+            LOGGER.info("Verified Release {} from ver/{} SHA-256 {} ({}): {} translations, {} TPS templates", tag, version, hash,
                     downloaded ? "downloaded" : "cache hit", pack.translations.size(), pack.templates.size());
+            return pack;
         } catch (IOException | RuntimeException unavailable) {
-            LOGGER.warn("Unable to update zh_jqm from {}: {}", branch, unavailable.toString());
+            LOGGER.warn("Unable to update {} from {}/ver/{}: {}", language, REPOSITORY, version, unavailable.toString());
+            if (languages == null && !Files.isRegularFile(current) && Language.class.getResource(bundledPath(language)) == null) {
+                return null;
+            }
             try {
-                loaded = readCached(cache, Files.readString(current).trim(), directory);
-                LOGGER.info("Loaded verified offline locale zh_jqm");
+                Pack cached = readCached(cache, Files.readString(current).trim(), directory);
+                LOGGER.info("Loaded verified offline locale {}", language);
+                return cached;
             } catch (IOException | RuntimeException invalid) {
-                LOGGER.warn("Using bundled zh_jqm: {}", invalid.toString());
-                loaded = new CatLocalePack(Map.of(), Map.of());
+                LOGGER.warn("No verified cache for {}, falling back to built-in resources: {}", language, invalid.toString());
+                return new Pack(Map.of(), Map.of());
             }
         }
-        return loaded;
+    }
+
+    static String bundledPath(String language) {
+        return "/assets/lophine/vanilla-lang/" + language + ".json";
     }
 
     private static String assetHash(JsonObject release, String assetName) throws IOException {
@@ -104,14 +139,14 @@ record CatLocalePack(Map<String, String> translations, Map<String, MarkdownTempl
         throw new IOException("Release has no " + assetName);
     }
 
-    private static CatLocalePack readCached(Path cache, String hash, String directory) throws IOException {
+    private static Pack readCached(Path cache, String hash, String directory) throws IOException {
         if (!SHA256.matcher(hash).matches()) throw new IOException("Invalid cached digest");
         try (InputStream in = Files.newInputStream(cache.resolve(hash + ".zip"))) {
             return verifyAndParse(readBounded(in, MAX_BYTES), hash, directory);
         }
     }
 
-    private static CatLocalePack verifyAndParse(byte[] bytes, String hash, String directory) throws IOException {
+    private static Pack verifyAndParse(byte[] bytes, String hash, String directory) throws IOException {
         try {
             String actual = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
             if (!actual.equals(hash)) throw new IOException("Language pack SHA-256 mismatch");
@@ -140,9 +175,9 @@ record CatLocalePack(Map<String, String> translations, Map<String, MarkdownTempl
         }
         if (!translations.containsKey("death.attack.player") || !translations.containsKey("chat.type.advancement.task")
                 || !templates.containsKey("lophine.command.tps.server.report")) {
-            throw new IOException("Incomplete zh_jqm language pack");
+            throw new IOException("Incomplete language pack in " + directory);
         }
-        return new CatLocalePack(Map.copyOf(translations), Map.copyOf(templates));
+        return new Pack(Map.copyOf(translations), Map.copyOf(templates));
     }
 
     private static JsonObject fetchJson(String url, int limit) throws IOException {
@@ -168,7 +203,7 @@ record CatLocalePack(Map<String, String> translations, Map<String, MarkdownTempl
     }
 
     private static void replace(Path path, byte[] bytes) throws IOException {
-        Path temp = Files.createTempFile(path.getParent(), "zh_jqm-", ".tmp");
+        Path temp = Files.createTempFile(path.getParent(), "locale-", ".tmp");
         try {
             Files.write(temp, bytes);
             Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);

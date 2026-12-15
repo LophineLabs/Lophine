@@ -48,7 +48,7 @@ public class ServerI18nUtil {
     private static final Logger logger = LogUtils.getClassLogger();
     private static final String VERSION = ServerBuildInfo.buildInfo().minecraftVersionId();
     private static final String BASE_PATH = "cache/lophine/" + VERSION + "/";
-    private static final String CAT_LANGUAGE = "zh_jqm";
+    private static final CustomLocaleLoader customLocales = new CustomLocaleLoader(Path.of(BASE_PATH, "external"), VERSION);
     private static final Map<String, Pair<String, List<String>>> registeredLanguage = register();
     private static final String manifestUrl = "https://launchermeta.mojang.com/mc/game/version_manifest.json";
     private static final String resourceBaseUrl = "https://resources.download.minecraft.net/";
@@ -105,14 +105,7 @@ public class ServerI18nUtil {
         if (Objects.equals(language, targetLangName)) {
             return;
         }
-        if (CAT_LANGUAGE.equals(language) || "en_us".equals(language) || CAT_LANGUAGE.equals(targetLangName)) {
-            init();
-            return;
-        }
-        if (preloadTask.isDone() || preloadTask.isCancelled()) {
-            preInit();
-            init();
-        }
+        init(true);
     }
 
     public static void init() {
@@ -121,67 +114,74 @@ public class ServerI18nUtil {
 
     public static synchronized void init(boolean reload) {
         String language = LanguageConfig.lang;
-        if (CAT_LANGUAGE.equals(language)) {
-            loadCatLanguage();
-            return;
-        }
-        if ("en_us".equals(language)) {
+        if ("en_us".equals(language) || !language.matches(FileResolver.LANGUAGE_NAME)) {
+            if (!"en_us".equals(language)) logger.warn("Invalid language code '{}', using en_us", language);
+            targetLangName = "en_us";
             Language.inject(Language.DEFAULT_INSTANCE);
-            targetLangName = language;
-            langPath = null;
             MarkdownI18n.reload("en_us");
             loadConfigI18n();
             init = true;
             return;
         }
-        String newLangPath = BASE_PATH + "lang/" + language + ".json";
-
-        if (newLangPath.equals(langPath)) return;
-
-        langPath = newLangPath;
-        langJsonPath = "minecraft/lang/" + language + ".json";
         targetLangName = language;
         logger.info("Starting load language: {}", language);
-        Runnable task = () -> loadI18n(language, 2);
         if (!LanguageConfig.full_blocking_load || reload) {
-            preloadTask.thenAcceptAsync(_ -> task.run());
+            init = true;
+            CompletableFuture.runAsync(() -> resolveLanguage(language, true));
         } else {
-            task.run();
+            resolveLanguage(language, false);
         }
     }
 
-    private static void loadCatLanguage() {
-        Map<String, String> translations = new HashMap<>();
-        Language.parseTranslations(translations::put, "/assets/minecraft/lang/en_us.json");
-        Path chineseCache = Path.of(BASE_PATH, "lang", "zh_cn.json");
-        if (Files.isRegularFile(chineseCache)) {
-            try (InputStream stream = Files.newInputStream(chineseCache)) {
-                Map<String, String> chinese = new HashMap<>();
-                Language.loadFromJson(stream, chinese::put);
-                translations.putAll(chinese);
-            } catch (IOException | RuntimeException e) {
-                logger.warn("Unable to read cached zh_cn translations for {}", CAT_LANGUAGE, e);
+    private static void resolveLanguage(String language, boolean async) {
+        CustomLocaleLoader.Pack pack = customLocales.load(language);
+        synchronized (ServerI18nUtil.class) {
+            // A config change can supersede a pending index or ZIP download.
+            if (!language.equals(targetLangName) || !language.equals(LanguageConfig.lang)) return;
+            if (pack != null) {
+                loadCustomLanguage(language, pack);
+                return;
+            }
+            langPath = BASE_PATH + "lang/" + language + ".json";
+            langJsonPath = "minecraft/lang/" + language + ".json";
+            if (async) {
+                preloadTask.thenRunAsync(() -> loadI18n(language, 2));
+            } else {
+                loadI18n(language, 2);
             }
         }
-        String bundledPath = "/assets/lophine/vanilla-lang/" + CAT_LANGUAGE + ".json";
-        try (InputStream stream = Language.class.getResourceAsStream(bundledPath)) {
-            if (stream == null) {
-                throw new IOException("Missing bundled translation " + bundledPath);
+    }
+
+    private static void loadCustomLanguage(String language, CustomLocaleLoader.Pack pack) {
+        Map<String, String> translations = new HashMap<>();
+        Language.parseTranslations(translations::put, "/assets/minecraft/lang/en_us.json");
+        boolean chinese = language.startsWith("zh_");
+        Path chineseCache = Path.of(BASE_PATH, "lang", "zh_cn.json");
+        if (chinese && Files.isRegularFile(chineseCache)) {
+            try (InputStream stream = Files.newInputStream(chineseCache)) {
+                Map<String, String> cached = new HashMap<>();
+                Language.loadFromJson(stream, cached::put);
+                translations.putAll(cached);
+            } catch (IOException | RuntimeException e) {
+                logger.warn("Unable to read cached zh_cn translations for {}", language, e);
             }
-            Language.loadFromJson(stream, translations::put);
+        }
+        try (InputStream stream = Language.class.getResourceAsStream(CustomLocaleLoader.bundledPath(language))) {
+            if (stream != null) Language.loadFromJson(stream, translations::put);
         } catch (IOException | RuntimeException e) {
-            logger.warn("Failed to load bundled language {}", CAT_LANGUAGE, e);
+            logger.warn("Failed to load bundled language {}", language, e);
         }
         String lophineLangPath = registeredLanguage.get("lophine").getFirst();
         Language.parseTranslations(translations::put, lophineLangPath + "en_us.json");
-        Language.parseTranslations(translations::put, lophineLangPath + "zh_cn.json");
-        CatLocalePack pack = CatLocalePack.load(Path.of(BASE_PATH, "external"), VERSION);
+        if (chinese) Language.parseTranslations(translations::put, lophineLangPath + "zh_cn.json");
         translations.putAll(pack.translations());
-        targetLangName = CAT_LANGUAGE;
-        langPath = null;
         Language.inject(createLangInstance(translations, false));
-        MarkdownI18n.reloadWithOverrides(CAT_LANGUAGE, List.of("zh_cn"), pack.templates());
-        logger.info("Successfully loaded language: {}", CAT_LANGUAGE);
+        MarkdownI18n.reloadWithOverrides(language, List.of(chinese ? "zh_cn" : "en_us"), pack.templates());
+        if (pack.translations().isEmpty()) {
+            logger.info("Loaded fallback translations for {}", language);
+        } else {
+            logger.info("Successfully loaded language: {}", language);
+        }
         loadConfigI18n();
         init = true;
     }
