@@ -54,6 +54,8 @@ public class ServerI18nUtil {
     private static CompletableFuture<Void> preloadTask;
     // final-load
     private static boolean init;
+    // guards the apply stage, because reloading the config comments triggers the language reload again
+    private static volatile boolean applying;
     // paths
     private static String langPath;
     private static String assetsPath;
@@ -99,7 +101,14 @@ public class ServerI18nUtil {
     }
 
     public static void reload() {
-        if (preloadTask.isDone() || preloadTask.isCancelled()) {
+        if (applying) {
+            return;
+        }
+        if (isCustomLang() || Objects.equals(LanguageConfig.lang, "en_us")) {
+            init(true);
+            return;
+        }
+        if (preloadTask == null || preloadTask.isDone() || preloadTask.isCancelled()) {
             preInit();
             init();
         }
@@ -110,18 +119,27 @@ public class ServerI18nUtil {
     }
 
     public static void init(boolean reload) {
+        if (isCustomLang()) {
+            initCustom();
+            return;
+        }
         if (Objects.equals(LanguageConfig.lang, "en_us")) {
+            langPath = null;
+            targetLangName = "en_us";
             MarkdownI18n.reload("en_us");
+            Language.inject(Language.DEFAULT_INSTANCE);
+            init = true;
             loadConfigI18n();
             return;
         }
         String newLangPath = BASE_PATH + "lang/" + LanguageConfig.lang + ".json";
 
-        if (newLangPath.equals(langPath)) return;
+        if (newLangPath.equals(langPath) && !reload) return;
 
         langPath = newLangPath;
         langJsonPath = "minecraft/lang/" + LanguageConfig.lang + ".json";
         targetLangName = LanguageConfig.lang;
+        if (preloadTask == null) preInit();
         logger.info("Starting load language: {}", LanguageConfig.lang);
         Runnable task = () -> {
             loadI18n(LanguageConfig.lang, 2);
@@ -139,6 +157,10 @@ public class ServerI18nUtil {
         versionPath = BASE_PATH + VERSION + ".json";
         manifestPath = BASE_PATH + "manifest.json";
         packMcmetaPath = BASE_PATH + "pack.mcmeta";
+        if (isCustomLang()) {
+            CustomLanguageLoader.ensureTemplates(CustomLanguageLoader.CUSTOM_LANG);
+            return;
+        }
         preloadTask = CompletableFuture.runAsync(() -> preLoadI18n(2));
     }
 
@@ -191,10 +213,16 @@ public class ServerI18nUtil {
     }
 
     private static void loadConfigI18n() {
-        if (LanguageConfig.allowAutoResetComments) {
+        if (!LanguageConfig.allowAutoResetComments || applying) {
+            return;
+        }
+        applying = true;
+        try {
             logger.info("Start trying to load localized comments.");
             ConfigManager.reloadComments();
             logger.info("Loaded all comments.");
+        } finally {
+            applying = false;
         }
     }
 
@@ -414,6 +442,61 @@ public class ServerI18nUtil {
                 }
             }
         }
+    }
+
+    private static boolean isCustomLang() {
+        return CustomLanguageLoader.isCustomLang(LanguageConfig.lang);
+    }
+
+    /**
+     * Loads the custom language from {@code lophine_config/lang}.
+     *
+     * <p>The custom translations and documents are only applied when both of them load completely,
+     * otherwise the server falls back to the built-in {@code en_us} language.
+     */
+    private static synchronized void initCustom() {
+        String customLang = CustomLanguageLoader.CUSTOM_LANG;
+        CustomLanguageLoader.ensureTemplates(customLang);
+        langPath = null;
+        targetLangName = customLang;
+        Map<String, String> custom = new HashMap<>();
+        boolean loaded = CustomLanguageLoader.loadJson(customLang, custom::put) && MarkdownI18n.reloadCustom(customLang);
+        if (!loaded) {
+            logger.warn("Failed to load custom language, falling back to the built-in language");
+            targetLangName = CustomLanguageLoader.TEMPLATE_LANG;
+            MarkdownI18n.reload(CustomLanguageLoader.TEMPLATE_LANG);
+            Language.inject(Language.DEFAULT_INSTANCE);
+            init = true;
+            loadConfigI18n();
+            return;
+        }
+        final Map<String, String> overlay = Map.copyOf(custom);
+        final Language base = Language.DEFAULT_INSTANCE;
+        Language.inject(new Language() {
+            @Override
+            public @NotNull String getOrDefault(@NotNull String key, @NotNull String defaultValue) {
+                String value = overlay.get(key);
+                return value != null ? value : base.getOrDefault(key, defaultValue);
+            }
+
+            @Override
+            public boolean has(@NotNull String id) {
+                return overlay.containsKey(id) || base.has(id);
+            }
+
+            @Override
+            public boolean isDefaultRightToLeft() {
+                return base.isDefaultRightToLeft();
+            }
+
+            @Override
+            public @NotNull FormattedCharSequence getVisualOrder(@NotNull FormattedText text) {
+                return base.getVisualOrder(text);
+            }
+        });
+        init = true;
+        loadConfigI18n();
+        logger.info("Successfully loaded custom language");
     }
 
     private static void parseTranslations(BiConsumer<String, String> output) throws IOException {

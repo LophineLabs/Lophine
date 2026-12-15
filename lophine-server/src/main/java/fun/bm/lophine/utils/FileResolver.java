@@ -35,6 +35,30 @@ public final class FileResolver {
         return discover(directory, false, false, namePattern, extensions);
     }
 
+    /**
+     * Same as {@link #find}, but scans a real directory on the filesystem instead of the classpath.
+     * Only regular files directly inside {@code directory} are matched; nothing is scanned recursively.
+     */
+    public static List<Resource> findInDirectory(Path directory, String namePattern, String... extensions) {
+        if (directory == null || !Files.isDirectory(directory)) return List.of();
+        Set<String> allowed = Set.of(extensions);
+        List<Resource> resources = new ArrayList<>();
+        try (Stream<Path> stream = Files.list(directory)) {
+            for (Path path : stream.filter(Files::isRegularFile).toList()) {
+                String fileName = path.getFileName().toString().toLowerCase(Locale.ROOT);
+                int dot = fileName.lastIndexOf('.');
+                if (dot <= 0) continue;
+                if (!allowed.contains(fileName.substring(dot))) continue;
+                String name = fileName.substring(0, dot);
+                if (namePattern != null && !namePattern.isEmpty() && !name.matches(namePattern)) continue;
+                resources.add(new Resource(name, path.toAbsolutePath().toString()));
+            }
+        } catch (IOException failure) {
+            throw new IllegalStateException("Unable to scan directory " + directory, failure);
+        }
+        return List.copyOf(resources);
+    }
+
     public static InputStream open(String path) {
         InputStream input = FileResolver.class.getResourceAsStream(path);
         if (input == null) throw new IllegalStateException("Missing resource " + path);
