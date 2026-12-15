@@ -1,6 +1,6 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Lophine <lophine@localhost>
-Date: Sun, 14 Dec 2026 00:00:00 +0800
+﻿From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Fri, 11 Dec 2026 04:14:52 +0800
 Subject: [PATCH] preprocess-mc2603
 
 Expand the ReplayMod preprocessor conditionals for MC 26.3 and apply the
@@ -4141,54 +4141,6 @@ index 6a883a6..dfa6982 100644
  	{
  		// do mixin @ModifyVariable here
  		return result;
-diff --git a/src/main/java/carpettisaddition/helpers/rule/chatMessageLengthLimitUnlocked/ChatMessageLengthLimitUnlockedHelper.java b/src/main/java/carpettisaddition/helpers/rule/chatMessageLengthLimitUnlocked/ChatMessageLengthLimitUnlockedHelper.java
-index df0bc8e..95b60e4 100644
---- a/src/main/java/carpettisaddition/helpers/rule/chatMessageLengthLimitUnlocked/ChatMessageLengthLimitUnlockedHelper.java
-+++ b/src/main/java/carpettisaddition/helpers/rule/chatMessageLengthLimitUnlocked/ChatMessageLengthLimitUnlockedHelper.java
-@@ -20,6 +20,11 @@
- 
- package carpettisaddition.helpers.rule.chatMessageLengthLimitUnlocked;
- 
-+import carpettisaddition.CarpetTISAdditionSettings;
-+import io.netty.buffer.ByteBuf;
-+import net.minecraft.network.Utf8String;
-+import net.minecraft.network.codec.StreamCodec;
-+
- public class ChatMessageLengthLimitUnlockedHelper
- {
- 	/**
-@@ -27,4 +32,31 @@ public class ChatMessageLengthLimitUnlockedHelper
- 	 * so we use 32K for a bit size padding
- 	 */
- 	public static final int LIMIT_OVERRIDE = 32000;
-+
-+	public static StreamCodec<ByteBuf, String> dynamicStringUtf8(StreamCodec<ByteBuf, String> original)
-+	{
-+		return new StreamCodec<>()
-+		{
-+			@Override
-+			public String decode(ByteBuf input)
-+			{
-+				if (!CarpetTISAdditionSettings.chatMessageLengthLimitUnlocked)
-+				{
-+					return original.decode(input);
-+				}
-+				return Utf8String.read(input, LIMIT_OVERRIDE);
-+			}
-+
-+			@Override
-+			public void encode(ByteBuf output, String value)
-+			{
-+				if (!CarpetTISAdditionSettings.chatMessageLengthLimitUnlocked)
-+				{
-+					original.encode(output, value);
-+					return;
-+				}
-+				Utf8String.write(output, value, LIMIT_OVERRIDE);
-+			}
-+		};
-+	}
- }
 diff --git a/src/main/java/carpettisaddition/helpers/rule/creativeHitRemoveEntity/CreativeHitRemoveEntityHelper.java b/src/main/java/carpettisaddition/helpers/rule/creativeHitRemoveEntity/CreativeHitRemoveEntityHelper.java
 index 5503f6e..0c7f7ae 100644
 --- a/src/main/java/carpettisaddition/helpers/rule/creativeHitRemoveEntity/CreativeHitRemoveEntityHelper.java
@@ -14864,23 +14816,10 @@ index 833f138..659ce3b 100644
  		}
  	}
 diff --git a/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/ChatMessageC2SPacketMixin.java b/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/ChatMessageC2SPacketMixin.java
-index e6dae25..96bd827 100644
+index e6dae25..c79c9cb 100644
 --- a/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/ChatMessageC2SPacketMixin.java
 +++ b/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/ChatMessageC2SPacketMixin.java
-@@ -20,65 +20,26 @@
- 
- package carpettisaddition.mixins.rule.chatMessageLengthLimitUnlocked;
- 
--import carpettisaddition.CarpetTISAdditionSettings;
- import carpettisaddition.helpers.rule.chatMessageLengthLimitUnlocked.ChatMessageLengthLimitUnlockedHelper;
- import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-+import io.netty.buffer.ByteBuf;
-+import net.minecraft.network.codec.StreamCodec;
- import net.minecraft.network.protocol.game.ServerboundChatPacket;
- import org.spongepowered.asm.mixin.Mixin;
- import org.spongepowered.asm.mixin.injection.At;
--import org.spongepowered.asm.mixin.injection.ModifyArg;
- 
+@@ -31,24 +31,13 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
  @Mixin(ServerboundChatPacket.class)
  public abstract class ChatMessageC2SPacketMixin
  {
@@ -14893,86 +14832,46 @@ index e6dae25..96bd827 100644
 -	//$$ 		)
 -	//$$ )
 -	//#else
- 	@ModifyExpressionValue(
+-	@ModifyExpressionValue(
 -			method = "<init>(Ljava/lang/String;)V",
--			at = @At(
++	@ModifyArg(
++			method = "write",
+ 			at = @At(
 -					value = "CONSTANT",
 -					args = "intValue=256"
 -			),
 -			require = 2
--	)
++					value = "INVOKE",
++					target = "Lnet/minecraft/network/FriendlyByteBuf;writeUtf(Ljava/lang/String;I)Lnet/minecraft/network/FriendlyByteBuf;"
++			)
+ 	)
 -	//#endif
--	private int chatMessageLengthLimitUnlocked_tweakChatPacketWrite(int limit)
--	{
--		if (CarpetTISAdditionSettings.chatMessageLengthLimitUnlocked)
--		{
--			limit = ChatMessageLengthLimitUnlockedHelper.LIMIT_OVERRIDE;
--		}
--		return limit;
--	}
--
--	@ModifyArg(
+ 	private int chatMessageLengthLimitUnlocked_tweakChatPacketWrite(int limit)
+ 	{
+ 		if (CarpetTISAdditionSettings.chatMessageLengthLimitUnlocked)
+@@ -59,20 +48,14 @@ public abstract class ChatMessageC2SPacketMixin
+ 	}
+ 
+ 	@ModifyArg(
 -			//#if MC >= 11700
 -			//$$ method = "<init>(Lnet/minecraft/network/FriendlyByteBuf;)V",
 -			//#else
 -			method = "read",
 -			//#endif
-+			method = "<clinit>",
++			method = "<init>(Lnet/minecraft/network/FriendlyByteBuf;)V",
  			at = @At(
  					value = "INVOKE",
--					target = "Lnet/minecraft/network/FriendlyByteBuf;readUtf(I)Ljava/lang/String;"
-+					target = "Lnet/minecraft/network/codec/ByteBufCodecs;stringUtf8(I)Lnet/minecraft/network/codec/StreamCodec;"
+ 					target = "Lnet/minecraft/network/FriendlyByteBuf;readUtf(I)Ljava/lang/String;"
  			)
  	)
--	private
+ 	private
 -	//#if MC >= 11900
 -	//$$ static
 -	//#endif
--	int	chatMessageLengthLimitUnlocked_tweakChatPacketRead(int limit)
-+	private static StreamCodec<ByteBuf, String> chatMessageLengthLimitUnlocked_tweakChatPacketWrite(StreamCodec<ByteBuf, String> original)
++	static
+ 	int	chatMessageLengthLimitUnlocked_tweakChatPacketRead(int limit)
  	{
--		if (CarpetTISAdditionSettings.chatMessageLengthLimitUnlocked)
--		{
--			limit = ChatMessageLengthLimitUnlockedHelper.LIMIT_OVERRIDE;
--		}
--		return limit;
-+		return ChatMessageLengthLimitUnlockedHelper.dynamicStringUtf8(original);
- 	}
- }
-diff --git a/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/MessageBodySerializedMixin.java b/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/MessageBodySerializedMixin.java
-index 8aae2b5..6e5e63b 100644
---- a/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/MessageBodySerializedMixin.java
-+++ b/src/main/java/carpettisaddition/mixins/rule/chatMessageLengthLimitUnlocked/MessageBodySerializedMixin.java
-@@ -20,11 +20,26 @@
- 
- package carpettisaddition.mixins.rule.chatMessageLengthLimitUnlocked;
- 
--import carpettisaddition.utils.compat.DummyClass;
-+import carpettisaddition.helpers.rule.chatMessageLengthLimitUnlocked.ChatMessageLengthLimitUnlockedHelper;
-+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-+import io.netty.buffer.ByteBuf;
-+import net.minecraft.network.chat.SignedMessageBody;
-+import net.minecraft.network.codec.StreamCodec;
- import org.spongepowered.asm.mixin.Mixin;
-+import org.spongepowered.asm.mixin.injection.At;
- 
--@Mixin(DummyClass.class)
-+@Mixin(SignedMessageBody.Packed.class)
- public abstract class MessageBodySerializedMixin
- {
--	// impl in mc1.19.4+
-+	@ModifyExpressionValue(
-+			method = "<clinit>",
-+			at = @At(
-+					value = "INVOKE",
-+					target = "Lnet/minecraft/network/codec/ByteBufCodecs;stringUtf8(I)Lnet/minecraft/network/codec/StreamCodec;"
-+			)
-+	)
-+	private static StreamCodec<ByteBuf, String> chatMessageLengthLimitUnlocked_tweakS2CChatPacketWrite(StreamCodec<ByteBuf, String> original)
-+	{
-+		return ChatMessageLengthLimitUnlockedHelper.dynamicStringUtf8(original);
-+	}
- }
+ 		if (CarpetTISAdditionSettings.chatMessageLengthLimitUnlocked)
 diff --git a/src/main/java/carpettisaddition/mixins/rule/chunkTickInEntityTickingChunksBackport/ServerChunkCacheMixin.java b/src/main/java/carpettisaddition/mixins/rule/chunkTickInEntityTickingChunksBackport/ServerChunkCacheMixin.java
 index ef8a13f..ee1ed4b 100644
 --- a/src/main/java/carpettisaddition/mixins/rule/chunkTickInEntityTickingChunksBackport/ServerChunkCacheMixin.java
@@ -16552,62 +16451,6 @@ index c04ced5..944694b 100644
  			)
  	)
  	private static MobCategory[] mobcapsDisplayIgnoreMisc(MobCategory[] values)
-diff --git a/src/main/java/carpettisaddition/mixins/rule/moveableReinforcedDeepslate/PistonBlockMixin.java b/src/main/java/carpettisaddition/mixins/rule/moveableReinforcedDeepslate/PistonBlockMixin.java
-index 8393c15..149420b 100644
---- a/src/main/java/carpettisaddition/mixins/rule/moveableReinforcedDeepslate/PistonBlockMixin.java
-+++ b/src/main/java/carpettisaddition/mixins/rule/moveableReinforcedDeepslate/PistonBlockMixin.java
-@@ -2,7 +2,7 @@
-  * This file is part of the Carpet TIS Addition project, licensed under the
-  * GNU Lesser General Public License v3.0
-  *
-- * Copyright (C) 2024  Fallen_Breath and contributors
-+ * Copyright (C) 2026  Fallen_Breath and contributors
-  *
-  * Carpet TIS Addition is free software: you can redistribute it and/or modify
-  * it under the terms of the GNU Lesser General Public License as published by
-@@ -20,11 +20,39 @@
- 
- package carpettisaddition.mixins.rule.moveableReinforcedDeepslate;
- 
--import carpettisaddition.utils.compat.DummyClass;
-+import carpettisaddition.CarpetTISAdditionSettings;
-+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-+import com.llamalad7.mixinextras.sugar.Local;
-+import net.minecraft.world.level.block.Blocks;
-+import net.minecraft.world.level.block.piston.PistonBaseBlock;
-+import net.minecraft.world.level.block.state.BlockState;
-+import net.minecraft.world.level.material.PushReaction;
- import org.spongepowered.asm.mixin.Mixin;
-+import org.spongepowered.asm.mixin.injection.At;
- 
--@Mixin(DummyClass.class)
-+/**
-+ * mc1.14 ~ mc26.2: subproject 1.15.2 (main project)
-+ * mc26.3+        : subproject 26.3        <--------
-+ */
-+@Mixin(PistonBaseBlock.class)
- public abstract class PistonBlockMixin
- {
--	// impl in mc1.19+
-+	@ModifyExpressionValue(
-+			method = "isPushable",
-+			at = @At(
-+					value = "INVOKE",
-+					target = "Lnet/minecraft/world/level/block/state/BlockState;getPistonPushReaction()Lnet/minecraft/world/level/material/PushReaction;"
-+			)
-+	)
-+	private static PushReaction moveableReinforcedDeepslate_modifyPushReaction(PushReaction reaction, @Local(argsOnly = true) BlockState state)
-+	{
-+		if (CarpetTISAdditionSettings.moveableReinforcedDeepslate)
-+		{
-+			if (state.is(Blocks.REINFORCED_DEEPSLATE) && reaction == PushReaction.IMMOVEABLE)
-+			{
-+				return PushReaction.PUSH_PULL;
-+			}
-+		}
-+		return reaction;
-+	}
- }
 diff --git a/src/main/java/carpettisaddition/mixins/rule/naturalSpawningUse13Heightmap/SpawnReporterMixin.java b/src/main/java/carpettisaddition/mixins/rule/naturalSpawningUse13Heightmap/SpawnReporterMixin.java
 index b0d10e6..0f2bbbf 100644
 --- a/src/main/java/carpettisaddition/mixins/rule/naturalSpawningUse13Heightmap/SpawnReporterMixin.java
@@ -16752,83 +16595,6 @@ index 60bffb9..24c4306 100644
  	)
  	{
  		if (CarpetTISAdditionSettings.oakBalloonPercent >= 0)
-diff --git a/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java b/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java
-index e2c2fd5..73dc87b 100644
---- a/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java
-+++ b/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java
-@@ -2,7 +2,7 @@
-  * This file is part of the Carpet TIS Addition project, licensed under the
-  * GNU Lesser General Public License v3.0
-  *
-- * Copyright (C) 2023  Fallen_Breath and contributors
-+ * Copyright (C) 2026  Fallen_Breath and contributors
-  *
-  * Carpet TIS Addition is free software: you can redistribute it and/or modify
-  * it under the terms of the GNU Lesser General Public License as published by
-@@ -20,14 +20,60 @@
- 
- package carpettisaddition.mixins.rule.oakBalloonPercent;
- 
-+import carpettisaddition.CarpetTISAdditionSettings;
- import carpettisaddition.utils.ModIds;
--import carpettisaddition.utils.compat.DummyClass;
-+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
-+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
- import me.fallenbreath.conditionalmixin.api.annotation.Condition;
- import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
-+import net.minecraft.data.worldgen.features.TreeFeatures;
-+import net.minecraft.resources.ResourceKey;
-+import net.minecraft.util.RandomSource;
-+import net.minecraft.util.random.WeightedList;
-+import net.minecraft.world.level.block.grower.TreeGrower;
-+import net.minecraft.world.level.levelgen.feature.Feature;
-+import org.spongepowered.asm.mixin.Final;
- import org.spongepowered.asm.mixin.Mixin;
-+import org.spongepowered.asm.mixin.Shadow;
-+import org.spongepowered.asm.mixin.injection.At;
- 
--@Restriction(require = @Condition(value = ModIds.minecraft, versionPredicates = ">1.20.2"))
--@Mixin(DummyClass.class)
-+import java.util.Optional;
-+
-+@Restriction(require = @Condition(value = ModIds.minecraft, versionPredicates = ">=26.3"))
-+@Mixin(TreeGrower.class)
- public abstract class SaplingGeneratorMixin
- {
-+	@Shadow @Final private WeightedList<ResourceKey<Feature>> flowerTrees;
-+
-+	@WrapOperation(
-+			method = "getConfiguredFeature",
-+			at = @At(
-+					value = "INVOKE",
-+					target = "Lnet/minecraft/util/random/WeightedList;getRandom(Lnet/minecraft/util/RandomSource;)Ljava/util/Optional;"
-+			),
-+			require = 2
-+	)
-+	private Optional<ResourceKey<Feature>> oakBalloonPercent_pickTree(
-+			WeightedList<ResourceKey<Feature>> trees,
-+			RandomSource random,
-+			Operation<Optional<ResourceKey<Feature>>> original
-+	)
-+	{
-+		int percent = CarpetTISAdditionSettings.oakBalloonPercent;
-+		if (percent >= 0 && (Object)this == TreeGrower.OAK)
-+		{
-+			boolean fancy = random.nextFloat() < percent / 100.0f;
-+			ResourceKey<Feature> tree;
-+			if (trees == this.flowerTrees)
-+			{
-+				tree = fancy ? TreeFeatures.FANCY_OAK_BEES_005 : TreeFeatures.OAK_BEES_005;
-+			}
-+			else
-+			{
-+				tree = fancy ? TreeFeatures.FANCY_OAK : TreeFeatures.OAK;
-+			}
-+			trees = WeightedList.of(tree);
-+		}
-+		return original.call(trees, random);
-+	}
- }
 diff --git a/src/main/java/carpettisaddition/mixins/rule/obsidianPlatformBlockBreakerBackport/ServerPlayerEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/obsidianPlatformBlockBreakerBackport/ServerPlayerEntityMixin.java
 index 83362c4..e2599a3 100644
 --- a/src/main/java/carpettisaddition/mixins/rule/obsidianPlatformBlockBreakerBackport/ServerPlayerEntityMixin.java
@@ -18064,128 +17830,6 @@ index 8491ffb..833c142 100644
 -}
 \ No newline at end of file
 +}
-diff --git a/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerCommandSuggestionsProviderMixin.java b/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerCommandSuggestionsProviderMixin.java
-index 30ffdf6..e74d7df 100644
---- a/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerCommandSuggestionsProviderMixin.java
-+++ b/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerCommandSuggestionsProviderMixin.java
-@@ -20,11 +20,88 @@
- 
- package carpettisaddition.mixins.rule.tickCommandEnhance;
- 
--import carpettisaddition.utils.compat.DummyClass;
-+import carpettisaddition.helpers.rule.tickCommandCarpetfied.TickCommandCarpetfiedRules;
-+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
-+import com.llamalad7.mixinextras.sugar.Local;
-+import com.mojang.brigadier.suggestion.Suggestions;
-+import net.minecraft.network.protocol.game.ServerboundCommandSuggestionPacket;
-+import net.minecraft.server.network.ServerCommandSuggestionsProvider;
-+import org.apache.commons.lang3.StringUtils;
- import org.spongepowered.asm.mixin.Mixin;
-+import org.spongepowered.asm.mixin.injection.At;
- 
--@Mixin(DummyClass.class)
-+import java.util.List;
-+import java.util.concurrent.CompletableFuture;
-+
-+@Mixin(ServerCommandSuggestionsProvider.class)
- public abstract class ServerCommandSuggestionsProviderMixin
- {
--	// impl in mc26.3
-+	/**
-+	 * There's an issue with vanilla Minecraft's remote command completion, that might give inaccessible suggestions to the client
-+	 * <p>
-+	 * The issue occurs when there's a command node that has at least 2 children.
-+	 * For example, one child is a literal node that it's not accessible,
-+	 * (e.g. using {@link com.mojang.brigadier.builder.ArgumentBuilder#requires} with always false predicate),
-+	 * and the other child is a normal argument node, like the following command tree setup:
-+	 * <pre>{@code
-+	 * tick
-+	 * +-- sprint          (the node that has at least 2 children)
-+	 *     +-- status      (an inaccessible literal node)
-+	 *     +-- <duration>  (a normal argument node with suggestion "60s" and "1d")
-+	 * }</pre>
-+	 * <p>
-+	 * Now, if the player enters "/tick sprint " (with tailing space) in the client, the client will try to create a list of
-+	 * command suggestion for the children of node "sprint". Here's what will happen next:
-+	 * <ul>
-+	 * <li>
-+	 * The node "status" does not exist on the client-side command tree,
-+	 * because the server filters it out before sending it to the client, which is expected
-+	 * <li>
-+	 * The node "duration" will request a remote command completion, using {@link ServerboundCommandSuggestionPacket}
-+	 * to send the current command "/tick sprint " to the server
-+	 * <p>
-+	 * Now, the server will try to generate a list of suggestion, using the serverside command tree which contains the "status" node.
-+	 * And, there's no extra requirement check about whether the client is able to access the nodes.
-+	 * As a result, the serverside generated suggestion will be ["status", "60s", "1d"].
-+	 * Yes, the "status" node is included, and it's an issue
-+	 * </ul>
-+	 * The expected behavior should be, the server only returns suggestion ["60s", "1d"], excluding the "status" node
-+	 * <p>
-+	 * Prefect fixing requires to mix-in into {@link com.mojang.brigadier.CommandDispatcher#getCompletionSuggestions},
-+	 * which is part of the brigadier library. Doable with modern mixin, but I don't like that.
-+	 * So here's comes a working but stupid fix XD
-+	 */
-+	@ModifyReturnValue(method = "request", at = @At("TAIL"))
-+	private CompletableFuture<Suggestions> removeTickSprintStatusSuggestionIfNotEnabled(CompletableFuture<Suggestions> future, @Local(argsOnly = true) String commandArg)
-+	{
-+		return future.thenApply(suggestions -> {
-+			String command = commandArg;
-+
-+			if (command.startsWith("/"))
-+			{
-+				command = command.substring(1);
-+			}
-+
-+			// yeet those unrelated suggestions for "/tick sprint" (and "/tick warp", provided by rule tickWarpCommandAsAnAlias)
-+			List<String> badSuggestions = List.of(
-+					"status",  // provided by rule tickCommandEnhance
-+					"health", "entities"  // provided by rule tickProfilerCommandsReintroduced
-+			);
-+			if (command.startsWith("tick sprint ") || (TickCommandCarpetfiedRules.tickWarpCommandAsAnAlias() && command.startsWith("tick warp ")))
-+			{
-+				if (!TickCommandCarpetfiedRules.tickCommandEnhance())
-+				{
-+					int spaces = StringUtils.countMatches(command, " ");
-+					if (spaces == 2)  // still entering the 3rd segment, might have the "status" suggestion
-+					{
-+						var filtered = suggestions.getList().stream().
-+								filter(s -> !badSuggestions.contains(s.getText())).
-+								toList();
-+						suggestions = new Suggestions(suggestions.getRange(), filtered);
-+					}
-+				}
-+			}
-+			return suggestions;
-+		});
-+	}
- }
-diff --git a/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerPlayNetworkHandlerMixin.java b/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerPlayNetworkHandlerMixin.java
-index 92aed46..265a770 100644
---- a/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerPlayNetworkHandlerMixin.java
-+++ b/src/main/java/carpettisaddition/mixins/rule/tickCommandEnhance/ServerPlayNetworkHandlerMixin.java
-@@ -2,7 +2,7 @@
-  * This file is part of the Carpet TIS Addition project, licensed under the
-  * GNU Lesser General Public License v3.0
-  *
-- * Copyright (C) 2023  Fallen_Breath and contributors
-+ * Copyright (C) 2026  Fallen_Breath and contributors
-  *
-  * Carpet TIS Addition is free software: you can redistribute it and/or modify
-  * it under the terms of the GNU Lesser General Public License as published by
-@@ -21,8 +21,12 @@
- package carpettisaddition.mixins.rule.tickCommandEnhance;
- 
- import carpettisaddition.utils.compat.DummyClass;
-+import net.minecraft.server.network.ServerCommandSuggestionsProvider;
- import org.spongepowered.asm.mixin.Mixin;
- 
-+/**
-+ * see impl in {@link ServerCommandSuggestionsProviderMixin}
-+ */
- @Mixin(DummyClass.class)
- public abstract class ServerPlayNetworkHandlerMixin
- {
 diff --git a/src/main/java/carpettisaddition/mixins/rule/tileTickLimit/ServerWorldMixin.java b/src/main/java/carpettisaddition/mixins/rule/tileTickLimit/ServerWorldMixin.java
 index 3085a1b..90c3171 100644
 --- a/src/main/java/carpettisaddition/mixins/rule/tileTickLimit/ServerWorldMixin.java

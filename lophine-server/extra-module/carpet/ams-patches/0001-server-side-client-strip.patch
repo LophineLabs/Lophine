@@ -1,0 +1,344 @@
+﻿From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Fri, 11 Dec 2026 04:14:52 +0800
+Subject: [PATCH] Server side client strip
+
+
+diff --git a/src/main/java/carpetamsaddition/network/AMS_CustomPayload.java b/src/main/java/carpetamsaddition/network/AMS_CustomPayload.java
+index 927b7ef..c12c1f7 100644
+--- a/src/main/java/carpetamsaddition/network/AMS_CustomPayload.java
++++ b/src/main/java/carpetamsaddition/network/AMS_CustomPayload.java
+@@ -17,7 +17,6 @@ import net.minecraft.network.codec.StreamCodec;
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+ import net.minecraft.resources.Identifier;
+ import net.minecraft.network.FriendlyByteBuf;
+-import net.minecraft.client.player.LocalPlayer;
+ import net.minecraft.server.level.ServerPlayer;
+ 
+ //#if MC>=12005
+@@ -67,10 +66,6 @@ public abstract class AMS_CustomPayload implements CustomPacketPayload {
+         throw new UnsupportedOperationException("This payload does not support server-side handling");
+     }
+ 
+-    public final void sendC2SPacket(LocalPlayer player) {
+-        AMS_PayloadSender.c2s(this, player);
+-    }
+-
+     public final void sendS2CPacket(ServerPlayer player) {
+         AMS_PayloadSender.s2c(this, player);
+     }
+@@ -83,4 +78,4 @@ public abstract class AMS_CustomPayload implements CustomPacketPayload {
+         //$$ return buf.readUtf(Short.MAX_VALUE);
+         //#endif
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/AMS_PayloadSender.java b/src/main/java/carpetamsaddition/network/AMS_PayloadSender.java
+index 9097387..db675fd 100644
+--- a/src/main/java/carpetamsaddition/network/AMS_PayloadSender.java
++++ b/src/main/java/carpetamsaddition/network/AMS_PayloadSender.java
+@@ -20,10 +20,8 @@
+ 
+ package carpetamsaddition.network;
+ 
+-import net.minecraft.client.player.LocalPlayer;
+ import net.minecraft.server.level.ServerPlayer;
+ //#if MC>=12005
+-import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
+ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+ //#else
+ //$$ import io.netty.buffer.Unpooled;
+@@ -42,14 +40,4 @@ public class AMS_PayloadSender {
+         //$$ player.connection.send(new ClientboundCustomPayloadPacket(AMS_CustomPayload.CHANNEL_ID, buf));
+         //#endif
+     }
+-
+-    protected static void c2s(AMS_CustomPayload payload, LocalPlayer player) {
+-        //#if MC>=12005
+-        player.connection.send(new ServerboundCustomPayloadPacket(payload));
+-        //#else
+-        //$$ FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
+-        //$$ payload.write(buf);
+-        //$$ player.connection.send(new ServerboundCustomPayloadPacket(AMS_CustomPayload.CHANNEL_ID, buf));
+-        //#endif
+-    }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/PayloadDispatcher.java b/src/main/java/carpetamsaddition/network/PayloadDispatcher.java
+index 6feea22..8374a4b 100644
+--- a/src/main/java/carpetamsaddition/network/PayloadDispatcher.java
++++ b/src/main/java/carpetamsaddition/network/PayloadDispatcher.java
+@@ -21,8 +21,6 @@
+ package carpetamsaddition.network;
+ 
+ import carpetamsaddition.utils.EntityUtil;
+-import carpetamsaddition.utils.MinecraftClientUtil;
+-
+ import carpetamsaddition.utils.MinecraftServerUtil;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
+@@ -60,10 +58,6 @@ public class PayloadDispatcher {
+             return false;
+         }
+ 
+-        if (MinecraftClientUtil.clientIsRunning()) {
+-            MinecraftClientUtil.getCurrentClient().execute(() -> handler.accept(payload));
+-        }
+-
+         return true;
+     }
+ 
+@@ -87,4 +81,4 @@ public class PayloadDispatcher {
+ 
+         return true;
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/payloads/debug/RequestClientModVersionPayload_S2C.java b/src/main/java/carpetamsaddition/network/payloads/debug/RequestClientModVersionPayload_S2C.java
+index dcb4f87..5b28134 100644
+--- a/src/main/java/carpetamsaddition/network/payloads/debug/RequestClientModVersionPayload_S2C.java
++++ b/src/main/java/carpetamsaddition/network/payloads/debug/RequestClientModVersionPayload_S2C.java
+@@ -20,12 +20,8 @@
+ 
+ package carpetamsaddition.network.payloads.debug;
+ 
+-import carpetamsaddition.CarpetAMSAdditionClient;
+-import carpetamsaddition.CarpetAMSAdditionServer;
+ import carpetamsaddition.network.AMS_CustomPayload;
+ import carpetamsaddition.network.AMS_PayloadManager;
+-import carpetamsaddition.utils.MinecraftClientUtil;
+-import carpetamsaddition.utils.NetworkUtil;
+ 
+ import net.minecraft.network.FriendlyByteBuf;
+ 
+@@ -46,14 +42,10 @@ public class RequestClientModVersionPayload_S2C extends AMS_CustomPayload {
+ 
+     @Override
+     public void handle() {
+-        NetworkUtil.sendC2SPacket(
+-            MinecraftClientUtil.getCurrentPlayer(),
+-            RequestClientModVersionPayload_C2S.create(CarpetAMSAdditionServer.fancyName + " v" + CarpetAMSAdditionClient.getVersion()),
+-            NetworkUtil.SendMode.NEED_SUPPORT
+-        );
++        Noop.noop();
+     }
+ 
+     public static RequestClientModVersionPayload_S2C create() {
+         return new RequestClientModVersionPayload_S2C();
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/payloads/handshake/HandShakeS2CPayload.java b/src/main/java/carpetamsaddition/network/payloads/handshake/HandShakeS2CPayload.java
+index 384f3c9..e80e201 100644
+--- a/src/main/java/carpetamsaddition/network/payloads/handshake/HandShakeS2CPayload.java
++++ b/src/main/java/carpetamsaddition/network/payloads/handshake/HandShakeS2CPayload.java
+@@ -20,14 +20,12 @@
+ 
+ package carpetamsaddition.network.payloads.handshake;
+ 
+-import carpetamsaddition.CarpetAMSAdditionClient;
+ import carpetamsaddition.utils.NetworkUtil;
+ import carpetamsaddition.network.AMS_CustomPayload;
+ import carpetamsaddition.network.AMS_PayloadManager;
+ 
+ import net.minecraft.network.FriendlyByteBuf;
+ 
+-import java.util.Objects;
+ import java.util.HashSet;
+ import java.util.Set;
+ 
+@@ -69,12 +67,6 @@ public class HandShakeS2CPayload extends AMS_CustomPayload {
+ 
+     @Override
+     public void handle() {
+-        if (Objects.equals(this.modVersion, CarpetAMSAdditionClient.getVersion())) {
+-            CarpetAMSAdditionClient.LOGGER.info("You joined server with matched carpet-ams-addition v{}", this.modVersion);
+-        } else {
+-            CarpetAMSAdditionClient.LOGGER.info("You joined server with mismatched carpet-ams-addition version (client: v{}, server: v{})", CarpetAMSAdditionClient.getVersion(), this.modVersion);
+-        }
+-
+         NetworkUtil.setServerSupport(this.isSupportServer);
+         NetworkUtil.setServerSupportedPackets(this.supportedPackets);
+     }
+@@ -83,4 +75,4 @@ public class HandShakeS2CPayload extends AMS_CustomPayload {
+         Set<String> supportedPackets = NetworkUtil.getLocalSupportedPackets();
+         return new HandShakeS2CPayload(modVersion, isSupportServer, supportedPackets);
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/payloads/handshake/RequestHandShakeS2CPayload.java b/src/main/java/carpetamsaddition/network/payloads/handshake/RequestHandShakeS2CPayload.java
+index 9d019c8..e7bbc1d 100644
+--- a/src/main/java/carpetamsaddition/network/payloads/handshake/RequestHandShakeS2CPayload.java
++++ b/src/main/java/carpetamsaddition/network/payloads/handshake/RequestHandShakeS2CPayload.java
+@@ -20,14 +20,10 @@
+ 
+ package carpetamsaddition.network.payloads.handshake;
+ 
+-import carpetamsaddition.CarpetAMSAdditionClient;
+ import carpetamsaddition.network.AMS_CustomPayload;
+ import carpetamsaddition.network.AMS_PayloadManager;
+-import carpetamsaddition.utils.MinecraftClientUtil;
+-import carpetamsaddition.utils.NetworkUtil;
+ import carpetamsaddition.utils.Noop;
+ 
+-import net.minecraft.client.player.LocalPlayer;
+ import net.minecraft.network.FriendlyByteBuf;
+ 
+ public class RequestHandShakeS2CPayload extends AMS_CustomPayload {
+@@ -44,12 +40,10 @@ public class RequestHandShakeS2CPayload extends AMS_CustomPayload {
+ 
+     @Override
+     public void handle() {
+-        LocalPlayer player = MinecraftClientUtil.getCurrentPlayer();
+-        String modVersion = CarpetAMSAdditionClient.getVersion();
+-        NetworkUtil.sendC2SPacket(player, HandShakeC2SPayload.create(modVersion), NetworkUtil.SendMode.FORCE);
++        Noop.noop();
+     }
+ 
+     public static RequestHandShakeS2CPayload create() {
+         return new RequestHandShakeS2CPayload();
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/payloads/rule/commandGetClientPlayerFPS/ClientPlayerFpsPayload_S2C.java b/src/main/java/carpetamsaddition/network/payloads/rule/commandGetClientPlayerFPS/ClientPlayerFpsPayload_S2C.java
+index 346f8f1..e80f25a 100644
+--- a/src/main/java/carpetamsaddition/network/payloads/rule/commandGetClientPlayerFPS/ClientPlayerFpsPayload_S2C.java
++++ b/src/main/java/carpetamsaddition/network/payloads/rule/commandGetClientPlayerFPS/ClientPlayerFpsPayload_S2C.java
+@@ -22,8 +22,6 @@ package carpetamsaddition.network.payloads.rule.commandGetClientPlayerFPS;
+ 
+ import carpetamsaddition.network.AMS_CustomPayload;
+ import carpetamsaddition.network.AMS_PayloadManager;
+-import carpetamsaddition.utils.MinecraftClientUtil;
+-import carpetamsaddition.utils.NetworkUtil;
+ 
+ import net.minecraft.network.FriendlyByteBuf;
+ 
+@@ -43,14 +41,10 @@ public class ClientPlayerFpsPayload_S2C extends AMS_CustomPayload {
+ 
+     @Override
+     public void handle() {
+-        NetworkUtil.sendC2SPacket(
+-            MinecraftClientUtil.getCurrentPlayer(),
+-            ClientPlayerFpsPayload_C2S.create(MinecraftClientUtil.getClientFps()),
+-            NetworkUtil.SendMode.NEED_SUPPORT
+-        );
++        Noop.noop();
+     }
+ 
+     public static ClientPlayerFpsPayload_S2C create() {
+         return new ClientPlayerFpsPayload_S2C();
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/network/payloads/rule/commandSetPlayerPose/UpdatePlayerPosePayload_S2C.java b/src/main/java/carpetamsaddition/network/payloads/rule/commandSetPlayerPose/UpdatePlayerPosePayload_S2C.java
+index 35a8cdc..7125cd6 100644
+--- a/src/main/java/carpetamsaddition/network/payloads/rule/commandSetPlayerPose/UpdatePlayerPosePayload_S2C.java
++++ b/src/main/java/carpetamsaddition/network/payloads/rule/commandSetPlayerPose/UpdatePlayerPosePayload_S2C.java
+@@ -21,19 +21,15 @@
+ package carpetamsaddition.network.payloads.rule.commandSetPlayerPose;
+ 
+ import carpetamsaddition.network.AMS_CustomPayload;
+-import carpetamsaddition.utils.MinecraftClientUtil;
+ import carpetamsaddition.utils.PacketByteBufExtras;
+ import carpetamsaddition.network.AMS_PayloadManager;
+-import carpetamsaddition.commands.rule.commandSetPlayerPose.SetPlayerPoseCommand;
++import carpetamsaddition.utils.Noop;
+ 
+ import net.minecraft.network.FriendlyByteBuf;
+-import net.minecraft.client.multiplayer.ClientLevel;
+-import net.minecraft.world.entity.player.Player;
+ 
+ import java.util.Map;
+ import java.util.UUID;
+ import java.util.HashMap;
+-import java.util.Objects;
+ 
+ public class UpdatePlayerPosePayload_S2C extends AMS_CustomPayload {
+     private static final String ID = AMS_PayloadManager.PacketId.UPDATE_PLAYER_POSE_S2C.getId();
+@@ -60,30 +56,10 @@ public class UpdatePlayerPosePayload_S2C extends AMS_CustomPayload {
+ 
+     @Override
+     public void handle() {
+-        Map<UUID, String> previousPoses = new HashMap<>(SetPlayerPoseCommand.DO_POSE_MAP);
+-        SetPlayerPoseCommand.DO_POSE_MAP.clear();
+-        SetPlayerPoseCommand.DO_POSE_MAP.putAll(this.poseMap);
+-
+-        ClientLevel level = MinecraftClientUtil.getCurrentClient().level;
+-        if (level == null) {
+-            return;
+-        }
+-
+-        for (Player player : level.players()) {
+-            UUID uuid = player.getUUID();
+-            if (!uuid.equals(this.targetPlayerUuid) && Objects.equals(previousPoses.get(uuid), this.poseMap.get(uuid))) {
+-                continue;
+-            }
+-
+-            if (player == MinecraftClientUtil.getCurrentPlayer()) {
+-                SetPlayerPoseCommand.refreshPose(player);
+-            } else {
+-                player.refreshDimensions();
+-            }
+-        }
++        Noop.noop();
+     }
+ 
+     public static UpdatePlayerPosePayload_S2C create(Map<UUID, String> poseMap, UUID targetPlayerUuid) {
+         return new UpdatePlayerPosePayload_S2C(poseMap, targetPlayerUuid);
+     }
+-}
++}
+\ No newline at end of file
+diff --git a/src/main/java/carpetamsaddition/utils/NetworkUtil.java b/src/main/java/carpetamsaddition/utils/NetworkUtil.java
+index 82ffaca..5ca186f 100644
+--- a/src/main/java/carpetamsaddition/utils/NetworkUtil.java
++++ b/src/main/java/carpetamsaddition/utils/NetworkUtil.java
+@@ -26,7 +26,6 @@ import carpetamsaddition.network.AMS_PayloadManager;
+ import carpetamsaddition.translations.Translator;
+ import carpetamsaddition.utils.messenger.Messenger;
+ 
+-import net.minecraft.client.player.LocalPlayer;
+ //#if MC>=12005
+ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+@@ -129,26 +128,6 @@ public class NetworkUtil {
+         }
+     }
+ 
+-    @SuppressWarnings("EnhancedSwitchMigration")
+-    public static void sendC2SPacket(LocalPlayer player, AMS_CustomPayload payload, SendMode sendMode) {
+-        boolean shouldSend;
+-        switch (sendMode) {
+-            case FORCE:
+-                shouldSend = true;
+-                break;
+-            case NEED_SUPPORT:
+-                shouldSend = getServerSupportState() && isServerPacketSupported(payload.getPacketId());
+-                break;
+-            default:
+-                shouldSend = false;
+-                break;
+-        }
+-
+-        if (shouldSend) {
+-            payload.sendC2SPacket(player);
+-        }
+-    }
+-
+     public static boolean isClientPacketSupported(ServerPlayer player, String packetId) {
+         Set<String> supportedPackets = CLIENT_SUPPORTED_PACKETS.get(player.connection);
+         return supportedPackets != null && supportedPackets.contains(packetId);
+@@ -242,4 +221,4 @@ public class NetworkUtil {
+             ));
+         });
+     }
+-}
++}
+\ No newline at end of file
