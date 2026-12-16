@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.protocol.servux;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.logging.LogUtils;
 import fun.bm.lophine.config.modules.function.protocol.ServuxProtocolConfig;
 import io.netty.buffer.Unpooled;
@@ -61,7 +62,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     private static final Map<Integer, ServerPlayer> players = new ConcurrentHashMap<>();
     private static final Map<UUID, Map<ChunkPos, Timeout>> timeouts = new ConcurrentHashMap<>();
     private static final Map<UUID, Identifier> playerDimensions = new ConcurrentHashMap<>();
-    private static int retainDistance;
+    private static volatile int retainDistance;
 
     @ProtocolHandler.PlayerJoin
     public static void onPlayerJoin(ServerPlayer player) {
@@ -94,13 +95,28 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
         long tickCounter = System.currentTimeMillis() / 50;
         retainDistance = server.getPlayerList().getViewDistance() + 2;
         for (ServerPlayer player : players.values()) {
-            Identifier dimension = player.level().dimension().identifier();
-            Identifier previousDimension = playerDimensions.put(player.getUUID(), dimension);
-            if (previousDimension != null && !previousDimension.equals(dimension)) {
-                initialSyncStructures(player, player.moonrise$getViewDistanceHolder().getViewDistances().sendViewDistance() + 2, tickCounter);
-            } else {
-                refreshTrackedChunks(player, tickCounter);
+            if (player.hasDisconnected()) {
+                continue;
             }
+            if (TickThread.isTickThreadFor(player)) {
+                tickPlayer(player, tickCounter);
+            } else {
+                player.getBukkitEntity().taskScheduler.schedule(entity -> {
+                    if (entity instanceof ServerPlayer serverPlayer && !serverPlayer.hasDisconnected() && players.containsKey(serverPlayer.getId())) {
+                        tickPlayer(serverPlayer, tickCounter);
+                    }
+                }, null, 1L);
+            }
+        }
+    }
+
+    private static void tickPlayer(@NotNull ServerPlayer player, long tickCounter) {
+        Identifier dimension = player.level().dimension().identifier();
+        Identifier previousDimension = playerDimensions.put(player.getUUID(), dimension);
+        if (previousDimension != null && !previousDimension.equals(dimension)) {
+            initialSyncStructures(player, player.moonrise$getViewDistanceHolder().getViewDistances().sendViewDistance() + 2, tickCounter);
+        } else {
+            refreshTrackedChunks(player, tickCounter);
         }
     }
 
@@ -138,8 +154,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     }
 
     public static void onPlayerSubscribed(@NotNull ServerPlayer player) {
-        if (!players.containsKey(player.getId())) {
-            players.put(player.getId(), player);
+        if (players.putIfAbsent(player.getId(), player) == null) {
             playerDimensions.put(player.getUUID(), player.level().dimension().identifier());
         } else {
             LOGGER.warn("{} re-register servux:structures", player.getScoreboardName());
@@ -415,7 +430,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     }
 
     public static class Timeout {
-        private long lastSync;
+        private volatile long lastSync;
 
         public Timeout(long currentTick) {
             this.lastSync = currentTick;

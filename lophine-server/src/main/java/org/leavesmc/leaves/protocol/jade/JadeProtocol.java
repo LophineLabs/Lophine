@@ -80,7 +80,7 @@ public class JadeProtocol implements LeavesProtocol {
     private static final Set<ServerPlayer> enabledPlayers = new HashSet<>();
 
     public static PriorityStore<Identifier, JadeProvider> priorities;
-    private static List<Block> shearableBlocks = null;
+    private static volatile List<Block> shearableBlocks = List.of();
 
     @Contract("_ -> new")
     public static Identifier id(String path) {

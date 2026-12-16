@@ -28,7 +28,7 @@ public class PlayerIdentifier {
     public static final PlayerIdentifier MISSING_PLAYER = new PlayerIdentifier(MISSING_PLAYER_UUID, "No Player");
 
     public final UUID uuid;
-    private String bufferedPlayerName;
+    private volatile String bufferedPlayerName;
 
     PlayerIdentifier(final UUID uuid, final String bufferedPlayerName) {
         this.uuid = uuid;

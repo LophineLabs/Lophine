@@ -22,12 +22,14 @@ import org.leavesmc.leaves.protocol.syncmatica.CommunicationManager;
 import org.leavesmc.leaves.protocol.syncmatica.SyncmaticaProtocol;
 
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public abstract class AbstractExchange implements Exchange {
 
     private final ExchangeTarget partner;
-    private boolean success = false;
-    private boolean finished = false;
+    private final AtomicBoolean closed = new AtomicBoolean(false);
+    private volatile boolean success = false;
+    private volatile boolean finished = false;
 
     protected AbstractExchange(final ExchangeTarget partner) {
         this.partner = partner;
@@ -57,8 +59,11 @@ public abstract class AbstractExchange implements Exchange {
 
     @Override
     public void close(final boolean notifyPartner) {
-        finished = true;
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
         success = false;
+        finished = true;
         onClose();
         if (notifyPartner) {
             sendCancelPacket();
@@ -76,8 +81,11 @@ public abstract class AbstractExchange implements Exchange {
     }
 
     protected void succeed() {
-        finished = true;
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
         success = true;
+        finished = true;
         onClose();
     }
 }

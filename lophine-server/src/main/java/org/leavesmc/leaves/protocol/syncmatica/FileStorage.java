@@ -23,12 +23,13 @@ import org.jetbrains.annotations.NotNull;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class FileStorage {
 
-    private final HashMap<ServerPlacement, Long> buffer = new HashMap<>();
+    private final Map<ServerPlacement, Long> buffer = new ConcurrentHashMap<>();
 
     public LocalLitematicState getLocalState(final ServerPlacement placement) {
         final File localFile = getSchematicPath(placement);
@@ -36,7 +37,8 @@ public class FileStorage {
             if (isDownloading(placement)) {
                 return LocalLitematicState.DOWNLOADING_LITEMATIC;
             }
-            if ((buffer.containsKey(placement) && buffer.get(placement) == localFile.lastModified()) || hashCompare(localFile, placement)) {
+            final Long cachedLastModified = buffer.get(placement);
+            if ((cachedLastModified != null && cachedLastModified == localFile.lastModified()) || hashCompare(localFile, placement)) {
                 return LocalLitematicState.LOCAL_LITEMATIC_PRESENT;
             }
             return LocalLitematicState.LOCAL_LITEMATIC_DESYNC;
@@ -74,8 +76,8 @@ public class FileStorage {
 
     private boolean hashCompare(final File localFile, final ServerPlacement placement) {
         UUID hash = null;
-        try {
-            hash = SyncmaticaProtocol.createChecksum(new FileInputStream(localFile));
+        try (final FileInputStream fis = new FileInputStream(localFile)) {
+            hash = SyncmaticaProtocol.createChecksum(fis);
         } catch (final Exception e) {
             e.printStackTrace();
         }

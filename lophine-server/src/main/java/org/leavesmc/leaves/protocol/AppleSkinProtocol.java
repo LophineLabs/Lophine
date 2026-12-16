@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.protocol;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import fun.bm.lophine.config.modules.function.protocol.AppleSkinProtocolConfig;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -30,7 +31,6 @@ import org.leavesmc.leaves.protocol.core.LeavesProtocol;
 import org.leavesmc.leaves.protocol.core.ProtocolHandler;
 import org.leavesmc.leaves.protocol.core.ProtocolUtils;
 
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -71,45 +71,72 @@ public class AppleSkinProtocol implements LeavesProtocol {
 
     @ProtocolHandler.MinecraftRegister(onlyNamespace = true)
     public static void onPlayerSubscribed(@NotNull Context context, Identifier id) {
-        subscribedChannels.computeIfAbsent(context.profile().id(), k -> new HashSet<>()).add(id.getPath());
+        subscribedChannels.computeIfAbsent(context.profile().id(), k -> ConcurrentHashMap.newKeySet()).add(id.getPath());
+    }
+
+    static Set<String> getSubscribedChannels(UUID uuid) {
+        return subscribedChannels.get(uuid);
+    }
+
+    static void clearSubscribedChannels(UUID uuid) {
+        subscribedChannels.remove(uuid);
     }
 
     @ProtocolHandler.Ticker
     public static void tick() {
-        for (Map.Entry<UUID, Set<String>> entry : subscribedChannels.entrySet()) {
-            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(entry.getKey());
-            if (player == null) {
+        for (UUID uuid : subscribedChannels.keySet()) {
+            ServerPlayer player = MinecraftServer.getServer().getPlayerList().getPlayer(uuid);
+            if (player == null || player.hasDisconnected()) {
                 continue;
             }
-
-            FoodData data = player.getFoodData();
-            for (String channel : entry.getValue()) {
-                switch (channel) {
-                    case "saturation" -> {
-                        float saturation = data.getSaturationLevel();
-                        Float previousSaturation = previousSaturationLevels.get(player);
-                        if (previousSaturation == null || saturation != previousSaturation) {
-                            ProtocolUtils.sendBytebufPacket(player, SATURATION_KEY, buf -> buf.writeFloat(saturation));
-                            previousSaturationLevels.put(player, saturation);
-                        }
+            if (TickThread.isTickThreadFor(player)) {
+                syncPlayer(player);
+            } else {
+                player.getBukkitEntity().taskScheduler.schedule(entity -> {
+                    if (entity instanceof ServerPlayer serverPlayer) {
+                        syncPlayer(serverPlayer);
                     }
+                }, null, 1L);
+            }
+        }
+    }
 
-                    case "exhaustion" -> {
-                        float exhaustion = data.exhaustionLevel;
-                        Float previousExhaustion = previousExhaustionLevels.get(player);
-                        if (previousExhaustion == null || Math.abs(exhaustion - previousExhaustion) >= MINIMUM_EXHAUSTION_CHANGE_THRESHOLD) {
-                            ProtocolUtils.sendBytebufPacket(player, EXHAUSTION_KEY, buf -> buf.writeFloat(exhaustion));
-                            previousExhaustionLevels.put(player, exhaustion);
-                        }
+    private static void syncPlayer(@NotNull ServerPlayer player) {
+        if (player.hasDisconnected()) {
+            return;
+        }
+        Set<String> channels = subscribedChannels.get(player.getUUID());
+        if (channels == null || channels.isEmpty()) {
+            return;
+        }
+
+        FoodData data = player.getFoodData();
+        for (String channel : channels) {
+            switch (channel) {
+                case "saturation" -> {
+                    float saturation = data.getSaturationLevel();
+                    Float previousSaturation = previousSaturationLevels.get(player);
+                    if (previousSaturation == null || saturation != previousSaturation) {
+                        ProtocolUtils.sendBytebufPacket(player, SATURATION_KEY, buf -> buf.writeFloat(saturation));
+                        previousSaturationLevels.put(player, saturation);
                     }
+                }
 
-                    case "natural_regeneration" -> {
-                        boolean regeneration = player.level().getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION);
-                        Boolean previousRegeneration = previousNaturalRegeneration.get(player);
-                        if (previousRegeneration == null || regeneration != previousRegeneration) {
-                            ProtocolUtils.sendBytebufPacket(player, NATURAL_REGENERATION_KEY, buf -> buf.writeBoolean(regeneration));
-                            previousNaturalRegeneration.put(player, regeneration);
-                        }
+                case "exhaustion" -> {
+                    float exhaustion = data.exhaustionLevel;
+                    Float previousExhaustion = previousExhaustionLevels.get(player);
+                    if (previousExhaustion == null || Math.abs(exhaustion - previousExhaustion) >= MINIMUM_EXHAUSTION_CHANGE_THRESHOLD) {
+                        ProtocolUtils.sendBytebufPacket(player, EXHAUSTION_KEY, buf -> buf.writeFloat(exhaustion));
+                        previousExhaustionLevels.put(player, exhaustion);
+                    }
+                }
+
+                case "natural_regeneration" -> {
+                    boolean regeneration = player.level().getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION);
+                    Boolean previousRegeneration = previousNaturalRegeneration.get(player);
+                    if (previousRegeneration == null || regeneration != previousRegeneration) {
+                        ProtocolUtils.sendBytebufPacket(player, NATURAL_REGENERATION_KEY, buf -> buf.writeBoolean(regeneration));
+                        previousNaturalRegeneration.put(player, regeneration);
                     }
                 }
             }
@@ -125,6 +152,10 @@ public class AppleSkinProtocol implements LeavesProtocol {
         for (ServerPlayer player : MinecraftServer.getServer().getPlayerList().getPlayers()) {
             onPlayerLoggedOut(player);
         }
+        subscribedChannels.clear();
+        previousExhaustionLevels.clear();
+        previousSaturationLevels.clear();
+        previousNaturalRegeneration.clear();
     }
 
     private static void resetPlayerData(@NotNull ServerPlayer player) {

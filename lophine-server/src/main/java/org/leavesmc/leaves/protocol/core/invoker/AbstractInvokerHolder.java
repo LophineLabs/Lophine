@@ -70,6 +70,10 @@ public abstract class AbstractInvokerHolder<T> {
         return handler;
     }
 
+    public String methodName() {
+        return invoker.getName();
+    }
+
     protected Object invoke0(boolean force, Object... args) {
         if (!force && !owner.isActive()) {
             return null;
@@ -77,6 +81,12 @@ public abstract class AbstractInvokerHolder<T> {
         try {
             return invoker.invoke(owner, args);
         } catch (InvocationTargetException e) {
+            if (e.getCause() instanceof Error error) {
+                throw error;
+            }
+            if (e.getCause() instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
             throw new RuntimeException(e.getCause());
         } catch (Exception e) {
             throw new RuntimeException(e);

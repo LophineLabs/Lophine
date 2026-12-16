@@ -52,6 +52,7 @@ import org.leavesmc.leaves.util.TagUtil;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 @LeavesProtocol.Register(namespace = "servux")
 public class ServuxLitematicsProtocol implements LeavesProtocol {
@@ -154,8 +155,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                 if (!isRegistered(player)) return;
                 ServuxProtocol.LOGGER.debug("nbt response data");
                 UUID uuid = player.getUUID();
-                Long session = playerSession.getOrDefault(uuid, new Random().nextLong());
-                playerSession.put(uuid, session);
+                long session = playerSession.computeIfAbsent(uuid, k -> ThreadLocalRandom.current().nextLong());
                 FriendlyByteBuf fullPacket = PacketSplitter.receive(session, payload.getBuffer());
                 if (fullPacket == null) {
                     ServuxProtocol.LOGGER.debug("packet is none");

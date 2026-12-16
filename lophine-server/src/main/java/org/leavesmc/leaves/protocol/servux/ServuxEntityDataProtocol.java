@@ -28,8 +28,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
-import net.minecraft.util.Util;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -45,6 +43,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 // Powered by Servux(https://github.com/sakura-ryoko/servux)
 
@@ -90,14 +89,7 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
             case PACKET_C2S_NBT_RESPONSE_DATA -> {
                 if (!isRegistered(player)) return;
                 UUID uuid = player.getUUID();
-                long readingSessionKey;
-
-                if (!readingSessionKeys.containsKey(uuid)) {
-                    readingSessionKey = RandomSource.create(Util.getMillis()).nextLong();
-                    readingSessionKeys.put(uuid, readingSessionKey);
-                } else {
-                    readingSessionKey = readingSessionKeys.get(uuid);
-                }
+                long readingSessionKey = readingSessionKeys.computeIfAbsent(uuid, k -> ThreadLocalRandom.current().nextLong());
 
                 FriendlyByteBuf fullPacket = PacketSplitter.receive(readingSessionKey, payload.buffer);
 

@@ -58,7 +58,7 @@ public class BBORProtocol implements LeavesProtocol {
     private static final Map<Integer, Set<BBoundingBox>> playerBoundingBoxesCache = new ConcurrentHashMap<>();
     private static final Map<Identifier, Map<BBoundingBox, Set<BBoundingBox>>> dimensionCache = new ConcurrentHashMap<>();
 
-    private static boolean initialized = false;
+    private static volatile boolean initialized = false;
 
     @Contract("_ -> new")
     public static Identifier id(String path) {
@@ -141,7 +141,7 @@ public class BBORProtocol implements LeavesProtocol {
                 for (StructurePiece structureComponent : structureStart.getPieces()) {
                     structureBoundingBoxes.add(buildStructure(structureComponent.getBoundingBox(), type));
                 }
-                cache.put(boundingBox, structureBoundingBoxes);
+                cache.put(boundingBox, Set.copyOf(structureBoundingBoxes));
             }
         }
     }
@@ -163,15 +163,18 @@ public class BBORProtocol implements LeavesProtocol {
     }
 
     private static void sendBoundingToPlayer(int id, ServerPlayer player) {
+        if (player == null || player.hasDisconnected() || !players.containsKey(id)) {
+            return;
+        }
+        Set<BBoundingBox> playerBoundingBoxes = playerBoundingBoxesCache.computeIfAbsent(id, k -> ConcurrentHashMap.newKeySet());
         for (var entry : dimensionCache.entrySet()) {
-            if (entry.getValue() == null) {
-                return;
+            Map<BBoundingBox, Set<BBoundingBox>> boundingBoxMap = entry.getValue();
+            if (boundingBoxMap == null) {
+                continue;
             }
 
-            Set<BBoundingBox> playerBoundingBoxes = playerBoundingBoxesCache.computeIfAbsent(id, k -> new HashSet<>());
-            Map<BBoundingBox, Set<BBoundingBox>> boundingBoxMap = entry.getValue();
             for (BBoundingBox key : boundingBoxMap.keySet()) {
-                if (playerBoundingBoxes.contains(key)) {
+                if (!playerBoundingBoxes.add(key)) {
                     continue;
                 }
 
@@ -185,8 +188,10 @@ public class BBORProtocol implements LeavesProtocol {
                         }
                     }
                 });
-                playerBoundingBoxes.add(key);
             }
+        }
+        if (!players.containsKey(id)) {
+            playerBoundingBoxesCache.remove(id, playerBoundingBoxes);
         }
     }
 

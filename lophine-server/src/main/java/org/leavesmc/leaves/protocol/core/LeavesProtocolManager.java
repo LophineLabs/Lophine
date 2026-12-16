@@ -36,6 +36,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class LeavesProtocolManager {
 
@@ -63,7 +64,8 @@ public class LeavesProtocolManager {
     private static final List<EmptyInvokerHolder<ProtocolHandler.ReloadServer>> RELOAD_SERVER = new ArrayList<>();
     private static final List<EmptyInvokerHolder<ProtocolHandler.ReloadDataPack>> RELOAD_DATAPACK = new ArrayList<>();
 
-    private static long lastAcceptTime = 0;
+    private static final long TICK_ORIGIN_NANOS = System.nanoTime();
+    private static final AtomicLong LAST_ACCEPT_TIME = new AtomicLong(-1L);
 
     @SuppressWarnings("unchecked")
     public static void init() {
@@ -305,12 +307,34 @@ public class LeavesProtocolManager {
 
     public static void handleTick() {
         float interval = MinecraftServer.getServer().tickRateManager().millisecondsPerTick();
-        long currentTime = interval >= 1 ? System.currentTimeMillis() / (long) MinecraftServer.getServer().tickRateManager().millisecondsPerTick() : (long) (System.currentTimeMillis() / MinecraftServer.getServer().tickRateManager().millisecondsPerTick());
-        if (currentTime == lastAcceptTime) return;
-        lastAcceptTime = currentTime;
+        if (interval <= 0.0F) {
+            return;
+        }
+        long periodNanos = Math.max(1L, (long) (interval * 1_000_000.0D));
+        long currentTick = Math.max(0L, (System.nanoTime() - TICK_ORIGIN_NANOS) / periodNanos);
+        if (!tryAcceptTick(currentTick)) {
+            return;
+        }
         for (var tickerInfo : TICKERS) {
-            if (currentTime % tickerInfo.owner().tickerInterval(tickerInfo.handler().tickerId()) == 0) {
-                tickerInfo.invoke();
+            try {
+                int tickerInterval = tickerInfo.owner().tickerInterval(tickerInfo.handler().tickerId());
+                if (tickerInterval > 0 && currentTick % tickerInterval == 0) {
+                    tickerInfo.invoke();
+                }
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to tick Leaves protocol {}#{}", tickerInfo.owner().getClass().getName(), tickerInfo.methodName(), exception);
+            }
+        }
+    }
+
+    static boolean tryAcceptTick(long currentTick) {
+        while (true) {
+            long previous = LAST_ACCEPT_TIME.get();
+            if (currentTick <= previous) {
+                return false;
+            }
+            if (LAST_ACCEPT_TIME.compareAndSet(previous, currentTick)) {
+                return true;
             }
         }
     }
@@ -318,13 +342,21 @@ public class LeavesProtocolManager {
     public static void handlePlayerJoin(ServerPlayer player) {
         sendKnownId(player, ProtocolHandler.Stage.GAME);
         for (var join : PLAYER_JOIN) {
-            join.invoke(player);
+            try {
+                join.invoke(player);
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to handle Leaves protocol player join {}#{} for {}", join.owner().getClass().getName(), join.methodName(), player.getScoreboardName(), exception);
+            }
         }
     }
 
     public static void handlePlayerRecipeSync(ServerPlayer player) {
         for (var sync : PLAYER_RECIPE_SYNC) {
-            sync.invoke(player);
+            try {
+                sync.invoke(player);
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to handle Leaves protocol recipe sync {}#{} for {}", sync.owner().getClass().getName(), sync.methodName(), player.getScoreboardName(), exception);
+            }
         }
     }
 
@@ -334,19 +366,31 @@ public class LeavesProtocolManager {
 
     public static void handlePlayerLeave(ServerPlayer player) {
         for (var leave : PLAYER_LEAVE) {
-            leave.invoke(player);
+            try {
+                leave.invoke(player);
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to handle Leaves protocol player leave {}#{} for {}", leave.owner().getClass().getName(), leave.methodName(), player.getScoreboardName(), exception);
+            }
         }
     }
 
     public static void handleServerReload() {
         for (var reload : RELOAD_SERVER) {
-            reload.invoke();
+            try {
+                reload.invoke();
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to handle Leaves protocol server reload {}#{}", reload.owner().getClass().getName(), reload.methodName(), exception);
+            }
         }
     }
 
     public static void handleDataPackReload() {
         for (var reload : RELOAD_DATAPACK) {
-            reload.invoke();
+            try {
+                reload.invoke();
+            } catch (RuntimeException exception) {
+                LOGGER.error("Failed to handle Leaves protocol datapack reload {}#{}", reload.owner().getClass().getName(), reload.methodName(), exception);
+            }
         }
     }
 
@@ -357,15 +401,23 @@ public class LeavesProtocolManager {
         }
 
         for (var wildHolder : WILD_MINECRAFT_REGISTER) {
-            wildHolder.invoke(selector, location);
+            safeInvokeMinecraftRegister(wildHolder, selector, location);
         }
 
         MinecraftRegisterInvokerHolder holder;
         if ((holder = STRICT_MINECRAFT_REGISTER.get(location.toString())) != null) {
-            holder.invoke(selector, location);
+            safeInvokeMinecraftRegister(holder, selector, location);
         }
         if ((holder = NAMESPACED_MINECRAFT_REGISTER.get(location.getNamespace())) != null) {
+            safeInvokeMinecraftRegister(holder, selector, location);
+        }
+    }
+
+    private static void safeInvokeMinecraftRegister(MinecraftRegisterInvokerHolder holder, IdentifierSelector selector, Identifier location) {
+        try {
             holder.invoke(selector, location);
+        } catch (RuntimeException exception) {
+            LOGGER.error("Failed to handle Leaves protocol register {}#{} for {} on channel {}", holder.owner().getClass().getName(), holder.methodName(), describeSelector(selector), location, exception);
         }
     }
 

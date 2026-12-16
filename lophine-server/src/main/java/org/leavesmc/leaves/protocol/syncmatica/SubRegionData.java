@@ -24,13 +24,13 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class SubRegionData {
 
-    private boolean isModified;
-    private Map<String, SubRegionPlacementModification> modificationData; // is null when isModified is false
+    private volatile boolean isModified;
+    private volatile Map<String, SubRegionPlacementModification> modificationData; // is null when isModified is false
 
     public SubRegionData() {
         this(false, null);
@@ -38,7 +38,7 @@ public class SubRegionData {
 
     public SubRegionData(final boolean isModified, final Map<String, SubRegionPlacementModification> modificationData) {
         this.isModified = isModified;
-        this.modificationData = modificationData;
+        this.modificationData = modificationData == null ? null : new ConcurrentHashMap<>(modificationData);
     }
 
     @NotNull
@@ -54,7 +54,7 @@ public class SubRegionData {
         return newSubRegionData;
     }
 
-    public void reset() {
+    public synchronized void reset() {
         isModified = false;
         modificationData = null;
     }
@@ -63,13 +63,13 @@ public class SubRegionData {
         modify(new SubRegionPlacementModification(name, position, rotation, mirror));
     }
 
-    public void modify(final SubRegionPlacementModification subRegionPlacementModification) {
+    public synchronized void modify(final SubRegionPlacementModification subRegionPlacementModification) {
         if (subRegionPlacementModification == null) {
             return;
         }
         isModified = true;
         if (modificationData == null) {
-            modificationData = new HashMap<>();
+            modificationData = new ConcurrentHashMap<>();
         }
         modificationData.put(subRegionPlacementModification.name, subRegionPlacementModification);
     }
@@ -78,8 +78,8 @@ public class SubRegionData {
         return isModified;
     }
 
-    public Map<String, SubRegionPlacementModification> getModificationData() {
-        return modificationData;
+    public synchronized Map<String, SubRegionPlacementModification> getModificationData() {
+        return modificationData == null ? null : Map.copyOf(modificationData);
     }
 
     public JsonElement toJson() {
@@ -89,9 +89,11 @@ public class SubRegionData {
     @NotNull
     private JsonElement modificationDataToJson() {
         final JsonArray arr = new JsonArray();
-
-        for (final Map.Entry<String, SubRegionPlacementModification> entry : modificationData.entrySet()) {
-            arr.add(entry.getValue().toJson());
+        final Map<String, SubRegionPlacementModification> snapshot = getModificationData();
+        if (snapshot != null) {
+            for (final Map.Entry<String, SubRegionPlacementModification> entry : snapshot.entrySet()) {
+                arr.add(entry.getValue().toJson());
+            }
         }
 
         return arr;
@@ -102,6 +104,7 @@ public class SubRegionData {
         if (!isModified) {
             return "[]";
         }
-        return modificationData == null ? "[ERROR:null]" : modificationData.toString();
+        final Map<String, SubRegionPlacementModification> snapshot = getModificationData();
+        return snapshot == null ? "[ERROR:null]" : snapshot.toString();
     }
 }

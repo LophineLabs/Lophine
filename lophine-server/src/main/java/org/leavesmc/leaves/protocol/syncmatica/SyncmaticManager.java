@@ -25,18 +25,28 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Collection;
-import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class SyncmaticManager {
 
     public static final String PLACEMENTS_JSON_KEY = "placements";
-    private final Map<UUID, ServerPlacement> schematics = new HashMap<>();
+    private final Map<UUID, ServerPlacement> schematics = new ConcurrentHashMap<>();
+    private final Object ioLock = new Object();
 
     public void addPlacement(final ServerPlacement placement) {
         schematics.put(placement.getId(), placement);
         updateServerPlacement();
+    }
+
+    public boolean addPlacementIfAbsent(final ServerPlacement placement) {
+        if (schematics.putIfAbsent(placement.getId(), placement) != null) {
+            return false;
+        }
+        updateServerPlacement();
+        return true;
     }
 
     public ServerPlacement getPlacement(final UUID id) {
@@ -44,7 +54,7 @@ public class SyncmaticManager {
     }
 
     public Collection<ServerPlacement> getAll() {
-        return schematics.values();
+        return List.copyOf(schematics.values());
     }
 
     public void removePlacement(final @NotNull ServerPlacement placement) {
@@ -61,60 +71,60 @@ public class SyncmaticManager {
     }
 
     private void saveServer() {
-        final JsonObject obj = new JsonObject();
-        final JsonArray arr = new JsonArray();
+        synchronized (ioLock) {
+            final JsonObject obj = new JsonObject();
+            final JsonArray arr = new JsonArray();
 
-        for (final ServerPlacement p : getAll()) {
-            arr.add(p.toJson());
+            for (final ServerPlacement p : getAll()) {
+                arr.add(p.toJson());
+            }
+
+            obj.add(PLACEMENTS_JSON_KEY, arr);
+            final File backup = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json.bak");
+            final File incoming = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json.new");
+            final File current = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json");
+
+            try (final FileWriter writer = new FileWriter(incoming)) {
+                writer.write(new GsonBuilder().setPrettyPrinting().create().toJson(obj));
+            } catch (final IOException e) {
+                e.printStackTrace();
+                return;
+            }
+
+            SyncmaticaProtocol.backupAndReplace(backup.toPath(), current.toPath(), incoming.toPath());
         }
-
-        obj.add(PLACEMENTS_JSON_KEY, arr);
-        final File backup = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json.bak");
-        final File incoming = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json.new");
-        final File current = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json");
-
-        try (final FileWriter writer = new FileWriter(incoming)) {
-            writer.write(new GsonBuilder().setPrettyPrinting().create().toJson(obj));
-        } catch (final IOException e) {
-            e.printStackTrace();
-            return;
-        }
-
-        SyncmaticaProtocol.backupAndReplace(backup.toPath(), current.toPath(), incoming.toPath());
     }
 
     private void loadServer() {
-        final File f = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json");
-        if (f.exists() && f.isFile() && f.canRead()) {
-            JsonElement element = null;
-            try {
-                final JsonParser parser = new JsonParser();
-                final FileReader reader = new FileReader(f);
-
-                element = parser.parse(reader);
-                reader.close();
-
-            } catch (final Exception e) {
-                e.printStackTrace();
-            }
-            if (element == null) {
-                return;
-            }
-            try {
-                final JsonObject obj = element.getAsJsonObject();
-                if (obj == null || !obj.has(PLACEMENTS_JSON_KEY)) {
+        synchronized (ioLock) {
+            final File f = new File(SyncmaticaProtocol.getLitematicFolder(), "placements.json");
+            if (f.exists() && f.isFile() && f.canRead()) {
+                JsonElement element = null;
+                try (final FileReader reader = new FileReader(f)) {
+                    final JsonParser parser = new JsonParser();
+                    element = parser.parse(reader);
+                } catch (final Exception e) {
+                    e.printStackTrace();
+                }
+                if (element == null) {
                     return;
                 }
-                final JsonArray arr = obj.getAsJsonArray(PLACEMENTS_JSON_KEY);
-                for (final JsonElement elem : arr) {
-                    final ServerPlacement placement = ServerPlacement.fromJson(elem.getAsJsonObject());
-                    if (placement != null) {
-                        schematics.put(placement.getId(), placement);
+                try {
+                    final JsonObject obj = element.getAsJsonObject();
+                    if (obj == null || !obj.has(PLACEMENTS_JSON_KEY)) {
+                        return;
                     }
-                }
+                    final JsonArray arr = obj.getAsJsonArray(PLACEMENTS_JSON_KEY);
+                    for (final JsonElement elem : arr) {
+                        final ServerPlacement placement = ServerPlacement.fromJson(elem.getAsJsonObject());
+                        if (placement != null) {
+                            schematics.put(placement.getId(), placement);
+                        }
+                    }
 
-            } catch (final IllegalStateException | NullPointerException e) {
-                e.printStackTrace();
+                } catch (final IllegalStateException | NullPointerException e) {
+                    e.printStackTrace();
+                }
             }
         }
     }

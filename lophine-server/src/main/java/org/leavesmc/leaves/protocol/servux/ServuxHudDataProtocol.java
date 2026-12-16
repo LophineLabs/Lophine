@@ -62,7 +62,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
     private static final Map<DataLogger.Type, DataLogger<?>> LOGGERS = new ConcurrentHashMap<>();
     private static final AbstractConcurrentTable<DataLogger.Type, ServerPlayer, Tag> DATA = new OptimizedConcurrentTable<>(false, false, true);
 
-    public static boolean refreshSpawnMetadata = false;
+    public static volatile boolean refreshSpawnMetadata = false;
 
     @ProtocolHandler.Init
     private static void initializeLoggers() {
@@ -231,7 +231,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
             }
         }
         if (!list.isEmpty()) {
-            loggerPlayers.put(player, list);
+            loggerPlayers.put(player, List.copyOf(list));
         } else {
             loggerPlayers.remove(player);
         }

@@ -22,20 +22,21 @@ import com.mojang.authlib.GameProfile;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.protocol.syncmatica.exchange.ExchangeTarget;
 
-import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class PlayerIdentifierProvider {
 
-    private final Map<UUID, PlayerIdentifier> identifiers = new HashMap<>();
+    private final Map<UUID, PlayerIdentifier> identifiers = new ConcurrentHashMap<>();
 
     public PlayerIdentifierProvider() {
         identifiers.put(PlayerIdentifier.MISSING_PLAYER_UUID, PlayerIdentifier.MISSING_PLAYER);
     }
 
     public PlayerIdentifier createOrGet(final ExchangeTarget exchangeTarget) {
-        return createOrGet(CommunicationManager.getGameProfile(exchangeTarget));
+        final GameProfile profile = CommunicationManager.getGameProfile(exchangeTarget);
+        return profile == null ? PlayerIdentifier.MISSING_PLAYER : createOrGet(profile);
     }
 
     public PlayerIdentifier createOrGet(final @NotNull GameProfile gameProfile) {

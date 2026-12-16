@@ -24,15 +24,15 @@ import org.leavesmc.leaves.protocol.core.ProtocolUtils;
 import org.leavesmc.leaves.protocol.syncmatica.FeatureSet;
 import org.leavesmc.leaves.protocol.syncmatica.SyncmaticaPayload;
 
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class ExchangeTarget {
 
-    private final List<Exchange> ongoingExchanges = new ArrayList<>();
+    private final List<Exchange> ongoingExchanges = new CopyOnWriteArrayList<>();
     private final ServerGamePacketListenerImpl client;
-    private FeatureSet features;
+    private volatile FeatureSet features;
 
     public ExchangeTarget(final ServerGamePacketListenerImpl client) {
         this.client = client;

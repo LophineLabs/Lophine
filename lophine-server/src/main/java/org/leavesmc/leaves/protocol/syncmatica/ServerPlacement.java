@@ -32,19 +32,19 @@ public class ServerPlacement {
     private final UUID id;
 
     private final String fileName;
-    private String displayName;
+    private volatile String displayName;
     private final UUID hashValue;
-    private int litematicVersion = -1;
-    private int dataVersion = -1;
+    private volatile int litematicVersion = -1;
+    private volatile int dataVersion = -1;
 
-    private PlayerIdentifier owner;
-    private PlayerIdentifier lastModifiedBy;
+    private volatile PlayerIdentifier owner;
+    private volatile PlayerIdentifier lastModifiedBy;
 
-    private ServerPosition origin;
-    private Rotation rotation;
-    private Mirror mirror;
+    private volatile ServerPosition origin;
+    private volatile Rotation rotation;
+    private volatile Mirror mirror;
 
-    private SubRegionData subRegionData = new SubRegionData();
+    private volatile SubRegionData subRegionData = new SubRegionData();
 
     public ServerPlacement(final UUID id, final String fileName, final UUID hashValue, final PlayerIdentifier owner) {
         this(id, fileName, removeExtension(fileName), hashValue, owner, -1, -1);
@@ -215,30 +215,40 @@ public class ServerPlacement {
 
     public JsonObject toJson() {
         final JsonObject obj = new JsonObject();
+        final String currentDisplayName = this.displayName;
+        final int currentLitematicVersion = this.litematicVersion;
+        final int currentDataVersion = this.dataVersion;
+        final ServerPosition currentOrigin = this.origin;
+        final Rotation currentRotation = this.rotation;
+        final Mirror currentMirror = this.mirror;
+        final PlayerIdentifier currentOwner = this.owner;
+        final PlayerIdentifier currentLastModifiedBy = this.lastModifiedBy;
+        final SubRegionData currentSubRegionData = this.subRegionData;
+
         obj.add("id", new JsonPrimitive(id.toString()));
 
         obj.add("file_name", new JsonPrimitive(fileName));
-        obj.add("display_name", new JsonPrimitive(displayName));
+        obj.add("display_name", new JsonPrimitive(currentDisplayName));
         obj.add("hash", new JsonPrimitive(hashValue.toString()));
 
-        if (litematicVersion >= 0) {
-            obj.add("litematicVersion", new JsonPrimitive(litematicVersion));
+        if (currentLitematicVersion >= 0) {
+            obj.add("litematicVersion", new JsonPrimitive(currentLitematicVersion));
         }
-        if (dataVersion >= 0) {
-            obj.add("dataVersion", new JsonPrimitive(dataVersion));
-        }
-
-        obj.add("origin", origin.toJson());
-        obj.add("rotation", new JsonPrimitive(rotation.name()));
-        obj.add("mirror", new JsonPrimitive(mirror.name()));
-
-        obj.add("owner", owner.toJson());
-        if (!owner.equals(lastModifiedBy)) {
-            obj.add("lastModifiedBy", lastModifiedBy.toJson());
+        if (currentDataVersion >= 0) {
+            obj.add("dataVersion", new JsonPrimitive(currentDataVersion));
         }
 
-        if (subRegionData.isModified()) {
-            obj.add("subregionData", subRegionData.toJson());
+        obj.add("origin", currentOrigin.toJson());
+        obj.add("rotation", new JsonPrimitive(currentRotation.name()));
+        obj.add("mirror", new JsonPrimitive(currentMirror.name()));
+
+        obj.add("owner", currentOwner.toJson());
+        if (!currentOwner.equals(currentLastModifiedBy)) {
+            obj.add("lastModifiedBy", currentLastModifiedBy.toJson());
+        }
+
+        if (currentSubRegionData.isModified()) {
+            obj.add("subregionData", currentSubRegionData.toJson());
         }
 
         return obj;

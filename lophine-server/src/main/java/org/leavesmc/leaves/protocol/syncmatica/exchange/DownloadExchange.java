@@ -116,8 +116,6 @@ public class DownloadExchange extends AbstractExchange {
 
     @Override
     protected void onClose() {
-        getManager();
-        CommunicationManager.setDownloadState(toDownload, false);
         try {
             outputStream.close();
         } catch (final IOException e) {

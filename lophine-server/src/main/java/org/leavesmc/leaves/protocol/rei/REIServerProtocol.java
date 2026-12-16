@@ -61,9 +61,11 @@ import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
 
 @LeavesProtocol.Register(namespace = REIServerProtocol.PROTOCOL_ID)
@@ -92,19 +94,19 @@ public class REIServerProtocol implements LeavesProtocol {
         builder.put(MOVE_ITEMS_NEW_PACKET, new PacketTransformer());
         return builder.build();
     });
-    private static final Set<ServerPlayer> enabledPlayers = new HashSet<>();
+    private static final Set<ServerPlayer> enabledPlayers = ConcurrentHashMap.newKeySet();
     private static final Executor executor = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(1),
             new ThreadPoolExecutor.DiscardOldestPolicy()
     );
-    private static long minecraftRecipeVer = 0;
-    private static long nextReiRecipeVer = -1;
-    private static ImmutableList<CustomPacketPayload> cachedPayloads;
+    private static final AtomicLong minecraftRecipeVer = new AtomicLong(0);
+    private static final AtomicLong nextReiRecipeVer = new AtomicLong(-1);
+    private static volatile ImmutableList<CustomPacketPayload> cachedPayloads;
 
     @ProtocolHandler.ReloadDataPack
     public static void onRecipeReload() {
-        minecraftRecipeVer = System.currentTimeMillis() / 50;
+        minecraftRecipeVer.incrementAndGet();
     }
 
     @Contract("_ -> new")
@@ -131,9 +133,10 @@ public class REIServerProtocol implements LeavesProtocol {
 
     @ProtocolHandler.Ticker
     public static void tick() {
-        if (minecraftRecipeVer != nextReiRecipeVer) {
-            nextReiRecipeVer = minecraftRecipeVer;
-            executor.execute(() -> reloadRecipe(nextReiRecipeVer));
+        long targetVer = minecraftRecipeVer.get();
+        long currentVer = nextReiRecipeVer.get();
+        if (targetVer != currentVer && nextReiRecipeVer.compareAndSet(currentVer, targetVer)) {
+            executor.execute(() -> reloadRecipe(targetVer));
         }
     }
 
@@ -196,10 +199,11 @@ public class REIServerProtocol implements LeavesProtocol {
                 listBuilder.add(PacketTransformer.wrapRei(id, splitBuf))
         );
 
-        cachedPayloads = listBuilder.build();
+        ImmutableList<CustomPacketPayload> payloads = listBuilder.build();
+        cachedPayloads = payloads;
         Bukkit.getGlobalRegionScheduler().run(MinecraftInternalPlugin.INSTANCE, (task) -> {
             for (ServerPlayer player : enabledPlayers) {
-                for (CustomPacketPayload payload : cachedPayloads) {
+                for (CustomPacketPayload payload : payloads) {
                     ProtocolUtils.sendPayloadPacket(player, payload);
                 }
             }
@@ -211,8 +215,9 @@ public class REIServerProtocol implements LeavesProtocol {
         enabledPlayers.add(player);
         String channel = location.getPath();
         if (channel.equals("sync_displays")) {
-            if (cachedPayloads != null) {
-                cachedPayloads.forEach(payload -> ProtocolUtils.sendPayloadPacket(player, payload));
+            ImmutableList<CustomPacketPayload> payloads = cachedPayloads;
+            if (payloads != null) {
+                payloads.forEach(payload -> ProtocolUtils.sendPayloadPacket(player, payload));
             }
         } else if (channel.equals("ci_msg")) {
             // cheat rei-client into using "delete_item" packet

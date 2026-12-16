@@ -57,14 +57,15 @@ public class ModifyExchangeServer extends AbstractExchange {
 
     @Override
     public void init() {
-        if (getPlacement() == null || CommunicationManager.getModifier(placement) != null) {
+        if (getPlacement() == null) {
             close(true);
+            return;
+        }
+        if (SyncmaticaProtocol.getPlayerIdentifierProvider().createOrGet(this.getPartner()).uuid.equals(placement.getOwner().uuid)
+                && CommunicationManager.tryAcquireModifier(placement, this)) {
+            accept();
         } else {
-            if (SyncmaticaProtocol.getPlayerIdentifierProvider().createOrGet(this.getPartner()).uuid.equals(placement.getOwner().uuid)) {
-                accept();
-            } else {
-                close(true);
-            }
+            close(true);
         }
     }
 
@@ -72,7 +73,6 @@ public class ModifyExchangeServer extends AbstractExchange {
         final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeUUID(placement.getId());
         getPartner().sendPacket(PacketType.MODIFY_REQUEST_ACCEPT.identifier, buf);
-        CommunicationManager.setModifier(placement, this);
     }
 
     @Override
@@ -88,8 +88,8 @@ public class ModifyExchangeServer extends AbstractExchange {
 
     @Override
     protected void onClose() {
-        if (CommunicationManager.getModifier(placement) == this) {
-            CommunicationManager.setModifier(placement, null);
+        if (placement != null) {
+            CommunicationManager.releaseModifier(placement, this);
         }
     }
 }
