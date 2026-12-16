@@ -34,6 +34,8 @@ import java.util.*;
 
 public class CommandUtils {
 
+    private static final Object PERMISSION_LOCK = new Object();
+
     public static void registerPermissions(String base, @NotNull List<? extends CommandNode> children) {
         List<String> permissions = new ArrayList<>();
         permissions.add(base);
@@ -43,9 +45,15 @@ public class CommandUtils {
 
     public static void registerPermissions(@NotNull List<String> permissions) {
         PluginManager pluginManager = Bukkit.getServer().getPluginManager();
-        for (String perm : permissions) {
-            if (pluginManager.getPermission(perm) == null) {
-                pluginManager.addPermission(new Permission(perm, PermissionDefault.OP));
+        synchronized (PERMISSION_LOCK) {
+            for (String perm : permissions) {
+                if (pluginManager.getPermission(perm) == null) {
+                    try {
+                        pluginManager.addPermission(new Permission(perm, PermissionDefault.OP));
+                    } catch (IllegalArgumentException ignored) {
+                        // Permission was concurrently defined by another source
+                    }
+                }
             }
         }
     }

@@ -1,0 +1,31 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Thu, 17 Dec 2026 00:27:52 +0800
+Subject: [PATCH] Synchronize PaperPermissionManager default permission reads
+ and removals
+
+
+diff --git a/src/main/java/io/papermc/paper/plugin/manager/PaperPermissionManager.java b/src/main/java/io/papermc/paper/plugin/manager/PaperPermissionManager.java
+index 9ddbb2d72e11c6abbbdb866f3010f276efceda41..48db65af68186b381b5e3bf940f95973d35aa623 100644
+--- a/src/main/java/io/papermc/paper/plugin/manager/PaperPermissionManager.java
++++ b/src/main/java/io/papermc/paper/plugin/manager/PaperPermissionManager.java
+@@ -77,7 +77,9 @@ abstract class PaperPermissionManager implements PermissionManager {
+     @Override
+     @NotNull
+     public Set<Permission> getDefaultPermissions(boolean op) {
++        synchronized (this) { // Lophine - synchronize default permission reads
+         return ImmutableSet.copyOf(this.defaultPerms().get(op));
++        } // Lophine - synchronize default permission reads
+     }
+ 
+ 
+@@ -89,7 +91,9 @@ abstract class PaperPermissionManager implements PermissionManager {
+ 
+     @Override
+     public void removePermission(@NotNull String name) {
++        synchronized (this) { // Lophine - synchronize permission removal
+         this.permissions().remove(name.toLowerCase(java.util.Locale.ENGLISH));
++        } // Lophine - synchronize permission removal
+     }
+ 
+     @Override

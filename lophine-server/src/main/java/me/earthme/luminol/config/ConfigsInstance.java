@@ -56,7 +56,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     private final Map<String, String[]> suggestionsMap = new HashMap<>();
 
     // Constants and state flags
-    public boolean alreadyInit = false;
+    public volatile boolean alreadyInit = false;
     private CommentedFileConfig configFileInstance = null;
 
     /**
@@ -88,7 +88,10 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Setup the configuration latch by registering the command
      */
-    public void setupLatch() {
+    public synchronized void setupLatch() {
+        if (alreadyInit) {
+            return;
+        }
         ConfigCommand command = new ConfigCommand(name, commandName, this);
         command.register();
         alreadyInit = true;
@@ -112,16 +115,18 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         if (needGlobal) {
             RegionizedServer.ensureGlobalTickThread("Reload " + baseConfigFile.getName() + " off global region thread!");
         }
-        Object snapshot = hooks.beforeReload(this);
-        runUnloadTasks();
-        dropAllInstanced();
-        try {
-            preLoadConfig(keepComments);
-            finalizeLoadConfig();
-            hooks.afterReload(this, snapshot);
-            ConfigManager.reloadWorldOverlays(this);
-        } catch (Exception e) {
-            logger.error("Fail to load config file of {}.", name, e);
+        synchronized (this) {
+            Object snapshot = hooks.beforeReload(this);
+            runUnloadTasks();
+            dropAllInstanced();
+            try {
+                preLoadConfig(keepComments);
+                finalizeLoadConfig();
+                hooks.afterReload(this, snapshot);
+                ConfigManager.reloadWorldOverlays(this);
+            } catch (Exception e) {
+                logger.error("Fail to load config file of {}.", name, e);
+            }
         }
     }
 
@@ -129,7 +134,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
      * Initialize configuration if this config not register in server load stage
      */
     @Override
-    public void initialize() throws IOException {
+    public synchronized void initialize() throws IOException {
         preLoadConfig(true);
         ConfigManager.acceptTransformedConfigs();
         ConfigManager.runTaskBeforeFinalLoad();
@@ -152,14 +157,14 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Clear all instantiated modules
      */
-    public void dropAllInstanced() {
+    public synchronized void dropAllInstanced() {
         allInstanced.clear();
     }
 
     /**
      * Run unload tasks for all modules
      */
-    public void runUnloadTasks() {
+    public synchronized void runUnloadTasks() {
         for (Object module : allInstanced.keySet()) {
             invokeNeedRunMethods(module, EnumRunnableType.ON_UNLOAD, null);
         }
@@ -168,7 +173,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Finalize configuration loading by calling @NeedRun(ON_LOADED) methods for all modules
      */
-    public void finalizeLoadConfig() {
+    public synchronized void finalizeLoadConfig() {
         for (Map.Entry<Object, Set<Exception>> entry : allInstanced.entrySet()) {
             invokeNeedRunMethods(entry.getKey(), EnumRunnableType.ON_LOADED, entry.getValue());
         }
@@ -179,6 +184,47 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         if (isWorldConfig()) {
             ConfigManager.refreshWorldSnapshots();
         }
+    }
+
+    /**
+     * Refresh localized comments in the configuration file without unloading modules,
+     * mutating live values, or re-registering commands and permissions.
+     */
+    public synchronized void refreshComments() {
+        if (configFileInstance == null || allInstanced.isEmpty()) {
+            return;
+        }
+        for (Object singleConfigModule : allInstanced.keySet()) {
+            ConfigClassInfo configClassInfo = getConfigClassInfo(singleConfigModule);
+            if (configClassInfo == null || configClassInfo.category() == EnumConfigCategory.REMOVED) {
+                continue;
+            }
+            final List<String> category = buildConfigCategoryPath(configClassInfo);
+            final String fullConfigBasePath = String.join(".", category);
+            handleClassLevelComments(fullConfigBasePath, false);
+
+            for (Field field : singleConfigModule.getClass().getDeclaredFields()) {
+                if (!isManagedConfigField(field)) {
+                    continue;
+                }
+                DoNotLoad doNotLoad = field.getAnnotation(DoNotLoad.class);
+                if (doNotLoad != null && doNotLoad.when() == EnumLoadType.ALWAYS) {
+                    continue;
+                }
+                ConfigInfo configInfo = field.getAnnotation(ConfigInfo.class);
+                if (configInfo == null) {
+                    continue;
+                }
+                if (!configInfo.section().isEmpty()) {
+                    handleClassLevelComments(String.join(".", ConfigPaths.section(configClassInfo, configInfo)), false);
+                }
+                final String fullConfigKeyName = ConfigPaths.resolve(configClassInfo, configInfo);
+                if (configFileInstance.contains(fullConfigKeyName)) {
+                    applyFieldComment(fullConfigKeyName, field);
+                }
+            }
+        }
+        saveConfigs();
     }
 
     // Configuration loading methods
@@ -194,7 +240,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Preload configuration with option to keep comments
      */
-    public void preLoadConfig(boolean keepComments) {
+    public synchronized void preLoadConfig(boolean keepComments) {
         baseConfigFolder.mkdirs();
 
         if (!baseConfigFile.exists()) {
@@ -967,8 +1013,10 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Save configuration to file
      */
-    public void saveConfigs() {
-        configFileInstance.save();
+    public synchronized void saveConfigs() {
+        if (configFileInstance != null) {
+            configFileInstance.save();
+        }
     }
 
     /**
@@ -1273,7 +1321,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Clean up unused configuration entries
      */
-    public void clean() {
+    public synchronized void clean() {
         Map<String, Object> validValues = new HashMap<>();
         Map<String, String> validComments = new HashMap<>();
         for (String key : defaultvalueMap.keySet()) {
