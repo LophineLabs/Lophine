@@ -300,3 +300,12 @@ Registered five existing Carpet Mixins in `carpet-native-rules.mixins.json` (42 
 - On `7b23e23c` with these registrations, JDK 25 packaging, language verification, 239 regression checks and the enabled/disabled/reenabled sequence passed. The same probe found 12 differences from the expected behavior in 79 baseline cases. All 79 passed after registration, along with 15 sticky piston bridge checks.
 - A local Folia server passed 18 block-state checks across ranges 0, 1 and 2 and eight hopper and carved pumpkin placement checks using a Carpet fake player. These checks covered activation and facing. They did not cover projectile delivery or client rendering.
 - Four console `execute if block` queries during setup threw a null world-data exception. The live checks used region-scheduled `fill ... replace` predicates. No further errors appeared through normal shutdown and the server exited with code 0.
+
+## 2026-12-16 native creative flight collisions, structure packets and mob caps
+
+Registered five existing Carpet Mixins (47 native and 30 local). With `creativeNoClip` enabled, creative flyers bypass player collisions and shulker box pushes. Standing and wall item placement ignores the flying player while checking other obstacles. Structure packets accept six extra integers for offsets and sizes and clamp them to `structureBlockLimit`. Mob cap adjustments use the original category limits. Rule defaults are unchanged.
+
+- On `79801759`, JDK 25 packaging with ComfreyWeight and MorninggloryClip 1.0.6 and language verification passed. Both launchers passed the same 131 checks. The previous build missed 24 of 51 expectations and lacked the handlers for the other 80 checks. All nine injected calls were present in the transformed classes.
+- The full launcher passed 94 redstone and placement checks, 33 interface and command checks, 239 earlier regressions and the enabled/disabled/reenabled sequence.
+- With the limit set to 96, the saved 64 × 3 × 3 structure contained a diamond block at relative position (63, 0, 2). The operator confirmed that loading restored it after removal. Hostile cap commands accepted 140, 35 and 70 in sequence.
+- Console commands issued immediately at startup hit a null world during setup. After delaying the commands, the client session and normal shutdown logged no errors. The server saved worlds and player data and exited with code 0.
