@@ -292,3 +292,11 @@ The full build now reads Java and resources from `extra-module/carpet`. The base
 - Two loads of a Scarpet app with a `<blockpredicate>` argument reproduced 22 completion failures before patch 0019. After the fix, all 22 matched vanilla suggestions and replacement ranges, including incomplete block IDs, properties and tags. All six command outputs were unchanged.
 - The operator reported two successful client rounds. The server log captured block and tag commands, an unload and reload, and a tag command after reload. The eight suggestion errors seen in the earlier session did not recur. Normal shutdown saved all worlds and player data and exited with code 0.
 - After integrating `26b673f6`, `:lophine-server:jar verifyLangFiles` passed. All 19 Carpet core patches applied. Only `META-INF/MANIFEST.MF` differed from the tested server JAR. The import task reported unapplied AMS and TIS patches and a missing ORG patch directory. Extension behavior was outside this test.
+
+## 2026-12-16 native quasi-connectivity and cactus placement
+
+Registered five existing Carpet Mixins in `carpet-native-rules.mixins.json` (42 native and 30 local). Pistons, dispensers and droppers now use the configured quasi-connectivity range. With `flippinCactus` enabled, an offhand cactus reverses horizontal placement and hopper output. Vertical hopper output stays downward. The piston bridge exposes the extension check for rotation. The main-hand rotation entry point remains unregistered.
+
+- On `7b23e23c` with these registrations, JDK 25 packaging, language verification, 239 regression checks and the enabled/disabled/reenabled sequence passed. The same probe found 12 differences from the expected behavior in 79 baseline cases. All 79 passed after registration, along with 15 sticky piston bridge checks.
+- A local Folia server passed 18 block-state checks across ranges 0, 1 and 2 and eight hopper and carved pumpkin placement checks using a Carpet fake player. These checks covered activation and facing. They did not cover projectile delivery or client rendering.
+- Four console `execute if block` queries during setup threw a null world-data exception. The live checks used region-scheduled `fill ... replace` predicates. No further errors appeared through normal shutdown and the server exited with code 0.
