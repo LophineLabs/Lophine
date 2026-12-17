@@ -1,0 +1,275 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Thu, 17 Dec 2026 15:49:00 +0800
+Subject: [PATCH] carpet-entity-events
+
+Bind movement and removal to the shared Paper paths. Keep Scarpet
+callbacks and horse inventory access on the owning region. Use the
+standard Mixin return injector for fake player freezing.
+
+diff --git a/src/main/java/carpet/mixins/EntityMixin.java b/src/main/java/carpet/mixins/EntityMixin.java
+index ac46893d4df2372a354f3055b3f95f196877235c..fa88dcfe040a7b5b7237e5f4f7ccce84653ba216 100644
+--- a/src/main/java/carpet/mixins/EntityMixin.java
++++ b/src/main/java/carpet/mixins/EntityMixin.java
+@@ -23,14 +23,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ public abstract class EntityMixin implements EntityInterface
+ {
+     @Shadow
+-    public float yRot;
+-    
++    private float yRot;
++
+     @Shadow
+     public float yRotO;
+
+     @Shadow public @Nullable abstract LivingEntity getControllingPassenger();
+
+-    @Shadow public Level level;
++    @Shadow private Level level;
+
+     @Override
+     public float getMainYaw(float partialTicks)
+@@ -46,7 +46,10 @@ public abstract class EntityMixin implements EntityInterface
+     }
+
+     @Shadow
+-    protected abstract Stream<Entity> getIndirectPassengersStream();
++    private Stream<Entity> getIndirectPassengersStream()
++    {
++        throw new AssertionError();
++    }
+
+     @Override
+     public Stream<Entity> cm$getIndirectPassengersStream()
+diff --git a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
+index 08ee8cc4077c98ab47411899b5e77fce1d23d1dd..c5dedc375d82b7a578fa91da8f7d5799ebcd02d0 100644
+--- a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
+@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
+ import org.jetbrains.annotations.Nullable;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+@@ -19,24 +20,21 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ @Mixin(Entity.class)
+ public abstract class Entity_scarpetEventsMixin implements EntityInterface
+ {
+-    //@Shadow public boolean removed;
+-
+     @Shadow private int portalCooldown;
+
+-    @Shadow public abstract boolean isRemoved();
+-
+     @Shadow private Vec3 position, deltaMovement;
+
+     @Shadow @Nullable public PortalProcessor portalProcess;
+-    private boolean permanentVehicle;
++    @Unique private boolean permanentVehicle;
+
+-    private final EntityEventsGroup events = new EntityEventsGroup((Entity) (Object)this);
++    @Unique private @Nullable EntityEventsGroup events;
+
+-    private Vec3 pos1, motion;
++    @Unique private Vec3 pos1, motion;
+
+     @Override
+     public EntityEventsGroup getEventContainer()
+     {
++        if (events == null) events = new EntityEventsGroup((Entity) (Object) this);
+         return events;
+     }
+
+@@ -67,40 +65,46 @@ public abstract class Entity_scarpetEventsMixin implements EntityInterface
+     @Override
+     public int getPortalTimer()
+     {
+-        return portalProcess.getPortalTime();
++        return portalProcess == null ? 0 : portalProcess.getPortalTime();
+     }
+
+     @Override
+     public void setPortalTimer(int amount)
+     {
+-        ((PortalProcessorInterface)portalProcess).setPortalTime(amount);
++        if (portalProcess != null) ((PortalProcessorInterface) portalProcess).setPortalTime(amount);
+     }
+
+     @Inject(method = "tick", at = @At("HEAD"))
+     private void onTickCall(CallbackInfo ci)
+     {
+-        events.onEvent(EntityEventsGroup.Event.ON_TICK);
++        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_TICK);
+     }
+
+
+-    @Inject(method = "remove", at = @At("HEAD"))
++    // Both Paper removal overloads converge here. Only the first accepted removal writes the reason.
++    @Inject(method = "setRemoved", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;removalReason:Lnet/minecraft/world/entity/Entity$RemovalReason;",
++            opcode = org.objectweb.asm.Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+     private void onRemove(CallbackInfo ci)
+     {
+-        if (!isRemoved()) events.onEvent(EntityEventsGroup.Event.ON_REMOVED);  // ! isRemoved()
++        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_REMOVED);
+     }
+
+
+-    @Inject(method = "setPosRaw", at = @At("HEAD"))
++    @Inject(method = "setPosRaw(DDDZ)V", at = @At("HEAD"))
+     private void firstPos(CallbackInfo ci)
+     {
++        if (events == null) return;
+         pos1 = this.position;
+         motion = this.deltaMovement;
+     }
+
+-    @Inject(method = "setPosRaw", at = @At("TAIL"))
++    @Inject(method = "setPosRaw(DDDZ)V", at = @At("TAIL"))
+     private void secondPos(CallbackInfo ci)
+     {
+-        if(pos1!=this.position)
+-            events.onEvent(EntityEventsGroup.Event.ON_MOVE, motion, pos1, this.position);
++        if (pos1 == null) return;
++        Vec3 previous = pos1;
++        Vec3 velocity = motion;
++        pos1 = motion = null;
++        if (previous != this.position) events.onEvent(EntityEventsGroup.Event.ON_MOVE, velocity, previous, this.position);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/HorseBaseEntity_scarpetMixin.java b/src/main/java/carpet/mixins/HorseBaseEntity_scarpetMixin.java
+index da049acb60dd065b98f63007b1c265a02287f10e..cccfb9ccd0590ddb07094c4417cc9027759cb585 100644
+--- a/src/main/java/carpet/mixins/HorseBaseEntity_scarpetMixin.java
++++ b/src/main/java/carpet/mixins/HorseBaseEntity_scarpetMixin.java
+@@ -14,11 +14,12 @@ import org.spongepowered.asm.mixin.Shadow;
+ public class HorseBaseEntity_scarpetMixin implements InventoryBearerInterface
+ {
+
+-    @Shadow protected SimpleContainer inventory;
++    @Shadow public SimpleContainer inventory;
+
+     @Override
+     public Container getCMInventory()
+     {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
+         return inventory;
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/TickRateManager_fakePlayersMixin.java b/src/main/java/carpet/mixins/TickRateManager_fakePlayersMixin.java
+index 0a22ac1f44d3c1cc7d84602a9d258e81ef418655..85620dcf647d2de4407242415679ed0cbf0420d5 100644
+--- a/src/main/java/carpet/mixins/TickRateManager_fakePlayersMixin.java
++++ b/src/main/java/carpet/mixins/TickRateManager_fakePlayersMixin.java
+@@ -7,7 +7,8 @@ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+
+-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ import carpet.fakes.EntityInterface;
+ import carpet.patches.EntityPlayerMPFake;
+@@ -19,18 +20,16 @@ import net.minecraft.world.entity.player.Player;
+ @Mixin(TickRateManager.class)
+ abstract class TickRateManager_fakePlayersMixin {
+     @Shadow
+-    abstract boolean runsNormally();
++    public abstract boolean runsNormally();
+
+-    @ModifyReturnValue(method = "isEntityFrozen", at = @At("TAIL"))
+-    private boolean handler(boolean alreadyFrozen, Entity entity)
++    @Inject(method = "isEntityFrozen", at = @At("RETURN"), cancellable = true)
++    private void freezeFakePlayers(Entity entity, CallbackInfoReturnable<Boolean> cir)
+     {
+-        if (alreadyFrozen) return true;
+-        if (runsNormally()) return false;
++        if (cir.getReturnValueZ() || runsNormally() || isActualPlayer(entity)) return;
+
+-        return !isActualPlayer(entity) && // not carrying players
+-                ((EntityInterface) entity)
+-                    .cm$getIndirectPassengersStream()
+-                    .noneMatch(TickRateManager_fakePlayersMixin::isActualPlayer);
++        if (((EntityInterface) entity).cm$getIndirectPassengersStream().noneMatch(TickRateManager_fakePlayersMixin::isActualPlayer)) {
++            cir.setReturnValue(true);
++        }
+     }
+
+     @Unique
+diff --git a/src/main/java/carpet/script/EntityEventsGroup.java b/src/main/java/carpet/script/EntityEventsGroup.java
+index 606d9d0628b6360a3151e6d08c7da70f1090741b..668d2521f4ba1bf35c8ac2a5fbb5e9f5af585814 100644
+--- a/src/main/java/carpet/script/EntityEventsGroup.java
++++ b/src/main/java/carpet/script/EntityEventsGroup.java
+@@ -2,6 +2,7 @@ package carpet.script;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.script.exception.InternalExpressionException;
+ import carpet.script.external.Vanilla;
+ import carpet.script.value.EntityValue;
+@@ -14,7 +15,6 @@ import carpet.script.value.ValueConversions;
+ import java.util.Arrays;
+ import java.util.Collections;
+ import java.util.HashMap;
+-import java.util.Iterator;
+ import java.util.List;
+ import java.util.Map;
+
+@@ -43,7 +43,7 @@ public class EntityEventsGroup
+
+     public void onEvent(Event type, Object... args)
+     {
+-        if (actions.isEmpty())
++        if (actions.isEmpty() || !TickThread.isTickThreadFor(entity))
+         {
+             return; // most of the cases, trying to be nice
+         }
+@@ -53,38 +53,40 @@ public class EntityEventsGroup
+             return;
+         }
+         CarpetScriptServer scriptServer = Vanilla.MinecraftServer_getScriptServer(entity.level().getServer());
+-        if (scriptServer.stopAll)
++        if (scriptServer == null || scriptServer.stopAll)
+         {
+             return; // executed after world is closin down
+         }
+-        for (Iterator<Map.Entry<EventKey, CarpetEventServer.Callback>> iterator = actionSet.entrySet().iterator(); iterator.hasNext(); )
++        // A callback may unregister itself or install another handler.
++        for (var action : new HashMap<>(actionSet).entrySet())
+         {
+-            Map.Entry<EventKey, CarpetEventServer.Callback> action = iterator.next();
+             EventKey key = action.getKey();
++            if (actionSet.get(key) != action.getValue()) continue;
+             ScriptHost host = scriptServer.getAppHostByName(key.host());
+             if (host == null)
+             {
+-                iterator.remove();
++                actionSet.remove(key, action.getValue());
+                 continue;
+             }
+             if (key.user() != null && entity.level().getServer().getPlayerList().getPlayerByName(key.user()) == null)
+             {
+-                iterator.remove();
++                actionSet.remove(key, action.getValue());
+                 continue;
+             }
+             if (type.call(action.getValue(), entity, args) == CarpetEventServer.CallbackResult.FAIL)
+             {
+-                iterator.remove();
++                actionSet.remove(key, action.getValue());
+             }
+         }
+         if (actionSet.isEmpty())
+         {
+-            actions.remove(type);
++            if (actions.get(type) == actionSet) actions.remove(type);
+         }
+     }
+
+     public void addEvent(Event type, ScriptHost host, FunctionValue fun, List<Value> extraargs)
+     {
++        TickThread.ensureTickThread(entity, "Scarpet event registration requires the entity owner");
+         EventKey key = new EventKey(host.getName(), host.user);
+         if (fun != null)
+         {

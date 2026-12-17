@@ -1,0 +1,384 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Thu, 17 Dec 2026 16:53:00 +0800
+Subject: [PATCH] carpet-piston-and-world-hooks
+
+Preserve Paper drop and spawn handling, per-block sculk range and Folia
+ownership checks. Use the admitted state for chain support checks.
+
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index b3ec16de5c98930bcc4b487760973d8c87c681d1..e1e3a490f1c85cfcd06e44dc8ac4b87681968d83 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -404,7 +404,7 @@ public class CarpetSettings
+             },
+             category = {EXPERIMENTAL, FEATURE}
+     )
+-    public static ChainStoneMode chainStone = ChainStoneMode.FALSE;
++    public static volatile ChainStoneMode chainStone = ChainStoneMode.FALSE;
+
+     @Rule( desc = "Saplings turn into dead shrubs in hot climates and no water access", category = FEATURE )
+     public static volatile boolean desertShrubs = false;
+diff --git a/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java b/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java
+index d4aeb8f02f521823993712e2e56b3f4a7c1c96f9..565299b32b50d7aa2445ab7b847f370527e739b8 100644
+--- a/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java
++++ b/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java
+@@ -27,11 +27,11 @@ public class BuddingAmethystBlock_movableAmethystMixin extends Block {
+     }
+
+     @Override
+-    public void playerDestroy(ServerLevel world, ServerPlayer player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, ItemStack stack) {
+-        super.playerDestroy(world, player, pos, state, blockEntity, stack);
++    public void playerDestroy(ServerLevel world, ServerPlayer player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, ItemStack stack, boolean includeDrops, boolean dropExp) {
++        super.playerDestroy(world, player, pos, state, blockEntity, stack, includeDrops, dropExp);
+         // doing it here rather than though loottables since loottables are loaded on reload
+         // drawback - not controlled via loottables, but hey
+-        if (CarpetSettings.movableAmethyst &&
++        if (includeDrops && CarpetSettings.movableAmethyst &&
+                 stack.is(ItemTags.PICKAXES) &&
+                 EnchantmentHelper.getItemEnchantmentLevel(world.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SILK_TOUCH), stack) > 0
+         )
+diff --git a/src/main/java/carpet/mixins/ChainBlock_customStickyMixin.java b/src/main/java/carpet/mixins/ChainBlock_customStickyMixin.java
+index 329899aaa92b51c51b8a7c4a46e1509c76eee242..e49375b447c8edddfe5c09fdda69e1dbf41a4fa7 100644
+--- a/src/main/java/carpet/mixins/ChainBlock_customStickyMixin.java
++++ b/src/main/java/carpet/mixins/ChainBlock_customStickyMixin.java
+@@ -12,7 +12,8 @@ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
+ import net.minecraft.core.Direction.Axis;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.block.Block;
++import net.minecraft.tags.BlockTags;
++import net.minecraft.world.level.block.SupportType;
+ import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.ChainBlock;
+ import net.minecraft.world.level.block.EndRodBlock;
+@@ -38,13 +39,16 @@ public class ChainBlock_customStickyMixin implements BlockPistonBehaviourInterfa
+         if (CarpetSettings.chainStone == ChainStoneMode.STICK_TO_ALL) {
+             return true;
+         }
+-        if (neighborState.is((Block)(Object)this)) {
++        if (neighborState.getBlock() instanceof ChainBlock) {
+             return axis == neighborState.getValue(ChainBlock.AXIS);
+         }
+         if (neighborState.is(Blocks.END_ROD)) {
+             return axis == neighborState.getValue(EndRodBlock.FACING).getAxis();
+         }
+
+-        return Block.canSupportCenter(level, neighborPos, dir.getOpposite());
++        // Use the state already checked by the resolver, without loading the neighbour again.
++        Direction face = dir.getOpposite();
++        return (face != Direction.DOWN || !neighborState.is(BlockTags.UNSTABLE_BOTTOM_CENTER))
++                && neighborState.isFaceSturdy(level, neighborPos, face, SupportType.CENTER);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Guardian_renewableSpongesMixin.java b/src/main/java/carpet/mixins/Guardian_renewableSpongesMixin.java
+index 6e6c4200c2831e1a8de81d161d9a2f7367948782..e28dee5f1b717a5accfb1118bb2cc69181093a68 100644
+--- a/src/main/java/carpet/mixins/Guardian_renewableSpongesMixin.java
++++ b/src/main/java/carpet/mixins/Guardian_renewableSpongesMixin.java
+@@ -26,8 +26,9 @@ public abstract class Guardian_renewableSpongesMixin extends Monster
+     @Override
+     public void thunderHit(ServerLevel serverWorld, LightningBolt lightningEntity)
+     {                                // isRemoved()
+-        if (!this.level().isClientSide() && !this.isRemoved() && CarpetSettings.renewableSponges && !((Object)this instanceof ElderGuardian))
++        if (serverWorld == this.level() && !this.isRemoved() && CarpetSettings.renewableSponges && !((Object)this instanceof ElderGuardian))
+         {
++            ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this, "Carpet guardian conversion must own its entity");
+             ElderGuardian elderGuardian = new ElderGuardian(EntityTypes.ELDER_GUARDIAN ,this.level());
+             elderGuardian.snapTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
+             elderGuardian.finalizeSpawn(serverWorld ,serverWorld.getCurrentDifficultyAt(elderGuardian.blockPosition()), EntitySpawnReason.CONVERSION, null);
+@@ -39,12 +40,12 @@ public abstract class Guardian_renewableSpongesMixin extends Monster
+                 elderGuardian.setCustomNameVisible(this.isCustomNameVisible());
+             }
+             
+-            this.level().addFreshEntity(elderGuardian);
+-            this.discard(); // discard remove();
+-        }
+-        else
+-        {
+-            super.thunderHit(serverWorld, lightningEntity);
++            if (serverWorld.addFreshEntity(elderGuardian, org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.LIGHTNING))
++            {
++                this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.TRANSFORMATION);
++                return;
++            }
+         }
++        super.thunderHit(serverWorld, lightningEntity);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Level_scarpetPlopMixin.java b/src/main/java/carpet/mixins/Level_scarpetPlopMixin.java
+index 7e1d2fb9dd931faa7ddc6f1a4facec3259801478..723443ff886bfaa4de4346789373337e501f349b 100644
+--- a/src/main/java/carpet/mixins/Level_scarpetPlopMixin.java
++++ b/src/main/java/carpet/mixins/Level_scarpetPlopMixin.java
+@@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+ public class Level_scarpetPlopMixin
+ {
+
+-    @Redirect(method = "getHeight", at = @At(
++    @Redirect(method = "getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I", at = @At(
+             value = "INVOKE",
+-            target = "net/minecraft/world/level/chunk/LevelChunk.getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"
++            target = "Lnet/minecraft/world/level/chunk/LevelChunk;getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I"
+     ))
+     private int fixSampleHeightmap(LevelChunk chunk, Heightmap.Types type, int x, int z)
+     {
+diff --git a/src/main/java/carpet/mixins/MobMixin.java b/src/main/java/carpet/mixins/MobMixin.java
+index 0e2b6ad6567bdf9b9cfa9056394fd618483d554b..7523362ef2ea6355663f740d6245265567415977 100644
+--- a/src/main/java/carpet/mixins/MobMixin.java
++++ b/src/main/java/carpet/mixins/MobMixin.java
+@@ -17,26 +17,30 @@ import net.minecraft.world.entity.ai.goal.GoalSelector;
+ @Mixin(Mob.class)
+ public abstract class MobMixin implements MobEntityInterface
+ {
+-    @Shadow @Final protected GoalSelector targetSelector;
++    @Shadow public GoalSelector targetSelector;
+     @Shadow @Final protected GoalSelector goalSelector;
+-    @Shadow private boolean persistenceRequired;
+-    public final Map<String, Goal> temporaryTasks = new HashMap<>();
++    @Shadow public boolean persistenceRequired;
++    @org.spongepowered.asm.mixin.Unique private Map<String, Goal> carpet$temporaryTasks;
+
+     @Override
+     public GoalSelector getAI(boolean target)
+     {
+-        return target?targetSelector:goalSelector;
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
++        return target ? this.targetSelector : this.goalSelector;
+     }
+
+     @Override
+     public Map<String, Goal> getTemporaryTasks()
+     {
+-        return temporaryTasks;
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
++        if (this.carpet$temporaryTasks == null) this.carpet$temporaryTasks = new HashMap<>();
++        return this.carpet$temporaryTasks;
+     }
+
+     @Override
+     public void setPersistence(boolean what)
+     {
+-        persistenceRequired = what;
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
++        this.persistenceRequired = what;
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/PistonStructureResolver_customStickyMixin.java b/src/main/java/carpet/mixins/PistonStructureResolver_customStickyMixin.java
+index 92dd8f48e0a49fbc5c4eadce89255271553e9f94..e0b40babe0fbfcb08a3917a2f25cf3c5f0041abc 100644
+--- a/src/main/java/carpet/mixins/PistonStructureResolver_customStickyMixin.java
++++ b/src/main/java/carpet/mixins/PistonStructureResolver_customStickyMixin.java
+@@ -5,12 +5,11 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.Unique;
++import com.llamalad7.mixinextras.sugar.Local;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+
+ import carpet.fakes.BlockPistonBehaviourInterface;
+
+@@ -44,24 +43,6 @@ public class PistonStructureResolver_customStickyMixin {
+         }
+     }
+
+-    // fields that are needed because @Redirects cannot capture locals
+-    @Unique private BlockPos pos_addBlockLine;
+-    @Unique private BlockPos behindPos_addBlockLine;
+-
+-    @Inject(
+-        method = "addBlockLine",
+-        locals = LocalCapture.CAPTURE_FAILHARD,
+-        at = @At(
+-            value = "INVOKE",
+-            ordinal = 1,
+-            target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"
+-        )
+-    )
+-    private void captureBlockLinePositions(BlockPos pos, Direction fromDir, CallbackInfoReturnable<Boolean> cir, BlockState state, int dst, BlockPos behindPos) {
+-        pos_addBlockLine = behindPos.relative(pushDirection);
+-        behindPos_addBlockLine = behindPos;
+-    }
+-
+     @Redirect(
+         method = "addBlockLine",
+         at = @At(
+@@ -69,32 +50,14 @@ public class PistonStructureResolver_customStickyMixin {
+             target = "Lnet/minecraft/world/level/block/piston/PistonStructureResolver;canStickToEachOther(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)Z"
+         )
+     )
+-    private boolean onAddBlockLineCanStickToEachOther(BlockState state, BlockState behindState) {
+-        if (state.getBlock() instanceof BlockPistonBehaviourInterface behaviourInterface) {
+-            return behaviourInterface.isStickyToNeighbor(level, pos_addBlockLine, state, behindPos_addBlockLine, behindState, pushDirection.getOpposite(), pushDirection);
++    private boolean onAddBlockLineCanStickToEachOther(BlockState state, BlockState behindState, @Local(ordinal = 1) BlockPos behindPos) {
++        if (state.getBlock() instanceof BlockPistonBehaviourInterface behaviourInterface && behaviourInterface.isSticky(state)) {
++            return behaviourInterface.isStickyToNeighbor(level, behindPos.relative(pushDirection), state, behindPos, behindState, pushDirection.getOpposite(), pushDirection);
+         }
+
+         return canStickToEachOther(state, behindState);
+     }
+
+-    // fields that are needed because @Redirects cannot capture locals
+-    @Unique private Direction dir_addBranchingBlocks;
+-    @Unique private BlockPos neighborPos_addBranchingBlocks;
+-
+-    @Inject(
+-        method = "addBranchingBlocks",
+-        locals = LocalCapture.CAPTURE_FAILHARD,
+-        at = @At(
+-            value = "INVOKE",
+-            ordinal = 1,
+-            target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"
+-        )
+-    )
+-    private void captureNeighborPositions(BlockPos pos, CallbackInfoReturnable<Boolean> cir, BlockState state, Direction[] dirs, int i, int j, Direction dir, BlockPos neighborPos) {
+-        dir_addBranchingBlocks = dir;
+-        neighborPos_addBranchingBlocks = neighborPos;
+-    }
+-
+     @Redirect(
+         method = "addBranchingBlocks",
+         at = @At(
+@@ -102,9 +65,9 @@ public class PistonStructureResolver_customStickyMixin {
+             target = "Lnet/minecraft/world/level/block/piston/PistonStructureResolver;canStickToEachOther(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;)Z"
+         )
+     )
+-    private boolean onAddBranchingBlocksCanStickToEachOther(BlockState neighborState, BlockState state, BlockPos pos) {
+-        if (state.getBlock() instanceof BlockPistonBehaviourInterface behaviourInterface) {
+-            return behaviourInterface.isStickyToNeighbor(level, pos, state, neighborPos_addBranchingBlocks, neighborState, dir_addBranchingBlocks, pushDirection);
++    private boolean onAddBranchingBlocksCanStickToEachOther(BlockState neighborState, BlockState state, BlockPos pos, @Local Direction dir, @Local(ordinal = 1) BlockPos neighborPos) {
++        if (state.getBlock() instanceof BlockPistonBehaviourInterface behaviourInterface && behaviourInterface.isSticky(state)) {
++            return behaviourInterface.isStickyToNeighbor(level, pos, state, neighborPos, neighborState, dir, pushDirection);
+         }
+
+         return canStickToEachOther(neighborState, state);
+diff --git a/src/main/java/carpet/mixins/PistonStructureResolver_pushLimitMixin.java b/src/main/java/carpet/mixins/PistonStructureResolver_pushLimitMixin.java
+index 91ea00d0f95367f8c863ab6a40e7cf9448a2b1ee..b4f688321b93a8534e5fe59a0d98901f9a11ee55 100644
+--- a/src/main/java/carpet/mixins/PistonStructureResolver_pushLimitMixin.java
++++ b/src/main/java/carpet/mixins/PistonStructureResolver_pushLimitMixin.java
+@@ -1,20 +1,82 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.BlockPos;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.piston.PistonStructureResolver;
++import net.minecraft.world.level.block.state.BlockState;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.injection.Constant;
+-import org.spongepowered.asm.mixin.injection.ModifyConstant;
++import org.spongepowered.asm.mixin.Unique;
++import org.spongepowered.asm.mixin.injection.*;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(value = PistonStructureResolver.class, priority = 420)  // piston push limit is important for carpet
+-public class PistonStructureResolver_pushLimitMixin
+-{
+-    @ModifyConstant(method = "addBlockLine", constant = @Constant(intValue = PistonStructureResolver.MAX_PUSH_DEPTH), expect = 3)
+-    private int pushLimit(int original)
+-    {
+-        return CarpetSettings.pushLimit;
++@Mixin(value = PistonStructureResolver.class, priority = 420)
++public abstract class PistonStructureResolver_pushLimitMixin {
++    @Unique
++    private boolean lophine$pushAdmissionFailed;
++    @Unique
++    private int lophine$pushLimitForResolve;
++    @Unique
++    private CarpetSettings.ChainStoneMode lophine$chainMode;
++
++    @Inject(method = "resolve()Z", at = @At("HEAD"), require = 1)
++    private void lophine$resetPushAdmission(CallbackInfoReturnable<Boolean> cir) {
++        this.lophine$pushAdmissionFailed = false;
++        // A command can publish a new rule while this region is traversing.
++        // Use one value for both the depth limit and admission of every read.
++        this.lophine$pushLimitForResolve = CarpetSettings.pushLimit;
++        this.lophine$chainMode = CarpetSettings.chainStone;
++    }
++
++    @Inject(method = "resolve()Z", at = @At("RETURN"), cancellable = true, require = 5, expect = 5, allow = 5)
++    private void lophine$rejectUnadmittedPush(CallbackInfoReturnable<Boolean> cir) {
++        // Synthetic blockers terminate traversal safely, but the native sticky
++        // rear/side paths can accept them. Reject the complete plan before the
++        // caller can publish a piston event or mutate any world blocks.
++        if (this.lophine$pushAdmissionFailed || this.lophine$chainMode != CarpetSettings.chainStone) cir.setReturnValue(false);
++    }
++
++    @ModifyConstant(method = "addBlockLine(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
++            constant = @Constant(intValue = PistonStructureResolver.MAX_PUSH_DEPTH), require = 3, expect = 3, allow = 3)
++    private int lophine$pushLimit(int original) {
++        return this.lophine$pushLimitForResolve == PistonStructureResolver.MAX_PUSH_DEPTH ? original : this.lophine$pushLimitForResolve;
++    }
++
++    @Redirect(method = "resolve()Z",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
++            require = 2, expect = 2, allow = 2)
++    private BlockState lophine$ownedResolvePath(Level level, BlockPos pos) {
++        return this.lophine$readOwnedPushPath(level, pos);
++    }
++
++    @Redirect(method = "addBlockLine(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
++            require = 4, expect = 4, allow = 4)
++    private BlockState lophine$ownedBlockLine(Level level, BlockPos pos) {
++        return this.lophine$readOwnedPushPath(level, pos);
++    }
++
++    @Redirect(method = "addBranchingBlocks(Lnet/minecraft/core/BlockPos;)Z",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"),
++            require = 2, expect = 2, allow = 2)
++    private BlockState lophine$ownedStickyBranches(Level level, BlockPos pos) {
++        return this.lophine$readOwnedPushPath(level, pos);
++    }
++
++    @Unique
++    private BlockState lophine$readOwnedPushPath(Level level, BlockPos pos) {
++        if (this.lophine$pushLimitForResolve == PistonStructureResolver.MAX_PUSH_DEPTH && !this.lophine$chainMode.enabled() && !CarpetSettings.chainStone.enabled()) return level.getBlockState(pos);
++        // Include adjacent block updates in the ownership check. Configured limits
++        // must not expand a piston operation into unowned or unloaded chunks.
++        if (TickThread.isTickThreadFor(level, pos, 1)) {
++            BlockState state = level.getBlockStateIfLoaded(pos);
++            if (state != null) return state;
++        }
++        this.lophine$pushAdmissionFailed = true;
++        return Blocks.OBSIDIAN.defaultBlockState();
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin.java b/src/main/java/carpet/mixins/SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin.java
+index 99f384ae99299576dbf3ba6f614ac3e2c0cf26ab..3c78c37d3c980d7aa122ade7ba78e71e1a7d184f 100644
+--- a/src/main/java/carpet/mixins/SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin.java
++++ b/src/main/java/carpet/mixins/SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin.java
+@@ -6,19 +6,17 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import carpet.CarpetSettings;
+ import net.minecraft.world.level.block.entity.SculkSensorBlockEntity;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++import org.spongepowered.asm.mixin.injection.Constant;
++import org.spongepowered.asm.mixin.injection.ModifyConstant;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(SculkSensorBlockEntity.VibrationUser.class)
+ public class SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin
+ {
+-    @Inject(method = "getListenerRadius", at = @At("HEAD"), cancellable = true)
+-    private void sculkSensorRange(CallbackInfoReturnable<Integer> cir)
++    // Preserve Paper's per-block range override and change only the fallback.
++    @ModifyConstant(method = "getListenerRadius()I", constant = @Constant(intValue = SculkSensorBlockEntity.VibrationUser.LISTENER_RANGE), require = 1)
++    private int sculkSensorRange(int original)
+     {
+-        if (CarpetSettings.sculkSensorRange != SculkSensorBlockEntity.VibrationUser.LISTENER_RANGE) {
+-            cir.setReturnValue(CarpetSettings.sculkSensorRange);
+-        }
++        return CarpetSettings.sculkSensorRange;
+     }
+ }
