@@ -36,7 +36,7 @@ public class CarpetBlockInfo {
         lst.add(CarpetMessenger.s("====================================="));
         lst.add(CarpetMessenger.s(String.format("Block info for %s%s (id %d%s):", blocks.getKey(block), metastring, blocks.getId(block), metastring)));
         lst.add(CarpetMessenger.s(String.format(" - Map colour: %s", CarpetBlockColors.mapColourName.get(state.getMapColor(world, pos)))));
-        lst.add(CarpetMessenger.s(String.format(" - Sound type: %s", CarpetBlockColors.soundName.get(state.getSoundType()))));
+        lst.add(CarpetMessenger.s(String.format(" - Sound type: %s", state.getSounds().map(CarpetBlockColors.soundName::get).orElse(null))));
         lst.add(CarpetMessenger.s(""));
         lst.add(CarpetMessenger.s(String.format(" - Full block: %s", state.isCollisionShapeFullBlock(world, pos)))); //  isFullCube() )));
         lst.add(CarpetMessenger.s(String.format(" - Normal cube: %s", state.isRedstoneConductor(world, pos)))); //isNormalCube()))); isSimpleFullBlock

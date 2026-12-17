@@ -295,7 +295,7 @@ public class ValueConversions {
     }
 
     public static Value of(StructureStart structure, RegistryAccess regs) {
-        if (structure == null || structure == StructureStart.INVALID_START) {
+        if (structure == null) {
             return Value.NULL;
         }
         BoundingBox boundingBox = structure.getBoundingBox();

@@ -19,6 +19,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.GameModeArgument;
@@ -43,7 +44,7 @@ import java.util.function.Consumer;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
-import static net.minecraft.commands.SharedSuggestionProvider.suggest;
+import static net.minecraft.commands.suggestions.SuggestionContext.suggest;
 
 public class CarpetPlayerCommand {
     // TODO: allow any order like execute
@@ -96,13 +97,13 @@ public class CarpetPlayerCommand {
                                 .then(literal("left").requires(CarpetPlayerCommand::canUseNative).executes(manipulation(ap -> ap.setStrafing(1))))
                                 .then(literal("right").requires(CarpetPlayerCommand::canUseNative).executes(manipulation(ap -> ap.setStrafing(-1))))
                         ).then(literal("spawn").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::spawn)
-                                .then(literal("in").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                .then(literal("in").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                         .then(argument("gamemode", GameModeArgument.gameMode())
                                                 .executes(CarpetPlayerCommand::spawn)))
                                 .then(literal("at").requires(CarpetPlayerCommand::canUseNative).then(argument("position", Vec3Argument.vec3()).executes(CarpetPlayerCommand::spawn)
                                         .then(literal("facing").requires(CarpetPlayerCommand::canUseNative).then(argument("direction", RotationArgument.rotation()).executes(CarpetPlayerCommand::spawn)
                                                 .then(literal("in").requires(CarpetPlayerCommand::canUseNative).then(argument("dimension", DimensionArgument.dimension()).executes(CarpetPlayerCommand::spawn)
-                                                        .then(literal("in").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                                        .then(literal("in").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                                                 .then(argument("gamemode", GameModeArgument.gameMode())
                                                                         .executes(CarpetPlayerCommand::spawn)
                                                                 )))
@@ -312,7 +313,7 @@ public class CarpetPlayerCommand {
                                         if (list.getBans().isBanned(identity))
                                             throw new IllegalArgumentException("Player is banned on this server");
                                         if ((list.isUsingWhitelist() || fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.onlyOpCanSpawnRealPlayerInWhitelist)
-                                                && list.getWhiteList().isWhiteListed(identity) && !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source))
+                                                && list.getWhiteList().isWhiteListed(identity) && !Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source))
                                             throw new IllegalArgumentException("Whitelisted players can only be spawned by operators");
                                         CarpetFakePlayer created = create(source, data.profile(), level, position, rotation, mode, flying, data.saved(), false, null, null, null, completion);
                                         return source.getServer().getCarpetFakePlayers().placementCompletion(created)

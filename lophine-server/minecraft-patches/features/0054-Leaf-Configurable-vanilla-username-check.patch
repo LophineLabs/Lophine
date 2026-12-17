@@ -8,23 +8,23 @@ A part of Leaf(https://github.com/Winds-Studio/Leaf/blob/edb0504069139beaa6f39ef
 License: https://github.com/Winds-Studio/Leaf/blob/edb0504069139beaa6f39efa4702370c2576b3fc/LICENSE.md
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 35c144762a48c7e1cf5892cc1828a287a8baf04f..4240308cf13d6aa4478ef93252a0f20829de1a7a 100644
+index bfaef0d86e5f145c30f84ca110a347972a6aa6eb..cc2bca7d7df31b21386baad09aacc2995142558d 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -214,7 +214,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
-     public static final NameAndId ANONYMOUS_PLAYER_PROFILE = new NameAndId(Util.NIL_UUID, "Anonymous Player");
+@@ -216,7 +216,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      public static final String SERVER_THREAD_NAME = "Server thread";
+     public static final Component SERVER_COMMAND_SENDER_NAME = Component.literal("Server");
      public LevelStorageSource.LevelStorageAccess storageSource;
 -    protected final PlayerDataStorage playerDataStorage;
 +    public final PlayerDataStorage playerDataStorage;
      private final SavedDataStorage savedDataStorage;
      public final io.papermc.paper.world.MapDataCache mapDataCache = new io.papermc.paper.world.MapDataCache(this); // Paper - Unload unused map data
-     private final List<Runnable> tickables = Lists.newArrayList();
+     private final List<Runnable> tickables = new ArrayList<>();
 diff --git a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
-index ea0282b3bc72200a394a5681f191914e3b55d859..16ee741ac0630f3907a8219394bccbdeb0b73c62 100644
+index 43b8f1713652ef402b5b04f1eb202127c8cf2cb2..13c8d1cb57c96cf67fe8cdd6b17e5f05f1c25fa1 100644
 --- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
-@@ -166,11 +166,20 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
+@@ -179,11 +179,20 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
      public void handleHello(final ServerboundHelloPacket packet) {
          Validate.validState(this.state == ServerLoginPacketListenerImpl.State.HELLO, "Unexpected hello packet");
          // Paper start - Validate usernames
@@ -47,10 +47,10 @@ index ea0282b3bc72200a394a5681f191914e3b55d859..16ee741ac0630f3907a8219394bccbde
          this.requestedUuid = packet.profileId();
          // Paper end - Validate usernames
          this.requestedUsername = packet.name();
-@@ -196,6 +205,15 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
+@@ -215,6 +224,15 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
                  authenticatorPool.execute(() -> {
                      try {
-                         GameProfile gameprofile = ServerLoginPacketListenerImpl.this.createOfflineProfile(ServerLoginPacketListenerImpl.this.requestedUsername); // Spigot
+                         GameProfile gameprofile = ServerLoginPacketListenerImpl.this.createOfflineProfile(this.requestedUsername);
 +                        // Leaf start - Configurable vanilla username check
 +                        if (me.earthme.luminol.config.modules.misc.UsernameCheckConfig.allowOldPlayersJoin) {
 +                            if (server.playerDataStorage.load(new net.minecraft.server.players.NameAndId(gameprofile)).orElse(null) != null) {
@@ -63,7 +63,7 @@ index ea0282b3bc72200a394a5681f191914e3b55d859..16ee741ac0630f3907a8219394bccbde
  
                          gameprofile = ServerLoginPacketListenerImpl.this.callPlayerPreLoginEvents(gameprofile); // Paper - Add more fields to AsyncPlayerPreLoginEvent
                          ServerLoginPacketListenerImpl.LOGGER.info("UUID of player {} is {}", gameprofile.name(), gameprofile.id());
-@@ -342,7 +360,7 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
+@@ -360,7 +378,7 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
          server.getPluginManager().callEvent(asyncEvent);
          profile = asyncEvent.getPlayerProfile();
          profile.complete(true); // Paper - setPlayerProfileAPI

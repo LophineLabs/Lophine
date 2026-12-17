@@ -9,7 +9,7 @@ import carpet.script.external.ScarpetRuntime;
 import com.mojang.serialization.*;
 import fun.bm.lophine.carpet.tis.TisLifetimeTracker;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -342,11 +342,11 @@ public final class CarpetPlayerSpawnContinuations {
 
     private static BlockPos position(ValueInput input) {
         Vec3 pos = input.read("Pos", Vec3.CODEC).orElse(Vec3.ZERO);
-        return BlockPos.containing(net.minecraft.util.Mth.clamp(pos.x, -3.0000512E7, 3.0000512E7),
-                net.minecraft.util.Mth.clamp(pos.y, -2.0E7, 2.0E7), net.minecraft.util.Mth.clamp(pos.z, -3.0000512E7, 3.0000512E7));
+        return BlockPos.containing(Math.clamp(pos.x, -3.0000512E7, 3.0000512E7),
+                Math.clamp(pos.y, -2.0E7, 2.0E7), Math.clamp(pos.z, -3.0000512E7, 3.0000512E7));
     }
 
-    private record Snapshot(CompoundTag tag, HolderLookup.Provider lookup) {
+    private record Snapshot(CompoundTag tag, HolderGetter.Provider lookup) {
         ValueInput input() {
             return TagValueInput.create(ProblemReporter.DISCARDING, lookup, tag);
         }

@@ -31,7 +31,7 @@ public class EndIslandGenerator {
             }
 
             float k = 100.0F - Mth.sqrt(i) * 8;
-            return Mth.clamp(k, -100.0F, 80.0F);
+            return Math.clamp(k, -100.0F, 80.0F);
         }
         return -100.0F;
     }

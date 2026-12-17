@@ -44,10 +44,10 @@ index ac8753e19ee60d34cad8090a6c3c9f931b1f2aa4..d50089ae373f5577e7e27f50c9d41248
  
 diff --git a/net/minecraft/core/dispenser/CarpetDragonBreathDispenseBehavior.java b/net/minecraft/core/dispenser/CarpetDragonBreathDispenseBehavior.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..bb99e7e619aa8b19fe142c5fb5f56bf4e09f4238
+index 0000000000000000000000000000000000000000..e2d8f95a0963c5df8feafabe8549211eb0bbc0e0
 --- /dev/null
 +++ b/net/minecraft/core/dispenser/CarpetDragonBreathDispenseBehavior.java
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,138 @@
 +/* SPDX-License-Identifier: LGPL-3.0-or-later
 + * Derived from Carpet TIS Addition, Fallen_Breath and contributors.
 + * Upstream revision: 62c3cb6fff26cd9c4e12aa616b403c184a4a6ca0.
@@ -68,7 +68,7 @@ index 0000000000000000000000000000000000000000..bb99e7e619aa8b19fe142c5fb5f56bf4
 +import net.minecraft.world.phys.Vec3;
 +
 +/** Native receipt keeps callback, target spawn and original source effects in their real order. */
-+public final class CarpetDragonBreathDispenseBehavior extends DefaultDispenseItemBehavior {
++public final class CarpetDragonBreathDispenseBehavior implements DispenseBehavior {
 +    private record Header(Direction direction, org.bukkit.inventory.ItemStack original, org.bukkit.event.block.BlockDispenseEvent event) { }
 +    private record Selection(ItemStack dispensed, boolean noCost) { }
 +    private record Cloud(AreaEffectCloud entity, MobEffectInstance damage) { }
@@ -91,14 +91,24 @@ index 0000000000000000000000000000000000000000..bb99e7e619aa8b19fe142c5fb5f56bf4
 +    }
 +    private CompletableFuture<ItemStack> carpetDispenseAsync(BlockSource source, ItemStack dispensed, BooleanSupplier validSlot) {
 +        return job(source, () -> begin(source, dispensed, validSlot).thenCompose(ScarpetRuntime.captureNativeFunction(header -> execute(source, dispensed, header, validSlot)
-+            .thenCompose(ScarpetRuntime.captureNativeFunction(remaining -> sourceAt(source, validSlot, () -> { this.playSound(source); return remaining; })))
-+            .thenCompose(ScarpetRuntime.captureNativeFunction(remaining -> sourceAt(source, validSlot, () -> { this.playAnimation(source, header.direction()); return remaining; }))))));
++            .thenCompose(ScarpetRuntime.captureNativeFunction(remaining -> sourceAt(source, validSlot, () -> { DispenseBehavior.super.playSuccessSound(source); return remaining; })))
++            .thenCompose(ScarpetRuntime.captureNativeFunction(remaining -> sourceAt(source, validSlot, () -> { DispenseBehavior.playDefaultAnimation(source, header.direction()); return remaining; }))))));
 +    }
-+    @Override protected ItemStack execute(BlockSource source, ItemStack dispensed) {
-+        // Retain the protected execute entry separately from the complete Default sound/animation wrapper.
-+        ScarpetNativeWork.record(job(source, () -> begin(source, dispensed, () -> true).thenCompose(ScarpetRuntime.captureNativeFunction(header -> execute(source, dispensed, header, () -> true)))));
-+        return dispensed;
++    @Override
++    public DispenseResult execute(BlockSource source, ItemStack dispensed) {
++        ScarpetNativeWork.record(this.carpetDispenseAsync(source, dispensed));
++        return DispenseResult.success(dispensed);
 +    }
++
++    // The asynchronous continuation plays both effects after the spawn.
++    @Override public void playSuccessSound(BlockSource source) {}
++    @Override public void playAnimation(BlockSource source, Direction direction) {}
++
++    @Override
++    public com.mojang.serialization.MapCodec<CarpetDragonBreathDispenseBehavior> codec() {
++        return com.mojang.serialization.MapCodec.unit(this);
++    }
++
 +    private CompletableFuture<Header> begin(BlockSource source, ItemStack dispensed, BooleanSupplier validSlot) {
 +        return sourceAt(source, validSlot, () -> {
 +            Direction direction = source.state().getValue(DispenserBlock.FACING);
@@ -118,9 +128,14 @@ index 0000000000000000000000000000000000000000..bb99e7e619aa8b19fe142c5fb5f56bf4
 +            boolean consume = event.getItem().equals(header.original());
 +            if (!consume) {
 +                ItemStack replacement = org.bukkit.craftbukkit.inventory.CraftItemStack.asNMSCopy(event.getItem());
-+                DispenseItemBehavior behavior = DispenserBlock.getDispenseBehavior(source, replacement);
-+                if (behavior != DispenseItemBehavior.NOOP && !(behavior instanceof CarpetDragonBreathDispenseBehavior))
-+                    return sourceAt(source, validSlot, () -> { behavior.dispense(source, replacement); return dispensed; });
++                var behaviors = source.behaviourLookup().lookup(replacement);
++                var iterator = behaviors.iterator();
++                if (iterator.hasNext() && !(iterator.next() instanceof CarpetDragonBreathDispenseBehavior)) {
++                    return sourceAt(source, validSlot, () -> {
++                        DispenseBehavior.dispense(behaviors, source, replacement);
++                        return dispensed;
++                    });
++                }
 +            }
 +            Vec3 target = org.bukkit.craftbukkit.util.CraftVector.toVec3(event.getVelocity());
 +            if (!Double.isFinite(target.x()) || !Double.isFinite(target.y()) || !Double.isFinite(target.z())) return CompletableFuture.completedFuture(dispensed);
@@ -235,10 +250,10 @@ index 0000000000000000000000000000000000000000..369b05fe54b357b4307347b072eefd55
 +}
 diff --git a/net/minecraft/world/level/block/CarpetBlockRotator.java b/net/minecraft/world/level/block/CarpetBlockRotator.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..f1d04be9028d293e3df62b4d2d11f017e570bbeb
+index 0000000000000000000000000000000000000000..718d8e2c574227f96237ef9c0f810a0ad6300356
 --- /dev/null
 +++ b/net/minecraft/world/level/block/CarpetBlockRotator.java
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,252 @@
 +// SPDX-License-Identifier: LGPL-3.0-only
 +// Adapted from gnembon/fabric-carpet f358000b175ddbcf1dd0bc59641c715fb0545664, carpet.helpers.BlockRotator.
 +package net.minecraft.world.level.block;
@@ -246,8 +261,7 @@ index 0000000000000000000000000000000000000000..f1d04be9028d293e3df62b4d2d11f017
 +import net.minecraft.core.BlockPos;
 +import net.minecraft.core.Direction;
 +import net.minecraft.core.dispenser.BlockSource;
-+import net.minecraft.core.dispenser.DispenseItemBehavior;
-+import net.minecraft.core.dispenser.OptionalDispenseItemBehavior;
++import net.minecraft.core.dispenser.DispenseBehavior;
 +import net.minecraft.world.InteractionHand;
 +import net.minecraft.world.entity.Entity;
 +import net.minecraft.world.entity.player.Player;
@@ -473,26 +487,22 @@ index 0000000000000000000000000000000000000000..f1d04be9028d293e3df62b4d2d11f017
 +        return GeneralCompatConfig.flippinCactus && entity instanceof Player p && p.getOffhandItem().getItem() == Items.CACTUS;
 +    }
 +
-+    public static class CactusDispenserBehaviour extends OptionalDispenseItemBehavior implements DispenseItemBehavior
-+    {
++    public static final class CactusDispenserBehaviour implements DispenseBehavior {
 +        @Override
-+        protected ItemStack execute(BlockSource source, ItemStack stack)
-+        {
-+            if (GeneralCompatConfig.rotatorBlock)
-+            {
-+                org.bukkit.event.block.BlockDispenseEvent event = new org.bukkit.event.block.BlockDispenseEvent(
-+                    org.bukkit.craftbukkit.block.CraftBlock.at(source.level(), source.pos()),
-+                    org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitCopy(stack), new org.bukkit.util.Vector());
-+                if (!event.callEvent()) {
-+                    this.setSuccess(false);
-+                    return stack;
-+                }
-+                return CarpetBlockRotator.dispenserRotate(source, stack);
++        public DispenseResult execute(BlockSource source, ItemStack stack) {
++            if (!GeneralCompatConfig.rotatorBlock) {
++                return net.minecraft.core.dispenser.DropItemDispenseBehavior.INSTANCE.execute(source, stack);
 +            }
-+            else
-+            {
-+                return super.execute(source, stack);
-+            }
++            org.bukkit.event.block.BlockDispenseEvent event = new org.bukkit.event.block.BlockDispenseEvent(
++                org.bukkit.craftbukkit.block.CraftBlock.at(source.level(), source.pos()),
++                org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitCopy(stack), new org.bukkit.util.Vector());
++            if (!event.callEvent()) return DispenseResult.stoppingFailure();
++            return DispenseResult.success(CarpetBlockRotator.dispenserRotate(source, stack));
++        }
++
++        @Override
++        public com.mojang.serialization.MapCodec<CactusDispenserBehaviour> codec() {
++            return com.mojang.serialization.MapCodec.unit(this);
 +        }
 +    }
 +}

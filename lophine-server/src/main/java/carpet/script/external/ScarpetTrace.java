@@ -46,7 +46,7 @@ public final class ScarpetTrace {
 
         @Override
         public boolean canStandOnFluid(FluidState above, FluidState fluid) {
-            return standable.contains(fluid.getType()) && !above.getType().isSame(fluid.getType());
+            return standable.contains(fluid.getType()) && !above.is(fluid.getType());
         }
     }
 

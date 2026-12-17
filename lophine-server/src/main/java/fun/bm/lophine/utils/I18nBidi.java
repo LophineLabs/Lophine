@@ -158,7 +158,7 @@ public final class I18nBidi {
         if (!rightToLeft) {
             return sink -> text.visit(
                     (style, content) -> StringDecomposer.iterateFormatted(content, style, sink) ? Optional.empty() : FormattedText.STOP_ITERATION,
-                    Style.EMPTY
+                    net.minecraft.util.Unit.INSTANCE, Style.EMPTY
             ).isPresent();
         }
         StringBuilder logical = new StringBuilder();
@@ -172,7 +172,7 @@ public final class I18nBidi {
                 return true;
             });
             return Optional.empty();
-        }, Style.EMPTY);
+        }, net.minecraft.util.Unit.INSTANCE, Style.EMPTY);
         if (codepoints.isEmpty()) {
             return FormattedCharSequence.EMPTY;
         }

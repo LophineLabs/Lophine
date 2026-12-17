@@ -56,6 +56,6 @@ public final class AmsCommandPermissionLevels {
     }
 
     public static void tick(MinecraftServer server, long tick) {
-        if (tick % 20 == 0) apply(server.getCommands().getDispatcher());
+        if (tick % 20 == 0) apply(server.getCommands().upstreamDispatcher);
     }
 }

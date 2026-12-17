@@ -5,10 +5,10 @@ Subject: [PATCH] Add config for vanilla random
 
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 7889127e0b89c55c6ecc32fc226f8ce95c456a70..96fd152f5867d6e8cad15eb1606a1f572206a163 100644
+index 108c7dc5cf3892596ad2eeae7b9dd980f07922d2..78706b56c542db3784f754d90b25e1e3c0cb2a9a 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -301,7 +301,7 @@ public abstract class Entity
+@@ -297,7 +297,7 @@ public abstract class Entity
      public double yOld;
      public double zOld;
      public boolean noPhysics;
@@ -16,4 +16,4 @@ index 7889127e0b89c55c6ecc32fc226f8ce95c456a70..96fd152f5867d6e8cad15eb1606a1f57
 +    protected final RandomSource random = me.earthme.luminol.config.modules.fixes.VanillaRandomSourceConfig.useLegacyRandomSourceForPlayers ? RandomSource.create() : SHARED_RANDOM; // Paper - Share random for entities to make them more random // Luminol - Add config for vanilla random SHARED_RANDOM
      public int tickCount;
      private int remainingFireTicks;
-     private final EntityFluidInteraction fluidInteraction = new EntityFluidInteraction(FLUIDS_WITH_CURRENT);
+     protected final EntityFluidInteraction fluidInteraction = new EntityFluidInteraction();

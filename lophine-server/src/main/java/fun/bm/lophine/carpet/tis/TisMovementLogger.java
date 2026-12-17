@@ -9,7 +9,7 @@ import fun.bm.lophine.carpet.CarpetCommandPermissions;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.protocol.CarpetLoggerProtocol;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.network.chat.ClickEvent;
@@ -68,7 +68,7 @@ public final class TisMovementLogger {
         if (nonZero) filter = filter.substring("non_zero:".length());
         try {
             EntitySelector selector = new EntitySelectorParser(new StringReader(filter),
-                    Commands.LEVEL_GAMEMASTERS.check(source.permissions())).parse();
+                    CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions())).parse();
             SUBSCRIBERS.put(id, new Subscriber(player, player.getScoreboardName(), option, nonZero, selector,
                     source.getPosition(), player.level(), id, source.enabledFeatures()));
         } catch (CommandSyntaxException invalid) {

@@ -6,42 +6,44 @@ Subject: [PATCH] Fix a command async problem if a plugin modify command node
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 3310156631a7175c93ecfa6e108486fa354394cc..21626d39f3a91f4579f5bdb8ad96ec79e0300bdc 100644
+index e7a3d7d532f40becfbd952604a9bdda67c3a37af..92880bb22aa4e9775ebd6010c483d2d27939866c 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -519,7 +519,22 @@ public class Commands {
-         RootCommandNode<CommandSourceStack> root = new RootCommandNode<>();
-         // Paper start - Perf: Async command map building; pass copy of root
-         playerCommands.put(dispatcherRoot, root);
--        fillUsableCommands(dispatcherRoot, root, player.createCommandSourceStack(), playerCommands);
-+        // Lophine start - fix command null problem
-+        try {
-+            fillUsableCommands(dispatcherRoot, root, player.createCommandSourceStack(), playerCommands); // Paper - Perf: Async command map building; pass copy of children
-+        } catch (java.util.ConcurrentModificationException e) {
-+            net.minecraft.server.MinecraftServer.LOGGER.warn(e.getMessage());
-+            org.bukkit.Bukkit.getGlobalRegionScheduler().runDelayed(org.leavesmc.leaves.plugin.MinecraftInternalPlugin.INSTANCE,
-+                    _ -> {
-+                        synchronized (player) {
-+                            net.minecraft.server.MinecraftServer.LOGGER.info("Retrying command send for {}, UUID: {}", player, player.getUUID());
-+                            if (!player.hasDisconnected()) {
-+                                this.sendAsync(player, dispatcherRoot);
-+                            }
-+                        }
-+                    }, 20L);
-+        }
-+        // Lophine end - fix command null problem
-         // Paper end - Perf: Async command map building; pass copy of root
+@@ -473,7 +473,20 @@ public class Commands {
+         // Paper end - Send empty commands if tab completion is disabled
+         // Paper start - Perf: Async command map building
+         COMMAND_SENDING_POOL.execute(() -> {
+-            final com.mojang.brigadier.tree.RootCommandNode<net.minecraft.commands.suggestions.SuggestionContext> usableCommandRoot = this.suggestionBox.buildUsableCommandRoot(player);
++            final com.mojang.brigadier.tree.RootCommandNode<net.minecraft.commands.suggestions.SuggestionContext> usableCommandRoot;
++            // Lophine start - retry if a plugin mutates the command tree during traversal
++            try {
++                usableCommandRoot = this.suggestionBox.buildUsableCommandRoot(player);
++            } catch (java.util.ConcurrentModificationException ex) {
++                net.minecraft.server.MinecraftServer.LOGGER.warn("Command tree changed during command send, retrying in 20 ticks", ex);
++                player.getBukkitEntity().taskScheduler.schedule((ServerPlayer updatedPlayer) -> {
++                    if (!updatedPlayer.hasDisconnected()) {
++                        updatedPlayer.level().getServer().getCommands().sendCommands(updatedPlayer);
++                    }
++                }, null, 20L);
++                return;
++            }
++            // Lophine end - retry command send
  
-         java.util.Collection<String> bukkit = new java.util.LinkedHashSet<>();
-@@ -555,6 +570,11 @@ public class Commands {
+             final java.util.Collection<String> bukkit = new java.util.LinkedHashSet<>();
+             for (final com.mojang.brigadier.tree.CommandNode<net.minecraft.commands.suggestions.SuggestionContext> node : usableCommandRoot.getChildren()) {
+diff --git a/net/minecraft/commands/SuggestionBox.java b/net/minecraft/commands/SuggestionBox.java
+index 358f8d4a7a31a8ce35e111fa54dac70b38b329d5..97440b94890200f8cf0e89088c9974451b46bfc7 100644
+--- a/net/minecraft/commands/SuggestionBox.java
++++ b/net/minecraft/commands/SuggestionBox.java
+@@ -144,6 +144,11 @@ public class SuggestionBox extends CommandBox<SuggestionContext> {
          final CommandNode<S> source, final CommandNode<S> target, final S commandFilter, final Map<CommandNode<S>, CommandNode<S>> converted
      ) {
          for (CommandNode<S> child : source.getChildren()) {
-+            // Lophine start - fix command null problem
++            // Lophine start - detect command tree changes during traversal
 +            if (child == null) {
 +                throw new java.util.ConcurrentModificationException("Command Node was edited while building command list.");
 +            }
-+            // Lophine end - fix command null problem
++            // Lophine end - detect command tree changes
              // Paper start - Brigadier API
              if (child.clientNode != null) {
                  child = child.clientNode;

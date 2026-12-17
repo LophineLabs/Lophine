@@ -10,8 +10,9 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import fun.bm.lophine.carpet.CarpetCommandPermissions;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.server.MinecraftServer;
 
 import java.io.IOException;
@@ -162,9 +163,9 @@ public final class OrgServerPermissions {
     }
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("orange").then(Commands.literal("permission").requires(Commands.hasPermission(Commands.LEVEL_OWNERS))
-                .then(Commands.argument("node", StringArgumentType.string()).suggests((context, builder) -> SharedSuggestionProvider.suggest(nodes().stream().map(StringArgumentType::escapeIfRequired), builder))
-                        .then(Commands.argument("level", StringArgumentType.string()).suggests((context, builder) -> SharedSuggestionProvider.suggest(new String[]{"true", "false", "ops", "0", "1", "2", "3", "4"}, builder))
+        dispatcher.register(Commands.literal("orange").then(Commands.literal("permission").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS))
+                .then(Commands.argument("node", StringArgumentType.string()).suggests((context, builder) -> SuggestionContext.suggest(nodes().stream().map(StringArgumentType::escapeIfRequired), builder))
+                        .then(Commands.argument("level", StringArgumentType.string()).suggests((context, builder) -> SuggestionContext.suggest(new String[]{"true", "false", "ops", "0", "1", "2", "3", "4"}, builder))
                                 .executes(context -> OrgCommandNativeEffects.command(context.getSource(), 1, () -> set(context.getSource(), StringArgumentType.getString(context, "node"), StringArgumentType.getString(context, "level"))))))));
     }
 }

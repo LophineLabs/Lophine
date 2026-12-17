@@ -9,7 +9,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -54,7 +54,7 @@ public final class OrgRulePlayerPreferences {
                 .then(Commands.literal("ruleself")
                         .then(Commands.argument("player", EntityArgument.player())
                                 .then(Commands.argument("rule", StringArgumentType.word())
-                                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(RULES, builder))
+                                        .suggests((context, builder) -> SuggestionContext.suggest(RULES, builder))
                                         .executes(context -> apply(context.getSource(), EntityArgument.getPlayer(context, "player"),
                                                 StringArgumentType.getString(context, "rule"), null))
                                         .then(Commands.argument("value", BoolArgumentType.bool())

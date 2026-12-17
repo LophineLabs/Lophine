@@ -14,8 +14,6 @@ import me.earthme.luminol.utils.dialog.ConfigCommandDialog;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.minecraft.commands.arguments.DimensionArgument;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -40,17 +38,12 @@ public class DimensionCommand extends ConfigSubcommand {
         children(new WorldArgument(parent));
     }
 
-    private static ServerLevel levelOf(Identifier worldId) {
-        ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, worldId);
-        return MinecraftServer.getServer().getLevel(key);
-    }
-
     private static @Nullable WorldConfigInstance worldConfig(@NotNull CommandContext context, @NotNull ConfigCommand parent) {
-        Identifier worldId = context.getArgument(WorldArgument.class);
-        ServerLevel level = levelOf(worldId);
+        ResourceKey<Level> worldId = context.getArgument(WorldArgument.class);
+        ServerLevel level = MinecraftServer.getServer().getLevel(worldId);
         if (level == null) {
             context.getSender().sendMessage(
-                    Component.text(ServerI18nUtil.getFormatedLocalizedText("general.command.config.dimension.missing", worldId.toString()))
+                    Component.text(ServerI18nUtil.getFormatedLocalizedText("general.command.config.dimension.missing", worldId.identifier().toString()))
                             .color(TextColor.color(255, 0, 0))
             );
             return null;
@@ -79,11 +72,11 @@ public class DimensionCommand extends ConfigSubcommand {
             );
             return;
         }
-        Identifier worldId = context.getArgument(WorldArgument.class);
-        ServerLevel level = levelOf(worldId);
+        ResourceKey<Level> worldId = context.getArgument(WorldArgument.class);
+        ServerLevel level = MinecraftServer.getServer().getLevel(worldId);
         if (level == null) {
             context.getSender().sendMessage(
-                    Component.text(ServerI18nUtil.getFormatedLocalizedText("general.command.config.dimension.missing", worldId.toString()))
+                    Component.text(ServerI18nUtil.getFormatedLocalizedText("general.command.config.dimension.missing", worldId.identifier().toString()))
                             .color(TextColor.color(255, 0, 0))
             );
             return;
@@ -104,7 +97,7 @@ public class DimensionCommand extends ConfigSubcommand {
         return builder.buildFuture();
     }
 
-    static class WorldArgument extends ArgumentNode<Identifier> {
+    static class WorldArgument extends ArgumentNode<ResourceKey<Level>> {
         WorldArgument(ConfigCommand parent) {
             super("world", DimensionArgument.dimension());
             children(
@@ -342,8 +335,8 @@ public class DimensionCommand extends ConfigSubcommand {
 
         @Override
         protected boolean execute(@NotNull CommandContext context) {
-            Identifier worldId = context.getArgument(WorldArgument.class);
-            ServerLevel level = levelOf(worldId);
+            ResourceKey<Level> worldId = context.getArgument(WorldArgument.class);
+            ServerLevel level = MinecraftServer.getServer().getLevel(worldId);
             ConfigCommandDialog.processSubmitWorld(
                     context.getSender(),
                     parent.config,

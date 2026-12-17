@@ -8,33 +8,33 @@ As part of: Gale (https://github.com/GaleMC/Gale/blob/276e903b2688f23b19bdc8d493
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/io/papermc/paper/entity/activation/ActivationRange.java b/io/papermc/paper/entity/activation/ActivationRange.java
-index b4f9f41a56bbc40e90217c0344c070ebdd08c119..19a6aab9b5ea2d015af3d340ca1d9c503220674a 100644
+index 21957de2339362b6bdf5e9b8bcff56d39e13fc51..4f0e08432820d118a86f1778f18a35add2d8e9fa 100644
 --- a/io/papermc/paper/entity/activation/ActivationRange.java
 +++ b/io/papermc/paper/entity/activation/ActivationRange.java
-@@ -61,27 +61,39 @@ public final class ActivationRange {
+@@ -60,27 +60,39 @@ public final class ActivationRange {
          if (entity.activationType == ActivationType.VILLAGER) {
-             if (inactiveFor > config.wakeUpInactiveVillagersEvery && worldData.wakeupInactiveRemainingVillagers > 0) { // Folia - threaded regions
+             if (inactiveFor > config.entities.activationRange.wakeUpInactive.villagersEvery && worldData.wakeupInactiveRemainingVillagers > 0) { // Folia - threaded regions
                  worldData.wakeupInactiveRemainingVillagers--; // Folia - threaded regions
--                return config.wakeUpInactiveVillagersFor;
-+                return getWakeUpDurationWithVariance(entity, config.wakeUpInactiveVillagersFor); // Gale - variable entity wake-up duration
+-                return config.entities.activationRange.wakeUpInactive.villagersFor;
++                return getWakeUpDurationWithVariance(entity, config.entities.activationRange.wakeUpInactive.villagersFor); // Gale - variable entity wake-up duration
              }
          } else if (entity.activationType == ActivationType.ANIMAL) {
-             if (inactiveFor > config.wakeUpInactiveAnimalsEvery && worldData.wakeupInactiveRemainingAnimals > 0) { // Folia - threaded regions
+             if (inactiveFor > config.entities.activationRange.wakeUpInactive.animalsEvery && worldData.wakeupInactiveRemainingAnimals > 0) { // Folia - threaded regions
                  worldData.wakeupInactiveRemainingAnimals--; // Folia - threaded regions
--                return config.wakeUpInactiveAnimalsFor;
-+                return getWakeUpDurationWithVariance(entity, config.wakeUpInactiveAnimalsFor); // Gale - variable entity wake-up duration
+-                return config.entities.activationRange.wakeUpInactive.animalsFor;
++                return getWakeUpDurationWithVariance(entity, config.entities.activationRange.wakeUpInactive.animalsFor); // Gale - variable entity wake-up duration
              }
          } else if (entity.activationType == ActivationType.FLYING_MONSTER) {
-             if (inactiveFor > config.wakeUpInactiveFlyingEvery && worldData.wakeupInactiveRemainingFlying > 0) { // Folia - threaded regions
+             if (inactiveFor > config.entities.activationRange.wakeUpInactive.flyingMonstersEvery && worldData.wakeupInactiveRemainingFlying > 0) { // Folia - threaded regions
                  worldData.wakeupInactiveRemainingFlying--; // Folia - threaded regions
--                return config.wakeUpInactiveFlyingFor;
-+                return getWakeUpDurationWithVariance(entity, config.wakeUpInactiveFlyingFor); // Gale - variable entity wake-up duration
+-                return config.entities.activationRange.wakeUpInactive.flyingMonstersFor;
++                return getWakeUpDurationWithVariance(entity, config.entities.activationRange.wakeUpInactive.flyingMonstersFor); // Gale - variable entity wake-up duration
              }
          } else if (entity.activationType == ActivationType.MONSTER || entity.activationType == ActivationType.RAIDER) {
-             if (inactiveFor > config.wakeUpInactiveMonstersEvery && worldData.wakeupInactiveRemainingMonsters > 0) { // Folia - threaded regions
+             if (inactiveFor > config.entities.activationRange.wakeUpInactive.monstersEvery && worldData.wakeupInactiveRemainingMonsters > 0) { // Folia - threaded regions
                  worldData.wakeupInactiveRemainingMonsters--; // Folia - threaded regions
--                return config.wakeUpInactiveMonstersFor;
-+                return getWakeUpDurationWithVariance(entity, config.wakeUpInactiveMonstersFor); // Gale - variable entity wake-up duration
+-                return config.entities.activationRange.wakeUpInactive.monstersFor;
++                return getWakeUpDurationWithVariance(entity, config.entities.activationRange.wakeUpInactive.monstersFor); // Gale - variable entity wake-up duration
              }
          }
          return -1;

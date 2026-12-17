@@ -5,17 +5,17 @@ Subject: [PATCH] Add config for waypoint restoration
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 86300332fcd45cd7e7f5f28e0549a96a12ad8dcd..5b79f86cf691f3436be06f4ab2c2402005415449 100644
+index 53f86cc55b4555544196ce25c2d91cc70fe7fea2..8e399433d9820529ebfe242fe68957ac73adc301 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -277,7 +277,7 @@ public class Commands {
-         TimeCommand.register(this.dispatcher, context);
-         TitleCommand.register(this.dispatcher, context);
-         //TriggerCommand.register(this.dispatcher); // Folia - region threading - TODO later
--        //WaypointCommand.register(this.dispatcher, context); // Folia - region threading - TODO later
-+        if (me.earthme.luminol.config.modules.experiment.CommandConfig.waypointsAndWaypointCommand) WaypointCommand.register(this.dispatcher, context); // Folia - region threading - TODO later // Luminol - Restore waypoints
-         WeatherCommand.register(this.dispatcher);
-         WorldBorderCommand.register(this.dispatcher);
+@@ -256,7 +256,7 @@ public class Commands {
+         TimeCommand.register(dispatcher);
+         TitleCommand.register(dispatcher);
+         //TriggerCommand.register(dispatcher); // Folia - region threading - TODO later
+-        //WaypointCommand.register(dispatcher); // Folia - region threading - TODO later
++        if (me.earthme.luminol.config.modules.experiment.CommandConfig.waypointsAndWaypointCommand) WaypointCommand.register(dispatcher); // Folia - region threading - TODO later // Luminol - Restore waypoints
+         WeatherCommand.register(dispatcher);
+         WorldBorderCommand.register(dispatcher);
          if (JvmProfiler.INSTANCE.isAvailable()) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
 index 1f24879409b1b563996a7399b48ba9743e9f7847..35c144762a48c7e1cf5892cc1828a287a8baf04f 100644
@@ -33,10 +33,10 @@ index 1f24879409b1b563996a7399b48ba9743e9f7847..35c144762a48c7e1cf5892cc1828a287
                      level.players().forEach(waypointManager::updatePlayer);
                  } else {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index fb07c64e86672b141b62e2f922e4ac9679f8dc18..30f564352f62fab9498f25d3134e674f546ec343 100644
+index 32aaa2e4184abb335374b12dc52e9358959b515e..b9978390c5304ca305fa6a1b36ba6fe193f15866 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -698,7 +698,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -696,7 +696,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
          this.sleepStatus = new SleepStatus();
          this.gameEventDispatcher = new GameEventDispatcher(this);
@@ -44,8 +44,8 @@ index fb07c64e86672b141b62e2f922e4ac9679f8dc18..30f564352f62fab9498f25d3134e674f
 +        //this.waypointManager = new ServerWaypointManager(this); // Paper - optimize ServerWaypointManager with locator bar disabled // Luminol - Restore waypoints
 +        this.waypointManager = new me.earthme.luminol.utils.FoliaServerWaypointManager(this); // Luminol - Restore waypoints
          this.environmentAttributes = EnvironmentAttributeSystem.builder().addDefaultLayers(this).build();
-         this.uncachedBiomeResolver = this.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(this.getChunkSource().randomState());
-         //this.updateSkyBrightness(); // Folia - region threading - delay until first tick
+         this.uncachedBiomeResolver = new BiomeManager(
+             this.getChunkSource().getGenerator().getBiomeSource().createUncachedResolver(this.getChunkSource().randomState()), BiomeManager.obfuscateSeed(seed)
 diff --git a/net/minecraft/world/waypoints/WaypointTransmitter.java b/net/minecraft/world/waypoints/WaypointTransmitter.java
 index 07af92310ee5c8bba04e6175b6faac629632e4de..79561456c3b0877974ae1519443ebf8bd07533da 100644
 --- a/net/minecraft/world/waypoints/WaypointTransmitter.java

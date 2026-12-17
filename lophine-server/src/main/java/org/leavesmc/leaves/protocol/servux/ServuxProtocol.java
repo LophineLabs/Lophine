@@ -22,7 +22,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
-import net.minecraft.util.Mth;
 import org.jetbrains.annotations.Contract;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,7 +35,7 @@ public class ServuxProtocol {
             + "-lophine-" + ServerBuildInfo.buildInfo().asString(ServerBuildInfo.StringRepresentation.VERSION_SIMPLE);
 
     public static boolean hasPermissionLevel(ServerPlayer player, int level) {
-        int safeLevel = Mth.clamp(level, 0, PermissionLevel.OWNERS.id());
+        int safeLevel = Math.clamp(level, 0, PermissionLevel.OWNERS.id());
         return player.permissions().hasPermission(new Permission.HasCommandLevel(PermissionLevel.byId(safeLevel)));
     }
 

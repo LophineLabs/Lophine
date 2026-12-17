@@ -57,10 +57,10 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 1118425c6e510be3ec77110ec97f8c1c8929f803..ac212b931ae6164c7c1a92781cbed5c27d3e6d98 100644
+index 78ca8a999138539a6476c8af206393d93e7595d2..8919d08210d60d425f416ed7ba9fd9e7492316c5 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1072,7 +1072,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1070,7 +1070,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
  
      // Paper start - optimise random ticking
@@ -69,20 +69,20 @@ index 1118425c6e510be3ec77110ec97f8c1c8929f803..ac212b931ae6164c7c1a92781cbed5c2
  
      private void optimiseRandomTick(final LevelChunk chunk, final int tickSpeed) {
          final LevelChunkSection[] sections = chunk.getSections();
-@@ -1154,7 +1154,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1152,7 +1152,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          int minZ = chunkPos.getMinBlockZ();
          ProfilerFiller profiler = Profiler.get();
          profiler.push("thunder");
--        if (!this.paperConfig().environment.disableThunder && raining && this.isThundering() && this.spigotConfig.thunderChance > 0 && this.random.nextInt(this.spigotConfig.thunderChance) == 0) { // Spigot // Paper - Option to disable thunder
-+        if (!this.paperConfig().environment.disableThunder && raining && this.isThundering() && this.spigotConfig.thunderChance > 0 /*&& this.random.nextInt(this.spigotConfig.thunderChance) == 0*/ && chunk.shouldDoLightning(this.random)) { // Spigot // Paper - Option to disable thunder // Gale - Airplane - optimize random calls in chunk ticking - replace random with shouldDoLightning
+-        if (!this.paperConfig().environment.disableThunder && raining && this.isThundering() && this.paperConfig().environment.thunderChance > 0 && this.random.nextInt(this.paperConfig().environment.thunderChance) == 0) { // Spigot // Paper - Option to disable thunder
++        if (!this.paperConfig().environment.disableThunder && raining && this.isThundering() && this.paperConfig().environment.thunderChance > 0 /*&& this.random.nextInt(this.paperConfig().environment.thunderChance) == 0*/ && chunk.shouldDoLightning(this.random)) { // Spigot // Paper - Option to disable thunder // Gale - Airplane - optimize random calls in chunk ticking - replace random with shouldDoLightning
              BlockPos pos = this.findLightningTargetAround(this.getBlockRandomPos(minX, 0, minZ, 15));
              if (this.isRainingAt(pos)) {
                  DifficultyInstance difficulty = this.getCurrentDifficultyAt(pos);
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index b1ee41522b1e6661e6ed7a0cc1d71d7ea163c78c..6dcc68f0da59f1996e9e507d4d6d674a06b990bd 100644
+index 4129d59d30de11ddf3e9131c5a5c290c71f4e7cf..76011e3ff63ff389f39606da45e2d80214d565b5 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -148,6 +148,19 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -147,6 +147,19 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
      }
      // Paper end - get block chunk optimisation
  
@@ -91,7 +91,7 @@ index b1ee41522b1e6661e6ed7a0cc1d71d7ea163c78c..6dcc68f0da59f1996e9e507d4d6d674a
 +    // shouldDoLightning compiles down to 29 bytes, which with the default of 35 byte inlining should guarantee an inline
 +    public final boolean shouldDoLightning(net.minecraft.util.RandomSource random) {
 +        if (this.lightningTick-- <= 0) {
-+            this.lightningTick = random.nextInt(this.level.spigotConfig.thunderChance) << 1;
++            this.lightningTick = random.nextInt(this.level.paperConfig().environment.thunderChance) << 1;
 +            return true;
 +        }
 +        return false;
@@ -102,8 +102,8 @@ index b1ee41522b1e6661e6ed7a0cc1d71d7ea163c78c..6dcc68f0da59f1996e9e507d4d6d674a
      public LevelChunk(final Level level, final ChunkPos pos) {
          this(level, pos, UpgradeData.EMPTY, new LevelChunkTicks<>(), new LevelChunkTicks<>(), 0L, null, null, null);
      }
-@@ -184,6 +197,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
-         this.debug = !empty && this.level.isDebug();
+@@ -182,6 +195,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         final boolean empty = ((Object)this instanceof EmptyLevelChunk);
          this.defaultBlockState = empty ? VOID_AIR_BLOCKSTATE : AIR_BLOCKSTATE;
          // Paper end - get block chunk optimisation
 +

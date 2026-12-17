@@ -14,7 +14,6 @@ import net.minecraft.world.level.ServerExplosion;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -29,7 +28,7 @@ public final class ScarpetExplosionPackets {
 
     private record Packet(ServerLevel world, Vec3 center, float radius, int count, double range, double rangeSquared, boolean audible,
                           ParticleOptions particle, Holder<SoundEvent> sound,
-                          WeightedList<ExplosionParticleInfo> blockParticles, Map<Integer, Vec3> impulses) {
+                          WeightedList<ExplosionParticleInfo> blockParticles) {
     }
 
     public static CompletableFuture<Void> send(ServerExplosion explosion, int count, ParticleOptions small, ParticleOptions large,
@@ -48,8 +47,7 @@ public final class ScarpetExplosionPackets {
                     throw new IllegalStateException("No current owner sound metadata for explosion source");
                 audible = !state.silent();
             }
-            var impulses = explosion.carpetHitPlayerIds();
-            var packet = new Packet(world, explosion.center(), explosion.radius(), count, range, range * range, audible, explosion.isSmall() ? small : large, sound, blocks, Map.copyOf(impulses));
+            var packet = new Packet(world, explosion.center(), explosion.radius(), count, range, range * range, audible, explosion.isSmall() ? small : large, sound, blocks);
             // Fast path: when the entire packet range is owned by the current region, deliver directly
             // without fanning out across every region and dimension on the server.
             if (ownsPacketRange(world, packet.center, packet.range)) {
@@ -103,8 +101,7 @@ public final class ScarpetExplosionPackets {
         if (!recipient.isRemoved() && !recipient.hasDisconnected() && recipient.level() == packet.world
                 && recipient.distanceToSqr(packet.center) < packet.rangeSquared) {
             recipient.connection.send(new ClientboundExplodePacket(packet.center, packet.radius, packet.count,
-                    Optional.ofNullable(packet.impulses.get(recipient.getId())),
-                    packet.particle, packet.sound, packet.blockParticles, packet.audible));
+                    Optional.ofNullable(packet.particle), packet.audible ? Optional.ofNullable(packet.sound) : Optional.empty(), packet.blockParticles));
         }
     }
 

@@ -4,7 +4,6 @@ package carpet.script.external;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.storage.loot.*;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -287,7 +286,7 @@ public final class ScarpetLootNumbers {
         return admit(context, () -> {
             if (limit.carpetMin().isEmpty())
                 return limit.carpetMax().isEmpty() ? CompletableFuture.completedFuture(value) : integer(limit.carpetMax().get().value(), context).thenApply(max -> Math.min(max, value));
-            return integer(limit.carpetMin().get().value(), context).thenCompose(ScarpetRuntime.captureNativeFunction(min -> limit.carpetMax().isEmpty() ? CompletableFuture.completedFuture(Math.max(min, value)) : integer(limit.carpetMax().get().value(), context).thenApply(max -> Mth.clamp(value, min, max))));
+            return integer(limit.carpetMin().get().value(), context).thenCompose(ScarpetRuntime.captureNativeFunction(min -> limit.carpetMax().isEmpty() ? CompletableFuture.completedFuture(Math.max(min, value)) : integer(limit.carpetMax().get().value(), context).thenApply(max -> Math.clamp(value, min, max))));
         });
     }
 

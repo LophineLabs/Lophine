@@ -19,7 +19,6 @@ package org.leavesmc.leaves.protocol;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -130,7 +129,7 @@ public class CarpetAlternativeBlockPlacement {
             if (facing == Direction.UP || facing == Direction.DOWN) {
                 facing = placer.getDirection().getOpposite();
             }
-            return block.defaultBlockState().setValue(RepeaterBlock.FACING, facing).setValue(RepeaterBlock.DELAY, Mth.clamp(code / 16, 1, 4)).setValue(RepeaterBlock.LOCKED, Boolean.FALSE);
+            return block.defaultBlockState().setValue(RepeaterBlock.FACING, facing).setValue(RepeaterBlock.DELAY, Math.clamp(code / 16, 1, 4)).setValue(RepeaterBlock.LOCKED, Boolean.FALSE);
         } else if (block instanceof TrapDoorBlock) {
             facing = Direction.from3DDataValue(code % 16);
             if (facing == Direction.UP || facing == Direction.DOWN) {

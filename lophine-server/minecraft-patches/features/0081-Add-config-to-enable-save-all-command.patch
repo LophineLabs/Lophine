@@ -31,22 +31,22 @@ index 6f03e31b24564f9b60959d40233cee3f94e2aec9..87736d57a44048af8c7f597fb82b3ee9
          private final Reference2ReferenceOpenHashMap<RegionizedData<?>, Object> regionizedData = new Reference2ReferenceOpenHashMap<>();
  
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 5b79f86cf691f3436be06f4ab2c2402005415449..8191116889d72379b878773fcfd99e1d0510c155 100644
+index 8e399433d9820529ebfe242fe68957ac73adc301..d59e3fc5d9d019e283381582f615e8f26d3041f8 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -309,7 +309,11 @@ public class Commands {
-             PardonCommand.register(this.dispatcher);
-             PardonIpCommand.register(this.dispatcher);
-             //PerfCommand.register(this.dispatcher); // Folia - region threading - TODO later
--            //SaveAllCommand.register(this.dispatcher); // Folia - region threading - TODO later
+@@ -288,7 +288,11 @@ public class Commands {
+             PardonCommand.register(dispatcher);
+             PardonIpCommand.register(dispatcher);
+             //PerfCommand.register(dispatcher); // Folia - region threading - TODO later
+-            //SaveAllCommand.register(dispatcher); // Folia - region threading - TODO later
 +            // Lophine start - Add a config to enable save all command
 +            if (fun.bm.lophine.config.modules.experiment.CommandConfig.saveAll) {
-+                SaveAllCommand.register(this.dispatcher); // Folia - region threading - TODO later
++                SaveAllCommand.register(dispatcher); // Folia - region threading - TODO later
 +            }
 +            // Lophine end - Add a config to enable save all command
-             SaveOffCommand.register(this.dispatcher);
-             SaveOnCommand.register(this.dispatcher);
-             SetPlayerIdleTimeoutCommand.register(this.dispatcher);
+             SaveOffCommand.register(dispatcher);
+             SaveOnCommand.register(dispatcher);
+             SetPlayerIdleTimeoutCommand.register(dispatcher);
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
 index f7f066f96b6d2ca0c135c08ae6e540b2927a2a08..b9a4636b81cccfd3d182b677ce3855a9d7612530 100644
 --- a/net/minecraft/server/MinecraftServer.java

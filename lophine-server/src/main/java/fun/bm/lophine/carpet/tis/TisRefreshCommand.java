@@ -12,6 +12,7 @@ import fun.bm.lophine.carpet.CarpetCommandPermissions;
 import fun.bm.lophine.carpet.ams.AmsNativeCommandEffects;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
@@ -38,7 +39,7 @@ public final class TisRefreshCommand {
                 .then(Commands.literal("inventory")
                         .executes(context -> refreshInventories(context.getSource(), List.of(context.getSource().getPlayerOrException())))
                         .then(Commands.argument("players", EntityArgument.players())
-                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                                 .executes(context -> refreshInventories(context.getSource(), EntityArgument.getPlayers(context, "players")))))
                 .then(Commands.literal("chunk")
                         .executes(context -> refresh(context.getSource(), new Selection(true, null, null)))

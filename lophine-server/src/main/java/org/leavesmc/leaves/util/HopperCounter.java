@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.util;
 
+import fun.bm.lophine.carpet.CarpetBlockColors;
 import fun.bm.lophine.carpet.config.modules.WoolHopperCounterConfig;
 import fun.bm.lophine.utils.ServerI18nUtil;
 import it.unimi.dsi.fastutil.objects.Object2LongLinkedOpenHashMap;
@@ -77,7 +78,7 @@ public class HopperCounter {
     private HopperCounter(DyeColor color) {
         this.startTick = -1;
         this.color = color;
-        this.coloredName = Component.text(color.getName(), TextColor.color(color.getTextColor()));
+        this.coloredName = Component.text(color.getName(), TextColor.color(CarpetBlockColors.DYE_TEXT_COLORS.pick(color)));
     }
 
     public synchronized void add(MinecraftServer server, ItemStack stack) {
@@ -296,7 +297,7 @@ public class HopperCounter {
             // Leaves - Paper 26.1: DyeItem#getDyeColor() removed, color now lives in DataComponents.DYE
             DyeColor dyeColor = item.components().get(DataComponents.DYE);
             if (dyeColor != null) {
-                return TextColor.color(appropriateColor(dyeColor.getMapColor().col));
+                return TextColor.color(appropriateColor(MapColor.DYE_TO_DEFAULT_COLOR.pick(dyeColor).col));
             }
         }
 
@@ -312,9 +313,9 @@ public class HopperCounter {
 
         if (block != null) {
             if (block instanceof AbstractBannerBlock) {
-                return TextColor.color(appropriateColor(((AbstractBannerBlock) block).getColor().getMapColor().col));
+                return TextColor.color(appropriateColor(MapColor.DYE_TO_DEFAULT_COLOR.pick(((AbstractBannerBlock) block).getColor()).col));
             } else if (block instanceof BeaconBeamBlock) {
-                return TextColor.color(appropriateColor(((BeaconBeamBlock) block).getColor().getMapColor().col));
+                return TextColor.color(appropriateColor(((BeaconBeamBlock) block).getColor()));
             }
             return TextColor.color(appropriateColor(block.defaultMapColor().col));
         }

@@ -125,7 +125,7 @@ public class BBORProtocol implements LeavesProtocol {
         Map<BBoundingBox, Set<BBoundingBox>> cache = getOrCreateCache(dimensionID);
         for (var entry : structures.entrySet()) {
             StructureStart structureStart = entry.getValue();
-            if (structureStart == null || !structureStart.isValid()) {
+            if (structureStart == null) {
                 continue;
             }
 

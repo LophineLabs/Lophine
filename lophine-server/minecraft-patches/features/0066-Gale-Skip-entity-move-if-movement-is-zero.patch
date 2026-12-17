@@ -10,18 +10,18 @@ VMP (https://github.com/RelativityMC/VMP-fabric)
 Licensed under: MIT (https://opensource.org/licenses/MIT)
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 27f6bce0e2b66267e7ee3922411a772595c16e11..9542b761b397d17954686c32f334e39e5d3a8ea5 100644
+index 984125506d292e5ab5ca8799083cb4e708a9be6a..6019f814b910e596f6f2940bd8ab27e31b076ad1 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -1179,6 +1179,7 @@ public abstract class Entity
+@@ -1166,6 +1166,7 @@ public abstract class Entity
      private double moveStartY;
      private double moveStartZ;
      // Paper end - detailed watchdog information
 +    private boolean boundingBoxChanged = false; // Gale - VMP - skip entity move if movement is zero
  
      public void move(final MoverType moverType, Vec3 delta) {
-         if (SharedConstants.IS_RUNNING_IN_IDE && !moverType.isServerAndClientSimulated() && !this.canSimulateMovement()) {
-@@ -1187,6 +1188,12 @@ public abstract class Entity
+         if (DevUtil.IS_RUNNING_IN_IDE && !moverType.isServerAndClientSimulated() && !this.canSimulateMovement()) {
+@@ -1174,6 +1175,12 @@ public abstract class Entity
              );
          }
  
@@ -34,7 +34,7 @@ index 27f6bce0e2b66267e7ee3922411a772595c16e11..9542b761b397d17954686c32f334e39e
          final Vec3 originalMovement = delta; // Paper - Expose pre-collision velocity
          // Paper start - detailed watchdog information
          ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread("Cannot move an entity off-main");
-@@ -5864,6 +5871,11 @@ public abstract class Entity
+@@ -5885,6 +5892,11 @@ public abstract class Entity
      }
  
      public final void setBoundingBox(final AABB bb) {

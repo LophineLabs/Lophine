@@ -34,7 +34,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.SlabType;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -159,7 +158,7 @@ public class LitematicaEasyPlaceProtocol {
         if (state.hasProperty(BlockStateProperties.WATERLOGGED)
                 && ((oldState.hasProperty(BlockStateProperties.WATERLOGGED)
                 && oldState.getValue(BlockStateProperties.WATERLOGGED))
-                || oldState.getFluidState().getType().isSame(Fluids.WATER))) {
+                || oldState.getFluidState().is(net.minecraft.tags.FluidTags.WATER))) {
             state = state.setValue(BlockStateProperties.WATERLOGGED, true);
         }
 

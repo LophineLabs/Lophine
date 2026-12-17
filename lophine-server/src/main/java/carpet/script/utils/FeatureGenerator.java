@@ -1,5 +1,8 @@
 package carpet.script.utils;
 
+import carpet.script.value.Value;
+import carpet.script.value.ValueConversions;
+
 import carpet.script.CarpetScriptServer;
 import carpet.script.external.Vanilla;
 import com.google.common.collect.ImmutableList;
@@ -231,7 +234,7 @@ public class FeatureGenerator {
     }
 
 
-    public static StructureStart shouldStructureStartAt(ServerLevel world, BlockPos pos, Structure structure, boolean computeBox) {
+    public static Value shouldStructureStartAt(ServerLevel world, BlockPos pos, Structure structure, boolean computeBox) {
         ServerChunkCache chunkSource = world.getChunkSource();
         RandomState seed = chunkSource.randomState();
         ChunkGenerator generator = chunkSource.getGenerator();
@@ -240,28 +243,27 @@ public class FeatureGenerator {
         ChunkPos chunkPos = ChunkPos.containing(pos);
         boolean couldPlace = structureConfig.stream().anyMatch(p -> p.isStructureChunk(structureState, chunkPos.x(), chunkPos.z()));
         if (!couldPlace) {
-            return null;
+            return Value.NULL;
         }
 
         HolderSet<Biome> structureBiomes = structure.biomes();
 
         if (!computeBox) {
-            //Holder<Biome> genBiome = generator.getBiomeSource().getNoiseBiome(QuartPos.fromBlock(pos.getX()), QuartPos.fromBlock(pos.getY()), QuartPos.fromBlock(pos.getZ()), seed.sampler());
             if (structure.findValidGenerationPoint(new Structure.GenerationContext(
                     world.registryAccess(), generator, generator.getBiomeSource(), seed.createClimateSampler(SamplerContext.EMPTY_UNCACHED),
                     seed, world.getStructureTemplateManager(), world.getSeed(), chunkPos, world, structureBiomes::contains
             )).isPresent()) {
-                return StructureStart.INVALID_START;
+                return Value.TRUE;
             }
         } else {
             StructureStart filledStructure = structure.generate(Holder.direct(structure), world.dimension(),
                     world.registryAccess(), generator, generator.getBiomeSource(), seed.createClimateSampler(SamplerContext.EMPTY_UNCACHED), seed, world.getStructureTemplateManager(),
-                    world.getSeed(), chunkPos, 0, world, structureBiomes::contains);
-            if (filledStructure != null && filledStructure.isValid()) {
-                return filledStructure;
+                    world.getSeed(), chunkPos, world, structureBiomes::contains);
+            if (filledStructure != null) {
+                return ValueConversions.of(filledStructure, world.registryAccess());
             }
         }
-        return null;
+        return Value.NULL;
     }
 
     private static RuleBasedStateProvider belowTrees = RuleBasedStateProvider.ifTrueThenProvide(BlockPredicate.not(BlockPredicate.matchesTag(BlockTags.CANNOT_REPLACE_BELOW_TREE_TRUNK)), Blocks.DIRT);
@@ -477,8 +479,8 @@ public class FeatureGenerator {
     public static boolean plopAnywhere(Structure structure, ServerLevel world, BlockPos pos, ChunkGenerator generator, boolean wireOnly) {
         StructureStart start = structure.generate(Holder.direct(structure), world.dimension(), world.registryAccess(), generator,
                 generator.getBiomeSource(), world.getChunkSource().randomState().createClimateSampler(SamplerContext.EMPTY_UNCACHED),
-                world.getChunkSource().randomState(), world.getStructureTemplateManager(), world.getSeed(), ChunkPos.containing(pos), 0, world, biome -> true);
-        if (start == StructureStart.INVALID_START) return false;
+                world.getChunkSource().randomState(), world.getStructureTemplateManager(), world.getSeed(), ChunkPos.containing(pos), world, biome -> true);
+        if (start == null) return false;
         BoundingBox area = start.getBoundingBox();
         int minX = Math.min(pos.getX() >> 4, (area.minX() - 32) >> 4), minZ = Math.min(pos.getZ() >> 4, (area.minZ() - 32) >> 4);
         int maxX = Math.max(pos.getX() >> 4, (area.maxX() + 32) >> 4), maxZ = Math.max(pos.getZ() >> 4, (area.maxZ() + 32) >> 4);
@@ -491,9 +493,6 @@ public class FeatureGenerator {
         checks.set(true);
         try {
 
-            if (start == StructureStart.INVALID_START) {
-                return false;
-            }
             RandomSource rand = RandomSource.create(world.getRandom().nextInt());
             int j = pos.getX() >> 4;
             int k = pos.getZ() >> 4;

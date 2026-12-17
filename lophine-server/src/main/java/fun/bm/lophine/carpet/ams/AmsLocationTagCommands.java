@@ -10,7 +10,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.org.OrgCommandNativeEffects;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -43,7 +43,7 @@ public final class AmsLocationTagCommands {
                         .then(Commands.literal("marker").then(Commands.argument("text", StringArgumentType.greedyString())
                                 .executes(context -> configure(context.getSource(), StringArgumentType.getString(context, "text"), null))))
                         .then(Commands.literal("sign").then(Commands.argument("type", StringArgumentType.greedyString())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggestResource(
+                                .suggests((context, builder) -> SuggestionContext.suggestResource(
                                         AmsLocationTags.signTypes().stream().map(net.minecraft.resources.Identifier::parse), builder))
                                 .executes(context -> configure(context.getSource(), null, StringArgumentType.getString(context, "type")))))
                         .then(Commands.literal("reset").executes(context -> configure(context.getSource(), "amsloc", "minecraft:oak_sign"))))

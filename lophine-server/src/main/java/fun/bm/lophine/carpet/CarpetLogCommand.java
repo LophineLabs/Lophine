@@ -15,7 +15,7 @@ import fun.bm.lophine.protocol.CarpetLoggerProtocol;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -36,22 +36,22 @@ public final class CarpetLogCommand {
                 .then(Commands.literal("clear")
                         .executes(context -> clear(context.getSource(), context.getSource().getTextName(), null))
                         .then(Commands.argument("player", StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(context.getSource().getOnlinePlayerNames(), builder))
+                                .suggests((context, builder) -> SuggestionContext.suggest(onlinePlayerNames(context.getSource()), builder))
                                 .executes(context -> clear(context.getSource(), StringArgumentType.getString(context, "player"), null))))
                 .then(Commands.argument("log name", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(CarpetLoggerProtocol.loggerNames(), builder))
+                        .suggests((context, builder) -> SuggestionContext.suggest(CarpetLoggerProtocol.loggerNames(), builder))
                         .executes(context -> change(context.getSource(), context.getSource().getTextName(),
                                 StringArgumentType.getString(context, "log name"), null, true))
                         .then(Commands.literal("clear").executes(context -> clear(context.getSource(), context.getSource().getTextName(),
                                 StringArgumentType.getString(context, "log name"))))
                         .then(Commands.argument("option", StringArgumentType.string())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(
+                                .suggests((context, builder) -> SuggestionContext.suggest(
                                         CarpetLoggerProtocol.loggerNames().contains(StringArgumentType.getString(context, "log name"))
                                                 ? CarpetLoggerProtocol.loggerOptions(StringArgumentType.getString(context, "log name")).options() : java.util.List.of(), builder))
                                 .executes(context -> change(context.getSource(), context.getSource().getTextName(),
                                         StringArgumentType.getString(context, "log name"), StringArgumentType.getString(context, "option"), false))
                                 .then(Commands.argument("player", StringArgumentType.word())
-                                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(context.getSource().getOnlinePlayerNames(), builder))
+                                        .suggests((context, builder) -> SuggestionContext.suggest(onlinePlayerNames(context.getSource()), builder))
                                         .executes(context -> change(context.getSource(), StringArgumentType.getString(context, "player"),
                                                 StringArgumentType.getString(context, "log name"), StringArgumentType.getString(context, "option"), false))))));
     }
@@ -98,6 +98,12 @@ public final class CarpetLogCommand {
                 .withClickEvent(new ClickEvent.RunCommand(command)).withHoverEvent(new HoverEvent.ShowText(Component.literal(hover))));
     }
 
+    private static java.util.Collection<String> onlinePlayerNames(CommandSourceStack source) {
+        var player = source.getPlayer();
+        if (player == null) return java.util.Arrays.asList(source.getServer().getPlayerNames());
+        return new net.minecraft.commands.ServerPlayerSuggestionContext(player, source).onlinePlayerNames();
+    }
+
     private static boolean online(CommandSourceStack source, String player) {
         if (source.getServer().getPlayerList().getPlayerByName(player) != null) return true;
         feedback(source, Component.literal("No player specified").withStyle(ChatFormatting.RED));
@@ -116,7 +122,7 @@ public final class CarpetLogCommand {
         boolean notifyAdmins = level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.SEND_COMMAND_FEEDBACK);
         boolean logAdminCommand = source.source != source.getServer()
                 && level.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.LOG_ADMIN_COMMANDS)
-                && (!org.spigotmc.SpigotConfig.silentCommandBlocks
+                && (!io.papermc.paper.configuration.GlobalConfiguration.get().commands.silentCommandBlockConsole
                 || !(source.source instanceof net.minecraft.world.level.BaseCommandBlock.CloseableCommandBlockSource));
         if (!notifyAdmins && !logAdminCommand) return;
 

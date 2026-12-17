@@ -18,7 +18,7 @@ import fun.bm.lophine.carpet.org.OrgCommandNativeEffects;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.blocks.BlockPredicateArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.Direction;
@@ -57,7 +57,7 @@ public final class AmsBlockLoaderCommands {
                     .then(Commands.literal("time").then(Commands.argument("time", IntegerArgumentType.integer(1, 300))
                             .executes(context -> edit(context, type, config -> config.time = IntegerArgumentType.getInteger(context, "time")))))
                     .then(Commands.literal("range").then(word("range").suggests((context, builder) ->
-                            SharedSuggestionProvider.suggest(AmsBlockLoaderConfig.RANGES, builder))
+                            SuggestionContext.suggest(AmsBlockLoaderConfig.RANGES, builder))
                             .executes(context -> edit(context, type, config -> config.range = StringArgumentType.getString(context, "range")))))
                     .then(Commands.literal("reset").executes(context -> edit(context, type, config -> {
                         var defaults = new Config();
@@ -100,14 +100,14 @@ public final class AmsBlockLoaderCommands {
     private static LiteralArgumentBuilder<CommandSourceStack> conditionCommands(Type type, CommandBuildContext access) {
         var offset = Commands.argument("dz", IntegerArgumentType.integer(-32, 32));
         var direction = word("direction").suggests((context, builder) ->
-                SharedSuggestionProvider.suggest(Arrays.stream(Direction.values()).map(Direction::getName), builder));
+                SuggestionContext.suggest(Arrays.stream(Direction.values()).map(Direction::getName), builder));
         var distance = Commands.argument("distance", IntegerArgumentType.integer(1, 32));
         for (String operation : new String[]{"is", "not"}) {
             boolean inverted = "not".equals(operation);
-            offset.then(Commands.literal(operation).then(Commands.argument("block", BlockPredicateArgument.blockPredicate(access))
+            offset.then(Commands.literal(operation).then(Commands.argument("block", BlockPredicateArgument.blockPredicate())
                     .executes(context -> add(context, type, IntegerArgumentType.getInteger(context, "dx"),
                             IntegerArgumentType.getInteger(context, "dy"), IntegerArgumentType.getInteger(context, "dz"), inverted))));
-            distance.then(Commands.literal(operation).then(Commands.argument("block", BlockPredicateArgument.blockPredicate(access))
+            distance.then(Commands.literal(operation).then(Commands.argument("block", BlockPredicateArgument.blockPredicate())
                     .executes(context -> {
                         Direction step = Direction.byName(StringArgumentType.getString(context, "direction"));
                         if (step == null) return invalid(context.getSource(), "direction");
@@ -143,7 +143,7 @@ public final class AmsBlockLoaderCommands {
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> groupArgument(Type type) {
         return word("group").suggests((context, builder) ->
-                SharedSuggestionProvider.suggest(AmsBlockLoaderConfig.get(type).groups.keySet(), builder));
+                SuggestionContext.suggest(AmsBlockLoaderConfig.get(type).groups.keySet(), builder));
     }
 
     private static Group group(CommandContext<CommandSourceStack> context, Config config) {

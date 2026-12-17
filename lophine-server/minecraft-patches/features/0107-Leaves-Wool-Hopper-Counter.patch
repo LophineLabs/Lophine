@@ -10,7 +10,7 @@ Licensed under: MIT
 This patch is Powered by fabric-carpet(https://github.com/gnembon/fabric-carpet)
 
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 5673f5b7fba9e119b1dadd1da7cb2c2b90a1fdee..9e772a0348ef78b34737ac7e163e7381b2c6122d 100644
+index 49287ce9ecfa71b16752d03e3506dba796cb7081..b7b413f0fdcfc5ca9e8508a3e11161256a80ff91 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -219,8 +219,30 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
@@ -34,7 +34,7 @@ index 5673f5b7fba9e119b1dadd1da7cb2c2b90a1fdee..9e772a0348ef78b34737ac7e163e7381
 +            // Leaves end - Wool hopper counter
 +
              if (changed) {
-                 entity.setCooldown(level.spigotConfig.hopperTransfer); // Spigot
+                 entity.setCooldown(level.paperConfig().tickRates.hopperTransfer); // Spigot
 +                // Leaves start - Wool hopper counter
 +                if (fun.bm.lophine.carpet.config.modules.WoolHopperCounterConfig.hopperCountersUnlimitedSpeed && org.leavesmc.leaves.util.HopperCounter.isEnabled() && woolHopperCounter(level, pos, state, HopperBlockEntity.getContainerAt(level, pos))) {
 +                    entity.setCooldown(0);

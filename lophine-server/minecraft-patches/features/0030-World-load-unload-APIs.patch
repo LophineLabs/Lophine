@@ -228,26 +228,26 @@ index 5a72fa0d72bfdb927293abe921c57f6ae964a6ec..f8344f640f119e3865f2718d1abd0ede
  
      private void uncaughtException(final Thread thread, final Throwable thr) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 269e71a5700b5e629a46422535b710ad54213547..98ead36a131b33ce1ba6a3424bb0b9c1e9b3f8f1 100644
+index 8626784e3ac30ca55d15d862b253ca1ac3b446c5..d4a4433be06025fe992ac41b8124eb768f931231 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -234,7 +234,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -236,7 +236,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      private String localIp;
      private int port = -1;
      private final LayeredRegistryAccess<RegistryLayer> registries;
--    private Map<ResourceKey<Level>, ServerLevel> levels = Maps.newLinkedHashMap();
-+    private volatile Map<ResourceKey<Level>, ServerLevel> levels = Maps.newLinkedHashMap(); // Luminol - World hot load/unload apis
+-    private Map<ResourceKey<Level>, ServerLevel> levels = new LinkedHashMap<>();
++    private volatile Map<ResourceKey<Level>, ServerLevel> levels = new LinkedHashMap<>(); // Luminol - World hot load/unload apis
      private PlayerList playerList;
      private volatile boolean running = true;
      public volatile boolean hasStarted = false; // Paper
-@@ -2031,14 +2031,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2037,14 +2037,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      // CraftBukkit start
 -    public void addLevel(ServerLevel level) {
 +    public synchronized void addLevel(ServerLevel level) { // Luminol - World hot load/unload apis
          Map<ResourceKey<Level>, ServerLevel> oldLevels = this.levels;
-         Map<ResourceKey<Level>, ServerLevel> newLevels = Maps.newLinkedHashMap(oldLevels);
+         Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
          newLevels.put(level.dimension(), level);
          this.levels = Collections.unmodifiableMap(newLevels);
      }
@@ -255,7 +255,7 @@ index 269e71a5700b5e629a46422535b710ad54213547..98ead36a131b33ce1ba6a3424bb0b9c1
 -    public void removeLevel(ServerLevel level) {
 +    public synchronized void removeLevel(ServerLevel level) { // Luminol - World hot load/unload apis
          Map<ResourceKey<Level>, ServerLevel> oldLevels = this.levels;
-         Map<ResourceKey<Level>, ServerLevel> newLevels = Maps.newLinkedHashMap(oldLevels);
+         Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
          newLevels.remove(level.dimension());
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
 index 91f97efee397e6865e92abac9be5f23fba5ddf70..b6f8ab9f07bb81504ff5a84d97a06e90afcb170c 100644

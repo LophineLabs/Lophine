@@ -7,7 +7,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.arguments.item.ItemPredicateArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -69,7 +69,7 @@ public final class OrgFakePlayerActionCodec {
         return result;
     }
 
-    public static OrgFakePlayerActions.Action read(JsonObject record, CommandBuildContext access) throws CommandSyntaxException {
+    public static OrgFakePlayerActions.Action read(JsonObject record, ParseContext access) throws CommandSyntaxException {
         if (record.isEmpty()) return OrgFakePlayerActions.Action.simple("stop", List.of());
         if (record.size() != 1) throw new IllegalArgumentException("An Org action has exactly one kind");
         var entry = record.entrySet().iterator().next();
@@ -103,7 +103,7 @@ public final class OrgFakePlayerActionCodec {
             }
             default -> throw new IllegalArgumentException("Unknown or unregistered Org action " + kind);
         }
-        Holder<Enchantment> enchantment = data.has("enchantment") ? access.lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(data.get("enchantment").getAsString()))) : null;
+        Holder<Enchantment> enchantment = data.has("enchantment") ? access.holderGetters().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.resources.ResourceKey.create(Registries.ENCHANTMENT, Identifier.parse(data.get("enchantment").getAsString()))) : null;
         OrgFakePlayerActions.Librarian librarian = kind.equals("librarian") ? readLibrarian(data) : null;
         return new OrgFakePlayerActions.Action(kind, filters, data.has("index") ? data.get("index").getAsInt() : data.has("button") ? data.get("button").getAsInt() : 0,
                 data.has("name") ? data.get("name").getAsString() : "", enchantment, !data.has("dropOther") || data.get("dropOther").getAsBoolean(), data.has("moreContainer") && data.get("moreContainer").getAsBoolean(), data.has("void_trade") && data.get("void_trade").getAsBoolean(),
@@ -157,11 +157,11 @@ public final class OrgFakePlayerActionCodec {
         return new BlockPos(pos.get("x").getAsInt(), pos.get("y").getAsInt(), pos.get("z").getAsInt());
     }
 
-    static OrgFakePlayerActions.Filter filter(String expression, CommandBuildContext access) throws CommandSyntaxException {
+    static OrgFakePlayerActions.Filter filter(String expression, ParseContext access) throws CommandSyntaxException {
         if (expression.equals("*") || expression.equals("minecraft:air") || expression.equals("air"))
             return expression.equals("*") ? OrgFakePlayerActions.ANY : OrgFakePlayerActions.EMPTY;
         StringReader reader = new StringReader(expression);
-        var predicate = ItemPredicateArgument.itemPredicate(access).parse(reader);
+        var predicate = ItemPredicateArgument.INSTANCE.parse(reader, access);
         if (reader.canRead()) throw new IllegalArgumentException("Unexpected trailing item-predicate data");
         return new OrgFakePlayerActions.Filter(expression, predicate);
     }

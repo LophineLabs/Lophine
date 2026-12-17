@@ -93,7 +93,7 @@ public final class ScarpetDismountView {
 
         @Override
         public boolean canStandOnFluid(FluidState above, FluidState fluid) {
-            return stableFluids.contains(fluid) && !above.getType().isSame(fluid.getType());
+            return stableFluids.contains(fluid) && !above.is(fluid.getType());
         }
 
         @Override

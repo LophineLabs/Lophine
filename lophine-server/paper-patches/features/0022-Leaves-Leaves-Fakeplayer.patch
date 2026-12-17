@@ -139,7 +139,7 @@ index f0fb1b3485ee14784b6ff831d79146e35f1c14cf..857d3a39adf13dfdafdfaf1e281b1a02
              }
          } else if (emitter instanceof CraftEntity craftEntity) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index 53d93ded4ce448d833861c10f6d4a7b9700f6b54..41c5e3fc162a36d7cd01ce5e2c424e1a24cab381 100644
+index 53d93ded4ce448d833861c10f6d4a7b9700f6b54..b3a27c79a232c89bc25c51be3e12f239834721f8 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 @@ -139,6 +139,8 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
@@ -151,6 +151,56 @@ index 53d93ded4ce448d833861c10f6d4a7b9700f6b54..41c5e3fc162a36d7cd01ce5e2c424e1a
          // Special case complex part, since there is no extra entity type for them
          if (entity instanceof EnderDragonPart complexPart) {
              if (complexPart.parentMob instanceof EnderDragon) {
+@@ -785,8 +787,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+         Preconditions.checkState(!this.entity.generation, "Cannot get tracking players during world generation");
+         ImmutableSet.Builder<Player> players = ImmutableSet.builder();
+
+-        ServerLevel world = ((CraftWorld) this.getWorld()).getHandle();
+-        ChunkMap.TrackedEntity entityTracker = world.getChunkSource().chunkMap.entityMap.get(this.getEntityId());
++        ChunkMap.TrackedEntity entityTracker = this.getHandle().moonrise$getTrackedEntity(); // Lophine - use Folia's per-entity tracker
+
+         if (entityTracker != null) {
+             for (ServerPlayerConnection connection : entityTracker.seenBy) {
+@@ -802,8 +803,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+         Preconditions.checkState(!this.entity.generation, "Cannot check tracking players during world generation");
+         Preconditions.checkArgument(player != null, "Player cannot be null");
+
+-        ServerLevel world = ((CraftWorld) this.getWorld()).getHandle();
+-        ChunkMap.TrackedEntity entityTracker = world.getChunkSource().chunkMap.entityMap.get(this.getEntityId());
++        ChunkMap.TrackedEntity entityTracker = this.getHandle().moonrise$getTrackedEntity(); // Lophine - use Folia's per-entity tracker
+         if (entityTracker == null) return false;
+
+         return entityTracker.seenBy.contains(((CraftPlayer) player).getHandle().connection);
+@@ -1148,8 +1148,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+             return;
+         }
+
+-        ServerLevel world = ((CraftWorld) this.getWorld()).getHandle();
+-        ChunkMap.TrackedEntity entityTracker = world.getChunkSource().chunkMap.entityMap.get(this.getEntityId());
++        ChunkMap.TrackedEntity entityTracker = this.getHandle().moonrise$getTrackedEntity(); // Lophine - use Folia's per-entity tracker
+
+         if (entityTracker == null) {
+             return;
+@@ -1165,8 +1164,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+             return;
+         }
+
+-        ServerLevel world = ((CraftWorld) this.getWorld()).getHandle();
+-        ChunkMap.TrackedEntity entityTracker = world.getChunkSource().chunkMap.entityMap.get(this.getEntityId());
++        ChunkMap.TrackedEntity entityTracker = this.getHandle().moonrise$getTrackedEntity(); // Lophine - use Folia's per-entity tracker
+
+         if (entityTracker == null) {
+             return;
+@@ -1294,8 +1292,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
+
+     @Override
+     public Set<org.bukkit.entity.Player> getTrackedPlayers() {
+-        ServerLevel world = (net.minecraft.server.level.ServerLevel)this.entity.level();
+-        ChunkMap.TrackedEntity tracker = world == null ? null : world.getChunkSource().chunkMap.entityMap.get(this.entity.getId());
++        ChunkMap.TrackedEntity tracker = this.getHandle().moonrise$getTrackedEntity(); // Lophine - use Folia's per-entity tracker
+         if (tracker == null) {
+             return java.util.Collections.emptySet();
+         }
 diff --git a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 index c96fbc84092d622aa6a0e3c8521dc8e1f85afbde..f720617bab0eca5010ae50b40f730af91766c684 100644
 --- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java

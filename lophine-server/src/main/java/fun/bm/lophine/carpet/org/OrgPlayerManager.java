@@ -13,8 +13,9 @@ import fun.bm.lophine.carpet.ams.AmsFakePlayers;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import io.papermc.paper.threadedregions.scheduler.ScheduledTask;
-import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.ParseContext;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
@@ -54,7 +55,7 @@ public final class OrgPlayerManager {
     private static final Map<MinecraftServer, OrgPlayerManager> MANAGERS = new ConcurrentHashMap<>();
     private final MinecraftServer server;
     final OrgPlayerProfileStore store;
-    volatile CommandBuildContext access;
+    volatile ParseContext access;
     private final Set<String> spawning = ConcurrentHashMap.newKeySet();
     private final Set<UUID> spawningIds = ConcurrentHashMap.newKeySet();
     private final Map<String, Job> jobs = new ConcurrentHashMap<>();
@@ -89,13 +90,13 @@ public final class OrgPlayerManager {
         }
     }
 
-    private OrgPlayerManager(MinecraftServer server, CommandBuildContext access) {
+    private OrgPlayerManager(MinecraftServer server, ParseContext access) {
         this.server = server;
         this.access = access;
         this.store = new OrgPlayerProfileStore(server.getWorldPath(LevelResource.ROOT));
     }
 
-    public static OrgPlayerManager start(MinecraftServer server, CommandBuildContext access) {
+    public static OrgPlayerManager start(MinecraftServer server, ParseContext access) {
         OrgPlayerManager manager = MANAGERS.computeIfAbsent(server, ignored -> new OrgPlayerManager(server, access));
         manager.access = access;
         synchronized (manager) {
@@ -114,7 +115,7 @@ public final class OrgPlayerManager {
     }
 
     public static OrgPlayerManager start(MinecraftServer server) {
-        return start(server, CommandBuildContext.simple(server.registryAccess(), server.getWorldData().enabledFeatures()));
+        return start(server, ParseContext.of(java.util.Objects.requireNonNull(server.createCommandSourceStack(), "server not started")));
     }
 
     static OrgPlayerManager get(MinecraftServer server) {
@@ -357,7 +358,7 @@ public final class OrgPlayerManager {
                     NameAndId identity = new NameAndId(gameProfile);
                     var list = server.getPlayerList();
                     if (list.getBans().isBanned(identity)) throw new IllegalArgumentException("This profile is banned");
-                    if ((list.isUsingWhitelist() || GeneralCompatConfig.onlyOpCanSpawnRealPlayerInWhitelist) && list.getWhiteList().isWhiteListed(identity) && !Commands.hasPermission(Commands.LEVEL_GAMEMASTERS).test(source))
+                    if ((list.isUsingWhitelist() || GeneralCompatConfig.onlyOpCanSpawnRealPlayerInWhitelist) && list.getWhiteList().isWhiteListed(identity) && !Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS).test(source))
                         throw new IllegalArgumentException("Whitelisted players can only be spawned by operators");
                     if (!AmsFakePlayers.canSpawn(server, name, source.getBukkitSender()))
                         throw new IllegalArgumentException("Fake-player spawning is unavailable");
@@ -1144,7 +1145,7 @@ public final class OrgPlayerManager {
 
     boolean allowStartupCommand(CommandSourceStack source) {
         if (!server.isDedicatedServer()) return true;
-        if (!Commands.hasPermission(Commands.LEVEL_OWNERS).test(source)) return false;
+        if (!Commands.hasPermission(CommandPermissionLevels.LEVEL_OWNERS).test(source)) return false;
         Path config = Path.of("config/carpetorgaddition/carpet-org-addition.json");
         try {
             if (!Files.isRegularFile(config)) return false;

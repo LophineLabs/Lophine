@@ -12,7 +12,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.protocol.CarpetLoggerProtocol;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -48,7 +48,7 @@ public final class TisXpCounter {
                     return 1;
                 }))
                 .then(Commands.argument("color", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(Arrays.stream(DyeColor.values()).map(DyeColor::getName), builder))
+                        .suggests((context, builder) -> SuggestionContext.suggest(Arrays.stream(DyeColor.values()).map(DyeColor::getName), builder))
                         .executes(context -> report(context.getSource(), StringArgumentType.getString(context, "color"), false))
                         .then(Commands.literal("realtime").executes(context -> report(context.getSource(), StringArgumentType.getString(context, "color"), true)))
                         .then(Commands.literal("reset").executes(context -> {

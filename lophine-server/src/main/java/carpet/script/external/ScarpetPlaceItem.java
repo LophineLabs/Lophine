@@ -46,8 +46,8 @@ public final class ScarpetPlaceItem {
                 var state = blockItem.getBlock().getStateForPlacement(placement);
                 if (state != null && state.canSurvive(context.level(), where)) {
                     context.level().setBlock(where, state, 2);
-                    var sound = state.getSoundType();
-                    context.level().playSound(null, where, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1) / 2, sound.getPitch() * 0.8F);
+                    var sound = state.getSounds(context.level());
+                    sound.placeSound().ifPresent(event -> context.level().playSound(null, where, event, SoundSource.BLOCKS, (sound.volume() + 1) / 2, sound.pitch() * 0.8F));
                     return CompletableFuture.completedFuture(Value.TRUE);
                 }
             }

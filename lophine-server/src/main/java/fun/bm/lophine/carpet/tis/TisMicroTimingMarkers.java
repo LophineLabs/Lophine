@@ -2,6 +2,7 @@
 // Server adaptation of Carpet TIS Addition revision 62c3cb6fff26cd9c4e12aa616b403c184a4a6ca0.
 package fun.bm.lophine.carpet.tis;
 
+import fun.bm.lophine.carpet.CarpetBlockColors;
 import fun.bm.lophine.carpet.CarpetServerClock;
 import fun.bm.lophine.carpet.CarpetShapeSender;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
@@ -116,12 +117,12 @@ public final class TisMicroTimingMarkers {
 
     private static List<CompoundTag> shapes(Marker marker, boolean display) {
         int duration = display ? 12000 : 0;
-        int rgba = ((marker.color.getTextColor() & 0xFFFFFF) << 8) | 0xAF;
+        int rgba = ((CarpetBlockColors.DYE_TEXT_COLORS.pick(marker.color) & 0xFFFFFF) << 8) | 0xAF;
         var result = new java.util.ArrayList<CompoundTag>();
         result.add(CarpetShapeSender.box(marker.world, Vec3.atLowerCornerOf(marker.pos), Vec3.atLowerCornerOf(marker.pos.offset(1, 1, 1)),
                 rgba, 0, marker.extended ? 7.0F : 2.5F, duration));
         if (marker.name != null) result.add(CarpetShapeSender.text(marker.world, Vec3.atCenterOf(marker.pos),
-                Component.literal("# ").withStyle(style -> style.withColor(marker.color.getTextColor() & 0xFFFFFF)).append(marker.name.copy()), 0xFFFFFFFF, duration));
+                Component.literal("# ").withStyle(style -> style.withColor(CarpetBlockColors.DYE_TEXT_COLORS.pick(marker.color) & 0xFFFFFF)).append(marker.name.copy()), 0xFFFFFFFF, duration));
         return List.copyOf(result);
     }
 

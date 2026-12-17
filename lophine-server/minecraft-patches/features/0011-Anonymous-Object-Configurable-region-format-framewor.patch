@@ -68,7 +68,7 @@ index a7f2cfa9277c898038f6b9e0a3401db51012b64c..7b96f3ec2738875a3ed7aa34347c0f17
 +public record FileToUpgrade(io.anonymous.anonymous.data.RegionFile file, List<ChunkPos> chunksToUpgrade) { // Anonymous - Configurable region file format
  }
 diff --git a/net/minecraft/util/worldupdate/RegionStorageUpgrader.java b/net/minecraft/util/worldupdate/RegionStorageUpgrader.java
-index b228cd6c54e8c8998923ab332882d99092769c67..344faf37b04bf90c46c0235c20d68f35ef4ad04a 100644
+index 1004c8a3038f795b06b749c24191e0a522904222..e45f2a19394f9820e378c0f89e537021e7b60fc8 100644
 --- a/net/minecraft/util/worldupdate/RegionStorageUpgrader.java
 +++ b/net/minecraft/util/worldupdate/RegionStorageUpgrader.java
 @@ -36,7 +36,7 @@ import org.slf4j.Logger;
@@ -91,11 +91,11 @@ index b228cd6c54e8c8998923ab332882d99092769c67..344faf37b04bf90c46c0235c20d68f35
          }
 +        REGEX = Pattern.compile("^r\\.(-?[0-9]+)\\.(-?[0-9]+)\\" + net.minecraft.world.level.chunk.storage.RegionFileStorage.getExtensionName() + "$"); // Anonymous - Configurable region file format
  
-         List<FileToUpgrade> regionFileChunks = Lists.newArrayList();
+         List<FileToUpgrade> regionFileChunks = new ArrayList<>();
  
 @@ -176,7 +177,7 @@ public class RegionStorageUpgrader {
                  int zOffset = Integer.parseInt(regex.group(2)) << 5;
-                 List<ChunkPos> chunkPositions = Lists.newArrayList();
+                 List<ChunkPos> chunkPositions = new ArrayList<>();
  
 -                try (RegionFile regionSource = new RegionFile(info, regionFile.toPath(), regionFolder, true)) {
 +                try (io.anonymous.anonymous.data.RegionFile regionSource = net.minecraft.world.level.chunk.storage.RegionFileStorage.createNew(info, regionFile.toPath(), regionFolder, true)) { // Anonymous - Configurable region file format

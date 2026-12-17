@@ -8,10 +8,10 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/9d2bd3f7b0a48f00d
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ac212b931ae6164c7c1a92781cbed5c27d3e6d98..72d00df59e90d7123ec521f44492f5fd2160f3f5 100644
+index 8919d08210d60d425f416ed7ba9fd9e7492316c5..ff5f1452825eb3eb0040654e4afe1461559518ff 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -3402,13 +3402,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3399,13 +3399,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              // Spigot start
              if (entity.getBukkitEntity() instanceof org.bukkit.inventory.InventoryHolder && (!(entity instanceof ServerPlayer) || entity.getRemovalReason() != Entity.RemovalReason.KILLED)) { // SPIGOT-6876: closeInventory clears death message
                  // Paper start - Fix merchant inventory not closing on entity removal
@@ -20,7 +20,7 @@ index ac212b931ae6164c7c1a92781cbed5c27d3e6d98..72d00df59e90d7123ec521f44492f5fd
                      merchant.getTrader().closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED);
                  }
                  // Paper end - Fix merchant inventory not closing on entity removal
-                 for (org.bukkit.entity.HumanEntity h : Lists.newArrayList(((org.bukkit.inventory.InventoryHolder) entity.getBukkitEntity()).getInventory().getViewers())) {
+                 for (org.bukkit.entity.HumanEntity h : com.google.common.collect.Lists.newArrayList(((org.bukkit.inventory.InventoryHolder) entity.getBukkitEntity()).getInventory().getViewers())) {
 +                    if (entity instanceof ServerPlayer player && player.keepMerchantMenuOnRegionMigration && h == player.getBukkitEntity()) continue; // Lophine - Configurable trading with the void
                      h.closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED); // Paper - Inventory close reason
                  }

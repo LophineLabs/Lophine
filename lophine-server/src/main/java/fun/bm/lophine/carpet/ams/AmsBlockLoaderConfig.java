@@ -8,7 +8,6 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.StringReader;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
-import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.blocks.BlockPredicateArgument;
 import net.minecraft.core.BlockPos;
@@ -149,9 +148,9 @@ public final class AmsBlockLoaderConfig {
                 if (current == null || current.commands() != server.getCommands()) {
                     BlockPredicateArgument.Result predicate = null;
                     try {
-                        var access = CommandBuildContext.simple(server.registryAccess(), server.getWorldData().enabledFeatures());
+                        var blocks = server.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.BLOCK);
                         var reader = new StringReader(block);
-                        var candidate = BlockPredicateArgument.blockPredicate(access).parse(reader);
+                        var candidate = BlockPredicateArgument.parse(blocks, reader);
                         if (reader.canRead()) throw new IllegalArgumentException("Trailing block predicate input");
                         predicate = candidate;
                     } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | IllegalArgumentException failure) {

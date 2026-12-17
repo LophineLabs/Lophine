@@ -7,22 +7,22 @@ As part of: Leaf (https://github.com/Winds-Studio/Leaf)
 Licensed under: GPL-3.0 (https://github.com/Winds-Studio/Leaf/blob/7f3e240bbe0970683c40279a7a65f0fde47503b6/licenses/GPL-3.0.txt)
 
 diff --git a/net/minecraft/server/commands/SeedCommand.java b/net/minecraft/server/commands/SeedCommand.java
-index 86ee3b3ae028597576b9549bc4954dfcbaa6732c..a85df8f9e4f88b6bacd27034f45cbb418f5b5252 100644
+index f49a45afd4a8e37534de9c0b720beb8eb3622b7a..b27410a3b5f3d54c290050b68c0fef721a7b2a0b 100644
 --- a/net/minecraft/server/commands/SeedCommand.java
 +++ b/net/minecraft/server/commands/SeedCommand.java
-@@ -13,6 +13,15 @@ public class SeedCommand {
-                 long seed = c.getSource().getLevel().getSeed();
-                 Component seedText = ComponentUtils.copyOnClickText(String.valueOf(seed));
-                 c.getSource().sendSuccess(() -> Component.translatable("commands.seed.success", seedText), false);
-+                // Leaf start - Matter - Secure Seed command
-+                if (me.earthme.luminol.config.modules.function.SecureSeedConfig.enabled.get()) {
-+                    su.plo.matter.Globals.setupGlobals(c.getSource().getLevel());
-+                    String seedStr = su.plo.matter.Globals.seedToString(su.plo.matter.Globals.worldSeed);
-+                    Component featureSeedComponent = ComponentUtils.copyOnClickText(seedStr);
+@@ -16,6 +16,15 @@ public class SeedCommand {
+                     long seed = c.getSource().getLevel().getSeed();
+                     Component seedText = ComponentUtils.copyOnClickText(String.valueOf(seed));
+                     c.getSource().sendSuccess(() -> Component.translatable("commands.seed.success", seedText), false);
++                    // Leaf start - Matter - Secure Seed command
++                    if (me.earthme.luminol.config.modules.function.SecureSeedConfig.enabled.get()) {
++                        su.plo.matter.Globals.setupGlobals(c.getSource().getLevel());
++                        String seedStr = su.plo.matter.Globals.seedToString(su.plo.matter.Globals.worldSeed);
++                        Component featureSeedComponent = ComponentUtils.copyOnClickText(seedStr);
 +
-+                    c.getSource().sendSuccess(() -> Component.translatable(("Feature seed: %s"), featureSeedComponent), false);
-+                }
-+                // Leaf end - Matter - Secure Seed command
-                 return (int)seed;
-             })
++                        c.getSource().sendSuccess(() -> Component.translatable(("Feature seed: %s"), featureSeedComponent), false);
++                    }
++                    // Leaf end - Matter - Secure Seed command
+                     return (int)seed;
+                 })
          );

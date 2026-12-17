@@ -2,6 +2,7 @@
 // Server adaptation of Carpet TIS Addition revision 62c3cb6fff26cd9c4e12aa616b403c184a4a6ca0.
 package fun.bm.lophine.carpet.tis;
 
+import fun.bm.lophine.carpet.CarpetBlockColors;
 import fun.bm.lophine.carpet.CarpetServerClock;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.protocol.CarpetLoggerProtocol;
@@ -404,7 +405,7 @@ public final class TisMicroTiming {
     private static net.minecraft.network.chat.MutableComponent lineComponent(Line line) {
         Event event = line.event;
         String coords = event.pos.getX() + " " + event.pos.getY() + " " + event.pos.getZ();
-        var tag = Component.literal("# ").withStyle(style -> style.withColor(event.color.getTextColor() & 0xFFFFFF)
+        var tag = Component.literal("# ").withStyle(style -> style.withColor(CarpetBlockColors.DYE_TEXT_COLORS.pick(event.color) & 0xFFFFFF)
                 .withHoverEvent(new HoverEvent.ShowText(Component.literal(event.dimension + " " + coords + "\n" + event.color + "; indentation=" + line.depth)))
                 .withClickEvent(new ClickEvent.SuggestCommand("/execute in " + event.dimension + " run tp @s " + coords)));
         var source = Component.literal("[" + (event.name == null ? event.source : event.name) + "] ")

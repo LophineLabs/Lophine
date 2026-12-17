@@ -396,7 +396,7 @@ final class OrgOfflineInventorySessions {
                 Slot replacement = null;
                 if (bridge.boxSlot >= 0)
                     replacement = new net.minecraft.world.inventory.ShulkerBoxSlot(bridge, index, old.x, old.y);
-                else if (bridge.nativeSlot(index) < 0) replacement = new Slot(bridge, index, old.x, old.y) {
+                else if (bridge.nativeSlot(index) < 0) replacement = new Slot(bridge, index, old.x, old.y, old.getSection()) {
                     @Override
                     public boolean mayPlace(ItemStack item) {
                         return false;

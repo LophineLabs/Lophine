@@ -5,13 +5,13 @@ Subject: [PATCH] Config System Framework
 
 
 diff --git a/net/minecraft/server/Main.java b/net/minecraft/server/Main.java
-index a6d9b95c42926754acd2e54e7af7ade3f7d2c322..5b19c0f63cc0057aa3e8069168560a17d5f35e78 100644
+index bade82fe047b532d601fed11b17032c59a3f23d0..2356eb729153fc1790c95818ffffad98f183c205 100644
 --- a/net/minecraft/server/Main.java
 +++ b/net/minecraft/server/Main.java
-@@ -110,6 +110,7 @@ public class Main {
-                 JvmProfiler.INSTANCE.start(Environment.SERVER);
+@@ -112,6 +112,7 @@ public class Main {
              }
  
+             io.papermc.paper.configuration.PaperConfigurationsInitializer.load(options); // Paper - load the early global config fields before anything that needs them
 +            me.earthme.luminol.config.ConfigManager.initConfigs(); // Luminol - Luminol config
              io.papermc.paper.plugin.PluginInitializerManager.load(options); // Paper
              Bootstrap.bootStrap();
@@ -29,13 +29,13 @@ index f1b703eb2dfdbd0a192a2e68ff479f9799e7f075..f91f6c9681df012d906b2ea6ec5e853d
          Util.shutdownExecutors();
          this.onServerExit();
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index 762822ce2ccf98952dc92be4824c48fe6bc1bacb..dcbdffd521fd37fe7de222023ed3b933787473b2 100644
+index bb42c7bc9d8e7a0e09c1ab8a78af76104e5d3974..6ae8612d31a4e7ec490159a28234bf0de0ef719e 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -238,6 +238,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
-         this.paperConfigurations.initializeGlobalConfiguration(this.registryAccess());
-         this.paperConfigurations.initializeWorldDefaultsConfiguration(this.registryAccess());
-         // Paper end - initialize global and world-defaults configuration
+@@ -242,6 +242,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+         // Spigot start
+         this.setPlayerList(new DedicatedPlayerList(this, this.registries(), this.playerDataStorage));
+         // Spigot end
 +        me.earthme.luminol.config.ConfigManager.loadConfigFiles(); // Luminol - load config file
          this.server.spark.enableEarlyIfRequested(); // Paper - spark
          // Paper start - fix converting txt to json file; convert old users earlier after PlayerList creation but before file load/save

@@ -5,11 +5,11 @@ Subject: [PATCH] Command Register Framework
 
 
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index dcbdffd521fd37fe7de222023ed3b933787473b2..941d58dbc95253d3f4e986c24333c1b439ce07c3 100644
+index 6ae8612d31a4e7ec490159a28234bf0de0ef719e..b97e6cfafd2dd54855cb0b3565e2230ca20dff71 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -249,6 +249,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
-         org.spigotmc.WatchdogThread.doStart(org.spigotmc.SpigotConfig.timeoutTime, org.spigotmc.SpigotConfig.restartOnCrash); // Paper - start watchdog thread
+@@ -254,6 +254,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+         if (org.bukkit.craftbukkit.Main.useConsole) this.paperConsole = new com.destroystokyo.paper.console.PaperConsole(this); // Paper - Use pearl
          consoleThread.start(); // Paper - Enhance console tab completions for brigadier commands; start console thread after MinecraftServer.console & PaperConfig are initialized
          io.papermc.paper.command.PaperCommands.registerCommands(this); // Paper - setup /paper command
 +        me.earthme.luminol.commands.CommandRegister.register(); // Lophine - register commands after the built-in commands so they can be overridden

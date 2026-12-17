@@ -18,6 +18,7 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.Tag;
@@ -161,11 +162,11 @@ public class CarpetScriptHost extends ScriptHost {
 
     private static boolean sourceHasPermissionLevel(CommandSourceStack source, int level) {
         return switch (level) {
-            case 0 -> Commands.LEVEL_ALL.check(source.permissions());
-            case 1 -> Commands.LEVEL_MODERATORS.check(source.permissions());
-            case 2 -> Commands.LEVEL_GAMEMASTERS.check(source.permissions());
-            case 3 -> Commands.LEVEL_ADMINS.check(source.permissions());
-            case 4 -> Commands.LEVEL_OWNERS.check(source.permissions());
+            case 0 -> CommandPermissionLevels.LEVEL_ALL.check(source.permissions());
+            case 1 -> CommandPermissionLevels.LEVEL_MODERATORS.check(source.permissions());
+            case 2 -> CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
+            case 3 -> CommandPermissionLevels.LEVEL_ADMINS.check(source.permissions());
+            case 4 -> CommandPermissionLevels.LEVEL_OWNERS.check(source.permissions());
             default -> false;
         };
     }
@@ -324,7 +325,7 @@ public class CarpetScriptHost extends ScriptHost {
 
     // Used to ensure app gets marked as holding command from a central place
     private void registerCommand(LiteralArgumentBuilder<CommandSourceStack> command) {
-        carpet.script.external.ScarpetRuntime.atGlobal(scriptServer().server, () -> scriptServer().server.getCommands().getDispatcher().register(command));
+        carpet.script.external.ScarpetRuntime.atGlobal(scriptServer().server, () -> scriptServer().server.getCommands().upstreamDispatcher.register(command));
         hasCommand = true;
     }
 

@@ -7,6 +7,7 @@ import fun.bm.lophine.carpet.org.OrgCommandNativeEffects;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
@@ -66,7 +67,7 @@ public class CarpetInfoCommand {
             return 0;
         }
         var level = source.getLevel();
-        boolean unrestricted = Commands.LEVEL_GAMEMASTERS.check(source.permissions());
+        boolean unrestricted = CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
         if (!unrestricted && level.getChunkIfLoadedImmediately(pos.getX() >> 4, pos.getZ() >> 4) == null) {
             CarpetMessenger.m(source, "r Chunk is not loaded");
             return 0;

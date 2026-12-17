@@ -316,7 +316,7 @@ public final class ScarpetDragonDeathContinuations {
     private static CompletableFuture<Void> soundRange(EnderDragon dragon, ServerLevel original, Sound sound, ServerPlayer player, double dx, double dz) {
         double squared = Mth.square(dx) + Mth.square(dz);
         return ScarpetNativeDeathActors.entity(dragon, dragon::blockPosition)
-                .thenCompose(ScarpetRuntime.captureNativeFunction(position -> world(original, position, 0, () -> new Range(original.getGlobalSoundRangeSquared(config -> config.dragonDeathSoundRadius), original.getGameRules().get(GameRules.GLOBAL_SOUND_EVENTS)))))
+                .thenCompose(ScarpetRuntime.captureNativeFunction(position -> world(original, position, 0, () -> new Range(original.getGlobalSoundRangeSquared(config -> config.misc.soundRadius.dragonDeath), original.getGameRules().get(GameRules.GLOBAL_SOUND_EVENTS)))))
                 .thenCompose(ScarpetRuntime.captureNativeFunction(range -> {
                     if (!range.global() && squared > range.radius()) return CompletableFuture.completedFuture(null);
                     CompletableFuture<Vec3> location;

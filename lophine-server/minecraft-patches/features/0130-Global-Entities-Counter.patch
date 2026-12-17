@@ -35,10 +35,10 @@ index de25cf15b00cdb00b9283d7430d1ee7b27259b2f..3d86e6c37c1231410b57671e19357615
          this.updateTickData();
      }
 diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
-index c1ba9f45837a718099461d8e1a84c3dfc2468489..021ff2785ddd8a88376ee2f9e47f79d974b226e7 100644
+index 098c88d5fcbcd0c84392cf8b80ed447ac21d21b1..20d3257138b87cff3ebf39c5c4d7c4139dfa31fd 100644
 --- a/net/minecraft/server/level/ServerChunkCache.java
 +++ b/net/minecraft/server/level/ServerChunkCache.java
-@@ -526,6 +526,26 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+@@ -527,6 +527,26 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
          this.chunkMap.tick(haveTime);
          profiler.pop();
          this.clearCache();
@@ -65,7 +65,7 @@ index c1ba9f45837a718099461d8e1a84c3dfc2468489..021ff2785ddd8a88376ee2f9e47f79d9
      }
  
      private void tickChunks() {
-@@ -587,7 +607,13 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+@@ -586,7 +606,13 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
              }
              spawnCookie = NaturalSpawner.createState(chunkCount, this.level, this::getFullChunk, null, true);
          } else {
@@ -80,7 +80,7 @@ index c1ba9f45837a718099461d8e1a84c3dfc2468489..021ff2785ddd8a88376ee2f9e47f79d9
          }
          } finally { foliaProfiler.stopTimer(ca.spottedleaf.leafprofiler.LProfilerRegistry.MOB_SPAWN_ENTITY_COUNT); } // Folia - profiler
          // Paper end - Optional per player mob spawns
-@@ -595,7 +621,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+@@ -594,7 +620,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
          boolean doMobSpawning = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.getLocalPlayers().isEmpty(); // CraftBukkit // Folia - region threading
          int tickSpeed = this.level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
          List<MobCategory> spawningCategories;
@@ -88,8 +88,8 @@ index c1ba9f45837a718099461d8e1a84c3dfc2468489..021ff2785ddd8a88376ee2f9e47f79d9
 +        if (spawnCookie != null && doMobSpawning && (this.spawnEnemies || this.spawnFriendlies)) { // Paper // Lophine - Global Entities Counter
              // Paper start - PlayerNaturallySpawnCreaturesEvent
              for (ServerPlayer player : this.level.getLocalPlayers()) { // Folia - region threading
-                 int chunkRange = Math.min(level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance());
-@@ -653,7 +679,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+                 int chunkRange = Math.min(level.paperConfig().entities.spawning.mobSpawnRange, player.getBukkitEntity().getViewDistance());
+@@ -652,7 +678,7 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
              this.level.tickThunder(chunk);
          }
  
@@ -99,10 +99,10 @@ index c1ba9f45837a718099461d8e1a84c3dfc2468489..021ff2785ddd8a88376ee2f9e47f79d9
                  NaturalSpawner.spawnForChunk(this.level, chunk, spawnCookie, spawningCategories);
              }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index a3e0ac25242d220017f690d8fb2ade0eb6d8ca74..2f9c3057e0fcb93bd6eaf482efba078cf665be42 100644
+index b703c13bf5fe501157e104a9a5331e8a6e097ec5..2e0131f599bd87085e88d07ed6d1815459867589 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -834,6 +834,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -830,6 +830,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      }
  
      public void tick(BooleanSupplier haveTime, final io.papermc.paper.threadedregions.TickRegions.TickRegionData region) { // Folia - regionised ticking
@@ -114,7 +114,7 @@ index a3e0ac25242d220017f690d8fb2ade0eb6d8ca74..2f9c3057e0fcb93bd6eaf482efba078c
          final io.papermc.paper.threadedregions.RegionizedWorldData regionizedWorldData = this.getCurrentWorldData(); // Folia - regionised ticking
          final ca.spottedleaf.leafprofiler.RegionizedProfiler.Handle foliaProfiler = io.papermc.paper.threadedregions.TickRegionScheduler.getProfiler(); // Folia - profiler
          ProfilerFiller profiler = Profiler.get();
-@@ -3194,6 +3199,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3187,6 +3192,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public void close() throws IOException {
          super.close();
          //this.entityManager.close(); // Paper - rewrite chunk system
@@ -125,8 +125,8 @@ index a3e0ac25242d220017f690d8fb2ade0eb6d8ca74..2f9c3057e0fcb93bd6eaf482efba078c
 +        // Lophine end - Precise mob cap
      }
  
-     @Override
-@@ -3413,6 +3423,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     public String gatherChunkSourceStats() {
+@@ -3410,6 +3420,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              entity.inWorld = true; // CraftBukkit - Mark entity as in world
              entity.valid = true; // CraftBukkit
              ServerLevel.this.getChunkSource().addEntity(entity); // Paper - ignore and warn about illegal addEntity calls instead of crashing server
@@ -138,7 +138,7 @@ index a3e0ac25242d220017f690d8fb2ade0eb6d8ca74..2f9c3057e0fcb93bd6eaf482efba078c
              // Paper start - Entity origin API
              if (entity.origin == null) {
                  entity.origin = entity.position();
-@@ -3428,6 +3443,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3425,6 +3440,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          @Override
          public void onTrackingEnd(final Entity entity) {
              org.spigotmc.AsyncCatcher.catchOp("entity unregister"); // Spigot

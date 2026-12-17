@@ -602,7 +602,7 @@ public final class OrgMailService {
     public CompletableFuture<List<Component>> list(ServerPlayer player) {
         return OrgFakePlayerActions.owned(player, () -> {
             String name = player.getScoreboardName();
-            boolean ops = net.minecraft.commands.Commands.LEVEL_GAMEMASTERS.check(player.createCommandSourceStack().permissions());
+            boolean ops = net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS.check(player.createCommandSourceStack().permissions());
             var context = player.registryAccess().createSerializationContext(NbtOps.INSTANCE);
             return loaded.thenCompose(ignored -> io(() -> {
                 refresh();

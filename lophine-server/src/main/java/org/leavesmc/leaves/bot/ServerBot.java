@@ -131,7 +131,8 @@ public class ServerBot extends ServerPlayer {
         this.stats = new BotStatsCounter(server);
         this.recipeBook = new BotRecipeBook();
         this.container = new BotInventoryContainer(this.getInventory());
-        this.tracingRange = world.spigotConfig.playerTrackingRange * world.spigotConfig.playerTrackingRange;
+        int trackingRange = world.paperConfig().entities.trackingRange.player;
+        this.tracingRange = trackingRange * trackingRange;
 
         this.notSleepTicks = 0;
         this.fauxSleeping = FakeplayerConfig.canSkipSleep;
@@ -240,8 +241,8 @@ public class ServerBot extends ServerPlayer {
 
         this.foodData.tick(this);
 
-        double d = Mth.clamp(this.getX(), -2.9999999E7, 2.9999999E7);
-        double d1 = Mth.clamp(this.getZ(), -2.9999999E7, 2.9999999E7);
+        double d = Math.clamp(this.getX(), -2.9999999E7, 2.9999999E7);
+        double d1 = Math.clamp(this.getZ(), -2.9999999E7, 2.9999999E7);
         if (d != this.getX() || d1 != this.getZ()) {
             this.setPos(d, this.getY(), d1);
         }

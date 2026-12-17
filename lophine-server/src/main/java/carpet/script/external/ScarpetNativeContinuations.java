@@ -61,11 +61,11 @@ public final class ScarpetNativeContinuations {
      * Command events observe the command; their boolean return never cancels its native execution.
      */
     public static boolean playerCommand(ServerGamePacketListenerImpl connection,
-                                        com.mojang.brigadier.ParseResults<net.minecraft.commands.CommandSourceStack> parsed, String command) {
+                                        net.minecraft.commands.CommandSourceStack source, net.minecraft.commands.ParseBox.Result parsed, String command) {
         if (!Event.PLAYER_COMMAND.isNeeded()) return false;
         ServerPlayer player = connection.player;
         Object operation = new Object();
-        Runnable execute = () -> player.level().getServer().getCommands().performCommand(parsed, command);
+        Runnable execute = () -> net.minecraft.commands.Commands.performCommand(source, parsed, command);
         return ScarpetRuntime.deferDecisions(player, operation,
                 () -> ScarpetRuntime.captureEvent(() -> Event.PLAYER_COMMAND.onPlayerMessage(player, command)).handle((ignored, failure) -> {
                     if (failure != null)

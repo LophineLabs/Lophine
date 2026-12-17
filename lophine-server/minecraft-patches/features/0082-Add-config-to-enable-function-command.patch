@@ -5,19 +5,19 @@ Subject: [PATCH] Add config to enable function command
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 8191116889d72379b878773fcfd99e1d0510c155..3454bd209de84781467df0f6e9f42c90ce6eae56 100644
+index d59e3fc5d9d019e283381582f615e8f26d3041f8..8a934eabb87fe038688b5b541b5c3ac8209c1ad9 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -226,7 +226,11 @@ public class Commands {
-         FillCommand.register(this.dispatcher, context);
-         FillBiomeCommand.register(this.dispatcher, context);
-         ForceLoadCommand.register(this.dispatcher);
--        //FunctionCommand.register(this.dispatcher); // Folia - region threading - TODO
+@@ -205,7 +205,11 @@ public class Commands {
+         FillCommand.register(dispatcher);
+         FillBiomeCommand.register(dispatcher);
+         ForceLoadCommand.register(dispatcher);
+-        //FunctionCommand.register(dispatcher); // Folia - region threading - TODO
 +        // Lophine start - Add config to enable function command
 +        if (fun.bm.lophine.config.modules.experiment.CommandConfig.function) {
-+            FunctionCommand.register(this.dispatcher); // Folia - region threading - TODO
++            FunctionCommand.register(dispatcher); // Folia - region threading - TODO
 +        }
 +        // Lophine end - Add config to enable function command
-         GameModeCommand.register(this.dispatcher);
-         GameRuleCommand.register(this.dispatcher, context);
-         GiveCommand.register(this.dispatcher, context);
+         GameModeCommand.register(dispatcher);
+         GameRuleCommand.register(dispatcher, context);
+         GiveCommand.register(dispatcher);

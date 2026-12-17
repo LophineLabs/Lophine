@@ -23,7 +23,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.util.Mth;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ai.village.poi.PoiManager;
@@ -760,7 +759,7 @@ public class WorldAccess {
 
         expression.addContextFunction("block_sound", -1, ActorFunctions.block(0, true, (c, t, lv) ->
                 stateStringQuery(c, "block_sound", lv, (s, p) ->
-                        Colors.soundName.get(s.getSoundType()))));
+                        s.getSounds().map(Colors.soundName::get).orElse(null))));
 
         expression.addContextFunction("material", -1, ActorFunctions.block(0, true, (c, t, lv) -> {
             c.host.issueDeprecation("material(...)"); // deprecated for block_state()
@@ -937,7 +936,7 @@ public class WorldAccess {
             try {
                 int i = QuartPos.fromBlock(chunk.getMinY());
                 int j = i + QuartPos.fromBlock(chunk.getHeight()) - 1;
-                int k = Mth.clamp(biomeY, i, j);
+                int k = Math.clamp(biomeY, i, j);
                 int l = chunk.getSectionIndex(QuartPos.toBlock(k));
                 // accessing outside of the interface - might be dangerous in the future.
                 ((PalettedContainer<Holder<Biome>>) chunk.getSection(l).getBiomes()).set(biomeX & 3, k & 3, biomeZ & 3, biome);
@@ -1029,25 +1028,24 @@ public class WorldAccess {
                 structure.addAll(reg.entrySet().stream().map(Map.Entry::getValue).toList());
             }
             if (singleOutput) {
-                StructureStart start = FeatureGenerator.shouldStructureStartAt(world, pos, structure.get(0), needSize);
-                return start == null ? Value.NULL : !needSize ? Value.TRUE : ValueConversions.of(start, cc.registryAccess());
+                return FeatureGenerator.shouldStructureStartAt(world, pos, structure.get(0), needSize);
             }
             Map<Value, Value> ret = new HashMap<>();
             for (Structure str : structure) {
-                StructureStart start;
+                Value start;
                 try {
                     start = FeatureGenerator.shouldStructureStartAt(world, pos, str, needSize);
                 } catch (NullPointerException npe) {
                     CarpetScriptServer.LOG.error("Failed to detect structure: {}", reg.getKey(str));
-                    start = null;
+                    continue;
                 }
 
-                if (start == null) {
+                if (start == Value.NULL) {
                     continue;
                 }
 
                 Value key = NBTSerializableValue.nameFromRegistryId(reg.getKey(str));
-                ret.put(key, !needSize ? Value.NULL : ValueConversions.of(start, cc.registryAccess()));
+                ret.put(key, needSize ? start : Value.NULL);
             }
             return MapValue.wrap(ret);
         });
@@ -1064,7 +1062,7 @@ public class WorldAccess {
                 Map<Value, Value> structureList = new HashMap<>();
                 for (Map.Entry<Structure, StructureStart> entry : structures.entrySet()) {
                     StructureStart start = entry.getValue();
-                    if (start == StructureStart.INVALID_START) {
+                    if (start == null) {
                         continue;
                     }
                     BoundingBox box = start.getBoundingBox();

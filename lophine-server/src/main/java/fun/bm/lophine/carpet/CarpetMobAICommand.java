@@ -10,7 +10,7 @@ import net.minecraft.core.registries.Registries;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
-import static net.minecraft.commands.SharedSuggestionProvider.suggest;
+import static net.minecraft.commands.suggestions.SuggestionContext.suggest;
 import static net.minecraft.commands.arguments.ResourceArgument.getSummonableEntityType;
 import static net.minecraft.commands.arguments.ResourceArgument.resource;
 
@@ -18,7 +18,7 @@ public class CarpetMobAICommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, final CommandBuildContext commandBuildContext) {
         LiteralArgumentBuilder<CommandSourceStack> command = literal("track").
                 requires((player) -> CarpetCommandPermissions.canUse(player, fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.commandTrackAI)).
-                then(argument("entity type", resource(commandBuildContext, Registries.ENTITY_TYPE)).
+                then(argument("entity type", resource(Registries.ENTITY_TYPE)).
 
                         suggests((c, b) -> suggest(CarpetMobAI.availbleTypes(c.getSource()), b)).
                         then(literal("clear").executes((c) ->

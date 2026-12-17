@@ -124,12 +124,12 @@ index b6973f9b48092676029ff58485ec8b8dece7387b..785f5c6f683ffdb73a70afabc42d6c09
      private static final Codec<Object> ARG_CODEC = Codec.either(PRIMITIVE_ARG_CODEC, ComponentSerialization.CODEC)
          .xmap(
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 48eaad3bf8093d921812a126a9414b23d1fd5bf8..83edcd4c3645bd2a97636598c54dd5eb9e9f7ba4 100644
+index f3154bc448a990bbb18b2f58144d639a21678e1f..4b3a9e5fe9d465be73cd2379f7655093d21c3476 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -440,7 +440,7 @@ public class ServerEntity {
+@@ -446,7 +446,7 @@ public class ServerEntity {
          if (this.entity instanceof LivingEntity livingEntity) {
-             List<Pair<EquipmentSlot, ItemStack>> slots = Lists.newArrayList();
+             List<Pair<EquipmentSlot, ItemStack>> slots = new ArrayList<>();
  
 -            for (EquipmentSlot slot : EquipmentSlot.VALUES) {
 +            for (EquipmentSlot slot : EquipmentSlot.VALUES_ARRAY) { // Gale - JettPack - reduce array allocations
@@ -215,29 +215,29 @@ index e83bddd0ad8a64b0accdd7c7ffed33a3d91f5900..f3c19a8d7078e50d89f3d1fc3d1ffb84
                      if (!itemStack.isEmpty()) {
                          to.setItemSlot(slot, itemStack.copyAndClear());
 diff --git a/net/minecraft/world/entity/EquipmentSlot.java b/net/minecraft/world/entity/EquipmentSlot.java
-index ffb5f07697e9f1fb07f83ea4739c6b9d5a622892..63a9956f4aaf6feb6de2ef59a2211448f816e4fb 100644
+index 2df4c4e48586e92305463ab1533b26583dcb15f9..dfa2fa4e4ca350d0da785629bf3ad9927a499e8c 100644
 --- a/net/minecraft/world/entity/EquipmentSlot.java
 +++ b/net/minecraft/world/entity/EquipmentSlot.java
-@@ -20,6 +20,7 @@ public enum EquipmentSlot implements StringRepresentable {
+@@ -18,6 +18,7 @@ public enum EquipmentSlot implements StringRepresentable {
      SADDLE(EquipmentSlot.Type.SADDLE, 0, 1, 7, "saddle");
  
      public static final int NO_COUNT_LIMIT = 0;
 +    public static final EquipmentSlot[] VALUES_ARRAY = values(); // Gale - JettPack - reduce array allocations
      public static final List<EquipmentSlot> VALUES = List.of(values());
-     public static final IntFunction<EquipmentSlot> BY_ID = ByIdMap.continuous(s -> s.id, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
      public static final StringRepresentable.EnumCodec<EquipmentSlot> CODEC = StringRepresentable.fromEnum(EquipmentSlot::values);
+     public static final StreamCodec<ByteBuf, EquipmentSlot> STREAM_CODEC = ByteBufCodecs.enumCodec(EquipmentSlot.class, s -> s.id);
 diff --git a/net/minecraft/world/entity/EquipmentSlotGroup.java b/net/minecraft/world/entity/EquipmentSlotGroup.java
-index e9b1290f24ba30663110abc61310d0a1e784e5a1..0112c19b99c62dde19af1009030c1645297163d9 100644
+index 622a482e7fd19fef0714f5482a4fe1c358f08704..132f1d71cccbe43fbafdf156f3233602490a43af 100644
 --- a/net/minecraft/world/entity/EquipmentSlotGroup.java
 +++ b/net/minecraft/world/entity/EquipmentSlotGroup.java
-@@ -24,6 +24,7 @@ public enum EquipmentSlotGroup implements StringRepresentable, Iterable<Equipmen
+@@ -22,6 +22,7 @@ public enum EquipmentSlotGroup implements StringRepresentable, Iterable<Equipmen
      BODY(9, "body", EquipmentSlot.BODY),
      SADDLE(10, "saddle", EquipmentSlot.SADDLE);
  
 +    public static final EquipmentSlotGroup[] VALUES_ARRAY = EquipmentSlotGroup.values(); // Gale - JettPack - reduce array allocations
-     public static final IntFunction<EquipmentSlotGroup> BY_ID = ByIdMap.continuous(s -> s.id, values(), ByIdMap.OutOfBoundsStrategy.ZERO);
      public static final Codec<EquipmentSlotGroup> CODEC = StringRepresentable.fromEnum(EquipmentSlotGroup::values);
-     public static final StreamCodec<ByteBuf, EquipmentSlotGroup> STREAM_CODEC = ByteBufCodecs.idMapper(BY_ID, s -> s.id);
+     public static final StreamCodec<ByteBuf, EquipmentSlotGroup> STREAM_CODEC = ByteBufCodecs.enumCodec(EquipmentSlotGroup.class, s -> s.id);
+     private final int id;
 diff --git a/net/minecraft/world/entity/EquipmentTable.java b/net/minecraft/world/entity/EquipmentTable.java
 index 4b018c64d3123bb7a0687491d2ac3a535302890c..0e4d6c9a35d29c240a0cf30694211ea3db66895c 100644
 --- a/net/minecraft/world/entity/EquipmentTable.java
@@ -326,12 +326,12 @@ index b2ca30b84a6f498a2b18145eb1efaea7c4c5c943..f60e6188d25c13fc433931b0e8760869
  
          String[] result = new String[pattern.size() - bottom - top];
 diff --git a/net/minecraft/world/item/enchantment/Enchantment.java b/net/minecraft/world/item/enchantment/Enchantment.java
-index d6105aa411d694be8bdcc5301ea96d0ee0b55245..212f4bd662c3ad026017755163d5f89a4e73de8e 100644
+index bb8873507f10d346325ccbb0f69b52fb1223af2b..a4e70cb12602652d594b2865214066be64f83b5c 100644
 --- a/net/minecraft/world/item/enchantment/Enchantment.java
 +++ b/net/minecraft/world/item/enchantment/Enchantment.java
 @@ -106,7 +106,7 @@ public record Enchantment(Component description, Enchantment.EnchantmentDefiniti
      public Map<EquipmentSlot, ItemStack> getSlotItems(final LivingEntity entity) {
-         Map<EquipmentSlot, ItemStack> itemStacks = Maps.newEnumMap(EquipmentSlot.class);
+         Map<EquipmentSlot, ItemStack> itemStacks = new EnumMap<>(EquipmentSlot.class);
  
 -        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
 +        for (EquipmentSlot slot : EquipmentSlot.VALUES_ARRAY) { // Gale - JettPack - reduce array allocations

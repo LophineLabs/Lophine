@@ -15,7 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.blocks.BlockStateArgument;
 import net.minecraft.commands.arguments.item.ItemArgument;
@@ -92,7 +92,7 @@ public final class AmsManagementCommands {
         var anti = root("customAntiFireItems", () -> GeneralCompatConfig.commandCustomAntiFireItems);
         for (boolean add : new boolean[]{true, false})
             anti.then(Commands.literal(add ? "add" : "remove")
-                    .then(Commands.argument("item", ItemArgument.item(access)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
+                    .then(Commands.argument("item", ItemArgument.item()).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                         var item = ItemArgument.getItem(ctx, "item").item().value();
                         String id = BuiltInRegistries.ITEM.getKey(item).toString();
                         boolean changed = add ? AmsManagementSettings.ANTI_FIRE.add(id) : AmsManagementSettings.ANTI_FIRE.remove(id);
@@ -110,7 +110,7 @@ public final class AmsManagementCommands {
         var movable = root("customMovableBlock", () -> GeneralCompatConfig.commandCustomMovableBlock);
         for (boolean add : new boolean[]{true, false})
             movable.then(Commands.literal(add ? "add" : "remove")
-                    .then(Commands.argument("block", BlockStateArgument.block(access)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
+                    .then(Commands.argument("block", BlockStateArgument.block()).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                         var state = BlockStateArgument.getBlock(ctx, "block").getState();
                         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
                         boolean changed = add ? AmsManagementSettings.MOVABLE.add(id) : AmsManagementSettings.MOVABLE.remove(id);
@@ -142,7 +142,7 @@ public final class AmsManagementCommands {
         var playerPose = root("playerPose", () -> GeneralCompatConfig.commandSetPlayerPose);
         playerPose.then(Commands.argument("player", EntityArgument.player())
                 .then(Commands.literal("set").then(Commands.argument("pose", StringArgumentType.greedyString())
-                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(AmsManagementSettings.poseNames(), b))
+                        .suggests((ctx, b) -> SuggestionContext.suggest(AmsManagementSettings.poseNames(), b))
                         .executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> pose(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), StringArgumentType.getString(ctx, "pose"))))))
                 .then(Commands.literal("stop").executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> pose(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), null)))));
         playerPose.then(Commands.literal("help").executes(ctx -> AmsNativeCommandEffects.command(ctx,
@@ -157,7 +157,7 @@ public final class AmsManagementCommands {
                             return 1;
                         })))));
         dispatcher.register(root("carpetExtensionModWikiHyperlink", () -> GeneralCompatConfig.commandCarpetExtensionModWikiHyperlink)
-                .then(Commands.argument("extensionName", StringArgumentType.string()).suggests((ctx, b) -> SharedSuggestionProvider.suggest(WIKIS.keySet(), b))
+                .then(Commands.argument("extensionName", StringArgumentType.string()).suggests((ctx, b) -> SuggestionContext.suggest(WIKIS.keySet(), b))
                         .executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                             String name = StringArgumentType.getString(ctx, "extensionName"), url = WIKIS.getOrDefault(name, name);
                             Component hover = AmsTranslations.message(ctx.getSource(), "command.carpetExtensionModWikiHyperlink.click_to_jump")
@@ -173,7 +173,7 @@ public final class AmsManagementCommands {
         String command = hardness ? "customBlockHardness" : "customBlockBlastResistance", file = hardness ? "custom_block_hardness" : "custom_block_blast_resistance";
         Map<BlockState, Float> values = hardness ? AmsManagementSettings.HARDNESS : AmsManagementSettings.RESISTANCE;
         var node = root(command, () -> hardness ? GeneralCompatConfig.commandCustomBlockHardness : GeneralCompatConfig.commandCustomBlockBlastResistance);
-        node.then(Commands.literal("set").then(Commands.argument("block", BlockStateArgument.block(access))
+        node.then(Commands.literal("set").then(Commands.argument("block", BlockStateArgument.block())
                 .then(Commands.argument("value", FloatArgumentType.floatArg()).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                     var state = BlockStateArgument.getBlock(ctx, "block").getState();
                     float value = FloatArgumentType.getFloat(ctx, "value");
@@ -187,7 +187,7 @@ public final class AmsManagementCommands {
                     return previous == null ? tell(ctx.getSource(), command + ".set", state.getBlock().getName(), value)
                             : tell(ctx.getSource(), command + ".modify_set", state.getBlock().getName(), previous, state.getBlock().getName(), value);
                 })))));
-        node.then(Commands.literal("remove").then(Commands.argument("block", BlockStateArgument.block(access)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
+        node.then(Commands.literal("remove").then(Commands.argument("block", BlockStateArgument.block()).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
             var state = BlockStateArgument.getBlock(ctx, "block").getState();
             Float removed = values.remove(state);
             boolean changed = removed != null;
@@ -222,7 +222,7 @@ public final class AmsManagementCommands {
                 ? help(ctx.getSource(), command + ".help", "set", "remove", "removeAll", "list", "get_default_hardness")
                 : help(ctx.getSource(), command + ".help", "set", "remove", "removeAll", "list"))));
         if (hardness)
-            node.then(Commands.literal("getDefaultHardness").then(Commands.argument("block", BlockStateArgument.block(access)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
+            node.then(Commands.literal("getDefaultHardness").then(Commands.argument("block", BlockStateArgument.block()).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                 var state = BlockStateArgument.getBlock(ctx, "block").getState();
                 return tell(ctx.getSource(), command + ".default_hardness", state.getBlock().getName(), state.getBlock().defaultDestroyTime());
             }))));
@@ -340,7 +340,7 @@ public final class AmsManagementCommands {
             return 1;
         })));
         node.then(Commands.literal("broadcastLeaderPos").then(Commands.argument("player", EntityArgument.player()).then(Commands.literal("interval")
-                .then(Commands.argument("interval", IntegerArgumentType.integer()).suggests((ctx, b) -> SharedSuggestionProvider.suggest(java.util.List.of("20", "40", "80", "160", "320", "640", "-1024"), b)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
+                .then(Commands.argument("interval", IntegerArgumentType.integer()).suggests((ctx, b) -> SuggestionContext.suggest(java.util.List.of("20", "40", "80", "160", "320", "640", "-1024"), b)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                     ServerPlayer target = EntityArgument.getPlayer(ctx, "player");
                     int ticks = IntegerArgumentType.getInteger(ctx, "interval");
                     if (!AmsManagementSettings.LEADERS.containsKey(target.getScoreboardName())) {
@@ -456,8 +456,8 @@ public final class AmsManagementCommands {
     private static void permissions(CommandDispatcher<CommandSourceStack> dispatcher) {
         var node = root("customCommandPermissionLevel", () -> GeneralCompatConfig.commandCustomCommandPermissionLevel);
         node.then(Commands.literal("set").then(Commands.argument("command", StringArgumentType.string())
-                .suggests((ctx, b) -> SharedSuggestionProvider.suggest(dispatcher.getRoot().getChildren().stream().map(com.mojang.brigadier.tree.CommandNode::getName).toList(), b))
-                .then(Commands.argument("level", IntegerArgumentType.integer()).suggests((ctx, b) -> SharedSuggestionProvider.suggest(java.util.List.of("0", "1", "2", "3", "4"), b)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
+                .suggests((ctx, b) -> SuggestionContext.suggest(dispatcher.getRoot().getChildren().stream().map(com.mojang.brigadier.tree.CommandNode::getName).toList(), b))
+                .then(Commands.argument("level", IntegerArgumentType.integer()).suggests((ctx, b) -> SuggestionContext.suggest(java.util.List.of("0", "1", "2", "3", "4"), b)).executes(ctx -> AmsNativeCommandEffects.command(ctx, ignored -> {
                     String name = StringArgumentType.getString(ctx, "command");
                     if (name.equals("customCommandPermissionLevel")) {
                         tell(ctx.getSource(), "customCommandPermissionLevel.cant_modify_self");

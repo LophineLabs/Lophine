@@ -10,6 +10,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.format.TextColor;
 import net.minecraft.server.MinecraftServer;
+import fun.bm.lophine.carpet.CarpetBlockColors;
 import net.minecraft.world.item.DyeColor;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.command.ArgumentNode;
@@ -52,7 +53,7 @@ public class ResetCommand extends CounterSubCommand {
             counter.reset(MinecraftServer.getServer());
             context.getSender().sendMessage(Component.join(JoinConfiguration.noSeparators(),
                     Component.text(ServerI18nUtil.getLocalizedText("lophine.command.counter.reset.color.prefix")),
-                    Component.text(ServerI18nUtil.getLocalizedText("color.minecraft." + color0.toLowerCase()), TextColor.color(color.getTextColor())),
+                    Component.text(ServerI18nUtil.getLocalizedText("color.minecraft." + color0.toLowerCase()), TextColor.color(CarpetBlockColors.DYE_TEXT_COLORS.pick(color))),
                     Component.text(ServerI18nUtil.getLocalizedText("lophine.command.counter.reset.color.suffix")))
             );
             return true;

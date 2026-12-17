@@ -13,7 +13,7 @@ import fun.bm.lophine.carpet.org.OrgCommandNativeEffects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -53,7 +53,7 @@ public final class CarpetAMSCommands {
         dispatcher.register(Commands.literal("getPlayerSkull")
                 .requires(source -> CarpetCommandPermissions.canUse(source, GeneralCompatConfig.commandGetPlayerSkull))
                 .then(Commands.argument("player", StringArgumentType.string())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(context.getSource().getServer().getPlayerNames(), builder))
+                        .suggests((context, builder) -> SuggestionContext.suggest(context.getSource().getServer().getPlayerNames(), builder))
                         .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
                                 .executes(context -> skull(context.getSource(), StringArgumentType.getString(context, "player"), IntegerArgumentType.getInteger(context, "count"))))));
         dispatcher.register(Commands.literal("here")

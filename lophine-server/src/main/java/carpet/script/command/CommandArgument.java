@@ -25,14 +25,15 @@ import it.unimi.dsi.fastutil.ints.IntSet;
 import net.minecraft.advancements.predicates.MinMaxBounds;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.*;
 import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.commands.arguments.blocks.BlockPredicateArgument;
 import net.minecraft.commands.arguments.blocks.BlockStateArgument;
 import net.minecraft.commands.arguments.coordinates.*;
 import net.minecraft.commands.arguments.item.ItemArgument;
-import net.minecraft.commands.synchronization.SuggestionProviders;
+import net.minecraft.commands.suggestions.SuggestAvailableSounds;
+import net.minecraft.commands.suggestions.SuggestSummonableEntities;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -80,11 +81,11 @@ public abstract class CommandArgument {
                         BlockInput result = BlockStateArgument.getBlock(c, p);
                         return new BlockValue(result.getState(), c.getSource().getLevel(), Vanilla.BlockInput_getTag(result));
                     },
-                    param -> (ctx, builder) -> ctx.getArgument(param, BlockStateArgument.class).listSuggestions(ctx, builder)
+                    false
             ),
             new VanillaUnconfigurableArgument("blockpredicate", BlockPredicateArgument::blockPredicate,
                     (c, p) -> ValueConversions.ofBlockPredicate(c.getSource().getServer().registryAccess(), BlockPredicateArgument.getBlockPredicate(c, p)),
-                    param -> (ctx, builder) -> ctx.getArgument(param, BlockPredicateArgument.class).listSuggestions(ctx, builder)
+                    false
             ),
             new VanillaUnconfigurableArgument("teamcolor", TeamColorArgument::teamColor,
                     (c, p) -> {
@@ -104,8 +105,8 @@ public abstract class CommandArgument {
             new VanillaUnconfigurableArgument("anchor", EntityAnchorArgument::anchor,
                     (c, p) -> StringValue.of(EntityAnchorArgument.getAnchor(c, p).name()), false
             ),
-            new VanillaUnconfigurableArgument("entitytype", c -> ResourceArgument.resource(c, Registries.ENTITY_TYPE),
-                    (c, p) -> ValueConversions.of(ResourceArgument.getSummonableEntityType(c, p).key()), SuggestionProviders.cast(SuggestionProviders.SUMMONABLE_ENTITIES)
+            new VanillaUnconfigurableArgument("entitytype", () -> ResourceArgument.resource(Registries.ENTITY_TYPE),
+                    (c, p) -> ValueConversions.of(ResourceArgument.getSummonableEntityType(c, p).key()), SuggestSummonableEntities.suggestSummonableEntities()
             ),
             new VanillaUnconfigurableArgument("floatrange", RangeArgument::floatRange,
                     (c, p) -> ValueConversions.of(c.getArgument(p, MinMaxBounds.Doubles.class)), true
@@ -121,8 +122,8 @@ public abstract class CommandArgument {
             // item_predicate  ?? //same as item but accepts tags, not sure right now
             new SlotArgument(),
             new VanillaUnconfigurableArgument("item", ItemArgument::item,
-                    (c, p) -> ValueConversions.of(ItemArgument.getItem(c, p).createItemStack(1), c.getSource().registryAccess()),
-                    param -> (ctx, builder) -> ctx.getArgument(param, ItemArgument.class).listSuggestions(ctx, builder)
+                    (c, p) -> ValueConversions.of(ItemArgument.getItem(c, p).createItemStack(1), c.getSource().getServer().registryAccess()),
+                    false
             ),
             new VanillaUnconfigurableArgument("message", MessageArgument::message,
                     (c, p) -> new FormattedTextValue(carpet.script.external.ScarpetCommandArguments.message(c, p)), true
@@ -147,7 +148,7 @@ public abstract class CommandArgument {
             ),
             // operation // not sure if we need it, you have scarpet for that
             new VanillaUnconfigurableArgument("particle", ParticleArgument::particle,
-                    (c, p) -> ValueConversions.of(ParticleArgument.getParticle(c, p), c.getSource().registryAccess()), (c, b) -> SharedSuggestionProvider.suggestResource(c.getSource().getServer().registryAccess().lookupOrThrow(Registries.PARTICLE_TYPE).keySet(), b)
+                    (c, p) -> ValueConversions.of(ParticleArgument.getParticle(c, p), c.getSource().getServer().registryAccess()), (c, b) -> SuggestionContext.suggestResource(c.getSource().getServer().registryAccess().lookupOrThrow(Registries.PARTICLE_TYPE).keySet(), b)
             ),
 
             // resource / identifier section
@@ -162,7 +163,7 @@ public abstract class CommandArgument {
                     (c, p) -> ValueConversions.of(IdentifierArgument.getId(c, p)), BossBarCommands.SUGGEST_BOSS_BAR
             ),
 
-            new VanillaUnconfigurableArgument("biome", c -> ResourceOrTagArgument.resourceOrTag(c, Registries.BIOME),
+            new VanillaUnconfigurableArgument("biome", () -> ResourceOrTagArgument.resourceOrTag(Registries.BIOME),
                     (c, p) -> {
                         ResourceOrTagArgument.Result<Biome> result = ResourceOrTagArgument.getResourceOrTag(c, "biome", Registries.BIOME);
                         Either<Holder.Reference<Biome>, HolderSet.Named<Biome>> res = result.unwrap();
@@ -173,13 +174,13 @@ public abstract class CommandArgument {
                             return ValueConversions.of(res.right().get().key());
                         }
                         return Value.NULL;
-                    }, (ctx, builder) -> SharedSuggestionProvider.suggestResource(ctx.getSource().getServer().registryAccess().lookupOrThrow(Registries.BIOME).keySet(), builder)
+                    }, (ctx, builder) -> SuggestionContext.suggestResource(ctx.getSource().getServer().registryAccess().lookupOrThrow(Registries.BIOME).keySet(), builder)
             ),
             new VanillaUnconfigurableArgument("sound", IdentifierArgument::id,
-                    (c, p) -> ValueConversions.of(IdentifierArgument.getId(c, p)), SuggestionProviders.cast(SuggestionProviders.AVAILABLE_SOUNDS)
+                    (c, p) -> ValueConversions.of(IdentifierArgument.getId(c, p)), SuggestAvailableSounds.suggestAvailableSounds()
             ),
             new VanillaUnconfigurableArgument("storekey", IdentifierArgument::id,
-                    (c, p) -> ValueConversions.of(IdentifierArgument.getId(c, p)), (ctx, builder) -> SharedSuggestionProvider.suggestResource(ctx.getSource().getServer().getCommandStorage().keys(), builder)
+                    (c, p) -> ValueConversions.of(IdentifierArgument.getId(c, p)), (ctx, builder) -> SuggestionContext.suggestResource(ctx.getSource().getServer().getCommandStorage().keys(), builder)
             ),
 
             // default
@@ -205,7 +206,7 @@ public abstract class CommandArgument {
             new VanillaUnconfigurableArgument("team", TeamArgument::team,
                     (c, p) -> StringValue.of(TeamArgument.getTeam(c, p).getName()), false
             ),
-            new VanillaUnconfigurableArgument("time", TimeArgument::time,
+            new VanillaUnconfigurableArgument("time", () -> TimeArgument.time(0),
                     (c, p) -> new NumericValue(IntegerArgumentType.getInteger(c, p)), false
             ),
             new VanillaUnconfigurableArgument("uuid", UuidArgument::uuid,
@@ -996,7 +997,7 @@ public abstract class CommandArgument {
                 MinecraftServer server) {
             super(suffix, null, suggestFromExamples);
             try {
-                CommandBuildContext context = CommandBuildContext.simple(server.registryAccess(), server.getWorldData().enabledFeatures());
+                CommandBuildContext context = CommandBuildContext.simple(server.getWorldData().enabledFeatures());
                 this.examples = argumentTypeSupplier.get(context).getExamples();
             } catch (CommandSyntaxException e) {
                 this.examples = Collections.emptyList();
@@ -1041,9 +1042,9 @@ public abstract class CommandArgument {
         ) {
             this(
                     suffix,
-                    c -> ResourceArgument.resource(c, registry),
+                    () -> ResourceArgument.resource(registry),
                     (c, p) -> ValueConversions.of(ResourceArgument.getResource(c, p, registry).key()),
-                    (c, b) -> SharedSuggestionProvider.suggestResource(c.getSource().getServer().registryAccess().lookupOrThrow(registry).keySet(), b)
+                    (c, b) -> SuggestionContext.suggestResource(c.getSource().getServer().registryAccess().lookupOrThrow(registry).keySet(), b)
             );
         }
 
@@ -1051,7 +1052,7 @@ public abstract class CommandArgument {
         protected ArgumentType<?> getArgumentType(CarpetScriptHost host) throws CommandSyntaxException {
             return argumentTypeSupplier != null
                     ? argumentTypeSupplier.get()
-                    : argumentTypeSupplierEx.get(CommandBuildContext.simple(host.scriptServer().server.registryAccess(), host.scriptServer().server.getWorldData().enabledFeatures()));
+                    : argumentTypeSupplierEx.get(CommandBuildContext.simple(host.scriptServer().server.getWorldData().enabledFeatures()));
         }
 
         @Override

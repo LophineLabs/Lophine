@@ -57,7 +57,7 @@ public final class TisManipulateCommand {
                 .then(literal("rename")
                         .then(literal("clear").executes(c -> entities(c.getSource(), EntityArgument.getEntities(c, "target"),
                                 "clear custom names", entity -> entity.setCustomName(null))))
-                        .then(argument("name", ComponentArgument.textComponent(context)).executes(c -> {
+                        .then(argument("name", ComponentArgument.textComponent()).executes(c -> {
                             Component name = ComponentArgument.getResolvedComponent(c, "name");
                             return entities(c.getSource(), EntityArgument.getEntities(c, "target"), "rename", entity -> entity.setCustomName(name));
                         })))
@@ -279,7 +279,7 @@ public final class TisManipulateCommand {
                     // The upstream modern clearArea includes the two corner positions.
                     return TisManipulateBlocks.clearTicks(c.getSource(), BoundingBox.fromCorners(pos, pos.offset(1, 1, 1)));
                 })))
-                .then(literal("add").then(argument("pos", BlockPosArgument.blockPos()).then(argument("block", BlockStateArgument.block(context))
+                .then(literal("add").then(argument("pos", BlockPosArgument.blockPos()).then(argument("block", BlockStateArgument.block())
                         .then(argument("delay", IntegerArgumentType.integer()).executes(c -> addTick(c, TickPriority.NORMAL))
                                 .then(argument("priority", IntegerArgumentType.integer(-3, 3)).executes(c ->
                                         addTick(c, TickPriority.byValue(IntegerArgumentType.getInteger(c, "priority")))))))));
@@ -297,7 +297,7 @@ public final class TisManipulateCommand {
                         return count[0];
                     });
                 })))
-                .then(literal("add").then(argument("pos", BlockPosArgument.blockPos()).then(argument("block", BlockStateArgument.block(context))
+                .then(literal("add").then(argument("pos", BlockPosArgument.blockPos()).then(argument("block", BlockStateArgument.block())
                         .then(argument("type", IntegerArgumentType.integer()).then(argument("data", IntegerArgumentType.integer()).executes(c -> {
                             BlockPos pos = BlockPosArgument.getBlockPos(c, "pos");
                             Block block = BlockStateArgument.getBlock(c, "block").getState().getBlock();

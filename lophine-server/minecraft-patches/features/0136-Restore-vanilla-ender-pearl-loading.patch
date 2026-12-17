@@ -98,15 +98,15 @@ index 3a3d2fa20db7620028e915954db6f7659c77e9fe..0db5e45ee51399e5b7683a2b41c3cc9e
  
          level.removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
 diff --git a/net/minecraft/world/entity/item/PrimedTnt.java b/net/minecraft/world/entity/item/PrimedTnt.java
-index 0eb04134eb60ef85f720a162d3f0af0c96890954..3188378550a571320d37ffff8c852e5eebbbbd56 100644
+index 70e60182cf62e5a6d264b110dcdd3b39b3869263..d38a36cfaa35bf7dd38431bfd33aae11e1714532 100644
 --- a/net/minecraft/world/entity/item/PrimedTnt.java
 +++ b/net/minecraft/world/entity/item/PrimedTnt.java
-@@ -141,7 +141,7 @@ public class PrimedTnt extends Entity implements TraceableEntity {
+@@ -140,7 +140,7 @@ public class PrimedTnt extends Entity implements TraceableEntity {
  
      @Override
      public void tick() {
--        if (this.level().spigotConfig.maxTntTicksPerTick > 0 && ++this.level().getCurrentWorldData().currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick) { return; } // Spigot // Folia - region threading
-+        if (!fun.bm.lophine.config.modules.fixes.VanillaLikeExperienceConfig.enabled.get() && this.level().spigotConfig.maxTntTicksPerTick > 0 && ++this.level().getCurrentWorldData().currentPrimedTnt > this.level().spigotConfig.maxTntTicksPerTick) { return; } // Spigot // Folia - region threading // Lophine - Vanilla-like experience
+-        if (this.level().paperConfig().fixes.maxTntPerTick > 0 && ++this.level().getCurrentWorldData().currentPrimedTnt > this.level().paperConfig().fixes.maxTntPerTick) { return; } // Paper - max TNT per tick // Folia - region threading
++        if (!fun.bm.lophine.config.modules.fixes.VanillaLikeExperienceConfig.enabled.get() && this.level().paperConfig().fixes.maxTntPerTick > 0 && ++this.level().getCurrentWorldData().currentPrimedTnt > this.level().paperConfig().fixes.maxTntPerTick) { return; } // Paper - max TNT per tick // Folia - region threading // Lophine - Vanilla-like experience
          //this.handlePortal(); // Folia - region threading
          this.applyGravity();
          if (carpet.script.external.ScarpetExplosionContinuations.pending(this)) return;

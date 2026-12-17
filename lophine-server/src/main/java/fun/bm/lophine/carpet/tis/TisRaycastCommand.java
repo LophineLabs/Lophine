@@ -16,7 +16,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import io.papermc.paper.threadedregions.RegionizedServer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
@@ -73,10 +73,10 @@ public final class TisRaycastCommand {
                         .then(Commands.argument("start", Vec3Argument.vec3())
                                 .then(Commands.argument("end", Vec3Argument.vec3()).executes(TisRaycastCommand::raycast)
                                         .then(Commands.argument("shapeMode", StringArgumentType.word())
-                                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(ClipContext.Block.values()).map(mode -> mode.name().toLowerCase(Locale.ROOT)), builder))
+                                                .suggests((context, builder) -> SuggestionContext.suggest(java.util.Arrays.stream(RayShape.values()).map(mode -> mode.name().toLowerCase(Locale.ROOT)), builder))
                                                 .executes(TisRaycastCommand::raycast)
                                                 .then(Commands.argument("fluidMode", StringArgumentType.word())
-                                                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(ClipContext.Fluid.values()).map(mode -> mode.name().toLowerCase(Locale.ROOT)), builder))
+                                                        .suggests((context, builder) -> SuggestionContext.suggest(java.util.Arrays.stream(ClipContext.Fluid.values()).map(mode -> mode.name().toLowerCase(Locale.ROOT)), builder))
                                                         .executes(TisRaycastCommand::raycast)))))));
     }
 
@@ -84,7 +84,7 @@ public final class TisRaycastCommand {
         CommandSourceStack source = context.getSource();
         Vec3 from = Vec3Argument.getVec3(context, "start");
         Vec3 to = Vec3Argument.getVec3(context, "end");
-        ClipContext.Block block = enumArgument(context, "shapeMode", ClipContext.Block.COLLIDER);
+        RayShape block = enumArgument(context, "shapeMode", RayShape.COLLIDER);
         ClipContext.Fluid fluid = enumArgument(context, "fluidMode", ClipContext.Fluid.NONE);
         Entity entity = source.getEntityOrException();
         return TisCommandContinuations.complete(source, 1, () -> TisCommandContinuations.then(
@@ -240,24 +240,36 @@ public final class TisRaycastCommand {
     }
 
     // Capture entity-dependent collision inputs before querying another Folia region.
-    // In 26.3 only powder snow and liquid block shapes inspect the collision entity.
+    // The TIS command also accepts the legacy fall-damage shape handled by SnapshotClipContext.
+    private enum RayShape {
+        COLLIDER, OUTLINE, VISUAL, FALLDAMAGE_RESETTING;
+
+        ClipContext.Block vanilla() {
+            return switch (this) {
+                case COLLIDER, FALLDAMAGE_RESETTING -> ClipContext.Block.COLLIDER;
+                case OUTLINE -> ClipContext.Block.OUTLINE;
+                case VISUAL -> ClipContext.Block.VISUAL;
+            };
+        }
+    }
+
     private static final class SnapshotClipContext extends ClipContext {
-        private final ClipContext.Block mode;
+        private final RayShape mode;
         private final SnapshotCollisionContext snapshot;
 
-        private SnapshotClipContext(final Vec3 from, final Vec3 to, final ClipContext.Block block, final ClipContext.Fluid fluid, final Entity entity) {
+        private SnapshotClipContext(final Vec3 from, final Vec3 to, final RayShape block, final ClipContext.Fluid fluid, final Entity entity) {
             this(from, to, block, fluid, new SnapshotCollisionContext(entity));
         }
 
-        private SnapshotClipContext(final Vec3 from, final Vec3 to, final ClipContext.Block block, final ClipContext.Fluid fluid, final SnapshotCollisionContext snapshot) {
-            super(from, to, block, fluid, snapshot);
+        private SnapshotClipContext(final Vec3 from, final Vec3 to, final RayShape block, final ClipContext.Fluid fluid, final SnapshotCollisionContext snapshot) {
+            super(from, to, block.vanilla(), fluid, snapshot);
             this.mode = block;
             this.snapshot = snapshot;
         }
 
         @Override
         public VoxelShape getBlockShape(final BlockState state, final BlockGetter level, final BlockPos pos) {
-            if (this.mode == ClipContext.Block.COLLIDER) {
+            if (this.mode == RayShape.COLLIDER) {
                 if (state.is(Blocks.POWDER_SNOW)) {
                     if (this.snapshot.fallDistance > 2.5) return Shapes.box(0.0, 0.0, 0.0, 1.0, 0.9F, 1.0);
                     return this.snapshot.fallingBlock || this.snapshot.walksOnPowderSnow && this.snapshot.isAbove(Shapes.block(), pos, false)
@@ -269,7 +281,7 @@ public final class TisRaycastCommand {
                             && this.snapshot.canStandOnFluid(level.getFluidState(pos.above()), state.getFluidState())
                             ? this.snapshot.liquidShape : Shapes.empty();
                 }
-            } else if (this.mode == ClipContext.Block.FALLDAMAGE_RESETTING) {
+            } else if (this.mode == RayShape.FALLDAMAGE_RESETTING) {
                 if (state.is(BlockTags.FALL_DAMAGE_RESETTING)) return Shapes.block();
                 if (this.snapshot.player && (state.is(Blocks.END_GATEWAY) || state.is(Blocks.END_PORTAL)))
                     return Shapes.block();
@@ -329,7 +341,7 @@ public final class TisRaycastCommand {
 
         @Override
         public boolean canStandOnFluid(final FluidState above, final FluidState fluid) {
-            return this.walkableFluids.contains(fluid.getType()) && !above.getType().isSame(fluid.getType());
+            return this.walkableFluids.contains(fluid.getType()) && !above.is(fluid.getType());
         }
 
         @Override

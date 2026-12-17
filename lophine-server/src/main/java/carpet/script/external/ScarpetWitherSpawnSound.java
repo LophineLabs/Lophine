@@ -28,7 +28,7 @@ public final class ScarpetWitherSpawnSound {
             return CompletableFuture.completedFuture(null);
         Vec3 source = boss.position();
         boolean global = world.getGameRules().get(GameRules.GLOBAL_SOUND_EVENTS);
-        double radius = world.getGlobalSoundRangeSquared(config -> config.witherSpawnSoundRadius);
+        double radius = world.getGlobalSoundRangeSquared(config -> config.misc.soundRadius.witherSpawn);
         int distance = world.getCraftServer().getViewDistance() * 16;
         var audience = AmsNativeCommandEffects.global(world.getServer(), () -> List.copyOf(world.getServer().getPlayerList().getPlayers()));
         var actual = ScarpetExplosionPacketBarrier.fanOut(audience, target ->

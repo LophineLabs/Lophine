@@ -7,81 +7,43 @@ Compute the vanilla hashed seed once per WorldOptions and reuse it for world cre
 
 Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0216-cache-biome-zoom-seed.patch
 
-diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index cbdaa095b56e91fc95c9a3ac71150398e1c6b0cd..15ea3db109f248df7810ef525e404d0bffe8cb94 100644
---- a/net/minecraft/server/MinecraftServer.java
-+++ b/net/minecraft/server/MinecraftServer.java
-@@ -154,7 +154,6 @@ import net.minecraft.world.level.Level;
- import net.minecraft.world.level.LevelSettings;
- import net.minecraft.world.level.TicketStorage;
- import net.minecraft.world.level.WorldDataConfiguration;
--import net.minecraft.world.level.biome.BiomeManager;
- import net.minecraft.world.level.block.Block;
- import net.minecraft.world.level.chunk.status.ChunkStatus;
- import net.minecraft.world.level.chunk.storage.ChunkIOErrorReporter;
-@@ -696,8 +695,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
-         final ResourceKey<Level> dimensionKey = loading.info().dimensionKey();
-         final SavedDataStorage savedDataStorage = new SavedDataStorage(this.storageSource.getDimensionPath(dimensionKey).resolve(LevelResource.DATA.id()), this.getFixerUpper(), this.registryAccess());
-         savedDataStorage.set(WorldGenSettings.TYPE, new WorldGenSettings(worldDataAndGenSettings.genSettings().options(), worldDataAndGenSettings.genSettings().dimensions()));
--        long seed = worldOptions.seed();
--        long biomeZoomSeed = BiomeManager.obfuscateSeed(seed);
-+        long biomeZoomSeed = worldOptions.biomeZoomSeed(); // Leaf - cache biome zoom seed
-         List<CustomSpawner> overworldCustomSpawners = ImmutableList.of(
-             new PhantomSpawner(), new PatrolSpawner(), new CatSpawner(), new VillageSiege(), new WanderingTraderSpawner(savedDataStorage) // Paper - save to world data
-         );
-diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index fb1243bb602800b04e2c132def954efb74fbadbb..dbb10cf9168f9e9154ebb0053d1f0708a79b4c4e 100644
---- a/net/minecraft/server/level/ServerPlayer.java
-+++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -178,7 +178,6 @@ import net.minecraft.world.item.trading.MerchantOffers;
- import net.minecraft.world.level.ChunkPos;
- import net.minecraft.world.level.GameType;
- import net.minecraft.world.level.Level;
--import net.minecraft.world.level.biome.BiomeManager;
- import net.minecraft.world.level.block.AbstractBedBlock;
- import net.minecraft.world.level.block.Block;
- import net.minecraft.world.level.block.HorizontalDirectionalBlock;
-@@ -3707,7 +3706,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-         return new CommonPlayerSpawnInfo(
-             level.dimensionTypeRegistration(),
-             level.dimension(),
--            BiomeManager.obfuscateSeed(level.getSeed()),
-+            level.worldGenSettings.options().biomeZoomSeed(), // Leaf - cache biome zoom seed
-             this.gameMode.getGameModeForPlayer(),
-             Optional.ofNullable(this.gameMode.getPreviousGameModeForPlayer()),
-             level.isDebug(),
-diff --git a/net/minecraft/server/level/WorldGenRegion.java b/net/minecraft/server/level/WorldGenRegion.java
-index 71d184614e2ba7aa67fa757ac6ba4546ddd72d1f..eb80ebf090c4503fe07b97fbf27cb9b192224667 100644
---- a/net/minecraft/server/level/WorldGenRegion.java
-+++ b/net/minecraft/server/level/WorldGenRegion.java
-@@ -138,7 +138,7 @@ public class WorldGenRegion implements WorldGenLevel {
-         this.random = randomState.getOrCreateRandomFactory(WORLDGEN_REGION_RANDOM).at(this.center.getPos().getWorldPosition());
-         this.dimensionType = level.dimensionType();
-         this.uncachedBiomeResolver = level.uncachedBiomeResolver();
--        this.biomeManager = new BiomeManager(this, BiomeManager.obfuscateSeed(this.seed));
-+        this.biomeManager = new BiomeManager(this, level.worldGenSettings.options().biomeZoomSeed()); // Leaf - cache biome zoom seed
-         ChunkPos centerPos = center.getPos();
-         this.centerChunkX = centerPos.x();
-         this.centerChunkZ = centerPos.z();
-diff --git a/net/minecraft/world/level/levelgen/WorldOptions.java b/net/minecraft/world/level/levelgen/WorldOptions.java
-index 815e6c2dd154cd700d44b98730060a2b6bd90c5f..224567e95586ffe2188963ab4968bba0a25cdfa5 100644
---- a/net/minecraft/world/level/levelgen/WorldOptions.java
-+++ b/net/minecraft/world/level/levelgen/WorldOptions.java
-@@ -38,6 +38,7 @@ public class WorldOptions {
-         : new WorldOptions("North Carolina".hashCode(), true, true);
-     // Leaf end - Matter - Secure Seed
+diff --git a/net/minecraft/world/level/chunk/ChunkGenerator.java b/net/minecraft/world/level/chunk/ChunkGenerator.java
+index 77e9c995eaeea238d2c4d1f6f96d1bcf64465f1e..6b5af8a8a62e478242997a9582c57d136e35e7bd 100644
+--- a/net/minecraft/world/level/chunk/ChunkGenerator.java
++++ b/net/minecraft/world/level/chunk/ChunkGenerator.java
+@@ -175,7 +175,7 @@ public abstract class ChunkGenerator {
+
+     public CompletableFuture<ChunkAccess> createBiomes(final NoiseBiomeResolver noiseBiomeResolver, final RandomState randomState, final ChunkAccess protoChunk) {
+         return CompletableFuture.supplyAsync(() -> {
+-            protoChunk.fillBiomes(new CachedChunkBiomeResolver(protoChunk, noiseBiomeResolver, BiomeManager.obfuscateSeed(randomState.seed())));
++            protoChunk.fillBiomes(new CachedChunkBiomeResolver(protoChunk, noiseBiomeResolver, randomState.biomeZoomSeed()));
+             return protoChunk;
+         }, Runnable::run); // Paper - rewrite chunk system
+     }
+diff --git a/net/minecraft/world/level/levelgen/RandomState.java b/net/minecraft/world/level/levelgen/RandomState.java
+index 7f8e0ea20356917fb51c357fac40066b33abb49c..b734977d83e3b512764cab3a74884e63faffefda 100644
+--- a/net/minecraft/world/level/levelgen/RandomState.java
++++ b/net/minecraft/world/level/levelgen/RandomState.java
+@@ -31,6 +31,7 @@ public final class RandomState {
+     private static final int MAX_BUFFER_POOLS = 16;
+     private static final int MAX_BUFFER_AGE_TICKS = 20;
      private final long seed;
 +    private final long biomeZoomSeed; // Leaf - cache biome zoom seed
-     private long[] featureSeed = su.plo.matter.Globals.createRandomWorldSeed(); // Leaf - Matter - Secure Seed
-     private final boolean generateStructures;
-     private final boolean generateBonusChest;
-@@ -79,8 +80,15 @@ public class WorldOptions {
-         this.generateStructures = generateStructures;
-         this.generateBonusChest = generateBonusChest;
-         this.legacyCustomOptions = legacyCustomOptions;
+     private final PositionalRandomFactory random;
+     private final HolderGetter<NormalNoise> noises;
+     private final NoiseRouter router;
+@@ -70,6 +71,7 @@ public final class RandomState {
+     ) {
+         WorldgenRandom.Algorithm randomAlgorithm = useLegacyRandom ? WorldgenRandom.Algorithm.LEGACY : WorldgenRandom.Algorithm.XOROSHIRO;
+         this.seed = seed;
 +        this.biomeZoomSeed = net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(seed); // Leaf - cache biome zoom seed
+         this.random = randomAlgorithm.newInstance(seed).forkPositional();
+         this.noises = noises;
+         this.router = router;
+@@ -194,6 +196,12 @@ public final class RandomState {
      }
  
+     @Deprecated
 +    // Leaf start - cache biome zoom seed
 +    public long biomeZoomSeed() {
 +        return this.biomeZoomSeed;

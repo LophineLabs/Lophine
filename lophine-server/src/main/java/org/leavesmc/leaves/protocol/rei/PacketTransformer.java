@@ -106,7 +106,7 @@ public class PacketTransformer {
                         }
                     }
                 } else {
-                    RegistryFriendlyByteBuf byteBuf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(data.parts.toArray(new ByteBuf[0])), buf.registryAccess());
+                    RegistryFriendlyByteBuf byteBuf = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(data.parts.toArray(new ByteBuf[0])), buf);
                     consumer.accept(data.id, byteBuf);
                     byteBuf.release();
                 }
@@ -122,13 +122,13 @@ public class PacketTransformer {
         if (buf.readableBytes() <= maxSize) {
             ByteBuf stateBuf = Unpooled.buffer(1);
             stateBuf.writeByte(ONLY);
-            RegistryFriendlyByteBuf packetBuffer = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(stateBuf, buf), buf.registryAccess());
+            RegistryFriendlyByteBuf packetBuffer = new RegistryFriendlyByteBuf(Unpooled.wrappedBuffer(stateBuf, buf), buf);
             consumer.accept(id, packetBuffer);
         } else {
             int partSize = maxSize - 4;
             int parts = (int) Math.ceil(buf.readableBytes() / (float) partSize);
             for (int i = 0; i < parts; i++) {
-                RegistryFriendlyByteBuf packetBuffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), buf.registryAccess());
+                RegistryFriendlyByteBuf packetBuffer = new RegistryFriendlyByteBuf(Unpooled.buffer(), buf);
                 if (i == 0) {
                     packetBuffer.writeByte(START);
                     packetBuffer.writeInt(parts);

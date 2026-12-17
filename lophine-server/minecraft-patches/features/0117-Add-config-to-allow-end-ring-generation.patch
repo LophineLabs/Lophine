@@ -5,21 +5,22 @@ Subject: [PATCH] Add config to allow end ring generation
 
 
 diff --git a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
-index f0529d233b791e226cec469b2efebcffd02c6d58..7f15624445c5467ee9de9e7754e8e3d772e5af64 100644
+index 206e9b454b504988e1457995a8753e4cbf3e1f75..f55937494da93e53b59709310f9f6b5e45e4b460 100644
 --- a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
 +++ b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
-@@ -429,6 +429,11 @@ public final class NoiseBasedChunkGenerator extends ChunkGenerator {
-                     if (customGenerator == null || customGenerator.shouldGenerateCaves(chunk)) // Paper - Bukkit chunk generator callbacks
-                     this.generateCarvers(chunk, blender, noiseChunk, randomState, biomeManager, carverBiomeRegion, materialRule);
-                 }
-+                // Lophine start - modify end ring generation
-+                if (structureManager.level.getMinecraftWorld().dimensionType().hasEnderDragonFight()) {
-+                    fun.bm.lophine.utils.EndIslandGenerator.clearOverflowBlocks(chunk);
-+                }
-+                // Lophine end - modify end ring generation
-                 if (customGenerator != null) customGenerator.applyCarvers(chunk); // Paper - Bukkit chunk generator callbacks
+@@ -298,6 +298,12 @@ public final class NoiseBasedChunkGenerator extends ChunkGenerator {
+                 terrainBuilder.fillChunk(chunk, noiseChunk, carvingMask);
+             }
  
-                 return chunk;
++            // Lophine start - modify end ring generation
++            if (structureManager.level.getMinecraftWorld().dimensionType().hasEnderDragonFight()) {
++                fun.bm.lophine.utils.EndIslandGenerator.clearOverflowBlocks(chunk);
++            }
++            // Lophine end - modify end ring generation
++
+             return chunk;
+         }
+     }
 diff --git a/net/minecraft/world/level/levelgen/densityfunction/generator/EndIslandFunction.java b/net/minecraft/world/level/levelgen/densityfunction/generator/EndIslandFunction.java
 index 04060959dc10bae58d39d41c3d30138e1eecc36d..93de0e8e7f9eab4dece1ee11ecd0deb7fb009375 100644
 --- a/net/minecraft/world/level/levelgen/densityfunction/generator/EndIslandFunction.java

@@ -5,7 +5,7 @@ package fun.bm.lophine.carpet.tis;
 import fun.bm.lophine.carpet.CarpetCommandPermissions;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -31,7 +31,7 @@ public final class TisFakePlayerRules {
     // Call on the source player's owner, because creative mode is mutable player state.
     public static boolean canSpawnRemotely(CommandSourceStack source, ServerPlayer sender, ServerLevel level, Vec3 position) {
         if (CarpetCommandPermissions.canUse(source, GeneralCompatConfig.fakePlayerRemoteSpawning)
-                || Commands.LEVEL_GAMEMASTERS.check(source.permissions()) || sender != null && sender.gameMode.isCreative()) {
+                || CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions()) || sender != null && sender.gameMode.isCreative()) {
             return true;
         }
         return source.getLevel() == level && position.distanceTo(source.getPosition()) < 16.0;

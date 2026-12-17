@@ -8,8 +8,9 @@ import fun.bm.lophine.carpet.CarpetServerClock;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -105,7 +106,7 @@ public final class OrgPlayerInventoryMenus {
         var source = viewer.createCommandSourceStack();
         if (!OrgUtilityCommands.permitted(source, GeneralCompatConfig.playerCommandOpenPlayerInventory)) return false;
         String option = GeneralCompatConfig.playerCommandOpenPlayerInventoryOption;
-        boolean operator = Commands.LEVEL_GAMEMASTERS.check(source.permissions());
+        boolean operator = CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
         var list = source.getServer().getPlayerList();
         // This is the exact upstream PlayerList predicate (including its whitelist enable semantics).
         boolean protectedTarget = option.equals("non_whitelist") && !operator && (list.isWhiteListed(target) || list.isOp(target));
@@ -157,7 +158,7 @@ public final class OrgPlayerInventoryMenus {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         OrgPlayerExtraCommands.register(dispatcher);
         var target = Commands.argument("player", StringArgumentType.word())
-                .suggests((context, builder) -> SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(context.getSource().getServer().getPlayerList().getPlayers().stream(), context.getSource().getServer().getCarpetFakePlayers().players.stream()).map(ServerPlayer::getScoreboardName).distinct(), builder));
+                .suggests((context, builder) -> SuggestionContext.suggest(java.util.stream.Stream.concat(context.getSource().getServer().getPlayerList().getPlayers().stream(), context.getSource().getServer().getCarpetFakePlayers().players.stream()).map(ServerPlayer::getScoreboardName).distinct(), builder));
         for (String name : List.of("inventory", "enderchest", "enderChest")) {
             target.then(Commands.literal(name).requires(source -> OrgUtilityCommands.permitted(source, GeneralCompatConfig.playerCommandOpenPlayerInventory))
                     .executes(context -> {
@@ -327,7 +328,7 @@ public final class OrgPlayerInventoryMenus {
                 }
                 if (bridge.nativeSlot(slot) >= 0) continue;
                 Slot old = this.slots.get(slot);
-                Slot disabled = new Slot(bridge, slot, old.x, old.y) {
+                Slot disabled = new Slot(bridge, slot, old.x, old.y, old.getSection()) {
                     @Override
                     public boolean mayPlace(ItemStack stack) {
                         return false;
@@ -646,7 +647,7 @@ public final class OrgPlayerInventoryMenus {
             for (int index = 0; index < 54; index++) {
                 Slot previous = this.slots.get(index);
                 if (bridge.nativeSlot(index) >= 0) continue;
-                Slot guarded = new Slot(bridge, index, previous.x, previous.y) {
+                Slot guarded = new Slot(bridge, index, previous.x, previous.y, previous.getSection()) {
                     @Override
                     public boolean mayPlace(ItemStack stack) {
                         return false;

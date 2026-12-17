@@ -26,6 +26,6 @@ public final class CarpetStructureSpawns {
         if (pyramid == null) return false;
         var structures = world.structureManager();
         if (level instanceof WorldGenRegion generation) structures = structures.forWorldGenRegion(generation);
-        return structures.getStructureAt(pos, pyramid).isValid();
+        return structures.getStructureAt(pos, pyramid) != null;
     }
 }

@@ -62,7 +62,7 @@ public final class OrgHiddenPlayerActions {
     }
 
     public static boolean debug() {
-        return net.minecraft.SharedConstants.IS_RUNNING_IN_IDE
+        return net.minecraft.util.DevUtil.IS_RUNNING_IN_IDE
                 && ManagementFactory.getRuntimeMXBean().getInputArguments().stream().anyMatch(argument -> argument.contains("jdwp"));
     }
 

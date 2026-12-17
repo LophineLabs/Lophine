@@ -10,8 +10,9 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.org.*;
 import fun.bm.lophine.carpet.tis.*;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
@@ -54,7 +55,7 @@ public final class CarpetCompatCommand {
                 .then(Commands.literal("list").executes(context -> list(context.getSource(), "all", null))
                         .then(Commands.literal("defaults").executes(context -> list(context.getSource(), "defaults", null)))
                         .then(Commands.argument("tag", StringArgumentType.word())
-                                .suggests((context, builder) -> SharedSuggestionProvider.suggest(CarpetRuleMetadata.categories(), builder))
+                                .suggests((context, builder) -> SuggestionContext.suggest(CarpetRuleMetadata.categories(), builder))
                                 .executes(context -> list(context.getSource(), "matching", StringArgumentType.getString(context, "tag")))))
                 .then(Commands.literal("setDefault").then(ruleArgument()
                         .then(valueArgument().executes(context -> change(
@@ -70,20 +71,20 @@ public final class CarpetCompatCommand {
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> ruleArgument() {
         return Commands.argument("rule", StringArgumentType.word())
-                .suggests((context, builder) -> SharedSuggestionProvider.suggest(CarpetRuleRegistry.availableNames(), builder));
+                .suggests((context, builder) -> SuggestionContext.suggest(CarpetRuleRegistry.availableNames(), builder));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> valueArgument() {
         return Commands.argument("value", StringArgumentType.greedyString()).suggests((context, builder) -> {
             String rule = StringArgumentType.getString(context, "rule");
-            return SharedSuggestionProvider.suggest(CarpetRuleMetadata.options(rule), builder);
+            return SuggestionContext.suggest(CarpetRuleMetadata.options(rule), builder);
         });
     }
 
     private static boolean canUse(final CommandSourceStack source) {
         String level = GeneralCompatConfig.carpetCommandPermissionLevel;
-        if ("4".equals(level)) return Commands.LEVEL_OWNERS.check(source.permissions());
-        return ("ops".equalsIgnoreCase(level) || "2".equals(level)) && Commands.LEVEL_GAMEMASTERS.check(source.permissions());
+        if ("4".equals(level)) return CommandPermissionLevels.LEVEL_OWNERS.check(source.permissions());
+        return ("ops".equalsIgnoreCase(level) || "2".equals(level)) && CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
     }
 
     private static String tr(String suffix, String fallback) {
@@ -167,7 +168,7 @@ public final class CarpetCompatCommand {
     }
 
     private static int change(final CommandSourceStack source, final String name, final String text, final boolean persist, final boolean reset) {
-        if (name.equals("carpetCommandPermissionLevel") && !Commands.LEVEL_OWNERS.check(source.permissions())) {
+        if (name.equals("carpetCommandPermissionLevel") && !CommandPermissionLevels.LEVEL_OWNERS.check(source.permissions())) {
             source.sendFailure(Component.literal("Changing carpetCommandPermissionLevel requires owner permission."));
             return 0;
         }

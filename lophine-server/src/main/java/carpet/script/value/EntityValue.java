@@ -13,7 +13,7 @@ import carpet.script.utils.Tracer;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.commands.arguments.selector.EntitySelectorParser;
 import net.minecraft.core.*;
@@ -527,16 +527,16 @@ public class EntityValue extends Value {
         put("gamemode_id", (e, a) -> e instanceof ServerPlayer sp ? new NumericValue(sp.gameMode.getGameModeForPlayer().getId()) : Value.NULL);
         put("permission_level", (e, a) -> {
             if (e instanceof ServerPlayer spe) {
-                if (Commands.LEVEL_OWNERS.check(spe.permissions())) {
+                if (CommandPermissionLevels.LEVEL_OWNERS.check(spe.permissions())) {
                     return new NumericValue(4);
                 }
-                if (Commands.LEVEL_ADMINS.check(spe.permissions())) {
+                if (CommandPermissionLevels.LEVEL_ADMINS.check(spe.permissions())) {
                     return new NumericValue(3);
                 }
-                if (Commands.LEVEL_GAMEMASTERS.check(spe.permissions())) {
+                if (CommandPermissionLevels.LEVEL_GAMEMASTERS.check(spe.permissions())) {
                     return new NumericValue(2);
                 }
-                if (Commands.LEVEL_MODERATORS.check(spe.permissions())) {
+                if (CommandPermissionLevels.LEVEL_MODERATORS.check(spe.permissions())) {
                     return new NumericValue(1);
                 }
                 return new NumericValue(0);
@@ -945,7 +945,7 @@ public class EntityValue extends Value {
             }
         });
 
-        put("pitch", (e, v) -> updatePosition(e, e.getX(), e.getY(), e.getZ(), e.getYRot(), Mth.clamp((float) NumericValue.asNumber(v).getDouble(), -90, 90)));
+        put("pitch", (e, v) -> updatePosition(e, e.getX(), e.getY(), e.getZ(), e.getYRot(), Math.clamp((float) NumericValue.asNumber(v).getDouble(), -90, 90)));
 
         put("look", (e, v) -> {
             if (!(v instanceof ListValue lv)) {

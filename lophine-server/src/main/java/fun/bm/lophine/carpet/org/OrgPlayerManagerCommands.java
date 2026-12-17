@@ -20,7 +20,7 @@ import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.TimeArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -134,7 +134,7 @@ public final class OrgPlayerManagerCommands {
             } catch (IOException failure) {
                 return List.<String>of();
             }
-        }).thenCompose(names -> SharedSuggestionProvider.suggest(names.stream().map(StringArgumentType::escapeIfRequired), builder));
+        }).thenCompose(names -> SuggestionContext.suggest(names.stream().map(StringArgumentType::escapeIfRequired), builder));
     }
 
     private static SuggestionProvider<CommandSourceStack> groups(String operation) {
@@ -244,7 +244,7 @@ public final class OrgPlayerManagerCommands {
             } catch (IOException failure) {
                 return List.<String>of();
             }
-        }).thenCompose(times -> SharedSuggestionProvider.suggest(times, builder))).executes(context -> actual(context, manager -> manager.respawnAsync(context.getSource(), StringArgumentType.getString(context, "time"))))));
+        }).thenCompose(times -> SuggestionContext.suggest(times, builder))).executes(context -> actual(context, manager -> manager.respawnAsync(context.getSource(), StringArgumentType.getString(context, "time"))))));
         dispatcher.register(root);
     }
 

@@ -268,7 +268,7 @@ final class OrgHiddenBedrock extends OrgHiddenPlayerActions.Engine {
                     if (!recipient.isRemoved()) {
                         recipient.sendSystemMessage(immutable);
                         if (sound)
-                            recipient.level().playSound(null, recipient.getX(), recipient.getY(), recipient.getZ(), SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 1, 1);
+                            recipient.level().playSound(null, recipient.getX(), recipient.getY(), recipient.getZ(), SoundEvents.ANVIL.placeSound().orElseThrow(), SoundSource.PLAYERS, 1, 1);
                     }
                     return null;
                 });

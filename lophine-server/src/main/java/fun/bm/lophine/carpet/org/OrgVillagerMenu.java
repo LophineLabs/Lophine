@@ -25,7 +25,7 @@ public final class OrgVillagerMenu extends DispenserMenu {
     @Override
     protected void add3x3GridSlots(Container container, int left, int top) {
         for (int i = 0; i < 9; i++) {
-            Slot slot = i == 8 ? new Slot(container, i, left + i % 3 * 18, top + i / 3 * 18) {
+            Slot slot = i == 8 ? new Slot(container, i, left + i % 3 * 18, top + i / 3 * 18, Slot.Section.CONTAINER) {
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return false;
@@ -40,7 +40,7 @@ public final class OrgVillagerMenu extends DispenserMenu {
                 public boolean isActive() {
                     return false;
                 }
-            } : new Slot(container, i, left + i % 3 * 18, top + i / 3 * 18);
+            } : new Slot(container, i, left + i % 3 * 18, top + i / 3 * 18, Slot.Section.CONTAINER);
             this.addSlot(slot);
         }
     }

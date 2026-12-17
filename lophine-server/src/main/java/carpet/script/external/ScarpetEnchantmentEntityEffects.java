@@ -140,7 +140,7 @@ public final class ScarpetEnchantmentEntityEffects {
         return ScarpetLootConditions.actor(target, () -> {
             if (target.isSilent()) return null;
             var random = target.getRandom();
-            int index = net.minecraft.util.Mth.clamp(level - 1, 0, sound.soundEvents().size() - 1);
+            int index = Math.clamp(level - 1, 0, sound.soundEvents().size() - 1);
             return new Sound(sound.soundEvents().get(index), target.getSoundSource(), sound.volume().sample(random), sound.pitch().sample(random));
         }).thenCompose(ScarpetRuntime.captureNativeFunction(value -> value == null ? CompletableFuture.completedFuture(null) : original(admission, position, 0, () -> {
             admission.world().playSound(null, position.x, position.y, position.z, value.event(), value.source(), value.volume(), value.pitch());

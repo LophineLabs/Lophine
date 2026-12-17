@@ -10,6 +10,7 @@ import fun.bm.lophine.carpet.CarpetRuleRegistry;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
 import net.minecraft.commands.arguments.EntityArgument;
@@ -48,10 +49,10 @@ public final class OrgUtilityCommands {
     public static boolean permitted(CommandSourceStack source, String value) {
         return switch (value.toLowerCase(java.util.Locale.ROOT)) {
             case "true", "0" -> true;
-            case "1" -> Commands.LEVEL_MODERATORS.check(source.permissions());
-            case "ops", "2" -> Commands.LEVEL_GAMEMASTERS.check(source.permissions());
-            case "3" -> Commands.LEVEL_ADMINS.check(source.permissions());
-            case "4" -> Commands.LEVEL_OWNERS.check(source.permissions());
+            case "1" -> CommandPermissionLevels.LEVEL_MODERATORS.check(source.permissions());
+            case "ops", "2" -> CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
+            case "3" -> CommandPermissionLevels.LEVEL_ADMINS.check(source.permissions());
+            case "4" -> CommandPermissionLevels.LEVEL_OWNERS.check(source.permissions());
             default -> false;
         };
     }

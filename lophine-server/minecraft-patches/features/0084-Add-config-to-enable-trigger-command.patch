@@ -5,19 +5,19 @@ Subject: [PATCH] Add config to enable trigger command
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 90eb90dc268e1f1f284f30879944b689eac9b3d4..3b5dabf1ad44f4cdcf95182bb3e2246f79930e5f 100644
+index 0820ea7b126f6f1fc710774197f8c41b8f3195ae..632827490c7d28b408c48b037b934ae437662d03 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -284,7 +284,11 @@ public class Commands {
+@@ -263,7 +263,11 @@ public class Commands {
          // Luminol end - Add a config to enable tick command
-         TimeCommand.register(this.dispatcher, context);
-         TitleCommand.register(this.dispatcher, context);
--        //TriggerCommand.register(this.dispatcher); // Folia - region threading - TODO later
+         TimeCommand.register(dispatcher);
+         TitleCommand.register(dispatcher);
+-        //TriggerCommand.register(dispatcher); // Folia - region threading - TODO later
 +        // Lophine start - Add a config to enable trigger command
 +        if (fun.bm.lophine.config.modules.experiment.CommandConfig.trigger) {
-+            TriggerCommand.register(this.dispatcher); // Folia - region threading - TODO later
++            TriggerCommand.register(dispatcher); // Folia - region threading - TODO later
 +        }
 +        // Lophine end - Add a config to enable trigger command
-         if (me.earthme.luminol.config.modules.experiment.CommandConfig.waypointsAndWaypointCommand) WaypointCommand.register(this.dispatcher, context); // Folia - region threading - TODO later // Luminol - Restore waypoints
-         WeatherCommand.register(this.dispatcher);
-         WorldBorderCommand.register(this.dispatcher);
+         if (me.earthme.luminol.config.modules.experiment.CommandConfig.waypointsAndWaypointCommand) WaypointCommand.register(dispatcher); // Folia - region threading - TODO later // Luminol - Restore waypoints
+         WeatherCommand.register(dispatcher);
+         WorldBorderCommand.register(dispatcher);

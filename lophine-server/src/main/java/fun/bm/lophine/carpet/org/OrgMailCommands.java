@@ -15,7 +15,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.GameProfileArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -91,7 +91,7 @@ public final class OrgMailCommands {
         return (context, builder) -> {
             ServerPlayer player = context.getSource().getPlayer();
             if (player == null) return builder.buildFuture();
-            return service(context).numbers(player.getScoreboardName(), operation).thenCompose(ids -> SharedSuggestionProvider.suggest(ids.stream().map(Object::toString), builder));
+            return service(context).numbers(player.getScoreboardName(), operation).thenCompose(ids -> SuggestionContext.suggest(ids.stream().map(Object::toString), builder));
         };
     }
 

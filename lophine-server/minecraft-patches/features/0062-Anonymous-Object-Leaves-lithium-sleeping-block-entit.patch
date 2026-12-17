@@ -691,7 +691,7 @@ index 0ffcf91694269568ae5e63cbd325e622323e220e..fa537a96eb787cb63730379ef69bae11
  
              // Still tick for death, otherwise leaves permanent entities
 diff --git a/net/minecraft/world/entity/item/ItemEntity.java b/net/minecraft/world/entity/item/ItemEntity.java
-index 33959ddb3ef70a8a5f5babbe1d1a116b2e67f795..102255cb34ce310df35cce83dfb0b649830c5a31 100644
+index 8e5c00e7f8d47f83b2f25cb518db25a15f6eabbe..213b250aeae58f8b566cf4bb9c8af1b35d631901 100644
 --- a/net/minecraft/world/entity/item/ItemEntity.java
 +++ b/net/minecraft/world/entity/item/ItemEntity.java
 @@ -37,7 +37,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -703,7 +703,7 @@ index 33959ddb3ef70a8a5f5babbe1d1a116b2e67f795..102255cb34ce310df35cce83dfb0b649
      private static final EntityDataAccessor<ItemStack> DATA_ITEM = SynchedEntityData.defineId(ItemEntity.class, EntityDataSerializers.ITEM_STACK);
      private static final float FLOAT_HEIGHT = 0.1F;
      public static final float EYE_HEIGHT = 0.2125F;
-@@ -525,6 +525,25 @@ public class ItemEntity extends Entity implements TraceableEntity {
+@@ -526,6 +526,25 @@ public class ItemEntity extends Entity implements TraceableEntity {
      }
  
      public void setItem(final ItemStack itemStack) {
@@ -727,9 +727,9 @@ index 33959ddb3ef70a8a5f5babbe1d1a116b2e67f795..102255cb34ce310df35cce83dfb0b649
 +        }
 +        // Leaves end - Lithium Sleeping Block Entity
          this.getEntityData().set(DATA_ITEM, itemStack);
-         this.despawnRate = this.level().paperConfig().entities.spawning.altItemDespawnRate.enabled ? this.level().paperConfig().entities.spawning.altItemDespawnRate.items.getOrDefault(itemStack.getItem(), this.level().spigotConfig.itemDespawnRate) : this.level().spigotConfig.itemDespawnRate; // Paper - Alternative item-despawn-rate
+         this.despawnRate = this.level().paperConfig().entities.spawning.altItemDespawnRate.enabled ? this.level().paperConfig().entities.spawning.altItemDespawnRate.items.getOrDefault(itemStack.getItem(), this.level().paperConfig().entities.spawning.itemDespawnRate) : this.level().paperConfig().entities.spawning.itemDespawnRate; // Paper - Alternative item-despawn-rate
      }
-@@ -597,4 +616,76 @@ public class ItemEntity extends Entity implements TraceableEntity {
+@@ -598,4 +617,76 @@ public class ItemEntity extends Entity implements TraceableEntity {
      public MoveSimulationType getMoveSimulationType() {
          return MoveSimulationType.SERVER_AND_CLIENT;
      }
@@ -2151,7 +2151,7 @@ index c669d0ad531fc43bb7799bd011ed73ccf7b6244a..bd31b47dc4629d34a6cc89b3e99763f9
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index bdfce5533041d609f6ee94c888a6298a138a4e92..962d28bedca2d7e382950e83a52615f5635ad015 100644
+index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b3511f5f3 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -28,7 +28,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -2197,8 +2197,8 @@ index bdfce5533041d609f6ee94c888a6298a138a4e92..962d28bedca2d7e382950e83a52615f5
              // Spigot start
              boolean result = tryMoveItems(level, pos, state, entity, () -> suckInItems(level, entity));
 +            if (me.earthme.luminol.config.modules.optimizations.LeavesSleepingBlockEntityConfig.enabled.get()) entity.checkSleepingConditions(); // Leaves - Lithium Sleeping Block Entity
-             if (!result && entity.level.spigotConfig.hopperCheck > 1) {
-                 entity.setCooldown(entity.level.spigotConfig.hopperCheck);
+             if (!result && entity.level.paperConfig().tickRates.hopperCheck > 1) {
+                 entity.setCooldown(entity.level.paperConfig().tickRates.hopperCheck);
              }
 @@ -214,6 +226,14 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
              }
@@ -2218,7 +2218,7 @@ index bdfce5533041d609f6ee94c888a6298a138a4e92..962d28bedca2d7e382950e83a52615f5
 @@ -379,6 +399,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
      private static void applyCooldown(final Hopper hopper) {
          if (hopper instanceof HopperBlockEntity blockEntity && blockEntity.getLevel() != null) {
-             blockEntity.setCooldown(blockEntity.getLevel().spigotConfig.hopperTransfer);
+             blockEntity.setCooldown(blockEntity.getLevel().paperConfig().tickRates.hopperTransfer);
 +            blockEntity.skipNextSleepCheckAfterCooldown = true; // Leaves - Lithium Sleeping Block Entity
          }
      }
@@ -2290,7 +2290,7 @@ index bdfce5533041d609f6ee94c888a6298a138a4e92..962d28bedca2d7e382950e83a52615f5
      public void setCooldown(final int time) {
 +        // Leaves start - Lithium Sleeping Block Entity
 +        if (me.earthme.luminol.config.modules.optimizations.LeavesSleepingBlockEntityConfig.enabled.get()) {
-+            if (time == (this.level == null ? MOVE_ITEM_SPEED : this.level.spigotConfig.hopperTransfer) - 1) {
++            if (time == (this.level == null ? MOVE_ITEM_SPEED : this.level.paperConfig().tickRates.hopperTransfer) - 1) {
 +                if (this.tickedGameTime == Long.MAX_VALUE) {
 +                    this.sleepOnlyCurrentTick();
 +                } else {
@@ -2309,7 +2309,7 @@ index bdfce5533041d609f6ee94c888a6298a138a4e92..962d28bedca2d7e382950e83a52615f5
  
      private boolean isOnCustomCooldown() {
 -        return this.cooldownTime > 8;
-+        return this.cooldownTime > (this.level == null ? MOVE_ITEM_SPEED : this.level.spigotConfig.hopperTransfer);
++        return this.cooldownTime > (this.level == null ? MOVE_ITEM_SPEED : this.level.paperConfig().tickRates.hopperTransfer);
      }
  
      @Override
@@ -3006,7 +3006,7 @@ index bdfce5533041d609f6ee94c888a6298a138a4e92..962d28bedca2d7e382950e83a52615f5
 +                    if (transferSuccess) {
 +                        if (insertInventoryWasEmptyHopperNotDisabled) {
 +                            HopperBlockEntity receivingHopper = (HopperBlockEntity) insertInventory;
-+                            int k = receivingHopper.level.spigotConfig.hopperTransfer;
++                            int k = receivingHopper.level.paperConfig().tickRates.hopperTransfer;
 +                            if (receivingHopper.tickedGameTime >= hopperBlockEntity.tickedGameTime) {
 +                                --k;
 +                            }

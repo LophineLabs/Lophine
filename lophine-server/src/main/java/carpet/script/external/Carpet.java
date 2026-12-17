@@ -169,11 +169,11 @@ public final class Carpet {
     public static void validateRuleChange(CommandSourceStack source, String name, Object value) {
         if (!name.equals("commandScriptACE") || source == null) return;
         net.minecraft.server.permissions.PermissionCheck required = switch (value.toString()) {
-            case "0", "false" -> net.minecraft.commands.Commands.LEVEL_ALL;
-            case "1" -> net.minecraft.commands.Commands.LEVEL_MODERATORS;
-            case "2", "true", "ops" -> net.minecraft.commands.Commands.LEVEL_GAMEMASTERS;
-            case "3" -> net.minecraft.commands.Commands.LEVEL_ADMINS;
-            case "4" -> net.minecraft.commands.Commands.LEVEL_OWNERS;
+            case "0", "false" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_ALL;
+            case "1" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_MODERATORS;
+            case "2", "true", "ops" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS;
+            case "3" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS;
+            case "4" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_OWNERS;
             default -> throw new IllegalArgumentException("Invalid Scarpet ACE level");
         };
         if (!required.check(source.permissions()))

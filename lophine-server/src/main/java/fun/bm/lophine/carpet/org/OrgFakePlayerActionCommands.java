@@ -46,14 +46,14 @@ public final class OrgFakePlayerActionCommands {
         })));
         player.then(Commands.literal("fishing").executes(context -> assign(context, OrgFakePlayerActions.Action.simple("fishing", List.of()))));
         player.then(Commands.literal("empty").executes(context -> assign(context, OrgFakePlayerActions.Action.simple("empty", List.of(OrgFakePlayerActions.ANY))))
-                .then(Commands.argument("filter", ItemPredicateArgument.itemPredicate(access)).executes(context -> assign(context, OrgFakePlayerActions.Action.simple("empty", List.of(filter(context, "filter")))))));
+                .then(Commands.argument("filter", ItemPredicateArgument.itemPredicate()).executes(context -> assign(context, OrgFakePlayerActions.Action.simple("empty", List.of(filter(context, "filter")))))));
         player.then(Commands.literal("fill").executes(context -> fill(context, OrgFakePlayerActions.ANY, true, false))
-                .then(Commands.argument("filter", ItemPredicateArgument.itemPredicate(access)).executes(context -> fill(context, filter(context, "filter"), true, false))
+                .then(Commands.argument("filter", ItemPredicateArgument.itemPredicate()).executes(context -> fill(context, filter(context, "filter"), true, false))
                         .then(Commands.argument("dropOther", BoolArgumentType.bool()).executes(context -> fill(context, filter(context, "filter"), BoolArgumentType.getBool(context, "dropOther"), false))
                                 .then(Commands.argument("moreContainer", BoolArgumentType.bool()).executes(context -> fill(context, filter(context, "filter"), BoolArgumentType.getBool(context, "dropOther"), BoolArgumentType.getBool(context, "moreContainer")))))));
         var craft = Commands.literal("craft");
         for (String kind : List.of("one", "four", "nine"))
-            craft.then(Commands.literal(kind).then(Commands.argument("item", ItemPredicateArgument.itemPredicate(access)).executes(context -> {
+            craft.then(Commands.literal(kind).then(Commands.argument("item", ItemPredicateArgument.itemPredicate()).executes(context -> {
                 var filters = new OrgFakePlayerActions.Filter[kind.equals("nine") ? 9 : 4];
                 Arrays.fill(filters, kind.equals("one") ? OrgFakePlayerActions.EMPTY : filter(context, "item"));
                 filters[0] = filter(context, "item");
@@ -64,16 +64,16 @@ public final class OrgFakePlayerActionCommands {
         craft.then(Commands.literal("gui").executes(context -> gui(context, false)));
         player.then(craft);
         player.then(Commands.literal("trade").then(Commands.argument("index", IntegerArgumentType.integer(1)).executes(context -> trade(context, false)).then(Commands.literal("void_trade").executes(context -> trade(context, true)))));
-        player.then(Commands.literal("rename").then(Commands.argument("item", ItemPredicateArgument.itemPredicate(access)).then(Commands.argument("name", StringArgumentType.string()).executes(context -> assign(context,
+        player.then(Commands.literal("rename").then(Commands.argument("item", ItemPredicateArgument.itemPredicate()).then(Commands.argument("name", StringArgumentType.string()).executes(context -> assign(context,
                 new OrgFakePlayerActions.Action("rename", List.of(filter(context, "item")), 0, StringArgumentType.getString(context, "name"), null, false, false, false, Vec3.ZERO, Vec3.ZERO))))));
-        player.then(Commands.literal("enchanting").then(Commands.argument("itemStack", ItemPredicateArgument.itemPredicate(access)).then(Commands.argument("enchantment", ResourceArgument.resource(access, Registries.ENCHANTMENT)).executes(context -> assign(context,
+        player.then(Commands.literal("enchanting").then(Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).then(Commands.argument("enchantment", ResourceArgument.resource(Registries.ENCHANTMENT)).executes(context -> assign(context,
                 new OrgFakePlayerActions.Action("enchanting", List.of(filter(context, "itemStack")), 0, "", ResourceArgument.getEnchantment(context, "enchantment"), false, false, false, Vec3.ZERO, Vec3.ZERO))))));
         player.then(Commands.literal("stonecutting")
                 .then(Commands.literal("gui").executes(context -> gui(context, true)))
-                .then(Commands.literal("item").then(Commands.argument("item", ItemPredicateArgument.itemPredicate(access)).then(Commands.argument("button", IntegerArgumentType.integer(1)).executes(context -> assign(context,
+                .then(Commands.literal("item").then(Commands.argument("item", ItemPredicateArgument.itemPredicate()).then(Commands.argument("button", IntegerArgumentType.integer(1)).executes(context -> assign(context,
                         new OrgFakePlayerActions.Action("stonecutting", List.of(filter(context, "item")), IntegerArgumentType.getInteger(context, "button") - 1, "", null, false, false, false, Vec3.ZERO, Vec3.ZERO)))))));
         player.then(sorting(access));
-        var enchantment = Commands.argument("enchantment", ResourceArgument.resource(access, Registries.ENCHANTMENT));
+        var enchantment = Commands.argument("enchantment", ResourceArgument.resource(Registries.ENCHANTMENT));
         enchantment.executes(context -> librarian(context, -1, 64));
         enchantment.then(Commands.argument("level", IntegerArgumentType.integer(1)).then(Commands.argument("price", IntegerArgumentType.integer(1, 64)).executes(context -> librarian(context, IntegerArgumentType.getInteger(context, "level"), IntegerArgumentType.getInteger(context, "price")))));
         enchantment.then(Commands.literal("max").executes(context -> librarian(context, -1, 64)).then(Commands.argument("price", IntegerArgumentType.integer(1, 64)).executes(context -> librarian(context, -1, IntegerArgumentType.getInteger(context, "price")))));
@@ -91,7 +91,7 @@ public final class OrgFakePlayerActionCommands {
     private static RequiredArgumentBuilder<CommandSourceStack, ItemPredicateArgument.Result> recipeArguments(CommandBuildContext access, int size) {
         RequiredArgumentBuilder<CommandSourceStack, ItemPredicateArgument.Result> child = null;
         for (int index = size; index > 0; index--) {
-            var argument = Commands.argument("item" + index, ItemPredicateArgument.itemPredicate(access));
+            var argument = Commands.argument("item" + index, ItemPredicateArgument.itemPredicate());
             if (child == null) argument.executes(context -> {
                 var filters = new ArrayList<OrgFakePlayerActions.Filter>();
                 for (int i = 1; i <= size; i++) filters.add(filter(context, "item" + i));
@@ -113,7 +113,7 @@ public final class OrgFakePlayerActionCommands {
         // Upstream's configurable limit defaults to 16; each 'or' adds a native item predicate.
         for (int count = Math.clamp(configuredMaximum, 1, 256); count > 0; count--) {
             final int length = count;
-            var node = Commands.argument("item" + count, ItemPredicateArgument.itemPredicate(access));
+            var node = Commands.argument("item" + count, ItemPredicateArgument.itemPredicate());
             node.then(Commands.literal("at").then(Commands.argument("this", Vec3Argument.vec3()).then(Commands.argument("other", Vec3Argument.vec3()).executes(context -> {
                 var filters = new ArrayList<OrgFakePlayerActions.Filter>();
                 for (int i = 1; i <= length; i++) filters.add(filter(context, "item" + i));

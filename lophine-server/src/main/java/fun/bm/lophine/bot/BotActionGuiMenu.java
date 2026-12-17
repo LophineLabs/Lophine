@@ -43,7 +43,7 @@ public class BotActionGuiMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 6; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(container, col + row * 9, 8 + col * 18, 18 + row * 18) {
+                this.addSlot(new Slot(container, col + row * 9, 8 + col * 18, 18 + row * 18, Slot.Section.CONTAINER) {
                     @Override
                     public boolean mayPickup(Player player) {
                         return false;
@@ -59,12 +59,12 @@ public class BotActionGuiMenu extends AbstractContainerMenu {
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 140 + row * 18));
+                this.addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 140 + row * 18, Slot.Section.INVENTORY));
             }
         }
 
         for (int col = 0; col < 9; col++) {
-            this.addSlot(new Slot(inventory, col, 8 + col * 18, 198));
+            this.addSlot(new Slot(inventory, col, 8 + col * 18, 198, Slot.Section.HOTBAR));
         }
     }
 

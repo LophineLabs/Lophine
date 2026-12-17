@@ -103,7 +103,7 @@ public class CarpetMobAI {
         for (TrackingType type : TrackingType.values()) {
             types.addAll(type.types);
         }
-        return types.stream().map(t -> source.registryAccess().lookupOrThrow(Registries.ENTITY_TYPE).getKey(t).getPath());
+        return types.stream().map(t -> source.getServer().registryAccess().lookupOrThrow(Registries.ENTITY_TYPE).getKey(t).getPath());
     }
 
     public static Stream<String> availableFor(EntityType<?> entityType) {

@@ -96,7 +96,7 @@ public class CarpetScriptServer extends ScriptServer {
         unloadableModules = new HashSet<>();
         tickStart = 0L;
         stopAll = false;
-        holyMoly = carpet.script.external.ScarpetRuntime.atGlobal(server, () -> server.getCommands().getDispatcher().getRoot().getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
+        holyMoly = carpet.script.external.ScarpetRuntime.atGlobal(server, () -> server.getCommands().upstreamDispatcher.getRoot().getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet()));
         globalHost = CarpetScriptHost.create(this, null, false, null, p -> true, false, null, Expression.LoadOverride.DEFAULT);
     }
 
@@ -317,7 +317,7 @@ public class CarpetScriptServer extends ScriptServer {
         events.removeAllHostEvents(host);
         host.onClose();
         if (host.hasCommand) {
-            Vanilla.CommandDispatcher_unregisterCommand(server.getCommands().getDispatcher(), name);
+            Vanilla.CommandDispatcher_unregisterCommand(server.getCommands().upstreamDispatcher, name);
         }
         if (!isRuleApp) {
             unloadableModules.remove(name);

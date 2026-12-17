@@ -16,7 +16,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.protocol.CarpetLoggerProtocol;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.selector.EntitySelector;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -61,11 +61,11 @@ public final class TisLifetimeTracker {
                 .then(literal("restart").executes(c -> start(c.getSource(), true)))
                 .then(literal("realtime").executes(c -> report(c.getSource(), null, null, true)));
         var typeResult = argument("entity_type", StringArgumentType.string())
-                .suggests((c, b) -> SharedSuggestionProvider.suggest(availableTypes(), b))
+                .suggests((c, b) -> SuggestionContext.suggest(availableTypes(), b))
                 .executes(c -> report(c.getSource(), StringArgumentType.getString(c, "entity_type"), null, false))
                 .then(literal("realtime").executes(c -> report(c.getSource(), StringArgumentType.getString(c, "entity_type"), null, true)));
         typeResult.then(argument("detail", StringArgumentType.string())
-                .suggests((c, b) -> SharedSuggestionProvider.suggest(List.of("spawning", "removal", "lifetime"), b))
+                .suggests((c, b) -> SuggestionContext.suggest(List.of("spawning", "removal", "lifetime"), b))
                 .executes(c -> report(c.getSource(), StringArgumentType.getString(c, "entity_type"), StringArgumentType.getString(c, "detail"), false))
                 .then(literal("realtime").executes(c -> report(c.getSource(), StringArgumentType.getString(c, "entity_type"),
                         StringArgumentType.getString(c, "detail"), true))));
@@ -76,7 +76,7 @@ public final class TisLifetimeTracker {
                 .then(literal("filter").executes(c -> displayFilters(c.getSource()))
                         .then(filterTree(literal("global"), true))
                         .then(filterTree(argument("entity_type", StringArgumentType.string()).suggests((c, b) ->
-                                SharedSuggestionProvider.suggest(allTypes(), b)), false)))
+                                SuggestionContext.suggest(allTypes(), b)), false)))
                 .then(literal("recorder").executes(c -> TisLifetimeRecorder.status(c.getSource()))
                         .then(literal("status").executes(c -> TisLifetimeRecorder.status(c.getSource())))
                         .then(literal("reload").requires(TisLifetimeRecorder::hasPermission).executes(c -> TisLifetimeRecorder.reload(c.getSource())))

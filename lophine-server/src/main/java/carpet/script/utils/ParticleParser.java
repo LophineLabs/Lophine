@@ -15,7 +15,10 @@ public class ParticleParser {
 
     private static ParticleOptions parseParticle(String name, RegistryAccess lookup) {
         try {
-            return ParticleArgument.readParticle(new StringReader(name), lookup);
+            var context = new net.minecraft.commands.ParseContext.Simple(
+                    net.minecraft.server.permissions.PermissionSet.NO_PERMISSIONS, lookup, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS,
+                    net.minecraft.commands.arguments.ValidationWrapper.Provider.IMMEDIATE, null);
+            return ParticleArgument.INSTANCE.parse(new StringReader(name), context);
         } catch (CommandSyntaxException e) {
             throw new IllegalArgumentException("No such particle: " + name);
         }

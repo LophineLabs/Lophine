@@ -75,19 +75,19 @@ index f91f6c9681df012d906b2ea6ec5e853d74ccdfe1..269e71a5700b5e629a46422535b710ad
      }
  
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index 941d58dbc95253d3f4e986c24333c1b439ce07c3..d7ac424c086f44e982e2d426363f4228d35d817d 100644
+index b97e6cfafd2dd54855cb0b3565e2230ca20dff71..256ac2635a8a088ac98bc590ccd3e5da8799e1e8 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
-@@ -239,7 +239,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
-         this.paperConfigurations.initializeWorldDefaultsConfiguration(this.registryAccess());
-         // Paper end - initialize global and world-defaults configuration
+@@ -243,7 +243,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+         this.setPlayerList(new DedicatedPlayerList(this, this.registries(), this.playerDataStorage));
+         // Spigot end
          me.earthme.luminol.config.ConfigManager.loadConfigFiles(); // Luminol - load config file
 -        this.server.spark.enableEarlyIfRequested(); // Paper - spark
 +        if (false) this.server.spark.enableEarlyIfRequested(); // Paper - spark // Luminol - Force disable builtin spark
          // Paper start - fix converting txt to json file; convert old users earlier after PlayerList creation but before file load/save
          if (this.convertOldUsers()) {
              this.services().nameToIdCache().save(false); // Paper
-@@ -250,7 +250,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+@@ -255,7 +255,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
          consoleThread.start(); // Paper - Enhance console tab completions for brigadier commands; start console thread after MinecraftServer.console & PaperConfig are initialized
          io.papermc.paper.command.PaperCommands.registerCommands(this); // Paper - setup /paper command
          me.earthme.luminol.commands.CommandRegister.register(); // Lophine - register commands after the built-in commands so they can be overridden

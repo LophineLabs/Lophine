@@ -5,6 +5,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -37,7 +38,7 @@ public final class AmsUpdateSuppressor {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("amsUpdateSuppressionCrashFixForceMode")
-                .requires(source -> Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+                .requires(source -> CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions()))
                 .then(Commands.argument("mode", BoolArgumentType.bool()).executes(context -> AmsNativeCommandEffects.command(context, ignored -> {
                     forceMode = BoolArgumentType.getBool(context, "mode");
                     boolean captured = forceMode;

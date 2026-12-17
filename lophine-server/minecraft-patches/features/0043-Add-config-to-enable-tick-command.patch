@@ -100,27 +100,27 @@ index f8344f640f119e3865f2718d1abd0ede9bdb8aa8..6f27d78de14e49f1c8aac1f8b964c9a2
                  this.scheduler.regionFailed(this, false, thr);
                  // regionFailed will schedule a shutdown, so we should avoid letting this region tick further
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index a67984f6ef02c8e020ad72559008572571fd1d3d..86300332fcd45cd7e7f5f28e0549a96a12ad8dcd 100644
+index 8237551d5ea8e1464165d4e074b85a1f9363d71a..53f86cc55b4555544196ce25c2d91cc70fe7fea2 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -269,7 +269,11 @@ public class Commands {
-         TeleportCommand.register(this.dispatcher);
-         TellRawCommand.register(this.dispatcher, context);
-         //TestCommand.register(this.dispatcher, context); // Folia - region threading
--        //TickCommand.register(this.dispatcher); // Folia - region threading - TODO later
+@@ -248,7 +248,11 @@ public class Commands {
+         TeleportCommand.register(dispatcher);
+         TellRawCommand.register(dispatcher);
+         //TestCommand.register(dispatcher); // Folia - region threading
+-        //TickCommand.register(dispatcher); // Folia - region threading - TODO later
 +        // Luminol start - Add a config to enable tick command
 +        if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.commandTick) { // Lophine - redirect
-+            TickCommand.register(this.dispatcher); // Folia - region threading - TODO later
++            TickCommand.register(dispatcher); // Folia - region threading - TODO later
 +        }
 +        // Luminol end - Add a config to enable tick command
-         TimeCommand.register(this.dispatcher, context);
-         TitleCommand.register(this.dispatcher, context);
-         //TriggerCommand.register(this.dispatcher); // Folia - region threading - TODO later
+         TimeCommand.register(dispatcher);
+         TitleCommand.register(dispatcher);
+         //TriggerCommand.register(dispatcher); // Folia - region threading - TODO later
 diff --git a/net/minecraft/server/ServerTickRateManager.java b/net/minecraft/server/ServerTickRateManager.java
-index eeb2f88723b37bb3cada04bf3098dd46f0ed7316..8432d0ce22ddc9c9bfa98901e403697f40e53c99 100644
+index 36866c2fecd9a3970142b7336f0ee7b0ebbc3814..e9783b47886712996896bc5131190dc965f8510b 100644
 --- a/net/minecraft/server/ServerTickRateManager.java
 +++ b/net/minecraft/server/ServerTickRateManager.java
-@@ -110,7 +110,7 @@ public class ServerTickRateManager extends TickRateManager {
+@@ -114,7 +114,7 @@ public class ServerTickRateManager extends TickRateManager {
              return false;
          } else if (this.remainingSprintTicks > 0L) {
              this.sprintTickStartTime = System.nanoTime();
@@ -128,8 +128,8 @@ index eeb2f88723b37bb3cada04bf3098dd46f0ed7316..8432d0ce22ddc9c9bfa98901e403697f
 +            // this.remainingSprintTicks--; // Luminol - Add tick command support
              return true;
          } else {
-             this.finishTickSprint();
-@@ -118,6 +118,12 @@ public class ServerTickRateManager extends TickRateManager {
+             this.finishTickSprint(null);
+@@ -122,6 +122,12 @@ public class ServerTickRateManager extends TickRateManager {
          }
      }
  
@@ -143,10 +143,10 @@ index eeb2f88723b37bb3cada04bf3098dd46f0ed7316..8432d0ce22ddc9c9bfa98901e403697f
          this.sprintTimeSpend = this.sprintTimeSpend + (System.nanoTime() - this.sprintTickStartTime);
      }
 diff --git a/net/minecraft/server/commands/TickCommand.java b/net/minecraft/server/commands/TickCommand.java
-index a3cc2a2d02d516f04631525c5f454ec7c4cd7efd..36a97573d3352b4666b0fb7c9771c7dd0046627a 100644
+index f56f904aff0f5d380c0e1ad353213a9aacec5d38..808c3c56e45397e2d33101e76a5e2a784cbfc9a7 100644
 --- a/net/minecraft/server/commands/TickCommand.java
 +++ b/net/minecraft/server/commands/TickCommand.java
-@@ -17,7 +17,7 @@ import net.minecraft.server.ServerTickRateManager;
+@@ -18,7 +18,7 @@ import net.minecraft.server.ServerTickRateManager;
  import net.minecraft.util.TimeUtil;
  
  public class TickCommand {
@@ -155,17 +155,17 @@ index a3cc2a2d02d516f04631525c5f454ec7c4cd7efd..36a97573d3352b4666b0fb7c9771c7dd
      private static final String DEFAULT_TICKRATE = String.valueOf(20);
      private static final SimpleCommandExceptionType ERROR_TICK_STEP_NOT_FROZEN = new SimpleCommandExceptionType(
          Component.translatable("commands.tick.step.fail")
-@@ -34,7 +34,7 @@ public class TickCommand {
+@@ -35,7 +35,7 @@ public class TickCommand {
              Commands.literal("tick")
-                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                  .then(Commands.literal("query").executes(c -> tickQuery(c.getSource())))
 -                .then(
 +                .then( // Lophine - Add tick rate support
                      Commands.literal("rate")
                          .then(
-                             Commands.argument("rate", FloatArgumentType.floatArg(1.0F, 10000.0F))
-@@ -52,7 +52,7 @@ public class TickCommand {
-                                 .executes(c -> step(c.getSource(), IntegerArgumentType.getInteger(c, "time")))
+                             Commands.argument("rate", FloatArgument.floatArg(1.0F, 10000.0F))
+@@ -53,7 +53,7 @@ public class TickCommand {
+                                 .executes(c -> step(c.getSource(), IntegerArgument.getInteger(c, "time")))
                          )
                  )
 -                .then(
@@ -173,9 +173,9 @@ index a3cc2a2d02d516f04631525c5f454ec7c4cd7efd..36a97573d3352b4666b0fb7c9771c7dd
                      Commands.literal("sprint")
                          .then(Commands.literal("stop").executes(c -> stopSprinting(c.getSource())))
                          .then(
-@@ -60,7 +60,7 @@ public class TickCommand {
-                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(new String[]{"60s", "1d", "3d"}, b))
-                                 .executes(c -> sprint(c.getSource(), IntegerArgumentType.getInteger(c, "time")))
+@@ -61,7 +61,7 @@ public class TickCommand {
+                                 .suggests(SuggestLiteralString.suggestLiteral("60s", "1d", "3d"))
+                                 .executes(c -> sprint(c.getSource(), IntegerArgument.getInteger(c, "time")))
                          )
 -                )
 +                )*/

@@ -29,7 +29,7 @@ import java.util.function.Predicate;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
-import static net.minecraft.commands.SharedSuggestionProvider.suggest;
+import static net.minecraft.commands.suggestions.SuggestionContext.suggest;
 
 public class CarpetDrawCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, final CommandBuildContext context) {
@@ -188,10 +188,10 @@ public class CarpetDrawCommand {
 
     private static RequiredArgumentBuilder<CommandSourceStack, BlockInput>
     drawShape(Command<CommandSourceStack> drawer, CommandBuildContext commandBuildContext) {
-        return argument("block", BlockStateArgument.block(commandBuildContext)).
+        return argument("block", BlockStateArgument.block()).
                 executes(c -> enqueue(c, drawer))
                 .then(literal("replace")
-                        .then(argument("filter", BlockPredicateArgument.blockPredicate(commandBuildContext))
+                        .then(argument("filter", BlockPredicateArgument.blockPredicate())
                                 .executes(c -> enqueue(c, drawer))));
     }
 

@@ -12,7 +12,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.commands.arguments.blocks.BlockPredicateArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -27,15 +27,15 @@ public final class OrgFinderCommands {
     private OrgFinderCommands() {
     }
 
-    private static final SuggestionProvider<CommandSourceStack> RADII = (context, builder) -> SharedSuggestionProvider.suggest(new String[]{"64", "128", "256", "512"}, builder);
+    private static final SuggestionProvider<CommandSourceStack> RADII = (context, builder) -> SuggestionContext.suggest(new String[]{"64", "128", "256", "512"}, builder);
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext access) {
         var root = Commands.literal("finder").requires(source -> OrgUtilityCommands.permitted(source, GeneralCompatConfig.commandFinder));
-        var blocks = Commands.argument("blockState", BlockPredicateArgument.blockPredicate(access)).executes(context -> world(context, OrgFinderService.Kind.BLOCK, 64, false));
+        var blocks = Commands.argument("blockState", BlockPredicateArgument.blockPredicate()).executes(context -> world(context, OrgFinderService.Kind.BLOCK, 64, false));
         blocks.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.BLOCK, IntegerArgumentType.getInteger(context, "radius"), false)));
         blocks.then(Commands.literal("from").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.literal("to").then(Commands.argument("to", BlockPosArgument.blockPos()).executes(context -> world(context, OrgFinderService.Kind.BLOCK, 0, true))))));
         root.then(Commands.literal("block").requires(source -> OrgServerPermissions.allowed(source, "finder.block")).then(blocks));
-        var items = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate(access)).executes(context -> world(context, OrgFinderService.Kind.ITEM, 64, false));
+        var items = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).executes(context -> world(context, OrgFinderService.Kind.ITEM, 64, false));
         items.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.ITEM, IntegerArgumentType.getInteger(context, "radius"), false)));
         var itemFrom = Commands.literal("from");
         itemFrom.then(Commands.argument("from", BlockPosArgument.blockPos())
@@ -44,9 +44,9 @@ public final class OrgFinderCommands {
         itemFrom.then(Commands.literal("offline_player").requires(source -> OrgServerPermissions.allowed(source, "finder.item.from.offline_player")).executes(context -> OrgFinderFiles.start(context, false)));
         items.then(itemFrom);
         root.then(Commands.literal("item").requires(source -> OrgServerPermissions.allowed(source, "finder.item")).then(items));
-        var trade = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate(access)).executes(context -> world(context, OrgFinderService.Kind.TRADE, 64, false));
+        var trade = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).executes(context -> world(context, OrgFinderService.Kind.TRADE, 64, false));
         trade.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.TRADE, IntegerArgumentType.getInteger(context, "radius"), false)));
-        var books = Commands.argument("enchantment", ResourceArgument.resource(access, Registries.ENCHANTMENT)).executes(context -> world(context, OrgFinderService.Kind.BOOK, 64, false));
+        var books = Commands.argument("enchantment", ResourceArgument.resource(Registries.ENCHANTMENT)).executes(context -> world(context, OrgFinderService.Kind.BOOK, 64, false));
         books.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.BOOK, IntegerArgumentType.getInteger(context, "radius"), false)));
         root.then(Commands.literal("trade").requires(source -> OrgServerPermissions.allowed(source, "finder.trade")).then(Commands.literal("item").then(trade)).then(Commands.literal("enchanted_book").then(books)));
         root.then(Commands.literal("worldEater").requires(source -> OrgHiddenPlayerActions.enabled() && OrgServerPermissions.allowed(source, "finder.worldEater")).then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos()).executes(context -> {

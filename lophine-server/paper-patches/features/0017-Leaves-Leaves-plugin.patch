@@ -261,3 +261,19 @@ index 4d858ca4873a5485ecaaafbbe7cb75b9628c27a1..25297635292a4f899eecb6900df30f3e
      // Folia start - region TPS API
      /**
       * Gets the TPS from the region which owns the specified location, or {@code null} if no region owns
+diff --git a/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java b/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java
+index a76e89c12afdf68aadc2742136d008a3f1b2e9aa..3d49531067d28db70ed319dfeda36b92881a4562 100644
+--- a/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java
++++ b/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java
+@@ -262,6 +262,11 @@ public class MaterialRerouting {
+         return MaterialRerouting.transformFromBlockType(blockCanBuildEvent.getMaterial(), version);
+     }
+
++    // Lophine - Leaves update suppression events expose the source block's material.
++    public static Material getMaterial(org.leavesmc.leaves.event.player.UpdateSuppressionEvent event, @InjectPluginVersion ApiVersion version) {
++        return MaterialRerouting.transformFromBlockType(event.getMaterial(), version);
++    }
++
+     public static Material getChangedType(BlockPhysicsEvent blockPhysicsEvent, @InjectPluginVersion ApiVersion version) {
+         return MaterialRerouting.transformFromBlockType(blockPhysicsEvent.getChangedType(), version);
+     }

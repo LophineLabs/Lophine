@@ -9,10 +9,10 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/advancements/AdvancementProgress.java b/net/minecraft/advancements/AdvancementProgress.java
-index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4df2a95d6 100644
+index 13643e284df344736d4771070ffc1e9db23e61ae..b94b9978dad8cf9dac62646a763e6784f2c35bcb 100644
 --- a/net/minecraft/advancements/AdvancementProgress.java
 +++ b/net/minecraft/advancements/AdvancementProgress.java
-@@ -38,13 +38,13 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -37,13 +37,13 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          );
      public static final Codec<AdvancementProgress> CODEC = RecordCodecBuilder.create(
          i -> i.group(
@@ -28,8 +28,8 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
      );
      private final Map<String, CriterionProgress> criteria;
      private AdvancementRequirements requirements = AdvancementRequirements.EMPTY;
-@@ -57,7 +57,15 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
-         this.criteria = Maps.newHashMap();
+@@ -56,7 +56,15 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+         this.criteria = new HashMap<>();
      }
  
 -    public void update(final AdvancementRequirements requirements) {
@@ -45,7 +45,7 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          Set<String> names = requirements.names();
          this.criteria.entrySet().removeIf(entry -> !names.contains(entry.getKey()));
  
-@@ -68,11 +76,11 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -67,11 +75,11 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          this.requirements = requirements;
      }
  
@@ -59,7 +59,7 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          for (CriterionProgress progress : this.criteria.values()) {
              if (progress.isDone()) {
                  return true;
-@@ -82,7 +90,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -81,7 +89,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          return false;
      }
  
@@ -68,7 +68,7 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          CriterionProgress progress = this.criteria.get(name);
          if (progress != null && !progress.isDone()) {
              progress.grant();
-@@ -92,7 +100,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -91,7 +99,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          }
      }
  
@@ -77,7 +77,7 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          CriterionProgress progress = this.criteria.get(name);
          if (progress != null && progress.isDone()) {
              progress.revoke();
-@@ -103,11 +111,11 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -102,11 +110,11 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
      }
  
      @Override
@@ -91,7 +91,7 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          return this.criteria.get(id);
      }
  
-@@ -116,7 +124,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -115,7 +123,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          return progress != null && progress.isDone();
      }
  
@@ -100,7 +100,7 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          if (this.criteria.isEmpty()) {
              return 0.0F;
          }
-@@ -126,7 +134,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -125,7 +133,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          return complete / total;
      }
  
@@ -109,25 +109,25 @@ index b6ca9b6303a8201bdbbc7c224998fdad9dff8a4f..5affa79430244ab04aa862eaad8194c4
          if (this.criteria.isEmpty()) {
              return null;
          }
-@@ -144,7 +152,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -143,7 +151,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          return this.requirements.count(this::isCriterionDone);
      }
  
 -    public Iterable<String> getRemainingCriteria() {
 +    public synchronized Iterable<String> getRemainingCriteria() { // Anonymous - make player advancements thread-safe
-         List<String> remaining = Lists.newArrayList();
+         List<String> remaining = new ArrayList<>();
  
          for (Entry<String, CriterionProgress> entry : this.criteria.entrySet()) {
-@@ -156,7 +164,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -155,7 +163,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          return remaining;
      }
  
 -    public Iterable<String> getCompletedCriteria() {
 +    public synchronized Iterable<String> getCompletedCriteria() { // Anonymous - make player advancements thread-safe
-         List<String> completed = Lists.newArrayList();
+         List<String> completed = new ArrayList<>();
  
          for (Entry<String, CriterionProgress> entry : this.criteria.entrySet()) {
-@@ -168,7 +176,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
+@@ -167,7 +175,7 @@ public class AdvancementProgress implements Comparable<AdvancementProgress> {
          return completed;
      }
  
@@ -224,7 +224,7 @@ index a56e89122e11b40b46dfdf3ef1a12c43493973d9..c24e07816c639610d682e6276b1bc57a
      }
  
 diff --git a/net/minecraft/advancements/predicates/LocationPredicate.java b/net/minecraft/advancements/predicates/LocationPredicate.java
-index 826f6655c4d7954e7e72d610162373c5dc10fc42..0f85d070baa7f6e9254b67d0040ba718607aee55 100644
+index 38cadc45ef461bbe469adc3589dc275fca63095c..f1503b5eee21ee663fd14440681b484ad4718bf8 100644
 --- a/net/minecraft/advancements/predicates/LocationPredicate.java
 +++ b/net/minecraft/advancements/predicates/LocationPredicate.java
 @@ -77,7 +77,24 @@ public record LocationPredicate(
@@ -251,7 +251,7 @@ index 826f6655c4d7954e7e72d610162373c5dc10fc42..0f85d070baa7f6e9254b67d0040ba718
 +        // Anonymous end - Keep criterion evaluation on the owning region
          boolean loaded = level.isLoaded(pos);
          return (!this.biomes.isPresent() || loaded && this.biomes.get().contains(level.getBiome(pos)))
-             && (!this.structures.isPresent() || loaded && level.structureManager().getStructureWithPieceAt(pos, this.structures.get()).isValid())
+             && (!this.structures.isPresent() || loaded && level.structureManager().getStructureWithPieceAt(pos, this.structures.get()) != null)
 diff --git a/net/minecraft/advancements/predicates/entity/EntityPredicate.java b/net/minecraft/advancements/predicates/entity/EntityPredicate.java
 index ef4d2ae2f7dfe4a7ce4c3fc2e467a2f6f18fbd79..89d8b8de4510f9095412a9c0505e1abbe7e83f86 100644
 --- a/net/minecraft/advancements/predicates/entity/EntityPredicate.java
@@ -615,7 +615,7 @@ index d1f7f0eca960d8006f02f2ab9a4c06e3c8ef51c8..dec674857bc534c2e2b262983479487d
          BlockEntity blockEntity = level.getBlockEntity(pos);
          LootParams params = new LootParams.Builder(level)
 diff --git a/net/minecraft/advancements/triggers/KilledByArrowTrigger.java b/net/minecraft/advancements/triggers/KilledByArrowTrigger.java
-index 5e4aaece3b054d9a13b588afc33b0592764eca8a..5ea9f278ad04b61e25c26d10b95f0dc68b7f467e 100644
+index 64224151220933a4b12ef6e9fc25f4b6a7278776..ad7059fdff000907d15902ecac87c6ef83fec31b 100644
 --- a/net/minecraft/advancements/triggers/KilledByArrowTrigger.java
 +++ b/net/minecraft/advancements/triggers/KilledByArrowTrigger.java
 @@ -37,10 +37,20 @@ public class KilledByArrowTrigger extends SimpleCriterionTrigger<KilledByArrowTr
@@ -627,8 +627,8 @@ index 5e4aaece3b054d9a13b588afc33b0592764eca8a..5ea9f278ad04b61e25c26d10b95f0dc6
 +            return;
 +        }
 +        // Anonymous end - Prevent off-region criterion access
-         List<LootContext> victimContexts = Lists.newArrayList();
-         Set<EntityType<?>> entityTypes = Sets.newHashSet();
+         List<LootContext> victimContexts = new ArrayList<>();
+         Set<EntityType<?>> entityTypes = new HashSet<>();
  
          for (Entity victim : victims) {
 +            // Anonymous start - Prevent off-region criterion access
@@ -842,7 +842,7 @@ index ac78104731bac6162d867ed6cdf86bf9db8999b5..b7dc4be8d4b9e256f313586fa65ba7f7
          double zd = player.getZ() - feature.getZ();
          double sqrDist = xd * xd + zd * zd;
 diff --git a/net/minecraft/server/PlayerAdvancements.java b/net/minecraft/server/PlayerAdvancements.java
-index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5d08dc2f8 100644
+index 4d4e1f7ce4587c1ee9e2fbb1fc18b9f9a45b227e..aad217094cb5b721d92360e670e4433796cd6b21 100644
 --- a/net/minecraft/server/PlayerAdvancements.java
 +++ b/net/minecraft/server/PlayerAdvancements.java
 @@ -52,15 +52,16 @@ public class PlayerAdvancements {
@@ -864,7 +864,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
  
      public PlayerAdvancements(
          final DataFixer dataFixer, final PlayerList playerList, final ServerAdvancementManager manager, final Path playerSavePath, final ServerPlayer player
-@@ -74,6 +75,12 @@ public class PlayerAdvancements {
+@@ -73,6 +74,12 @@ public class PlayerAdvancements {
          this.load(manager);
      }
  
@@ -877,7 +877,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
      public void setPlayer(final ServerPlayer player) {
          this.player = player;
      }
-@@ -83,14 +90,16 @@ public class PlayerAdvancements {
+@@ -82,14 +89,16 @@ public class PlayerAdvancements {
      }
  
      public void reload(final ServerAdvancementManager manager) {
@@ -902,7 +902,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
          this.load(manager);
      }
  
-@@ -104,8 +113,17 @@ public class PlayerAdvancements {
+@@ -103,8 +112,17 @@ public class PlayerAdvancements {
          for (AdvancementHolder holder : manager.getAllAdvancements()) {
              Advancement advancement = holder.value();
              if (advancement.criteria().isEmpty()) {
@@ -922,7 +922,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
              }
          }
      }
-@@ -115,7 +133,9 @@ public class PlayerAdvancements {
+@@ -114,7 +132,9 @@ public class PlayerAdvancements {
              try (Reader reader = Files.newBufferedReader(this.playerSavePath, StandardCharsets.UTF_8)) {
                  JsonElement json = StrictJsonParser.parse(reader);
                  PlayerAdvancements.Data data = this.codec.parse(JsonOps.INSTANCE, json).getOrThrow(JsonParseException::new);
@@ -933,10 +933,10 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
              } catch (IOException | JsonIOException e) {
                  LOGGER.error("Couldn't access player advancements in {}", this.playerSavePath, e);
              } catch (JsonParseException e) {
-@@ -129,7 +149,13 @@ public class PlayerAdvancements {
+@@ -128,7 +148,13 @@ public class PlayerAdvancements {
  
      public void save() {
-         if (org.spigotmc.SpigotConfig.disableAdvancementSaving) return; // Spigot
+         if (io.papermc.paper.configuration.GlobalConfiguration.get().advancements.disableSaving) return; // Spigot
 -        JsonElement json = this.codec.encodeStart(JsonOps.INSTANCE, this.asData()).getOrThrow();
 +        // Anonymous start - make player advancements thread-safe
 +        final PlayerAdvancements.Data dataSnapshot;
@@ -948,7 +948,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
  
          try {
              FileUtil.createDirectoriesSafe(this.playerSavePath.getParent());
-@@ -172,6 +198,7 @@ public class PlayerAdvancements {
+@@ -171,6 +197,7 @@ public class PlayerAdvancements {
              return false;
          }
          // Leaves end - bot can't get advancement
@@ -956,7 +956,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
          boolean result = false;
          AdvancementProgress progress = this.getOrStartProgress(holder);
          boolean wasDone = progress.isDone();
-@@ -183,7 +210,9 @@ public class PlayerAdvancements {
+@@ -182,7 +209,9 @@ public class PlayerAdvancements {
              }
              // Paper end - Add PlayerAdvancementCriterionGrantEvent
              this.unregisterListeners(holder);
@@ -967,7 +967,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
              result = true;
              if (!wasDone && progress.isDone()) {
                  // Paper start - Add Adventure message to PlayerAdvancementDoneEvent
-@@ -206,13 +235,16 @@ public class PlayerAdvancements {
+@@ -205,13 +234,16 @@ public class PlayerAdvancements {
          }
  
          if (!wasDone && progress.isDone()) {
@@ -985,7 +985,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
          boolean result = false;
          AdvancementProgress progress = this.getOrStartProgress(advancement);
          boolean wasDone = progress.isDone();
-@@ -226,13 +258,17 @@ public class PlayerAdvancements {
+@@ -225,13 +257,17 @@ public class PlayerAdvancements {
              // Paper end - Add PlayerAdvancementCriterionRevokeEvent
  
              this.registerListeners(advancement);
@@ -1005,7 +1005,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
          }
  
          return result;
-@@ -269,56 +305,74 @@ public class PlayerAdvancements {
+@@ -268,56 +304,74 @@ public class PlayerAdvancements {
      }
  
      public void flushDirty(final ServerPlayer player, final boolean showAdvancements) {
@@ -1113,7 +1113,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
      }
  
      private void startProgress(final AdvancementHolder holder, final AdvancementProgress progress) {
-@@ -343,11 +397,20 @@ public class PlayerAdvancements {
+@@ -342,11 +396,20 @@ public class PlayerAdvancements {
      }
  
      private <T extends CriterionTriggerInstance> Map<PlayerAdvancements.TriggerInstanceKey, T> getOrCreateTriggerMapForType(final CriterionTrigger<T> type) {
@@ -1136,7 +1136,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
      }
  
      public <T extends CriterionTriggerInstance> @Nullable Map<PlayerAdvancements.TriggerInstanceKey, T> getTriggerMapForType(final CriterionTrigger<T> type) {
-@@ -355,13 +418,12 @@ public class PlayerAdvancements {
+@@ -354,13 +417,12 @@ public class PlayerAdvancements {
      }
  
      private <T extends CriterionTriggerInstance> void removeListener(final CriterionTrigger<T> type, final PlayerAdvancements.TriggerInstanceKey criterion) {
@@ -1156,17 +1156,23 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
  
      private record Data(Map<Identifier, AdvancementProgress> map) {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 0db5e45ee51399e5b7683a2b41c3cc9e64c7e85e..a434a0274497e6c64badee18a307f4988a285936 100644
+index fd8d6966e976c8fa786e911939545f84fa682291..aebf5567cf9c5cb00cd814c4603abe4742e103d6 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -1752,8 +1752,12 @@ public abstract class PlayerList {
+@@ -1752,11 +1752,15 @@ public abstract class PlayerList {
          //     playerAdvancements.reload(this.server.getAdvancements());
          // }
          for (ServerPlayer player : this.players) {
+-            if (!(player instanceof org.leavesmc.leaves.replay.ServerPhotographer)) { // Leaves - skip photographer
+-                player.getAdvancements().save(); // Paper - save before reloading, so progress gained since the last save is not lost
+-            }
 -            player.getAdvancements().reload(this.server.getAdvancements());
 -            player.getAdvancements().flushDirty(player, false); // CraftBukkit - trigger immediate flush of advancements
 +            // Anonymous start - Reload player advancements on each player's owning region
 +            player.getBukkitEntity().taskScheduler.scheduleOrExecute((ServerPlayer target) -> {
++                if (!(target instanceof org.leavesmc.leaves.replay.ServerPhotographer)) { // Leaves - skip photographer
++                    target.getAdvancements().save(); // Paper - save before reloading
++                }
 +                target.getAdvancements().reload(this.server.getAdvancements());
 +                target.getAdvancements().flushDirty(target, false); // CraftBukkit - trigger immediate flush of advancements
 +            });
@@ -1192,7 +1198,7 @@ index c4d15884fb0118767143f3673746d2800c19d2de..737070b0260b7ab6c71d9d483d4159fd
      public final boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
          return false;
 diff --git a/net/minecraft/world/level/StructureManager.java b/net/minecraft/world/level/StructureManager.java
-index 8176d86dbd2dfae5b394c7ab3bef623493c70d7a..542306272960a5b6edad65aa400f5310a3271ad8 100644
+index 25a5e8ceb5faa51ff1f8884df2eaa527b7233658..fecc09608e4c47c0e9aae737508da6408685a3b3 100644
 --- a/net/minecraft/world/level/StructureManager.java
 +++ b/net/minecraft/world/level/StructureManager.java
 @@ -71,6 +71,12 @@ public class StructureManager {
@@ -1206,5 +1212,5 @@ index 8176d86dbd2dfae5b394c7ab3bef623493c70d7a..542306272960a5b6edad65aa400f5310
 +            }
 +            // Anonymous end - Keep criterion evaluation on the owning region
              StructureStart start = this.getStartForStructure(structure, this.level.getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.STRUCTURE_STARTS));
-             if (start != null && start.isValid()) {
+             if (start != null) {
                  consumer.accept(start);

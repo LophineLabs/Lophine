@@ -8,7 +8,7 @@ import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -31,7 +31,7 @@ public final class OrgLocationsCommand {
     public static com.mojang.brigadier.suggestion.SuggestionProvider<CommandSourceStack> names() {
         return (context, builder) -> {
             try {
-                return SharedSuggestionProvider.suggest(store(context.getSource().getServer()).names().stream().map(StringArgumentType::escapeIfRequired), builder);
+                return SuggestionContext.suggest(store(context.getSource().getServer()).names().stream().map(StringArgumentType::escapeIfRequired), builder);
             } catch (java.io.IOException exception) {
                 return builder.buildFuture();
             }
