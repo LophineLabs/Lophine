@@ -5,13 +5,13 @@ Subject: [PATCH] Luminol Config System
 
 
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index 9af62399a458c016024875c2c8f6214a8257d888..f6c6c9886850c0a3e9d3766b207b06f471cf7678 100644
+index acb92a90a4880c76338cb9a8f85fdf6db2c8b29b..3694bd3922007a78fadd5d1f24a9f134bdf7cfd3 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -2850,6 +2850,12 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+@@ -2809,6 +2809,12 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+      * @return The contact information, or {@code null} if not set
       */
-     void allowPausing(@NotNull org.bukkit.plugin.Plugin plugin, boolean value);
-     // Paper end - API to check if the server is sleeping
+     @Nullable String getContact();
 +
 +    // Luminol start - Luminol Config API
 +    me.earthme.luminol.api.config.LuminolConfigsInstance getLuminolConfigs(String name);

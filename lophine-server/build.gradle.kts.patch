@@ -39,7 +39,7 @@
 +val bacteriawaMavenPublicUrl = "https://repo.bacteriawa.com/repository/maven-public/"
  
  dependencies {
-     mache("io.papermc:mache:26.3+build.2")
+     mache("io.papermc:mache:26.4+build.1")
 -    paperclip("io.papermc:paperclip:3.0.4")
 +    morninggloryclip("fun.bm:morninggloryclip:${providers.gradleProperty("clipVersion").get()}")
  }
@@ -55,7 +55,7 @@
          upstream.patchDir("paperServer") {
              upstreamPath = "paper-server"
              excludes = setOf("src/minecraft", "patches", "build.gradle.kts")
-@@ -33,7 +_,23 @@
+@@ -33,7 +_,22 @@
          }
      }
  
@@ -75,11 +75,10 @@
 +            outputDir = rootDirectory.dir("folia-server")
 +        }
 +    }
-+
 +    activeFork = lophine
  
  
-     updatingMinecraft {
+     //updatingMinecraft {
 @@ -53,6 +_,7 @@
      libraryRepositories.addAll(
          "https://repo.maven.apache.org/maven2/",
@@ -88,22 +87,18 @@
      )
  }
  
-@@ -112,10 +_,14 @@
-     main {
-         java { srcDir("../paper-server/src/main/java") }
-         resources { srcDir("../paper-server/src/main/resources") }
-+        java { srcDir("../folia-server/src/main/java") }
-+        resources { srcDir("../folia-server/src/main/resources") }
-     }
-     test {
-         java { srcDir("../paper-server/src/test/java") }
-         resources { srcDir("../paper-server/src/test/resources") }
-+        java { srcDir("../folia-server/src/test/java") }
-+        resources { srcDir("../folia-server/src/test/resources") }
-     }
+@@ -110,8 +_,8 @@
+ 
+ 
+ sourceSets {
+-    main { java { srcDir("../paper-server/src/main/java") }; resources { srcDir("../paper-server/src/main/resources") } }
+-    test { java { srcDir("../paper-server/src/test/java") }; resources { srcDir("../paper-server/src/test/resources") } }
++    main { java { srcDir("../paper-server/src/main/java") }; resources { srcDir("../paper-server/src/main/resources") }; java { srcDir("../folia-server/src/main/java") }; resources { srcDir("../folia-server/src/main/resources") }}
++    test { java { srcDir("../paper-server/src/test/java") }; resources { srcDir("../paper-server/src/test/resources") }; java { srcDir("../folia-server/src/test/java") }; resources { srcDir("../folia-server/src/test/resources") } }
  }
- val log4jPlugins = sourceSets.create("log4jPlugins") {
-@@ -143,7 +_,21 @@
+ configurations.consumable("runtimeConfiguration") {
+     attributes.attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+@@ -130,7 +_,21 @@
  }
  
  dependencies {
@@ -126,7 +121,7 @@
      implementation(platform("ca.spottedleaf.leafpile:bom:1.3.3"))
      implementation("ca.spottedleaf.leafpile:common")
      implementation("ca.spottedleaf.leafpile:concurrentutil")
-@@ -202,31 +_,56 @@
+@@ -179,31 +_,56 @@
          val git = Git(rootProject.layout.projectDirectory.path)
          val mcVersion = rootProject.providers.gradleProperty("mcVersion").get()
          val build = System.getenv("BUILD_NUMBER") ?: null
@@ -189,7 +184,7 @@
  
  // Compile tests with -parameters for better junit parameterized test names
  tasks.compileTestJava {
-@@ -375,6 +_,13 @@
+@@ -329,6 +_,13 @@
      classpath(tasks.createPaperclipJar.flatMap { it.outputZip })
      mainClass.set(null as String?)
  }
@@ -203,7 +198,7 @@
  
  fill {
      project("folia")
-@@ -392,3 +_,425 @@
+@@ -346,3 +_,425 @@
          }
      }
  }
