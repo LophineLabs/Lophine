@@ -319,3 +319,11 @@ The other five cover arrow, throwable and falling block trajectories, pathfindin
 - On `ef4389f5`, JDK 25 packaging with ComfreyWeight and MorninggloryClip 1.0.6 and language verification passed. Both launchers passed the same 137 rule and 49 movement and logging checks. The first batch alone missed 26 of the 49 expectations.
 - All 497 previous checks passed, including 131 flight, structure and mob cap checks, 94 redstone and placement checks, 33 interface and command checks and 239 earlier regressions. Disabling Carpet selected the base JAR. Reenabling it restored the original full JAR hash.
 - The live client displayed projectile samples with position and velocity tooltips. The operator confirmed that the slime piston moved the fake player on retest. The server saved all worlds and player data and exited normally.
+
+## 2026-12-17 native Carpet player and world rules
+
+Registered ten native Mixins (67 native and 30 local). Explosion experience and piglin brute placement use the upstream implementations. Patch 0022 adapts the other eight for Paper and Folia. It keeps placement visibility checks, velocity events and shoulder release handling, respects a disabled Spigot player sample, limits structure lookups to the owning region and handles summoned lightning after the destination region adds the entity.
+
+- On `20e81390` with these changes, JDK 25 produced the full launcher. The slim packaging task passed on retry with the same full JAR after a remote lookup stalled. Language verification passed. Both launchers passed 91 targeted checks, 21 checks with a logged-in fake player and 186 checks from the preceding batch. The 497 earlier checks and all three Carpet enable, disable and reenable stages passed.
+- In a live world, local `/spawn list` queries showed husks below a desert pyramid roof, shulkers in an end city and piglins, brutes and hoglins in a bastion. Brute placement changed from allowed to denied when support was missing. These queries check spawn eligibility, not long-term spawn rates. Server list queries returned zero and one sample at limits 0 and 1.
+- Separate console and distant-region `/spawn list` errors also reproduced on `79801759` and `ef4389f5`. This batch leaves command scheduling unchanged.

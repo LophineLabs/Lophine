@@ -1,0 +1,347 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Thu, 17 Dec 2026 12:16:00 +0800
+Subject: [PATCH] carpet-player-and-world-rules
+
+Keep Paper placement visibility, velocity events and shoulder release
+checks. Resolve structure spawns and summoned lightning on the owning
+region and use the Spigot player sample when the Carpet rule is unset.
+
+diff --git a/src/main/java/carpet/mixins/BlockItem_creativeNoClipMixin.java b/src/main/java/carpet/mixins/BlockItem_creativeNoClipMixin.java
+index d2afb8df351908f90d2f2e5bba85c3b153e3f224..3789ee4870c1bc6c1ff50f8038e4b7271014daac 100644
+--- a/src/main/java/carpet/mixins/BlockItem_creativeNoClipMixin.java
++++ b/src/main/java/carpet/mixins/BlockItem_creativeNoClipMixin.java
+@@ -4,36 +4,28 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ import carpet.CarpetSettings;
+ import net.minecraft.core.BlockPos;
+-import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.item.BlockItem;
+-import net.minecraft.world.item.context.BlockPlaceContext;
++import java.util.List;
++import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.phys.shapes.CollisionContext;
+-import net.minecraft.world.phys.shapes.VoxelShape;
++import net.minecraft.world.phys.AABB;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(BlockItem.class)
++@Mixin(Level.class)
+ public class BlockItem_creativeNoClipMixin
+ {
+-    @Redirect(method = "canPlace", at = @At(
++    // Paper checks visibility inside Level.checkEntityCollision
++    @Redirect(method = "checkEntityCollision", at = @At(
+             value = "INVOKE",
+-            target = "Lnet/minecraft/world/level/Level;isUnobstructed(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/shapes/CollisionContext;)Z"
++            target = "Lnet/minecraft/world/level/Level;getEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"
+     ))
+-    private boolean canSpectatingPlace(Level world, BlockState state, BlockPos pos, CollisionContext context,
+-                                       BlockPlaceContext contextOuter, BlockState stateOuter)
++    private List<Entity> excludeCreativeFlyer(Level level, Entity excluded, AABB bounds, BlockState state,
++                                             Entity source, CollisionContext context, BlockPos pos, boolean checkCanSee)
+     {
+-        Player player = contextOuter.getPlayer();
+-        if (CarpetSettings.creativeNoClip && player != null && player.isCreative() && player.getAbilities().flying)
+-        {
+-            // copy from canPlace
+-            VoxelShape voxelShape = state.getCollisionShape(world, pos, context);
+-            return voxelShape.isEmpty() || world.isUnobstructed(player, voxelShape.move(pos.getX(), pos.getY(), pos.getZ()));
+-
+-        }
+-        return world.isUnobstructed(state, pos, context);
++        return level.getEntities(CarpetSettings.isCreativeFlying(source) ? source : excluded, bounds);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ChunkGenerator_customMobSpawnsMixin.java b/src/main/java/carpet/mixins/ChunkGenerator_customMobSpawnsMixin.java
+index f6c4fee5b2cad4fe93e58db38356faa93b6e58f9..1b33bc3fde5fe85ddeda9ec34f0d161915e33ba2 100644
+--- a/src/main/java/carpet/mixins/ChunkGenerator_customMobSpawnsMixin.java
++++ b/src/main/java/carpet/mixins/ChunkGenerator_customMobSpawnsMixin.java
+@@ -4,7 +4,9 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ import carpet.utils.SpawnOverrides;
+ import it.unimi.dsi.fastutil.longs.LongSet;
+-import net.minecraft.core.Holder;
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import carpet.CarpetSettings;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.util.random.WeightedList;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.StructureManager;
+@@ -16,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.entity.MobCategory;
+-import net.minecraft.world.level.biome.Biome;
+ import net.minecraft.world.level.biome.MobSpawnSettings;
+ import net.minecraft.world.level.chunk.ChunkGenerator;
+ import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+@@ -38,6 +39,9 @@ public abstract class ChunkGenerator_customMobSpawnsMixin
+                                CallbackInfoReturnable<WeightedList<MobSpawnSettings.SpawnerData>> cir,
+                                Map<Structure, LongSet> map, Iterator<?> var6, Map.Entry<Structure, LongSet> entry)
+     {
++        if (mobCategory != MobCategory.MONSTER || !(CarpetSettings.huskSpawningInTemples
++                || CarpetSettings.shulkerSpawningInEndCities || CarpetSettings.piglinsSpawningInBastions)) return;
++        if (!(holder instanceof ServerLevel level) || !TickThread.isTickThreadFor(level, blockPos)) return;
+         WeightedList<MobSpawnSettings.SpawnerData> res = SpawnOverrides.test(structureFeatureManager, entry.getValue(), mobCategory, entry.getKey(), blockPos);
+         if (res != null)
+         {
+diff --git a/src/main/java/carpet/mixins/MinecraftServer_pingPlayerSampleLimit.java b/src/main/java/carpet/mixins/MinecraftServer_pingPlayerSampleLimit.java
+index 176a040e0db994f47a8bc5497338c68577580659..79889bf93a5ea77054e6f6caf12915e4b2805ecf 100644
+--- a/src/main/java/carpet/mixins/MinecraftServer_pingPlayerSampleLimit.java
++++ b/src/main/java/carpet/mixins/MinecraftServer_pingPlayerSampleLimit.java
+@@ -3,8 +3,8 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.injection.Constant;
+-import org.spongepowered.asm.mixin.injection.ModifyConstant;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import org.spongepowered.asm.mixin.injection.At;
+
+ import carpet.CarpetSettings;
+ import net.minecraft.server.MinecraftServer;
+@@ -14,9 +14,11 @@ import net.minecraft.server.MinecraftServer;
+ public abstract class MinecraftServer_pingPlayerSampleLimit
+ {
+
+-	@ModifyConstant(method = "buildPlayerStatus", constant = @Constant(intValue = 12), require = 1)
+-	private int modifyPlayerSampleLimit(int value)
+-	{
+-		return CarpetSettings.pingPlayerListLimit;
+-	}
++	@ModifyExpressionValue(method = "buildPlayerStatus", at = @At(
++			value = "FIELD", target = "Lorg/spigotmc/SpigotConfig;playerSample:I"))
++	private int modifyPlayerSampleLimit(int value)
++	{
++		int limit = CarpetSettings.pingPlayerListLimit;
++		return limit == 12 || value == 0 ? value : limit;
++	}
+ }
+diff --git a/src/main/java/carpet/mixins/Monster_templesMixin.java b/src/main/java/carpet/mixins/Monster_templesMixin.java
+index cde00244faeed9794eebc36cf475552598554c59..85f2177786e4ebf19dff256fccc0bd115486e5af 100644
+--- a/src/main/java/carpet/mixins/Monster_templesMixin.java
++++ b/src/main/java/carpet/mixins/Monster_templesMixin.java
+@@ -2,6 +2,7 @@ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.CarpetSettings;
+ import carpet.utils.SpawnOverrides;
+ import net.minecraft.core.BlockPos;
+@@ -27,6 +28,8 @@ public class Monster_templesMixin
+                                                      EntityType<? extends Mob> entityType, ServerLevelAccessor serverLevelAccessor, EntitySpawnReason entitySpawnReason, BlockPos blockPos, RandomSource randomSource)
+     {
+         return serverWorldAccess.canSeeSky(pos) ||
+-                (CarpetSettings.huskSpawningInTemples && entityType == EntityTypes.HUSK && SpawnOverrides.isStructureAtPosition((ServerLevel)serverWorldAccess, BuiltinStructures.DESERT_PYRAMID, pos));
++                (CarpetSettings.huskSpawningInTemples && entityType == EntityTypes.HUSK && serverWorldAccess instanceof ServerLevel level
++                        && TickThread.isTickThreadFor(level, pos)
++                        && SpawnOverrides.isStructureAtPosition(level, BuiltinStructures.DESERT_PYRAMID, pos));
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Player_fakePlayersMixin.java b/src/main/java/carpet/mixins/Player_fakePlayersMixin.java
+index 9c9c51ea8089036586c797021098dea383626f1d..c373a1b90d4d34ab5f58d76d7f3b4b0d52b42286 100644
+--- a/src/main/java/carpet/mixins/Player_fakePlayersMixin.java
++++ b/src/main/java/carpet/mixins/Player_fakePlayersMixin.java
+@@ -5,6 +5,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import carpet.patches.EntityPlayerMPFake;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.phys.Vec3;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+@@ -13,19 +14,13 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+ @Mixin(Player.class)
+ public abstract class Player_fakePlayersMixin
+ {
+-    /**
+-     * To make sure player attacks are able to knockback fake players
+-     */
+-    @Redirect(
+-            method = "causeExtraKnockback",
+-            at = @At(
+-                    value = "FIELD",
+-                    target = "Lnet/minecraft/world/entity/Entity;syncVelocity:Z",
+-                    ordinal = 0
+-            )
+-    )
+-    private boolean velocityModifiedAndNotCarpetFakePlayer(Entity target)
++    // Keep Paper's velocity event and skip only the post-packet reset for fake players
++    @Redirect(method = "causeExtraKnockback", at = @At(
++            value = "INVOKE",
++            target = "Lnet/minecraft/world/entity/Entity;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"
++    ))
++    private void keepFakePlayerKnockback(Entity target, Vec3 oldMovement)
+     {
+-        return target.syncVelocity && !(target instanceof EntityPlayerMPFake);
++        if (!(target instanceof EntityPlayerMPFake)) target.setDeltaMovement(oldMovement);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Player_parrotMixin.java b/src/main/java/carpet/mixins/Player_parrotMixin.java
+index 81211aa3d21f3ffe1c45d850e48fa7f2c2722c3c..0584098094f35ae66f4f898329b80d403e1d6125 100644
+--- a/src/main/java/carpet/mixins/Player_parrotMixin.java
++++ b/src/main/java/carpet/mixins/Player_parrotMixin.java
+@@ -26,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ @Mixin(Player.class)
+ public abstract class Player_parrotMixin extends LivingEntity
+ {
+-    @Shadow protected abstract void removeEntitiesOnShoulder();
++    @Shadow public abstract void removeEntitiesOnShoulder();
+
+     protected Player_parrotMixin(EntityType<? extends LivingEntity> entityType, Level level) {
+         super(entityType, level);
+diff --git a/src/main/java/carpet/mixins/ServerPlayer_parrotMixin.java b/src/main/java/carpet/mixins/ServerPlayer_parrotMixin.java
+index 3213e73273ff4cd2e8edd131c3c54d01b44eb945..c36f78774c656e295b3b0081dfa7d8e686bff11a 100644
+--- a/src/main/java/carpet/mixins/ServerPlayer_parrotMixin.java
++++ b/src/main/java/carpet/mixins/ServerPlayer_parrotMixin.java
+@@ -4,69 +4,37 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ import carpet.CarpetSettings;
+ import com.mojang.authlib.GameProfile;
+-import net.minecraft.nbt.CompoundTag;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.level.Level;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(ServerPlayer.class)
+ public abstract class ServerPlayer_parrotMixin extends Player {
+
+-    @Shadow
+-    public abstract CompoundTag getShoulderEntityLeft();
+-
+-    @Shadow protected abstract void setShoulderEntityLeft(CompoundTag NbtCompound_1);
+-
+-    @Shadow protected abstract void setShoulderEntityRight(CompoundTag NbtCompound_1);
+-
+-    @Shadow public abstract CompoundTag getShoulderEntityRight();
+-
+-    @Shadow protected abstract void respawnEntityOnShoulder(CompoundTag entityNbt);
+-
+     public ServerPlayer_parrotMixin(Level level, GameProfile gameProfile) {
+         super(level, gameProfile);
+     }
+
+
+-    protected void dismount_left()
++    @Inject(method = "hurtServer", at = @At("RETURN"))
++    private void onDamage(ServerLevel level, DamageSource source, float damage, CallbackInfoReturnable<Boolean> cir)
+     {
+-        respawnEntityOnShoulder(this.getShoulderEntityLeft());
+-        this.setShoulderEntityLeft(new CompoundTag());
+-    }
++        if (!CarpetSettings.persistentParrots || !cir.getReturnValueZ() || this.isShiftKeyDown()) return;
+
+-    protected void dismount_right()
+-    {
+-        respawnEntityOnShoulder(this.getShoulderEntityRight());
+-        this.setShoulderEntityRight(new CompoundTag());
++        // Paper clears the shoulder only when the entity was successfully spawned
++        ServerPlayer player = (ServerPlayer)(Object)this;
++        if (this.random.nextFloat() < damage / 15.0F) player.releaseLeftShoulderEntity();
++        if (this.random.nextFloat() < damage / 15.0F) player.releaseRightShoulderEntity();
+     }
+
+-    @Inject(method = "hurtServer", at = @At("HEAD"))
+-    private void onDamage(ServerLevel serverLevel, DamageSource damageSource_1, float float_1, CallbackInfoReturnable<Boolean> cir)
+-    {
+-        if (CarpetSettings.persistentParrots && !this.isShiftKeyDown())
+-        {
+-            if (this.random.nextFloat() < ((float_1)/15.0) )
+-            {
+-                this.dismount_left();
+-            }
+-            if (this.random.nextFloat() < ((float_1)/15.0) )
+-            {
+-                this.dismount_right();
+-            }
+-        }
+-    }
+-
+-
+     @Redirect(method = "handleShoulderEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;removeEntitiesOnShoulder()V"))
+     private void onRespawnParrotsInstead(ServerPlayer serverPlayer)
+     {
+diff --git a/src/main/java/carpet/mixins/SummonCommand_lightningMixin.java b/src/main/java/carpet/mixins/SummonCommand_lightningMixin.java
+index d453621d7314750a53e4514c49e904af1741cb35..cd142c76dc1a8e2850dc4518a9f927fa6262d38f 100644
+--- a/src/main/java/carpet/mixins/SummonCommand_lightningMixin.java
++++ b/src/main/java/carpet/mixins/SummonCommand_lightningMixin.java
+@@ -3,10 +3,10 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+
+ import carpet.CarpetSettings;
+-import net.minecraft.core.BlockPos;
++import net.minecraft.commands.CommandSourceStack;
++import org.bukkit.event.entity.CreatureSpawnEvent;
+ import net.minecraft.server.commands.SummonCommand;
+ import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.world.DifficultyInstance;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntitySpawnReason;
+ import net.minecraft.world.entity.EntityTypes;
+@@ -15,34 +15,28 @@ import net.minecraft.world.entity.animal.equine.SkeletonHorse;
+ import net.minecraft.world.level.gamerules.GameRules;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Redirect;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(SummonCommand.class)
+ public class SummonCommand_lightningMixin
+ {
+-    @Redirect(method = "createEntity", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/Entity;blockPosition()Lnet/minecraft/core/BlockPos;"
+-    ))
+-    private static BlockPos addRiders(Entity entity)
++    // Folia schedules the actual summon on the destination region
++    @Inject(method = "lambda$createEntity$1", at = @At("RETURN"))
++    private static void addRiders(boolean finalize, Entity entity, CommandSourceStack source, ServerLevel level, CallbackInfo ci)
+     {
+-        // [CM] SummonNaturalLightning - if statement around
+-        if (CarpetSettings.summonNaturalLightning && entity instanceof LightningBolt && !entity.level().isClientSide())
++        if (!CarpetSettings.summonNaturalLightning || !(entity instanceof LightningBolt) || !entity.valid) return;
++        if (!level.getGameRules().get(GameRules.SPAWN_MOBS)) return;
++        if (level.getRandom().nextDouble() >= level.getCurrentDifficultyAt(entity.blockPosition()).getEffectiveDifficulty() * 0.01D) return;
++
++        SkeletonHorse horse = EntityTypes.SKELETON_HORSE.create(level, EntitySpawnReason.EVENT);
++        if (horse != null)
+         {
+-            ServerLevel world = (ServerLevel) entity.level();
+-            BlockPos at = entity.blockPosition();
+-            DifficultyInstance localDifficulty_1 =  world.getCurrentDifficultyAt(at);
+-            boolean boolean_2 = world.getGameRules().get(GameRules.SPAWN_MOBS) && world.getRandom().nextDouble() < (double)localDifficulty_1.getEffectiveDifficulty() * 0.01D;
+-            if (boolean_2) {
+-                SkeletonHorse skeletonHorseEntity_1 = EntityTypes.SKELETON_HORSE.create(world, EntitySpawnReason.EVENT);
+-                skeletonHorseEntity_1.setTrap(true);
+-                skeletonHorseEntity_1.setAge(0);
+-                skeletonHorseEntity_1.setPos(entity.getX(), entity.getY(), entity.getZ());
+-                world.addFreshEntity(skeletonHorseEntity_1);
+-            }
++            horse.setTrap(true);
++            horse.setAge(0);
++            horse.setPos(entity.getX(), entity.getY(), entity.getZ());
++            level.addFreshEntity(horse, CreatureSpawnEvent.SpawnReason.LIGHTNING);
+         }
+-        return entity.blockPosition();
+     }
+-
+ }
