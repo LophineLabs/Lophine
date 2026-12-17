@@ -1,0 +1,143 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Thu, 17 Dec 2026 10:54:00 +0800
+Subject: [PATCH] carpet-trajectory-and-pathfinding
+
+Track arrows through the shared owner-aware constructor and finish
+trajectory logs through the Bukkit removal overload. Preserve the target
+entity when timing both Paper navigation paths for EntityPathfindEvent.
+
+diff --git a/src/main/java/carpet/mixins/AbstractArrowMixin.java b/src/main/java/carpet/mixins/AbstractArrowMixin.java
+index 1eff1e77a531ceb8b2c1587b92429d6935e4b26b..0015a4e8047ec7f1e5bc3535933543501a2ba715 100644
+--- a/src/main/java/carpet/mixins/AbstractArrowMixin.java
++++ b/src/main/java/carpet/mixins/AbstractArrowMixin.java
+@@ -6,6 +6,7 @@ import carpet.logging.LoggerRegistry;
+ import carpet.logging.logHelpers.TrajectoryLogHelper;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityType;
++import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.Level;
+@@ -23,8 +24,8 @@ public abstract class AbstractArrowMixin extends Entity
+     private TrajectoryLogHelper logHelper;
+     public AbstractArrowMixin(EntityType<?> entityType_1, Level world_1) { super(entityType_1, world_1); }
+
+-    @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;DDDLnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V", at = @At("RETURN"))
+-    private void addLogger(final EntityType entityType, final double x, final double y, final double z, final Level level, final ItemStack itemStack, final ItemStack weapon, final CallbackInfo ci)
++    @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;DDDLnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/entity/LivingEntity;)V", at = @At("RETURN"))
++    private void addLogger(final EntityType entityType, final double x, final double y, final double z, final Level level, final ItemStack itemStack, final ItemStack weapon, final LivingEntity owner, final CallbackInfo ci)
+     {
+         if (LoggerRegistry.__projectiles && !level.isClientSide())
+             logHelper = new TrajectoryLogHelper("projectiles");
+diff --git a/src/main/java/carpet/mixins/FallingBlockEntityMixin.java b/src/main/java/carpet/mixins/FallingBlockEntityMixin.java
+index 9b7a44a20fdf79ad90249503c000efeeb922cb20..1d58b967679b9229643459912702256b3b06ebc2 100644
+--- a/src/main/java/carpet/mixins/FallingBlockEntityMixin.java
++++ b/src/main/java/carpet/mixins/FallingBlockEntityMixin.java
+@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.item.FallingBlockEntity;
+ import net.minecraft.world.entity.projectile.Projectile;
+ import net.minecraft.world.level.Level;
++import org.bukkit.event.entity.EntityRemoveEvent;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -36,9 +37,9 @@ public abstract class FallingBlockEntityMixin extends Entity
+     }
+
+     @Override
+-    public void remove(Entity.RemovalReason arg) // reason
++    public void remove(Entity.RemovalReason reason, EntityRemoveEvent.Cause cause)
+     {
+-        super.remove(arg);
++        super.remove(reason, cause);
+         if (LoggerRegistry.__fallingBlocks && logHelper != null)
+             logHelper.onFinish();
+     }
+diff --git a/src/main/java/carpet/mixins/PathNavigation_pathfindingMixin.java b/src/main/java/carpet/mixins/PathNavigation_pathfindingMixin.java
+index 95ea4755a75b0612c0238129915a69b99e125ab8..2f5cac7c42cebca50f6ca003be2158735fe4470b 100644
+--- a/src/main/java/carpet/mixins/PathNavigation_pathfindingMixin.java
++++ b/src/main/java/carpet/mixins/PathNavigation_pathfindingMixin.java
+@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+
+ import java.util.Set;
+ import net.minecraft.core.BlockPos;
++import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.Mob;
+ import net.minecraft.world.entity.ai.navigation.PathNavigation;
+ import net.minecraft.world.level.pathfinder.Path;
+@@ -26,37 +27,24 @@ public abstract class PathNavigation_pathfindingMixin
+     @Shadow @Final protected Mob mob;
+
+
+-    @Shadow protected @Nullable abstract Path createPath(Set<BlockPos> set, int i, boolean bl, int j);
++    @Shadow protected @Nullable abstract Path createPath(Set<BlockPos> targets, @Nullable Entity target, int radiusOffset, boolean above, int reachRange);
+
+-    @Redirect(method =  "createPath(Lnet/minecraft/core/BlockPos;I)Lnet/minecraft/world/level/pathfinder/Path;", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/ai/navigation/PathNavigation;createPath(Ljava/util/Set;IZI)Lnet/minecraft/world/level/pathfinder/Path;"
+-    ))
+-    private Path pathToBlock(PathNavigation entityNavigation, Set<BlockPos> set_1, int int_1, boolean boolean_1, int int_2)
++    @Redirect(method = {
++            "createPath(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/entity/Entity;I)Lnet/minecraft/world/level/pathfinder/Path;",
++            "createPath(Lnet/minecraft/world/entity/Entity;I)Lnet/minecraft/world/level/pathfinder/Path;"
++    }, at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/world/entity/ai/navigation/PathNavigation;createPath(Ljava/util/Set;Lnet/minecraft/world/entity/Entity;IZI)Lnet/minecraft/world/level/pathfinder/Path;"
++    ), require = 2)
++    private @Nullable Path logPath(PathNavigation navigation, Set<BlockPos> targets, @Nullable Entity target, int radiusOffset, boolean above, int reachRange)
+     {
+         if (!LoggerRegistry.__pathfinding)
+-            return createPath(set_1, int_1, boolean_1, int_2);
+-        long start = System.nanoTime();
+-        Path path = createPath(set_1, int_1, boolean_1, int_2);
+-        long finish = System.nanoTime();
+-        float duration = (1.0F*((finish - start)/1000))/1000;
+-        set_1.forEach(b -> PathfindingVisualizer.slowPath(mob, Vec3.atBottomCenterOf(b), duration, path != null)); // ground centered position
+-        return path;
+-    }
++            return createPath(targets, target, radiusOffset, above, reachRange);
+
+-    @Redirect(method =  "createPath(Lnet/minecraft/world/entity/Entity;I)Lnet/minecraft/world/level/pathfinder/Path;", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/ai/navigation/PathNavigation;createPath(Ljava/util/Set;IZI)Lnet/minecraft/world/level/pathfinder/Path;"
+-    ))
+-    private Path pathToEntity(PathNavigation entityNavigation, Set<BlockPos> set_1, int int_1, boolean boolean_1, int int_2)
+-    {
+-        if (!LoggerRegistry.__pathfinding)
+-            return createPath(set_1, int_1, boolean_1, int_2);
+         long start = System.nanoTime();
+-        Path path = createPath(set_1, int_1, boolean_1, int_2);
+-        long finish = System.nanoTime();
+-        float duration = (1.0F*((finish - start)/1000))/1000;
+-        set_1.forEach(b -> PathfindingVisualizer.slowPath(mob, Vec3.atBottomCenterOf(b), duration, path != null));
++        Path path = createPath(targets, target, radiusOffset, above, reachRange);
++        float duration = (System.nanoTime() - start) / 1_000_000.0F;
++        for (BlockPos pos : targets)
++            PathfindingVisualizer.slowPath(mob, Vec3.atBottomCenterOf(pos), duration, path != null);
+         return path;
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ThrowableProjectileMixin.java b/src/main/java/carpet/mixins/ThrowableProjectileMixin.java
+index 04380390918edd4dcdcb94a69cdfbd72db80d71b..71e20cabf25eb2f03c91e31238e7a74a54e6f8de 100644
+--- a/src/main/java/carpet/mixins/ThrowableProjectileMixin.java
++++ b/src/main/java/carpet/mixins/ThrowableProjectileMixin.java
+@@ -9,6 +9,7 @@ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.projectile.Projectile;
+ import net.minecraft.world.entity.projectile.ThrowableProjectile;
+ import net.minecraft.world.level.Level;
++import org.bukkit.event.entity.EntityRemoveEvent;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+@@ -36,9 +37,9 @@ public abstract class ThrowableProjectileMixin extends Entity
+     }
+
+     @Override
+-    public void remove(Entity.RemovalReason arg)
++    public void remove(Entity.RemovalReason reason, EntityRemoveEvent.Cause cause)
+     {
+-        super.remove(arg);
++        super.remove(reason, cause);
+         if (LoggerRegistry.__projectiles && logHelper != null)
+             logHelper.onFinish();
+     }

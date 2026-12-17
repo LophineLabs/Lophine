@@ -309,3 +309,13 @@ Registered five existing Carpet Mixins (47 native and 30 local). With `creativeN
 - The full launcher passed 94 redstone and placement checks, 33 interface and command checks, 239 earlier regressions and the enabled/disabled/reenabled sequence.
 - With the limit set to 96, the saved 64 × 3 × 3 structure contained a diamond block at relative position (63, 0, 2). The operator confirmed that loading restored it after removal. Hostile cap commands accepted 140, 35 and 70 in sequence.
 - Console commands issued immediately at startup hit a null world during setup. After delaying the commands, the client session and normal shutdown logged no errors. The server saved worlds and player data and exited with code 0.
+
+## 2026-12-17 native Carpet coral, cactus, piston and logging Mixins
+
+Registered ten native Mixins (57 native and 30 local). The first five cover coral plants and fans, cactus rotation by hand and dispenser, and piston interactions with players. Patch 0020 uses `Vec3.with` to change only the piston axis for fake players on slime. This avoids a missing compiler-generated enum switch class after Mixin transformation.
+
+The other five cover arrow, throwable and falling block trajectories, pathfinding and fake player movement. Patch 0021 hooks the shared arrow constructor and Bukkit removal overload, forwards removal causes and preserves the target of Paper's pathfinding event. Timing runs only with pathfinding subscribers. Rule defaults are unchanged.
+
+- On `ef4389f5`, JDK 25 packaging with ComfreyWeight and MorninggloryClip 1.0.6 and language verification passed. Both launchers passed the same 137 rule and 49 movement and logging checks. The first batch alone missed 26 of the 49 expectations.
+- All 497 previous checks passed, including 131 flight, structure and mob cap checks, 94 redstone and placement checks, 33 interface and command checks and 239 earlier regressions. Disabling Carpet selected the base JAR. Reenabling it restored the original full JAR hash.
+- The live client displayed projectile samples with position and velocity tooltips. The operator confirmed that the slime piston moved the fake player on retest. The server saved all worlds and player data and exited normally.

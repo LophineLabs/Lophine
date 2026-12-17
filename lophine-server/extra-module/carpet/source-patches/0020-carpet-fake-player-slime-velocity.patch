@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Thu, 17 Dec 2026 01:38:00 +0800
+Subject: [PATCH] carpet-fake-player-slime-velocity
+
+Use Vec3.with to replace only the piston axis. An enum switch in the
+redirect would reference a synthetic switch map that the launcher
+cannot load after Mixin relocates it to PistonMovingBlockEntity.
+
+diff --git a/src/main/java/carpet/mixins/PistonMovingBlockEntity_playerHandlingMixin.java b/src/main/java/carpet/mixins/PistonMovingBlockEntity_playerHandlingMixin.java
+index 252884a103b53d443de15e96e2b690f4d99625dc..ada848e93b037b4f9b8c2be6695741b6229592ba 100644
+--- a/src/main/java/carpet/mixins/PistonMovingBlockEntity_playerHandlingMixin.java
++++ b/src/main/java/carpet/mixins/PistonMovingBlockEntity_playerHandlingMixin.java
+@@ -46,17 +46,8 @@ public abstract class PistonMovingBlockEntity_playerHandlingMixin
+         if (entity instanceof EntityPlayerMPFake && pistonBlockEntity.getMovedState().is(Blocks.SLIME_BLOCK))
+         {
+             Vec3 vec3d = entity.getDeltaMovement();
+-            double x = vec3d.x;
+-            double y = vec3d.y;
+-            double z = vec3d.z;
+             Direction direction = pistonBlockEntity.getMovementDirection();
+-            switch (direction.getAxis()) {
+-                case X -> x = direction.getStepX();
+-                case Y -> y = direction.getStepY();
+-                case Z -> z = direction.getStepZ();
+-            }
+-
+-            entity.setDeltaMovement(x, y, z);
++            entity.setDeltaMovement(vec3d.with(direction.getAxis(), direction.getAxisDirection().getStep()));
+         }
+         return entity.getPistonPushReaction();
+     }
