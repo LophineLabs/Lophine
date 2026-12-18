@@ -77,7 +77,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("fun.bm.lophine:lophine-api:26.3.build.+")
+    compileOnly("fun.bm.lophine:lophine-api:26.4.1.build.+")
 }
 
 java {
@@ -100,7 +100,7 @@ java {
 <dependency>
     <groupId>fun.bm.lophine</groupId>
     <artifactId>lophine-api</artifactId>
-    <version>[26.3.build,)</version>
+    <version>[26.4.1.build,)</version>
 </dependency>
 </dependencies>
 ```
