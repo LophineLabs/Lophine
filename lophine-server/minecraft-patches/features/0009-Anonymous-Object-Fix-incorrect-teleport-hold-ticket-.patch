@@ -9,29 +9,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 Reset stored positions before async placement following Folia PR 555.
-Sync tracked passenger positions on pairing following Paper e31a9a890.
 
-diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index f3154bc448a990bbb18b2f58144d639a21678e1f..b5a9203c464fe716c0b92d181c95c3c42e27c802 100644
---- a/net/minecraft/server/level/ServerEntity.java
-+++ b/net/minecraft/server/level/ServerEntity.java
-@@ -425,6 +425,16 @@ public class ServerEntity {
-             // CraftBukkit end
-         }
-
-+        // Paper start - pair passengers at their actual position after a teleport
-+        if (this.entity.isPassenger()) {
-+            this.positionCodec.setBase(this.entity.trackingPosition());
-+            this.wasRiding = true;
-+        } else if (this.entity instanceof ServerPlayer
-+            && (net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().x()) != this.entity.chunkPosition().x()
-+                || net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().z()) != this.entity.chunkPosition().z())) {
-+            this.onTeleport();
-+        }
-+        // Paper end - pair passengers at their actual position after a teleport
-         Packet<ClientGamePacketListener> packet = this.entity.getAddEntityPacket(this);
-         broadcast.accept(packet);
-         if (this.trackedDataValues != null) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
 index feb1a72f3d2765dacb354f34723ababec458a27e..e4865bc19a11cd0527bfafebb2798e5f5a540ece 100644
 --- a/net/minecraft/server/level/ServerPlayer.java

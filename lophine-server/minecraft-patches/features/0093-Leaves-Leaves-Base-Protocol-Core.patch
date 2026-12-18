@@ -108,13 +108,13 @@ index fff1895a645ce0017432d7ae446d80e56939bc8d..c51d4480e7c205e91a78001b1123769e
              bridge.removeChannel(channel);
          }
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index e074fe9eb6a1e6cb30b7de522fcac673dcb81960..ca9993d703f523cda4ede40c5360d612856f5e3e 100644
+index 47eb42908b6d0647533cfb739874e2e5287c20f1..8549df08f2e20016984f7bfbf71a7e822a948e3f 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-@@ -103,6 +103,7 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
-     public void startConfiguration() {
+@@ -104,6 +104,7 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
          new io.papermc.paper.event.connection.configuration.PlayerConnectionInitialConfigureEvent(this.paperConnection).callEvent(); // Paper
          this.send(new ClientboundCustomPayloadPacket(new BrandPayload(this.server.getServerModName())));
+         this.paperConnection.sendSupportedChannels(); // Paper - send supported plugin channels during configuration
 +        org.leavesmc.leaves.protocol.core.LeavesProtocolManager.handleConfigurationStart(this); // Leaves - protocol
          ServerLinks serverLinks = this.server.serverLinks();
          // Paper start

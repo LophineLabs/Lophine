@@ -12,8 +12,6 @@ Content-Transfer-Encoding: 8bit
 
 由于世界卸载可能发生在玩家登录或者传送的过程中,所以我使用了引用计数器来避免这个竟态条件的发生
 
-Allow level-data serialization before Bukkit initialization, following Paper a9c57203d.
-
 diff --git a/io/papermc/paper/threadedregions/RegionShutdownThread.java b/io/papermc/paper/threadedregions/RegionShutdownThread.java
 index 68751f44518a9451e1bf87a441926ce61d8c04dd..591002c9fdb58b5ee9d54d092c913a9eee01e6ec 100644
 --- a/io/papermc/paper/threadedregions/RegionShutdownThread.java
@@ -522,21 +520,3 @@ index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a76
  
                      if (teleportComplete != null) {
                          teleportComplete.accept(teleported);
-diff --git a/net/minecraft/world/level/storage/PrimaryLevelData.java b/net/minecraft/world/level/storage/PrimaryLevelData.java
-index 287b71aa7c7df97f512726b514af84b374db1c8b..3e45a7578050c287a5c5929c18720481af6ed586 100644
---- a/net/minecraft/world/level/storage/PrimaryLevelData.java
-+++ b/net/minecraft/world/level/storage/PrimaryLevelData.java
-@@ -160,7 +160,12 @@ public class PrimaryLevelData implements ServerLevelData, WorldData {
-         }
-
-         tag.store(WorldDataConfiguration.MAP_CODEC, this.settings.dataConfiguration());
--        tag.putString("Bukkit.Version", org.bukkit.Bukkit.getName() + "/" + org.bukkit.Bukkit.getVersion() + "/" + org.bukkit.Bukkit.getBukkitVersion()); // CraftBukkit
-+        // Paper start - the server may be unavailable if startup failed before Bukkit initialization
-+        org.bukkit.Server server = org.bukkit.Bukkit.getServer();
-+        if (server != null) {
-+            tag.putString("Bukkit.Version", server.getName() + "/" + server.getVersion() + "/" + server.getBukkitVersion());
-+        }
-+        // Paper end - handle early startup failures
-     }
-
-     public static void writeLastPlayed(final CompoundTag tag) {
