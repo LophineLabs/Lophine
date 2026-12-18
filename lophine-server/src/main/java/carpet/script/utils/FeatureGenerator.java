@@ -241,7 +241,9 @@ public class FeatureGenerator {
         ChunkGeneratorStructureState structureState = chunkSource.getGeneratorState();
         List<StructurePlacement> structureConfig = structureState.getPlacementsForStructure(Holder.direct(structure));
         ChunkPos chunkPos = ChunkPos.containing(pos);
-        boolean couldPlace = structureConfig.stream().anyMatch(p -> p.isStructureChunk(structureState, chunkPos.x(), chunkPos.z()));
+        boolean couldPlace = structureConfig.stream().anyMatch(placement -> placement.isStructureChunk(
+                structureState, chunkPos.x(), chunkPos.z(),
+                placement instanceof ChunkGeneratorStructureState.KeyedRandomSpreadStructurePlacement keyed ? keyed.key : null));
         if (!couldPlace) {
             return Value.NULL;
         }

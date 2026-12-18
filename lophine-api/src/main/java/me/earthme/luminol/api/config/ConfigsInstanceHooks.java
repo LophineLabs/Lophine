@@ -95,7 +95,7 @@ public interface ConfigsInstanceHooks {
      * @param value    the raw file or staged value
      * @return a converted value, or empty to use the generic converter
      */
-    default Optional<Object> tryTransform(@NotNull LuminolConfigsInstance instance, @NotNull Field field, Object value) {
+    default @NotNull Optional<Object> tryTransform(@NotNull LuminolConfigsInstance instance, @NotNull Field field, @NotNull Object value) {
         return Optional.empty();
     }
 
@@ -108,7 +108,7 @@ public interface ConfigsInstanceHooks {
      * @param previous previous live value
      * @param current  resulting live value
      */
-    default void afterValueChanged(@NotNull LuminolConfigsInstance instance, @NotNull Field field, Object previous, Object current) {
+    default void afterValueChanged(@NotNull LuminolConfigsInstance instance, @NotNull Field field, @Nullable Object previous, @Nullable Object current) {
     }
 
     /**

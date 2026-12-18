@@ -5,20 +5,20 @@ Subject: [PATCH] Add config to enable raytracing tracker
 
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index f5601ee683c9daef74ab34c96b70d990ac6cf534..ef8c1e81327dd3dd3535bb86920f2522f00b0b35 100644
+index cd1de8f498ba806b2f0a8fda09e12e7a8f45db04..1eef5b0507d1f4b7876ddaa3d3061215ccfffe19 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
-@@ -1404,7 +1404,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
-                 double distanceSquared = deltaToPlayerX * deltaToPlayerX + deltaToPlayerZ * deltaToPlayerZ; // Paper
-                 double rangeSquared = visibleRange * visibleRange;
-                 // Paper start - Configurable entity tracking range by Y
--                boolean visibleToPlayer = distanceSquared <= rangeSquared;
-+                boolean visibleToPlayer = distanceSquared <= rangeSquared && !entity.isCulled(); // Luminol - Ray tracing entity tracker
-                 if (visibleToPlayer && level.paperConfig().entities.trackingRangeY.enabled) {
-                     double rangeY = level.paperConfig().entities.trackingRangeY.get(this.entity, -1);
-                     if (rangeY != -1) {
+@@ -1423,6 +1423,8 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+                     visibleToPlayer = false;
+                 }
+                 // CraftBukkit end
++                // Lophine - ray tracing is per viewer and requires the same owning region
++                if (visibleToPlayer && player.cullTask != null && player.cullTask.isCulled(this.entity)) visibleToPlayer = false;
+                 if (visibleToPlayer) {
+                     if (this.seenBy.add(player.connection)) {
+                         // Paper start - entity tracking events
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 7fef3af6d21868a7ea7f535c3c54defe05249ba5..6dd017103f291f8e3dca104b1b90a78c160db6a2 100644
+index 5b5d42a8cf53410e85d29459ff2e8e56870a704c..6545b8c940e529f06bc76fe484b5f74a6b441704 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -30,7 +30,7 @@ index 7fef3af6d21868a7ea7f535c3c54defe05249ba5..6dd017103f291f8e3dca104b1b90a78c
      // CraftBukkit start
      private static final int CURRENT_LEVEL = 2;
      static boolean isLevelAtLeast(ValueInput input, int level) {
-@@ -6829,4 +6829,48 @@ public abstract class Entity
+@@ -6856,4 +6856,48 @@ public abstract class Entity
      // Leaf end - Lithium - equipment tracking
  
      public boolean shouldTickHot() { return this.tickCount > 20 * 10 && this.isAlive(); } // KioCG
@@ -96,67 +96,30 @@ index 140866de69fb9ad894c486c96e0c4dca280bf111..b6812bc20e6f4f29bc37c39169decab3
      public EntityType(
          final EntityType.EntityFactory<T> factory,
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 2c1220ee842719d030eb47ea7b3cd2e313afeaac..3de1e8c6f51dbfa3f4ccadeb0cc08642398e90e0 100644
+index 1c7b7c8020e4aa7f635bb574bcfcf00cceb1e49e..30a23e10b1ce9b10801a5af2797a1f1a1fb531b4 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -191,6 +191,25 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -198,6 +198,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          return (org.bukkit.craftbukkit.entity.CraftHumanEntity) super.getBukkitEntity();
      }
      // CraftBukkit end
-+    // Luminol start - Raytracing entity tracker
-+    public dev.tr7zw.entityculling.CullTask cullTask;
-+    {
-+        if (!fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.enabled.get()) {
-+            this.cullTask = null;
-+        }else {
-+            final com.logisticscraft.occlusionculling.OcclusionCullingInstance culling = new com.logisticscraft.occlusionculling.OcclusionCullingInstance(
-+                    fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.tracingDistance.get(),
-+                    new dev.tr7zw.entityculling.DefaultChunkDataProvider(this.level())
-+            );
-+
-+            this.cullTask = new dev.tr7zw.entityculling.CullTask(
-+                    culling, this,
-+                    fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.hitboxLimit.get(),
-+                    fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.checkIntervalMs.get()
-+            );
-+        }
-+    }
-+    // Luminol end
- 
++    public dev.tr7zw.entityculling.@Nullable CullTask cullTask; // Lophine - per-viewer ray tracing
+
      public Player(final Level level, final GameProfile gameProfile) {
          super(EntityTypes.PLAYER, level);
-@@ -250,6 +269,26 @@ public abstract class Player extends Avatar implements ContainerUser {
- 
+@@ -262,6 +263,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+
      @Override
      public void tick() {
-+        // Luminol start - Ray tracing entity tracker
-+        if (!fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.enabled.get()) {
-+            if (this.cullTask != null) this.cullTask.signalStop();
-+            this.cullTask = null;
-+        }else {
-+            final com.logisticscraft.occlusionculling.OcclusionCullingInstance culling = new com.logisticscraft.occlusionculling.OcclusionCullingInstance(
-+                    fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.tracingDistance.get(),
-+                    new dev.tr7zw.entityculling.DefaultChunkDataProvider(this.level())
-+            );
-+
-+            this.cullTask = new dev.tr7zw.entityculling.CullTask(
-+                    culling, this,
-+                    fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.hitboxLimit.get(),
-+                    fun.bm.lophine.config.modules.experiment.RayTrackingEntityTrackerConfig.checkIntervalMs.get()
-+            );
-+        }
-+        if (this.cullTask != null) this.cullTask.setup();
-+        if (this.cullTask != null) this.cullTask.requestCullSignal(); // Luminol - Ray tracing entity tracker
-+        // Luminol end
-+
++        this.cullTask = dev.tr7zw.entityculling.CullTask.tick(this, this.cullTask); // Lophine - per-viewer ray tracing
          this.noPhysics = this.isSpectator();
          if (this.isSpectator() || this.isPassenger()) {
              this.setOnGround(false);
-@@ -1415,6 +1454,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1447,6 +1449,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          if (this.hasContainerOpen()) {
              this.doCloseContainer();
          }
-+        if (this.cullTask != null) this.cullTask.signalStop(); // Luminol - Ray tracing entity tracker
++        this.cullTask = null; // Lophine - release the viewer cache
      }
- 
+
      @Override

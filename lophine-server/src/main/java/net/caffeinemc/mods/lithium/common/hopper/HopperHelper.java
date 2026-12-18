@@ -40,7 +40,7 @@ public class HopperHelper {
 
     public static boolean tryMoveSingleItem(Container to, ItemStack stack, @Nullable Direction fromDirection) {
         ItemStack transferChecker;
-        if (to.lithium$itemInsertionTestRequiresStackSize1()) {
+        if (to.lithium$itemInsertionTestRequiresStackSize1() && stack.getCount() > 1) {
             transferChecker = stack.copy();
             transferChecker.setCount(1);
         } else {
@@ -84,62 +84,60 @@ public class HopperHelper {
         return false;
     }
 
-    private static int calculateReducedSignalStrength(float contentWeight, int inventorySize, int inventoryMaxCountPerStack, int numOccupiedSlots, int itemStackCount, int itemStackMaxCount) {
-        //contentWeight adaption can include rounding error for non-power of 2 max stack sizes, which do not exist in vanilla anyways
-        int maxStackSize = Math.min(inventoryMaxCountPerStack, itemStackMaxCount);
-        int newNumOccupiedSlots = numOccupiedSlots - (itemStackCount == 1 ? 1 : 0);
-        float newContentWeight = contentWeight - (1f / (float) maxStackSize);
-        newContentWeight /= (float) inventorySize;
-        return Mth.floor(newContentWeight * 14.0F) + (newNumOccupiedSlots > 0 ? 1 : 0);
-    }
-
-    public static ComparatorUpdatePattern determineComparatorUpdatePattern(Container from, LithiumStackList fromStackList) {
-        if ((from instanceof HopperBlockEntity) || !(from instanceof BaseContainerBlockEntity)) {
+    // Lithium 9692ab5/f3fc4d9 - measure the entire container in slot order. Subtracting a
+    // single weight from the final sum rounds differently for non-power-of-two limits.
+    static ComparatorUpdatePattern determineComparatorUpdatePattern(Container source, LithiumStackList measured, int start, int end) {
+        if (source instanceof HopperBlockEntity || !(source instanceof BaseContainerBlockEntity)) {
             return ComparatorUpdatePattern.NO_UPDATE;
         }
-        //calculate the signal strength of the inventory, but also keep the content weight variable
-        float contentWeight = 0f;
-        int numOccupiedSlots = 0;
-
-        // Leaf start - cache method call results to avoid repeated interface dispatch
-        int containerSize = from.getContainerSize();
-        int containerMaxStackSize = from.getMaxStackSize();
-
-        for (int j = 0; j < containerSize; ++j) {
-            // Leaf end - cache method call results to avoid repeated interface dispatch
-            ItemStack itemStack = from.getItem(j);
-            if (!itemStack.isEmpty()) {
-                int maxStackSize = Math.min(containerMaxStackSize, itemStack.getMaxStackSize()); // Leaf - cache method call results to avoid repeated interface dispatch
-                contentWeight += itemStack.getCount() / (float) maxStackSize;
-                ++numOccupiedSlots;
-            }
-        }
-        float f = contentWeight;
-        f /= (float) containerSize; // Leaf - cache method call results to avoid repeated interface dispatch
-        int originalSignalStrength = Mth.floor(f * 14.0F) + (numOccupiedSlots > 0 ? 1 : 0);
-
-
-        ComparatorUpdatePattern updatePattern = ComparatorUpdatePattern.NO_UPDATE;
-        //check the signal strength change when failing to extract from each slot
-        int[] availableSlots = from instanceof WorldlyContainer ? ((WorldlyContainer) from).getSlotsForFace(Direction.DOWN) : null;
-        WorldlyContainer sidedInventory = from instanceof WorldlyContainer ? (WorldlyContainer) from : null;
-        int fromSize = availableSlots != null ? availableSlots.length : containerSize; // Leaf - cache method call results to avoid repeated interface dispatch
-        for (int i = 0; i < fromSize; i++) {
-            int fromSlot = availableSlots != null ? availableSlots[i] : i;
-            ItemStack itemStack = fromStackList.get(fromSlot);
-            if (!itemStack.isEmpty() && (sidedInventory == null || sidedInventory.canTakeItemThroughFace(fromSlot, itemStack, Direction.DOWN))) {
-                int newSignalStrength = calculateReducedSignalStrength(contentWeight, containerSize, containerMaxStackSize, numOccupiedSlots, itemStack.getCount(), itemStack.getMaxStackSize()); // Leaf - cache method call results to avoid repeated interface dispatch
-                if (newSignalStrength != originalSignalStrength) {
-                    updatePattern = updatePattern.thenDecrementUpdateIncrementUpdate();
-                } else {
-                    updatePattern = updatePattern.thenUpdate();
-                }
-                if (!updatePattern.isChainable()) {
-                    break; //if the pattern is indistinguishable from all extensions of the pattern, stop iterating
+        WorldlyContainer sided = source instanceof WorldlyContainer container ? container : null;
+        int[] available = sided == null ? null : sided.getSlotsForFace(Direction.DOWN);
+        int first = -1;
+        if (available != null) {
+            for (int slot : available) {
+                ItemStack stack = measured.get(start + slot);
+                if (!stack.isEmpty() && sided.canTakeItemThroughFace(slot, stack, Direction.DOWN)) {
+                    first = start + slot;
+                    break;
                 }
             }
+            if (first == -1) return ComparatorUpdatePattern.NO_UPDATE;
         }
-        return updatePattern;
+
+        float total = 0.0F;
+        float minimum = Float.POSITIVE_INFINITY;
+        float firstReduced = 0.0F;
+        int size = measured.size();
+        for (int i = 0; i < size; i++) {
+            ItemStack stack = measured.get(i);
+            if (stack.isEmpty()) continue;
+            int limit = Math.min(measured.maxCountPerStack, fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack));
+            int count = stack.getCount();
+            // Match Leaves' clamp for overstacked containers.
+            float weight = Math.min(1.0F, (float) count / limit);
+            minimum += weight;
+            if (i >= start && i < end && (available == null || (containsSlot(available, i - start)
+                    && sided.canTakeItemThroughFace(i - start, stack, Direction.DOWN)))) {
+                if (first == -1) first = i;
+                float reduced = Math.min(1.0F, (float) (count - 1) / limit);
+                minimum = Math.min(minimum, total + reduced);
+                firstReduced += first == i ? reduced : weight;
+            } else {
+                firstReduced += weight;
+            }
+            total += weight;
+        }
+        if (first == -1) return ComparatorUpdatePattern.NO_UPDATE;
+        int signal = Mth.lerpDiscrete(total / size, 0, 15);
+        if (Mth.lerpDiscrete(minimum / size, 0, 15) == signal) return ComparatorUpdatePattern.UPDATE;
+        return Mth.lerpDiscrete(firstReduced / size, 0, 15) != signal
+                ? ComparatorUpdatePattern.DECREMENT_UPDATE_INCREMENT_UPDATE
+                : ComparatorUpdatePattern.UPDATE_DECREMENT_UPDATE_INCREMENT_UPDATE;
+    }
+
+    private static boolean containsSlot(int[] slots, int target) {
+        for (int slot : slots) if (slot == target) return true;
+        return false;
     }
 
     public static Container replaceDoubleInventory(Container blockInventory) {

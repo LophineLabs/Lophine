@@ -32,12 +32,12 @@ public class BotActionScheduleEvent extends BotActionEvent implements Cancellabl
     private final CommandSender sender;
     private boolean cancel = false;
 
-    public BotActionScheduleEvent(@NotNull Bot who, String actionName, UUID actionUUID, CommandSender sender) {
+    public BotActionScheduleEvent(@NotNull Bot who, @NotNull String actionName, @NotNull UUID actionUUID, @Nullable CommandSender sender) {
         super(who, actionName, actionUUID);
         this.sender = sender;
     }
 
-    public static HandlerList getHandlerList() {
+    public static @NotNull HandlerList getHandlerList() {
         return handlers;
     }
 

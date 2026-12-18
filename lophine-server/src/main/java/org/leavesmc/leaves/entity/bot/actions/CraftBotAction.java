@@ -61,7 +61,7 @@ public abstract class CraftBotAction<T extends BotAction<T>, S extends AbstractB
     @Override
     public void setOnFail(Consumer<T> onFail) {
         this.onFail = onFail;
-        serverAction.setOnFail(it -> onFail.accept(creator.apply(it)));
+        serverAction.setOnFail(onFail == null ? null : it -> onFail.accept(creator.apply(it)));
     }
 
     @Override
@@ -72,7 +72,7 @@ public abstract class CraftBotAction<T extends BotAction<T>, S extends AbstractB
     @Override
     public void setOnSuccess(Consumer<T> onSuccess) {
         this.onSuccess = onSuccess;
-        serverAction.setOnSuccess(it -> onSuccess.accept(creator.apply(it)));
+        serverAction.setOnSuccess(onSuccess == null ? null : it -> onSuccess.accept(creator.apply(it)));
     }
 
     @Override
@@ -83,7 +83,7 @@ public abstract class CraftBotAction<T extends BotAction<T>, S extends AbstractB
     @Override
     public void setOnStop(Consumer<T> onStop) {
         this.onStop = onStop;
-        serverAction.setOnStop(it -> onStop.accept(creator.apply(it)));
+        serverAction.setOnStop(onStop == null ? null : it -> onStop.accept(creator.apply(it)));
     }
 
     @Override

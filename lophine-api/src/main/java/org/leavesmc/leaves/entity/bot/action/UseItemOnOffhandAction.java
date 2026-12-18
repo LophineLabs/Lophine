@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action where a bot uses an item in its offhand on a block.
  */
+@NullMarked
 public interface UseItemOnOffhandAction extends TimerBotAction<UseItemOnOffhandAction> {
 
     /**

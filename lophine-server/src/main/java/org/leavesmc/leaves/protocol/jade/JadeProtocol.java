@@ -228,7 +228,7 @@ public class JadeProtocol implements LeavesProtocol {
     public static void requestEntityData(ServerPlayer player, RequestEntityPayload payload) {
         ServerLevel level = player.level();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
-            if (player.level() != level || player.hasDisconnected()) return;
+            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player)) return;
             EntityAccessor accessor = payload.data().unpack(player);
             if (accessor == null) {
                 return;
@@ -266,7 +266,7 @@ public class JadeProtocol implements LeavesProtocol {
     public static void requestBlockData(ServerPlayer player, RequestBlockPayload payload) {
         ServerLevel level = player.level();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
-            if (player.level() != level || player.hasDisconnected()) return;
+            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player)) return;
             BlockPos pos = payload.data().hit().getBlockPos();
             double maxDistance = Mth.square(player.blockInteractionRange() + JadeProtocolConfig.positionDeviation());
             if (pos.distSqr(player.blockPosition()) > maxDistance || !TickThread.isTickThreadFor(level, pos) || !level.isLoaded(pos)) {

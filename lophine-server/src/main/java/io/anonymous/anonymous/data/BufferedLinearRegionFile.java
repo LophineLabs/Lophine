@@ -1611,7 +1611,12 @@ public class BufferedLinearRegionFile implements io.anonymous.anonymous.data.Reg
         private void loadChunksFromBucketData(ByteBuffer decompressed, int beginChunkIndex) throws IOException {
             for (int chunkIndex = beginChunkIndex; chunkIndex < beginChunkIndex + BUCKET_SIZE; chunkIndex++) {
                 final int chunkSectionDataSize = decompressed.getInt();
-                if (chunkSectionDataSize <= 0) continue;
+                if (chunkSectionDataSize < 0) {
+                    throw new IOException("Negative chunk section length " + chunkSectionDataSize + " for index " + chunkIndex);
+                }
+                if (chunkSectionDataSize == 0) {
+                    continue;
+                }
 
                 // slice instead of copying the section bytes out
                 final ByteBuffer section = decompressed.slice(decompressed.position(), chunkSectionDataSize);

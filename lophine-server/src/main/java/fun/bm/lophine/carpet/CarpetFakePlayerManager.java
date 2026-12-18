@@ -31,6 +31,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -135,7 +136,6 @@ public final class CarpetFakePlayerManager {
         if (bot.connection.connection.getPlayer() != bot) {
             throw new IllegalStateException("Bot connection is not bound to its bot player");
         }
-        bot.connection.markClientLoaded();
         // Preserve the established NPC metadata contract with an independent Carpet owner.
         bot.getBukkitEntity().setMetadata("NPC", new org.bukkit.metadata.FixedMetadataValue(MinecraftInternalPlugin.INSTANCE, true));
         bot.setServerLevel(world);
@@ -170,6 +170,8 @@ public final class CarpetFakePlayerManager {
                                             bot.setRot(rotation.y, rotation.x);
                                             targetWorld.getCurrentWorldData().connections.add(bot.connection.connection);
                                             bot.connection.teleport(bot.getX(), bot.getY(), bot.getZ(), bot.getYRot(), bot.getXRot());
+                                            // The synthetic listener acknowledges the initial load on the destination region.
+                                            bot.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
                                             targetWorld.addNewPlayer(bot);
                                             if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.fakePlayerSpawnNoKnockback) {
                                                 bot.setDeltaMovement(Vec3.ZERO);
@@ -306,6 +308,7 @@ public final class CarpetFakePlayerManager {
     }
 
     private boolean carpetRemoveBotNative(CarpetFakePlayer bot, Removal event, boolean resume) {
+        fun.bm.lophine.carpet.tis.TisPossession.returnToAccount(bot);
         bot.disconnect();
 
         if (!bot.containerMenu.getCarried().isEmpty()) {
@@ -359,9 +362,6 @@ public final class CarpetFakePlayerManager {
     }
 
     private boolean carpetFinishBotRemoval(CarpetFakePlayer bot, Removal event) {
-        if (bot.connection instanceof CarpetFakePlayerPacketListener listener && listener.possession != null) {
-            listener.possession.bodyUnavailable();
-        }
         bot.level().getCurrentWorldData().connections.remove(bot.connection.connection);
         CarpetSyntheticPlayerChannel.close(bot.connection.connection);
         fun.bm.lophine.carpet.ams.AmsFakePlayers.removed(bot);

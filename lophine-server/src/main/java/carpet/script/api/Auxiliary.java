@@ -1013,7 +1013,8 @@ public class Auxiliary {
                             throw new InternalExpressionException("Created datapack was unavailable or already selected");
                         List<Pack> list = Lists.newArrayList(packManager.getSelectedPacks());
                         resourcePackProfile.getDefaultPosition().insert(list, resourcePackProfile, Pack::selectionConfig, false);
-                        return server.reloadResources(list.stream().map(Pack::getId).toList());
+                        return server.reloadResources(list.stream().map(Pack::getId).toList(),
+                                io.papermc.paper.event.server.ServerResourcesReloadedEvent.Cause.PLUGIN);
                     });
                     carpet.script.external.ScarpetRuntime.await(reload);
                     return Value.TRUE;

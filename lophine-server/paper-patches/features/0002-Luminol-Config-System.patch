@@ -27,6 +27,19 @@ index 75512dd88b39fb146b1dc1edce54fd7ad48cd8f0..b3dadedbcdd9ba8ac309a919bba713a7
      // Folia start - region TPS API
      /**
       * Gets the TPS from the region which owns the specified location, or {@code null} if no region owns
+diff --git a/src/test/java/org/bukkit/support/RegistryHelper.java b/src/test/java/org/bukkit/support/RegistryHelper.java
+index 614de335a72a4272b2aa4abf0d2463a75405a1cb..3231c223553e0748a1d893c6c7177608164b4584 100644
+--- a/src/test/java/org/bukkit/support/RegistryHelper.java
++++ b/src/test/java/org/bukkit/support/RegistryHelper.java
+@@ -92,6 +92,8 @@ public final class RegistryHelper {
+     }
+
+     public static void setup(FeatureFlagSet enabledFeatures) {
++        // Lophine - registry tests do not run the server's configuration bootstrap.
++        me.earthme.luminol.api.config.WorldValues.setInstance(new me.earthme.luminol.config.ServerWorldValues());
+         SharedConstants.tryDetectVersion();
+         Bootstrap.bootStrap();
+         Bootstrap.validate();
 diff --git a/src/test/java/org/bukkit/support/extension/BaseExtension.java b/src/test/java/org/bukkit/support/extension/BaseExtension.java
 index 780988a699f97dc574a3ee57869a816d4f76d117..c0d2539411bb7494386d4d84c428181f1b4b4a53 100644
 --- a/src/test/java/org/bukkit/support/extension/BaseExtension.java

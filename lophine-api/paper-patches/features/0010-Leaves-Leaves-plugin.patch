@@ -8,30 +8,30 @@ As part of: Leaves (https://github.com/HyacinthHaru/Leaves/blob/90080d238e2fcfc1
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/src/main/java/org/bukkit/Bukkit.java b/src/main/java/org/bukkit/Bukkit.java
-index af827f4eb738bc236fb2088d3d4ac0b1a6b2d752..c36ec5f259c51cd2202db487eb089c1433ef6414 100644
+index 85695c2f714220f1958f7845f9042ed71588504e..82bb315dc2e5207d385755c8746cddd0d70e3de6 100644
 --- a/src/main/java/org/bukkit/Bukkit.java
 +++ b/src/main/java/org/bukkit/Bukkit.java
-@@ -3127,4 +3127,10 @@ public final class Bukkit {
+@@ -3133,4 +3133,10 @@ public final class Bukkit {
      public static void restart() {
          server.restart();
      }
 +
 +    // Leaves start - Feature API
-+    public static org.leavesmc.leaves.plugin.FeatureManager getFeatureManager() {
++    public static @NotNull org.leavesmc.leaves.plugin.FeatureManager getFeatureManager() {
 +        return server.getFeatureManager();
 +    }
 +    // Leaves end - Feature API
  }
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index f6c6c9886850c0a3e9d3766b207b06f471cf7678..7fa51a68cf3dfa1de44e794fb35eb7c8bf938c27 100644
+index 78de174d4862ed39a06d0b0de991c4e64a16d688..9eb9a7ad2205e2bae43905be4a7df538092b9db5 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -2856,6 +2856,10 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
-     me.earthme.luminol.api.config.LuminolConfigBuilder getLuminolConfigBuilder();
+@@ -2815,6 +2815,10 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+     @NotNull me.earthme.luminol.api.config.LuminolConfigBuilder getLuminolConfigBuilder();
      // Luminol end - Luminol Config API
- 
+
 +    // Leaves start - Feature API
-+    org.leavesmc.leaves.plugin.FeatureManager getFeatureManager();
++    @NotNull org.leavesmc.leaves.plugin.FeatureManager getFeatureManager();
 +    // Leaves End - Feature API
 +
      // Folia start - region TPS API

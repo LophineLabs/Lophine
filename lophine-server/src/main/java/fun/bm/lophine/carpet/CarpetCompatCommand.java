@@ -36,7 +36,6 @@ public final class CarpetCompatCommand {
         OrgFinderCommands.register(dispatcher, buildContext);
         CarpetLogCommand.register(dispatcher);
         TisUtilityCommands.register(dispatcher);
-        fun.bm.lophine.carpet.tis.TisPossession.register(dispatcher);
         TisRefreshCommand.register(dispatcher);
         TisRaycastCommand.register(dispatcher);
         CarpetProfileCommand.register(dispatcher);
@@ -47,6 +46,7 @@ public final class CarpetCompatCommand {
         CarpetPerimeterInfoCommand.register(dispatcher, buildContext);
         TisRaidCommand.register(dispatcher);
         TisXpCounter.register(dispatcher);
+        TisPossessionCommand.register(dispatcher);
         TisSpeedTestCommand.register(dispatcher);
         TisManipulateCommand.register(dispatcher, buildContext);
         TisLifetimeTracker.register(dispatcher);

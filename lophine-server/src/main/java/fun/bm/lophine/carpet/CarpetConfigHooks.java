@@ -1,6 +1,9 @@
 package fun.bm.lophine.carpet;
 
+import com.electronwill.nightconfig.core.CommentedConfig;
 import me.earthme.luminol.api.config.ConfigsInstanceHooks;
+import me.earthme.luminol.api.config.annotation.ConfigClassInfo;
+import me.earthme.luminol.config.ConfigPaths;
 import me.earthme.luminol.api.config.LuminolConfigsInstance;
 import me.earthme.luminol.api.config.annotation.ConfigInfo;
 import me.earthme.luminol.config.ConfigsInstance;
@@ -50,21 +53,12 @@ public final class CarpetConfigHooks implements ConfigsInstanceHooks {
         if (instance instanceof ConfigsInstance configs) {
             // Existing Lophine configs used one value for both types of blocks.
             var file = configs.getFileInstance();
+            migrateRecordedCommands(file);
             String dispenserPath = CarpetRuleRegistry.get("dispenserNoItemCost").path();
             String dropperPath = CarpetRuleRegistry.get("dropperNoItemCost").path();
             Object previous = file.get(dispenserPath);
             if (!file.contains(dropperPath) && (previous instanceof Boolean || "true".equals(previous) || "false".equals(previous))) {
                 file.set(dropperPath, previous);
-            }
-            String recordServerCommand = CarpetRuleRegistry.get("recordServerCommand").path();
-            String legacyCommandLog = recordServerCommand.replace("recordServerCommand", "recordPlayerCommand");
-            for (String legacy : List.of(legacyCommandLog, legacyCommandLog.replace(".org.", ".general."))) {
-                if (!file.contains(legacy)) continue;
-                if (!file.contains(recordServerCommand)) {
-                    Object previousLogSetting = file.get(legacy);
-                    file.set(recordServerCommand, "true".equalsIgnoreCase(String.valueOf(previousLogSetting)) ? "all" : "false");
-                }
-                file.remove(legacy);
             }
             for (String name : List.of("naturalSpawningUse13Heightmap", "naturalSpawningUse13HeightmapExtra")) {
                 String corrected = CarpetRuleRegistry.get(name).path();
@@ -74,6 +68,20 @@ public final class CarpetConfigHooks implements ConfigsInstanceHooks {
         }
         try (var view = CarpetRuleRegistry.configurationView(instance::peekConfigValue)) {
             load.run();
+        }
+    }
+
+    static void migrateRecordedCommands(CommentedConfig file) {
+        var rule = CarpetRuleRegistry.get("recordServerCommand");
+        var module = rule.field().getDeclaringClass().getAnnotation(ConfigClassInfo.class);
+        var entry = rule.field().getAnnotation(ConfigInfo.class);
+        for (String path : List.of(rule.path(), ConfigPaths.legacy(module, entry))) {
+            String legacy = path.replace("recordServerCommand", "recordPlayerCommand");
+            Object old = file.get(legacy);
+            if (old == null || !("true".equalsIgnoreCase(old.toString()) || "false".equalsIgnoreCase(old.toString()))) continue;
+            // Older versions logged every source, despite the name of the boolean.
+            if (!file.contains(rule.path())) file.set(rule.path(), Boolean.parseBoolean(old.toString()) ? "all" : "false");
+            file.remove(legacy);
         }
     }
 

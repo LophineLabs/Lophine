@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.protocol.jade.payload;
 
+import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -24,12 +25,10 @@ import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import org.jspecify.annotations.Nullable;
 import org.leavesmc.leaves.protocol.core.LeavesCustomPayload;
 import org.leavesmc.leaves.protocol.core.ProtocolUtils;
 import org.leavesmc.leaves.protocol.jade.JadeProtocol;
-
-import java.util.Comparator;
-import java.util.Set;
 
 public record ReceiveDataPayload(CompoundTag tag) implements LeavesCustomPayload {
     private static final int MAX_SIZE = 16 * 1024;
@@ -39,42 +38,46 @@ public record ReceiveDataPayload(CompoundTag tag) implements LeavesCustomPayload
 
     public static void send(ServerPlayer player, CompoundTag data) {
         int limit = player.level().getServer().isSingleplayerOwner(player.nameAndId()) ? MAX_SINGLEPLAYER_SIZE : MAX_SIZE;
-        ProtocolUtils.sendPayloadPacket(player, new ReceiveDataPayload(limitSize(data, limit)));
+        CompoundTag reply = limitSize(data, limit);
+        if (reply != null) ProtocolUtils.sendPayloadPacket(player, new ReceiveDataPayload(reply));
     }
 
-    static CompoundTag limitSize(CompoundTag data, int limit) {
+    static @Nullable CompoundTag limitSize(CompoundTag data, int limit) {
         if (data.sizeInBytes() <= limit) {
             return data;
         }
 
         CompoundTag trimmed = data.copy();
         trimmed.putBoolean(TRUNCATED, true);
-        // Preserve the fields Jade uses to match this reply with the current target.
-        var removableKeys = trimmed.keySet().stream()
-            .filter(key -> !TARGET_KEYS.contains(key))
-            .sorted(Comparator.comparingInt((String key) -> trimmed.get(key).sizeInBytes()).reversed())
-            .toList();
-        for (String key : removableKeys) {
-            if (trimmed.sizeInBytes() <= limit) {
-                break;
-            }
-            Tag providerData = trimmed.get(key);
-            if (providerData instanceof CompoundTag provider) {
-                var providerKeys = provider.keySet().stream()
-                    .sorted(Comparator.comparingInt((String child) -> provider.get(child).sizeInBytes()).reversed())
-                    .toList();
-                for (String child : providerKeys) {
-                    if (trimmed.sizeInBytes() <= limit) {
-                        break;
-                    }
+        while (trimmed.sizeInBytes() > limit) {
+            // A provider can stop being the largest after one child is removed.
+            String key = largestKey(trimmed, true);
+            if (key == null) return null; // The target alone cannot fit.
+            Tag value = trimmed.get(key);
+            if (value instanceof CompoundTag provider) {
+                String child = largestKey(provider, false);
+                if (child != null) {
                     provider.remove(child);
+                    continue;
                 }
             }
-            if (trimmed.sizeInBytes() > limit) {
-                trimmed.remove(key);
-            }
+            trimmed.remove(key);
         }
         return trimmed;
+    }
+
+    private static @Nullable String largestKey(CompoundTag data, boolean root) {
+        String largest = null;
+        int size = -1;
+        for (String key : data.keySet()) {
+            if (root && TARGET_KEYS.contains(key)) continue;
+            int current = data.get(key).sizeInBytes();
+            if (current > size) {
+                largest = key;
+                size = current;
+            }
+        }
+        return largest;
     }
 
     @ID

@@ -5,10 +5,10 @@ Subject: [PATCH] Add config to enable cross region damage trace
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index f5679d20870a4fc63cc2331632dd221bdaf31ce0..93c0b808c80b0d95bd8606e81a81544d54ed7586 100644
+index 945e8c50db176f57cd55a07d9f16dd80b7552e46..9909743093fc9a21dc703707302cdc570b63f1ca 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1454,6 +1454,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1502,6 +1502,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              this.awardStat(Stats.ENTITY_KILLED_BY.get(killer.getType()));
              killer.awardKillScore(this, source);
              this.createWitherRose(killer);
@@ -22,7 +22,7 @@ index f5679d20870a4fc63cc2331632dd221bdaf31ce0..93c0b808c80b0d95bd8606e81a81544d
          }
  
          this.level().broadcastEntityEvent(this, EntityEvent.DEATH);
-@@ -1468,6 +1475,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1516,6 +1523,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.connection.markClientUnloadedAfterDeath();
      }
  
@@ -47,6 +47,21 @@ index f5679d20870a4fc63cc2331632dd221bdaf31ce0..93c0b808c80b0d95bd8606e81a81544d
      private void tellNeutralMobsThatIDied() {
          AABB aabb = new AABB(this.blockPosition()).inflate(32.0, 10.0, 32.0);
          this.level()
+diff --git a/net/minecraft/world/damagesource/CombatTracker.java b/net/minecraft/world/damagesource/CombatTracker.java
+index ee0677593bf9a046b6cfcb9c40d77ea7f55a668f..e8daabb846dd47585fc81d312dc862ec7b5aab32 100644
+--- a/net/minecraft/world/damagesource/CombatTracker.java
++++ b/net/minecraft/world/damagesource/CombatTracker.java
+@@ -50,8 +50,8 @@ public class CombatTracker {
+         // Paper start - Fix mem leak (MC-301114)
+         final io.papermc.paper.configuration.type.number.IntOr.Disabled maxTrackingCombatEntries;
+         if (!this.entries.isEmpty() && (maxTrackingCombatEntries = io.papermc.paper.configuration.GlobalConfiguration.get().misc.maxTrackingCombatEntries).enabled()) {
+-            final int maxEntries = maxTrackingCombatEntries.intValue();
+-            while (this.entries.size() > maxEntries) {
++            final int maxEntries = Math.max(1, maxTrackingCombatEntries.intValue());
++            while (this.entries.size() >= maxEntries) { // Lophine - Leaves MC-301114 - reserve a slot for the incoming hit
+                 this.entries.removeFirst();
+             }
+         }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
 index 597083646f877cd59818dfac7a294b633fa6766a..2f5b93cda96fdca9b41aa61348f1419d52bc039d 100644
 --- a/net/minecraft/world/entity/LivingEntity.java

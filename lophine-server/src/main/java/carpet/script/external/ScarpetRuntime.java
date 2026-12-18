@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
-import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
@@ -257,7 +256,6 @@ public final class ScarpetRuntime {
     private volatile CarpetScriptServer scripts;
     private volatile boolean closing;
     private final java.util.concurrent.atomic.AtomicBoolean initialized = new java.util.concurrent.atomic.AtomicBoolean();
-    private volatile PermissionSet runPermission = LevelBasedPermissionSet.GAMEMASTER;
 
     private ScarpetRuntime(MinecraftServer server) {
         this.server = server;
@@ -299,22 +297,19 @@ public final class ScarpetRuntime {
     }
 
     public PermissionSet runPermission() {
-        return this.runPermission;
+        // Read the published rule directly. A delayed reload callback must not restore the
+        // previous level, and the command sender's permissions must never leak into a script.
+        return scriptPermission(fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.commandScriptACE);
     }
 
-    public void updateRunPermission(String value) {
-        this.runPermission = LevelBasedPermissionSet.forLevel(configuredRunPermission(value));
-    }
-
-    static PermissionLevel configuredRunPermission(String value) {
-        return switch (value) {
-            case "0", "false" -> PermissionLevel.ALL;
-            case "1" -> PermissionLevel.MODERATORS;
-            case "2", "true", "ops" -> PermissionLevel.GAMEMASTERS;
-            case "3" -> PermissionLevel.ADMINS;
-            case "4" -> PermissionLevel.OWNERS;
-            default -> throw new IllegalArgumentException("Invalid Scarpet ACE level");
-        };
+    static LevelBasedPermissionSet scriptPermission(String value) {
+        return LevelBasedPermissionSet.forLevel(switch (value.toLowerCase(java.util.Locale.ROOT)) {
+            case "1" -> net.minecraft.server.permissions.PermissionLevel.MODERATORS;
+            case "2", "ops", "true" -> net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS;
+            case "3" -> net.minecraft.server.permissions.PermissionLevel.ADMINS;
+            case "4" -> net.minecraft.server.permissions.PermissionLevel.OWNERS;
+            default -> net.minecraft.server.permissions.PermissionLevel.ALL;
+        });
     }
 
     public <T> CompletableFuture<T> submit(Supplier<T> action) {
@@ -421,7 +416,7 @@ public final class ScarpetRuntime {
             Throwable cause = failure;
             while (cause instanceof java.util.concurrent.CompletionException && cause.getCause() != null)
                 cause = cause.getCause();
-            if (cause instanceof InternalExpressionException && ("Entity retired before scarpet operation".equals(cause.getMessage()) || "Entity scheduler retired".equals(cause.getMessage()))) {
+            if (retiredOperation(cause)) {
                 SourceData captured = SOURCE_SNAPSHOTS.get(entity);
                 if (captured != null) return captured.restore(entity);
             }
@@ -524,6 +519,14 @@ public final class ScarpetRuntime {
             });
             return 1;
         };
+    }
+
+    public static boolean retiredOperation(Throwable failure) {
+        while (failure instanceof java.util.concurrent.CompletionException && failure.getCause() != null)
+            failure = failure.getCause();
+        return failure instanceof InternalExpressionException
+                && ("Entity retired before scarpet operation".equals(failure.getMessage())
+                || "Entity scheduler retired".equals(failure.getMessage()));
     }
 
     public static <T> T atEntity(Entity entity, Supplier<T> operation) {

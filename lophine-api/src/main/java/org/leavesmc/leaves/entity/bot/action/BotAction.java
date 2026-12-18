@@ -19,6 +19,8 @@ package org.leavesmc.leaves.entity.bot.action;
 
 import java.util.UUID;
 import java.util.function.Consumer;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Represents an action that can be performed by a Bot.
@@ -28,7 +30,8 @@ import java.util.function.Consumer;
  *
  * @param <T> the type of the callback parameter, usually a context object related to the action
  */
-public interface BotAction<T> {
+@NullMarked
+public interface BotAction<T extends @Nullable Object> {
 
     /**
      * Gets the name of this action.
@@ -63,40 +66,40 @@ public interface BotAction<T> {
      *
      * @param onFail the callback to execute on failure, with a parameter of type T
      */
-    void setOnFail(Consumer<T> onFail);
+    void setOnFail(@Nullable Consumer<T> onFail);
 
     /**
      * Gets the callback to be executed when the action fails.
      *
      * @return the failure callback
      */
-    Consumer<T> getOnFail();
+    @Nullable Consumer<T> getOnFail();
 
     /**
      * Sets the callback to be executed when the action succeeds.
      *
      * @param onSuccess the callback to execute on success, with a parameter of type T
      */
-    void setOnSuccess(Consumer<T> onSuccess);
+    void setOnSuccess(@Nullable Consumer<T> onSuccess);
 
     /**
      * Gets the callback to be executed when the action succeeds.
      *
      * @return the success callback
      */
-    Consumer<T> getOnSuccess();
+    @Nullable Consumer<T> getOnSuccess();
 
     /**
      * Sets the callback to be executed when the action is stopped.
      *
      * @param onStop the callback to execute on stop, with a parameter of type T
      */
-    void setOnStop(Consumer<T> onStop);
+    void setOnStop(@Nullable Consumer<T> onStop);
 
     /**
      * Gets the callback to be executed when the action is stopped.
      *
      * @return the stop callback
      */
-    Consumer<T> getOnStop();
+    @Nullable Consumer<T> getOnStop();
 }

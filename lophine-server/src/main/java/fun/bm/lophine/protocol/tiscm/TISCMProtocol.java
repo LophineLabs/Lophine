@@ -67,6 +67,8 @@ public class TISCMProtocol implements LeavesProtocol {
             return;
         }
 
+        if ((packetType.get() == C2SPacket.SPEED_TEST_UPLOAD_PAYLOAD || packetType.get() == C2SPacket.SPEED_TEST_PING)
+                && fun.bm.lophine.carpet.tis.TisPossession.busy(player)) return;
         switch (packetType.get()) {
             case HI -> handleHi(player, payload.nbt());
             case SUPPORTED_S2C_PACKETS -> handleSupportedS2CPackets(player, payload.nbt());

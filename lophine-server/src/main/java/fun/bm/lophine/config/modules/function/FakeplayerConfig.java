@@ -16,6 +16,14 @@ public class FakeplayerConfig {
     @ConfigInfo(name = "resident")
     public static boolean resident = false;
 
+    @ConfigInfo(name = "autosave-max-per-tick")
+    public static volatile int autosaveMaxPerTick = -1;
+
+    public static int autosaveLimit() {
+        int limit = autosaveMaxPerTick;
+        return limit > 0 ? limit : io.papermc.paper.configuration.GlobalConfiguration.get().players.autoSave.maxPerTick();
+    }
+
     @ConfigInfo(name = "open-inventory")
     public static boolean openInventory = false;
 

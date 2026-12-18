@@ -1,5 +1,9 @@
 package me.earthme.luminol.api.config.enums;
 
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
+
+@NullMarked
 public enum EnumConfigCategory {
     OPTIMIZATIONS("optimizations"),   // optimize performance feature
     FIXES("fixes"),                   // fix not vanilla or other bugs caused by folia/paper
@@ -10,13 +14,13 @@ public enum EnumConfigCategory {
     REMOVED("removed"),               // removed config
     ROOT(null);
 
-    private final String baseKeyName;
+    private final @Nullable String baseKeyName;
 
-    EnumConfigCategory(String baseKeyName) {
+    EnumConfigCategory(@Nullable String baseKeyName) {
         this.baseKeyName = baseKeyName;
     }
 
-    public String getBaseKeyName() {
+    public @Nullable String getBaseKeyName() {
         return this.baseKeyName;
     }
 }

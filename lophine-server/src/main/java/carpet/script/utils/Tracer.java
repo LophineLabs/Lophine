@@ -1,25 +1,36 @@
+// SPDX-License-Identifier: MIT
+// Aim planning adapted from Fabric Carpet 85ab030d, copyright (c) 2020 gnembon.
 package carpet.script.utils;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
+
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.*;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
-import java.util.function.Predicate;
-
 public class Tracer {
-    // Aim planning adapted from Fabric Carpet 4b2f48bb (MIT, copyright (c) 2020 gnembon).
     public record AimTarget(Vec3 point, HitResult hit, boolean visible, List<BlockHitResult> blockers) {}
 
     public static @Nullable AimTarget aimTarget(Entity source, BlockPos target, double reach, @Nullable Vec3 preferred) {
-        ServerLevel level = (ServerLevel) source.level();
+        Level level = source.level();
         if (!TickThread.isTickThreadFor(level, target) || !level.hasChunkAt(target)) {
             return null;
         }
@@ -45,12 +56,22 @@ public class Tracer {
         if (boxes.stream().noneMatch(box -> closestPoint(box, eye).distanceToSqr(eye) <= reach * reach)) {
             return null;
         }
-        HitResult current = traceToward(source, eye.add(view.scale(reach)), reach);
+        // A ray need never extend beyond the farthest corner of any candidate box.
+        // In particular an arbitrary finite reach must not expand Folia's ownership query.
+        double furthest = 0;
+        for (AABB box : boxes) {
+            double x = Math.max(Math.abs(box.minX - eye.x), Math.abs(box.maxX - eye.x));
+            double y = Math.max(Math.abs(box.minY - eye.y), Math.abs(box.maxY - eye.y));
+            double z = Math.max(Math.abs(box.minZ - eye.z), Math.abs(box.maxZ - eye.z));
+            furthest = Math.max(furthest, x * x + y * y + z * z);
+        }
+        double rayLength = Math.min(reach, Math.sqrt(furthest) + 0.001);
+        HitResult current = traceToward(source, eye.add(view.scale(rayLength)), rayLength);
         if (current != null && matches.test(current)) {
             return new AimTarget(current.getLocation().add(view.scale(0.001)), current, true, List.of());
         }
         if (preferred != null) {
-            HitResult hit = traceToward(source, preferred, reach);
+            HitResult hit = traceToward(source, preferred, rayLength);
             if (hit != null && matches.test(hit)) {
                 return new AimTarget(preferred, hit, true, List.of());
             }
@@ -136,15 +157,14 @@ public class Tracer {
         Vec3 start = source.getEyePosition(1);
         Vec3 delta = point.subtract(start);
         Vec3 end = start.add(delta.normalize().scale(Math.min(reach, delta.length() + 0.001)));
-        if (!Double.isFinite(end.x) || !Double.isFinite(end.y) || !Double.isFinite(end.z)) return null;
-        ServerLevel world = (ServerLevel) source.level();
-        AABB entitySearch = source.getBoundingBox().expandTowards(end.subtract(start)).inflate(1);
-        AABB area = entitySearch.minmax(new AABB(start, end)).inflate(1);
-        if (!TickThread.isTickThreadFor(world, area)) return null;
-        // Aiming is a query. Keep ray traversal inside the loaded chunks owned by this region.
-        for (int x = Mth.floor(area.minX) >> 4; x <= Mth.floor(area.maxX) >> 4; x++) {
-            for (int z = Mth.floor(area.minZ) >> 4; z <= Mth.floor(area.maxZ) >> 4; z++) {
-                if (world.getChunkSource().getChunkAtIfLoadedImmediately(x, z) == null) return null;
+        AABB search = source.getBoundingBox().expandTowards(end.subtract(start)).inflate(1);
+        if (!TickThread.isTickThreadFor(source.level(), search)) return null;
+        // Planning must not synchronously load chunks along hypothetical sight lines.
+        for (int x = Mth.floor(Math.min(start.x, end.x)) >> 4; x <= Mth.floor(Math.max(start.x, end.x)) >> 4; x++) {
+            for (int z = Mth.floor(Math.min(start.z, end.z)) >> 4; z <= Mth.floor(Math.max(start.z, end.z)) >> 4; z++) {
+                if (!source.level().hasChunkAt(new BlockPos(x << 4, Mth.floor(start.y), z << 4))) {
+                    return null;
+                }
             }
         }
         BlockHitResult blockHit = source.level().clip(new ClipContext(start, end,
@@ -152,8 +172,7 @@ public class Tracer {
         double distance = blockHit.getType() == HitResult.Type.MISS ? start.distanceToSqr(end) :
                 start.distanceToSqr(blockHit.getLocation());
         EntityHitResult entityHit = rayTraceEntities(source, start, end,
-                entitySearch,
-                entity -> !entity.isSpectator() && entity.isPickable(), distance);
+                search, entity -> TickThread.isTickThreadFor(entity) && !entity.isSpectator() && entity.isPickable(), distance);
         return entityHit == null ? blockHit : entityHit;
     }
 

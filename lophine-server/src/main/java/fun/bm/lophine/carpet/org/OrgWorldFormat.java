@@ -13,15 +13,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 
 /**
  * The shared first world-directory access performs the upstream whole-directory migration.
  */
 public final class OrgWorldFormat {
-    private static final Pattern RESERVED_NAME = Pattern.compile("CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]");
     private static final ConcurrentHashMap<Path, Attempt> ATTEMPTS = new ConcurrentHashMap<>();
 
     private static final class Attempt {
@@ -49,14 +46,29 @@ public final class OrgWorldFormat {
         return modern;
     }
 
-    static boolean isLegalFileName(String name) {
+    private static final java.util.regex.Pattern RESERVED = java.util.regex.Pattern.compile(
+            "(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    // Carpet Org Addition 48cbbd4: validate every operation, including lookup and deletion.
+    static Path jsonFile(Path directory, String name) {
+        return jsonFile(directory, name, true);
+    }
+
+    static Path jsonFile(Path directory, String name, boolean acceptsExtension) {
         if (name == null || name.isBlank() || name.startsWith(".")
-            || name.chars().anyMatch(character -> character < 32 || "<>:\"\\|?*/".indexOf(character) >= 0)) {
-            return false;
+                || name.chars().anyMatch(ch -> ch < 32 || "<>:\"\\|?*/".indexOf(ch) >= 0)) {
+            throw new IllegalArgumentException("Invalid Carpet Org file name");
         }
         int dot = name.indexOf('.');
-        String stem = dot == -1 ? name : name.substring(0, dot);
-        return !RESERVED_NAME.matcher(stem.stripTrailing().toUpperCase(Locale.ROOT)).matches();
+        if (RESERVED.matcher((dot < 0 ? name : name.substring(0, dot)).stripTrailing()).matches()) {
+            throw new IllegalArgumentException("Reserved Carpet Org file name");
+        }
+        Path root = directory.toAbsolutePath().normalize();
+        Path path = root.resolve(acceptsExtension && name.endsWith(".json") ? name : name + ".json").normalize();
+        if (!root.equals(path.getParent()) || Files.isSymbolicLink(path)) {
+            throw new IllegalArgumentException("Invalid Carpet Org file path");
+        }
+        return path;
     }
 
     static void close(MinecraftServer server) {

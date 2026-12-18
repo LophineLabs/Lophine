@@ -72,11 +72,11 @@ public class BotRemoveEvent extends BotEvent implements Cancellable {
         return remover;
     }
 
-    public Component removeMessage() {
+    public @Nullable Component removeMessage() {
         return removeMessage;
     }
 
-    public void removeMessage(Component removeMessage) {
+    public void removeMessage(@Nullable Component removeMessage) {
         this.removeMessage = removeMessage;
     }
 

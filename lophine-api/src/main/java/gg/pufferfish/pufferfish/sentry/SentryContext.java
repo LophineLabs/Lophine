@@ -18,6 +18,10 @@
 package gg.pufferfish.pufferfish.sentry;
 
 import com.google.gson.Gson;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Map;
+import java.util.TreeMap;
 import org.apache.logging.log4j.ThreadContext;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -26,13 +30,10 @@ import org.bukkit.event.Event;
 import org.bukkit.event.player.PlayerEvent;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.RegisteredListener;
-import org.jetbrains.annotations.Nullable;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.util.Map;
-import java.util.TreeMap;
-
+@NullMarked
 public class SentryContext {
 
     private static final Gson GSON = new Gson();
@@ -132,49 +133,49 @@ public class SentryContext {
 
     public static class State {
 
-        private Plugin plugin;
-        private Command command;
-        private String commandLine;
-        private Event event;
-        private RegisteredListener registeredListener;
+        private @Nullable Plugin plugin;
+        private @Nullable Command command;
+        private @Nullable String commandLine;
+        private @Nullable Event event;
+        private @Nullable RegisteredListener registeredListener;
 
-        public Plugin getPlugin() {
+        public @Nullable Plugin getPlugin() {
             return plugin;
         }
 
-        public void setPlugin(Plugin plugin) {
+        public void setPlugin(@Nullable Plugin plugin) {
             this.plugin = plugin;
         }
 
-        public Command getCommand() {
+        public @Nullable Command getCommand() {
             return command;
         }
 
-        public void setCommand(Command command) {
+        public void setCommand(@Nullable Command command) {
             this.command = command;
         }
 
-        public String getCommandLine() {
+        public @Nullable String getCommandLine() {
             return commandLine;
         }
 
-        public void setCommandLine(String commandLine) {
+        public void setCommandLine(@Nullable String commandLine) {
             this.commandLine = commandLine;
         }
 
-        public Event getEvent() {
+        public @Nullable Event getEvent() {
             return event;
         }
 
-        public void setEvent(Event event) {
+        public void setEvent(@Nullable Event event) {
             this.event = event;
         }
 
-        public RegisteredListener getRegisteredListener() {
+        public @Nullable RegisteredListener getRegisteredListener() {
             return registeredListener;
         }
 
-        public void setRegisteredListener(RegisteredListener registeredListener) {
+        public void setRegisteredListener(@Nullable RegisteredListener registeredListener) {
             this.registeredListener = registeredListener;
         }
     }

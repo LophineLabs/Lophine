@@ -33,6 +33,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -58,10 +59,7 @@ import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
 import org.slf4j.Logger;
 
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 public class BotList {
 
@@ -81,7 +79,6 @@ public class BotList {
     private final Map<String, Set<String>> botsNameByWorldUuid = Maps.newHashMap();
     private final Map<String, Set<String>> legacyBotsNameByWorldUuid = Maps.newHashMap();
 
-    private final AtomicBoolean savingResumeBots = new AtomicBoolean();
     public volatile boolean forceShutdown = false;
     private volatile java.util.concurrent.CompletableFuture<Void> shutdown;
 
@@ -94,57 +91,38 @@ public class BotList {
 
     public void saveAllResumeBots(final int interval) {
         if (!FakeplayerConfig.checkEnabled() || !FakeplayerConfig.resident || this.shutdown != null
-                || this.bots.isEmpty() || !this.savingResumeBots.compareAndSet(false, true)) {
+                || this.forceShutdown || this.bots.isEmpty()) {
             return;
         }
 
+        // Only the owning region may serialize a bot. Keep its resume timer independent of PlayerList saves.
         final long now = System.nanoTime();
-        final long intervalNanos = TimeUnit.MILLISECONDS.toNanos(interval * 50L);
-        final int maxPerTick = io.papermc.paper.configuration.GlobalConfiguration.get().players.autoSave.maxPerTick();
-        final List<CompletableFuture<Boolean>> saves = new ArrayList<>();
-        for (ServerBot bot : this.bots) {
-            if (interval >= 0 && saves.size() >= maxPerTick) {
-                break;
-            }
-            if ((interval >= 0 && now - bot.lastResumeSaveNanos < intervalNanos)
-                    || !bot.actualPlacement.isDone() || bot.actualPlacement.isCompletedExceptionally()) {
-                continue;
-            }
-
-            final CompletableFuture<Boolean> saved = new CompletableFuture<>();
-            saves.add(saved);
-            final Runnable saveOnOwner = () -> {
-                boolean written = false;
+        final long period = (long) interval * io.papermc.paper.threadedregions.TickRegionScheduler.TIME_BETWEEN_TICKS;
+        final int limit = interval < 0 ? Integer.MAX_VALUE : FakeplayerConfig.autosaveLimit();
+        int saved = 0;
+        try {
+            for (ServerBot bot : this.bots) {
+                if (this.shutdown != null || this.forceShutdown) break;
+                if (!bot.actualPlacement.isDone() || bot.actualPlacement.isCompletedExceptionally()) continue;
+                if (!TickThread.isTickThreadFor(bot) && !TickThread.isShutdownThread()) continue;
+                if (interval >= 0 && now - bot.lastResumeSaveNanos < period) continue;
+                if (bot.isRemoved() || bot.hasDisconnected() || this.getBot(bot.getUUID()) != bot) continue;
                 try {
-                    if (this.shutdown == null && !bot.isRemoved() && !bot.hasDisconnected()
-                            && this.getBot(bot.getUUID()) == bot) {
-                        written = this.resumeDataStorage.save(bot, false);
-                        if (written) {
-                            bot.lastResumeSaveNanos = System.nanoTime();
-                        }
+                    if (this.resumeDataStorage.save(bot, false)) {
+                        bot.lastResumeSaveNanos = now;
+                        if (++saved >= limit) break;
                     }
                 } catch (RuntimeException exception) {
                     LOGGER.warn("Failed to autosave Leaves fake player {}", bot.getUUID(), exception);
-                } finally {
-                    saved.complete(written);
                 }
-            };
-            if (TickThread.isTickThreadFor(bot)) {
-                saveOnOwner.run();
-            } else if (!bot.getBukkitEntity().taskScheduler.schedule(owner -> saveOnOwner.run(), retired -> saved.complete(false), 1L)) {
-                saved.complete(false);
             }
+        } finally {
+            if (saved > 0) this.resumeDataStorage.saveBotList();
         }
-        // Flush the shared index once after the owner-side saves for this batch have settled.
-        CompletableFuture.allOf(saves.toArray(CompletableFuture[]::new)).whenComplete((ignored, failure) -> {
-            try {
-                if (saves.stream().anyMatch(save -> save.getNow(false))) {
-                    this.resumeDataStorage.saveBotList();
-                }
-            } finally {
-                this.savingResumeBots.set(false);
-            }
-        });
+    }
+
+    public void saveAllResumeBots() {
+        this.saveAllResumeBots(-1);
     }
 
     public ServerBot createNewBot(@NotNull BotCreateState state) {
@@ -240,7 +218,6 @@ public class BotList {
         if (bot.connection.connection.getPlayer() != bot) {
             throw new IllegalStateException("Bot connection is not bound to its bot player");
         }
-        bot.connection.markClientLoaded();
         bot.getBukkitEntity().setMetadata("NPC", new FixedMetadataValue(MinecraftInternalPlugin.INSTANCE, true));
         bot.setServerLevel(world);
 
@@ -273,6 +250,8 @@ public class BotList {
 
         Runnable task = () -> {
             try {
+                // The synthetic listener acknowledges the initial load on the destination region.
+                bot.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
                 targetWorld.addNewPlayer(bot);
                 optional.ifPresent(nbt -> {
                     bot.loadAndSpawnEnderPearls(nbt);

@@ -20,19 +20,21 @@ package org.leavesmc.leaves.event.bot;
 import org.bukkit.command.CommandSender;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.HandlerList;
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.leavesmc.leaves.entity.bot.Bot;
 
+@NullMarked
 public class BotConfigModifyEvent extends BotEvent implements Cancellable {
 
     private static final HandlerList handlers = new HandlerList();
 
     private final String configName;
     private final String[] configValue;
-    private final CommandSender sender;
+    private final @Nullable CommandSender sender;
     private boolean cancel;
 
-    public BotConfigModifyEvent(@NotNull Bot who, String configName, String[] configValue, CommandSender sender) {
+    public BotConfigModifyEvent(Bot who, String configName, String[] configValue, @Nullable CommandSender sender) {
         super(who);
         this.configName = configName;
         this.configValue = configValue;
@@ -43,12 +45,10 @@ public class BotConfigModifyEvent extends BotEvent implements Cancellable {
         return handlers;
     }
 
-    @NotNull
     public String getConfigName() {
         return configName;
     }
 
-    @NotNull
     public String[] getConfigValue() {
         return configValue;
     }
@@ -64,7 +64,7 @@ public class BotConfigModifyEvent extends BotEvent implements Cancellable {
     }
 
     @Override
-    public @NotNull HandlerList getHandlers() {
+    public HandlerList getHandlers() {
         return handlers;
     }
 }

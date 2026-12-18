@@ -1,25 +1,27 @@
 package me.earthme.luminol.api.config;
 
-import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Builds a {@link WorldValue}.
  *
  * @param <T> the value type
  */
-public interface WorldValueBuilder<T> {
+@NullMarked
+public interface WorldValueBuilder<T extends @Nullable Object> {
     /**
      * Sets the global default copied into each world's snapshot.
      *
      * @param value the default value
      * @return this builder
      */
-    @NotNull WorldValueBuilder<T> global(T value);
+    WorldValueBuilder<T> global(@Nullable T value);
 
     /**
      * Builds the world-config value.
      *
      * @return a new {@link WorldValue}
      */
-    @NotNull WorldValue<T> build();
+    WorldValue<T> build();
 }

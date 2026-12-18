@@ -4,8 +4,8 @@ import carpet.script.CarpetScriptHost;
 import carpet.script.CarpetScriptServer;
 import carpet.script.Context;
 import carpet.script.exception.*;
-import carpet.script.external.ScarpetRuntime;
 import carpet.script.external.Vanilla;
+import carpet.script.external.ScarpetRuntime;
 import carpet.script.utils.ScreenActions;
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -33,19 +33,21 @@ import java.util.*;
 import static net.minecraft.world.inventory.MenuType.*;
 
 public class ScreenValue extends Value {
+    // Value.reboundedTo and deepcopy clone handles. Keep one lifecycle for all aliases.
+    private final ScreenValue reference = this;
     private final AbstractContainerMenu screenHandler;
     private final ScreenHandlerInventory inventory;
-    private final long generation;
-    private final boolean owned;
     private final @Nullable Component name;
     private final String typestring;
-    private volatile @Nullable FunctionValue callback;
-    private @Nullable ScarpetScreenHandlerListener listener;
     private final CarpetScriptHost host;
     private final ServerPlayer player;
     private final CarpetScriptServer scriptServer;
+    private final long generation;
+    private final boolean owned;
     private volatile boolean closed;
-    private final java.util.concurrent.atomic.AtomicBoolean inCallback = new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile @Nullable FunctionValue callback;
+    private @Nullable ScarpetScreenHandlerListener listener;
+    private volatile boolean inCallback;
 
     public static Map<String, ScarpetScreenHandlerFactory> screenHandlerFactories;
 
@@ -94,12 +96,13 @@ public class ScreenValue extends Value {
         this.screenHandler = menu;
         this.inventory = new ScreenHandlerInventory(menu);
         this.host = (CarpetScriptHost) c.host;
-        this.scriptServer = host.scriptServer();
+        this.scriptServer = (CarpetScriptServer) c.host.scriptServer();
         this.generation = player.carpetMenuGeneration();
         this.owned = owned;
     }
 
     public static ScreenValue current(ServerPlayer player, Context c) {
+        TickThread.ensureTickThread(player, "Read the active Scarpet menu");
         AbstractContainerMenu menu = player.containerMenu;
         String type;
         if (menu instanceof InventoryMenu) type = "inventory";
@@ -113,42 +116,50 @@ public class ScreenValue extends Value {
     }
 
     private static AbstractContainerMenu openScreen(ServerPlayer player, String type, Component name, @Nullable FunctionValue callback) {
+        TickThread.ensureTickThread(player, "Open a Scarpet menu");
         if (callback != null) callback.checkArgs(4);
         ScarpetScreenHandlerFactory factory = screenHandlerFactories.get(type.toLowerCase(Locale.ROOT));
         if (factory == null) throw new ThrowStatement(type, Throwables.UNKNOWN_SCREEN);
-        if (player.carpetIsClosingMenu()) throw new InternalExpressionException("Cannot open a screen during a close callback; schedule it instead");
+        if (player.carpetIsClosingMenu())
+            throw new InternalExpressionException("Cannot open a screen during a close callback; schedule it instead");
         MenuProvider provider = new SimpleMenuProvider((id, inventory, owner) -> factory.create(id, inventory), name);
         OptionalInt id = player.openMenu(provider);
-        if (id.isEmpty() || player.containerMenu.containerId != id.getAsInt()) {
+        if (id.isEmpty() || player.containerMenu.containerId != id.getAsInt())
             throw new InternalExpressionException("Unable to open screen for player " + player.getScoreboardName());
-        }
         return player.containerMenu;
     }
 
     public boolean close() {
+        if (reference != this) return reference.close();
+        if (closed) return false;
         if (!TickThread.isTickThreadFor(player)) return ScarpetRuntime.atEntity(player, this::close);
         if (!isOpen()) return false;
-        if (screenHandler == player.inventoryMenu) return false;
         player.closeContainer();
         invalidate();
         return true;
     }
 
     public boolean isOpen() {
-        if (closed || player.hasDisconnected() || player.isRemoved()) return false;
+        if (reference != this) return reference.isOpen();
+        if (closed) return false;
         if (!TickThread.isTickThreadFor(player)) {
             try {
                 return ScarpetRuntime.atEntity(player, this::isOpen);
-            } catch (InternalExpressionException failure) {
-                if (player.isRemoved() || player.hasDisconnected()) return false;
-                throw failure;
+            } catch (InternalExpressionException retired) {
+                if (!ScarpetRuntime.retiredOperation(retired)) throw retired;
+                closed = true;
+                host.untrackScreen(this);
+                return false;
             }
         }
-        if (player.containerMenu != screenHandler || player.carpetMenuGeneration() != generation || player.carpetIsClosingMenu()) {
-            invalidate();
-            return false;
-        }
-        return true;
+        if (isCurrentMenu()) return true;
+        invalidate();
+        return false;
+    }
+
+    private boolean isCurrentMenu() {
+        return !player.isRemoved() && !player.hasDisconnected() && player.containerMenu == screenHandler
+                && player.carpetMenuGeneration() == generation && !player.carpetIsClosingMenu();
     }
 
     private void invalidate() {
@@ -161,12 +172,37 @@ public class ScreenValue extends Value {
     }
 
     public void onHostClosed() {
+        if (reference != this) {
+            reference.onHostClosed();
+            return;
+        }
         callback = null;
-        if (owned) close();
-        invalidate();
+        if (closed) return;
+        var cleanup = ScarpetRuntime.atEntityFuture(player, () -> {
+            try {
+                if (owned) close();
+            } finally {
+                invalidate();
+            }
+            return null;
+        }).exceptionally(failure -> {
+            closed = true;
+            host.untrackScreen(this);
+            if (!ScarpetRuntime.retiredOperation(failure)) {
+                CarpetScriptServer.LOG.warn("Could not release a Scarpet screen for {}", player.getUUID(), failure);
+            }
+            return null;
+        });
+        carpet.script.external.ScarpetNativeWork.record(cleanup);
+        if (!TickThread.isTickThread()) ScarpetRuntime.await(cleanup);
     }
 
     public void setCallback(@Nullable FunctionValue function) {
+        if (reference != this) {
+            reference.setCallback(function);
+            return;
+        }
+        TickThread.ensureTickThread(player, "Update a Scarpet menu callback");
         if (function != null) {
             function.checkArgs(4);
             requireOpen();
@@ -176,15 +212,16 @@ public class ScreenValue extends Value {
     }
 
     public void removeCallback() {
-        updateCallback(null);
+        reference.updateCallback(null);
     }
 
     private void updateCallback(@Nullable FunctionValue function) {
-        this.callback = function;
-        if (closed) {
-            invalidate();
-        } else if (owned || function != null) {
-            host.trackScreen(this);
+        callback = function;
+        if (!closed && (owned || function != null)) {
+            if (!host.trackScreen(this)) {
+                onHostClosed();
+                return;
+            }
             if (listener == null) addListenerCallback();
         } else {
             if (listener != null) screenHandler.removeSlotListener(listener);
@@ -199,33 +236,38 @@ public class ScreenValue extends Value {
 
     private boolean callListener(ServerPlayer player, String action, Map<Value, Value> data) {
         FunctionValue function = callback;
-        if (function == null || inCallback.get() || (!action.equals("close") && !isOpen())) return false;
+        if (function == null || inCallback || (!action.equals("close") && !isOpen())) return false;
         Value playerValue = EntityValue.of(player);
         Value actionValue = StringValue.of(action);
-        Value dataValue = MapValue.wrap(data);
+        Value dataValue = MapValue.wrap(new HashMap<>(data));
         List<Value> args = Arrays.asList(this, playerValue, actionValue, dataValue);
         CommandSourceStack source = player.createCommandSourceStack().withPermission(Vanilla.MinecraftServer_getRunPermissionLevel(player.level().getServer()));
-        if (ca.spottedleaf.moonrise.common.util.TickThread.isTickThread()) {
-            return carpet.script.external.ScarpetRuntime.enqueueCallback(player.level().getServer(), () -> callListenerOwned(player, source, args, function));
-        }
-        return callListenerOwned(player, source, args, function);
+        return ScarpetRuntime.enqueueCallback(scriptServer.server, () -> callListenerOwned(player, source, args, function));
     }
 
     private boolean callListenerOwned(ServerPlayer player, CommandSourceStack source, List<Value> args, FunctionValue function) {
         CarpetScriptHost appHost = scriptServer.getAppHostByName(host.getName());
-        if (appHost == null || !host.ownsScreenCallbacks(appHost) || !inCallback.compareAndSet(false, true)) return false;
+        if (!host.ownsScreenCallbacks(appHost) || inCallback || callback != function) return false;
+        CarpetScriptHost executingHost = appHost.retrieveForExecution(source, player);
+        inCallback = true;
         try {
-            return appHost.retrieveForExecution(source, player).callUDF(source, function, args).getString().equals("cancel");
+            Value cancelValue = executingHost.callUDF(source, function, args);
+            return cancelValue.getString().equals("cancel");
         } catch (InvalidCallbackException | IntegrityException error) {
-            CarpetScriptServer.LOG.error("Got exception when running screen event call", error);
+            CarpetScriptServer.LOG.error("Got exception when running screen event call ", error);
             return false;
         } finally {
-            inCallback.set(false);
+            inCallback = false;
         }
     }
 
     private void addListenerCallback() {
-        listener = new ScarpetScreenHandlerListener() {
+        this.listener = new ScarpetScreenHandlerListener() {
+            @Override
+            public boolean onAction(ServerPlayer player, String action, Map<Value, Value> data) {
+                return ScreenValue.this.callListener(player, action, data);
+            }
+
             @Override
             public boolean onSlotClick(ServerPlayer player, ContainerInput actionType, int slot, int button) {
                 Map<Value, Value> data = new HashMap<>();
@@ -262,6 +304,8 @@ public class ScreenValue extends Value {
 
             @Override
             public void slotChanged(AbstractContainerMenu handler, int slotId, ItemStack stack) {
+                // Native broadcastChanges iterates its live listener list. Never unregister from that iteration.
+                if (callback == null || inCallback || closed || !isCurrentMenu()) return;
                 Map<Value, Value> data = new HashMap<>();
                 data.put(StringValue.of("slot"), NumericValue.of(slotId));
                 data.put(StringValue.of("stack"), ValueConversions.of(stack, player.level().registryAccess()));
@@ -270,14 +314,6 @@ public class ScreenValue extends Value {
 
             @Override
             public void dataChanged(AbstractContainerMenu handler, int property, int value) {
-                ScreenValue.this.callListener(player, "data_update", Map.of(
-                        StringValue.of("property"), NumericValue.of(property),
-                        StringValue.of("value"), NumericValue.of(value)));
-            }
-
-            @Override
-            public boolean onAction(ServerPlayer player, String action, Map<Value, Value> data) {
-                return ScreenValue.this.callListener(player, action, data);
             }
         };
         screenHandler.addSlotListener(listener);
@@ -323,26 +359,24 @@ public class ScreenValue extends Value {
 
     }
 
-    public Value queryProperty(String propertyName)
-    {
-        if (propertyName.equals("name"))
-        {
+    public Value queryProperty(String propertyName) {
+        if (propertyName.equals("name")) {
             return name == null ? Value.NULL : FormattedTextValue.of(name);
         }
-        if (propertyName.equals("open"))
-        {
+        if (propertyName.equals("open")) {
             return BooleanValue.of(this.isOpen());
         }
         if (propertyName.equals("type")) return StringValue.of(typestring);
         if (propertyName.equals("player")) return EntityValue.of(player);
-        if (propertyName.equals("valid")) return BooleanValue.of(isOpen() && screenHandler.stillValid(player));
+        if (!TickThread.isTickThreadFor(player))
+            return ScarpetRuntime.atEntity(player, () -> queryProperty(propertyName));
+        if (propertyName.equals("valid")) return BooleanValue.of(isOpen() && screenHandler.stillValidWithApi(player));
         requireOpen();
-        switch (propertyName)
-        {
+        switch (propertyName) {
             case "container_id": return NumericValue.of(screenHandler.containerId);
             case "state_id": return NumericValue.of(screenHandler.getStateId());
             case "slot_count": return NumericValue.of(screenHandler.slots.size());
-            case "cursor": return ValueConversions.of(screenHandler.getCarried(), player.level().registryAccess());
+            case "cursor": return ValueConversions.of(screenHandler.getCarried(), player.registryAccess());
             case "slots": return slots();
             case "crafting_grid":
                 if (!(screenHandler instanceof AbstractCraftingMenu crafting)) return Value.NULL;
@@ -363,12 +397,14 @@ public class ScreenValue extends Value {
         return NumericValue.of(property.get());
     }
 
-    public Value modifyProperty(String propertyName, List<Value> lv)
-    {
+    public Value modifyProperty(String propertyName, List<Value> lv) {
+        if (!TickThread.isTickThreadFor(player)) {
+            List<Value> captured = carpet.script.external.ActorFunctions.snapshotArguments(lv);
+            return ScarpetRuntime.atEntity(player, () -> modifyProperty(propertyName, captured));
+        }
         requireOpen();
         if (Set.of("name", "open", "type", "player", "valid", "container_id", "state_id", "slot_count",
-                "cursor", "slots", "crafting_grid", "recipes", "trades", "patterns").contains(propertyName))
-        {
+                "cursor", "slots", "crafting_grid", "recipes", "trades", "patterns").contains(propertyName)) {
             throw new InternalExpressionException("Screen property '" + propertyName + "' is read-only");
         }
         DataSlot property = getProperty(propertyName);
@@ -378,16 +414,13 @@ public class ScreenValue extends Value {
         return Value.TRUE;
     }
 
-    private void requireOpen()
-    {
+    private void requireOpen() {
         if (!isOpen()) throw new InternalExpressionException("Screen is no longer the player's active menu");
     }
 
-    private Value slots()
-    {
+    private Value slots() {
         List<Value> result = new ArrayList<>();
-        for (Slot slot : screenHandler.slots)
-        {
+        for (Slot slot : screenHandler.slots) {
             result.add(MapValue.wrap(new HashMap<>(Map.of(
                     StringValue.of("index"), NumericValue.of(slot.index),
                     StringValue.of("inventory_slot"), NumericValue.of(slot.getContainerSlot()),
@@ -402,8 +435,7 @@ public class ScreenValue extends Value {
         return ListValue.wrap(result);
     }
 
-    public AbstractContainerMenu getMenu()
-    {
+    public AbstractContainerMenu getMenu() {
         return screenHandler;
     }
 
@@ -412,7 +444,6 @@ public class ScreenValue extends Value {
     }
 
     public Container getInventory() {
-        requireOpen();
         return this.inventory;
     }
 
@@ -444,9 +475,10 @@ public class ScreenValue extends Value {
 
     @Override
     public Tag toTag(boolean force, RegistryAccess regs) {
+        if (reference.closed) return Value.NULL.toTag(true, regs);
         if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.player))
             return carpet.script.external.ScarpetRuntime.atEntity(this.player, () -> toTag(force, regs)).copy();
-        if (this.screenHandler == null) {
+        if (!isOpen()) {
             return Value.NULL.toTag(true, regs);
         }
 
@@ -464,6 +496,10 @@ public class ScreenValue extends Value {
 
 
     public interface ScarpetScreenHandlerListener extends ContainerListener {
+        default boolean onAction(ServerPlayer player, String action, Map<Value, Value> data) {
+            return false;
+        }
+
         boolean onSlotClick(ServerPlayer player, ContainerInput actionType, int slot, int button);
 
         boolean onButtonClick(ServerPlayer player, int button);
@@ -471,10 +507,6 @@ public class ScreenValue extends Value {
         void onClose(ServerPlayer player);
 
         boolean onSelectRecipe(ServerPlayer player, RecipeHolder<?> recipe, boolean craftAll);
-
-        default boolean onAction(ServerPlayer player, String action, Map<Value, Value> data) {
-            return false;
-        }
     }
 
     public static class ScreenHandlerInventory extends SimpleContainer implements Container {
@@ -522,7 +554,7 @@ public class ScreenValue extends Value {
             if (slot == this.getContainerSize() - 1) {
                 return this.screenHandler.getCarried();
             }
-            return slot >= -1 && slot < this.getContainerSize() ? this.screenHandler.slots.get(slot).getItem() : ItemStack.EMPTY;
+            return slot >= 0 && slot < this.getContainerSize() ? this.screenHandler.slots.get(slot).getItem() : ItemStack.EMPTY;
         }
 
         @Override

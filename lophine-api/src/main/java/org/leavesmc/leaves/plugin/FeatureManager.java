@@ -6,7 +6,9 @@
 package org.leavesmc.leaves.plugin;
 
 import java.util.Set;
+import org.jspecify.annotations.NullMarked;
 
+@NullMarked
 public interface FeatureManager {
     Set<String> getAvailableFeatures();
 

@@ -84,24 +84,20 @@ public class PacketSplitter {
         return true;
     }
 
-    public static FriendlyByteBuf receive(long key, FriendlyByteBuf buf) {
-        return receive(key, buf, DEFAULT_MAX_RECEIVE_SIZE_C2S);
-    }
-
     public static void discard(long key) {
         ReadingSession session = READING_SESSIONS.remove(key);
         if (session != null) session.release();
+    }
+
+    public static FriendlyByteBuf receive(long key, FriendlyByteBuf buf) {
+        return receive(key, buf, DEFAULT_MAX_RECEIVE_SIZE_C2S);
     }
 
     @Nullable
     private static FriendlyByteBuf receive(long key, FriendlyByteBuf buf, int maxLength) {
         ReadingSession session = READING_SESSIONS.computeIfAbsent(key, ReadingSession::new);
         try {
-            FriendlyByteBuf full = session.receive(buf, maxLength);
-            if (full != null) {
-                READING_SESSIONS.remove(key, session);
-            }
-            return full;
+            return session.receive(buf, maxLength);
         } catch (RuntimeException exception) {
             if (READING_SESSIONS.remove(key, session)) {
                 session.release();
@@ -118,7 +114,6 @@ public class PacketSplitter {
         private final long key;
         private int expectedSize = -1;
         private FriendlyByteBuf received;
-        private boolean finished;
         private volatile long lastReceivedTime = System.currentTimeMillis();
 
         private ReadingSession(long key) {
@@ -127,7 +122,7 @@ public class PacketSplitter {
 
         @Nullable
         private synchronized FriendlyByteBuf receive(FriendlyByteBuf data, int maxLength) {
-            if (finished) return null;
+            if (READING_SESSIONS.get(key) != this) throw new IllegalStateException("Servux upload was discarded");
             data.readerIndex(0);
             lastReceivedTime = System.currentTimeMillis();
 
@@ -144,7 +139,7 @@ public class PacketSplitter {
                     if (data.isReadable()) {
                         throw new IllegalArgumentException("Servux empty payload contains trailing data");
                     }
-                    return finish();
+                    return takeCompleted();
                 }
             }
 
@@ -153,18 +148,18 @@ public class PacketSplitter {
                 throw new IllegalArgumentException("Servux payload exceeded its declared size");
             }
             received.writeBytes(data, data.readableBytes());
-            return received.writerIndex() == expectedSize ? finish() : null;
+            return received.writerIndex() == expectedSize ? takeCompleted() : null;
         }
 
-        private FriendlyByteBuf finish() {
-            FriendlyByteBuf packet = received;
+        // Transfer ownership before releasing the monitor. Disconnect and timeout cannot release a handed-off buffer.
+        private FriendlyByteBuf takeCompleted() {
+            if (!READING_SESSIONS.remove(key, this)) throw new IllegalStateException("Servux upload was discarded");
+            FriendlyByteBuf completed = received;
             received = null;
-            finished = true;
-            return packet;
+            return completed;
         }
 
         private synchronized void release() {
-            finished = true;
             if (received != null && received.refCnt() > 0) {
                 received.release();
             }

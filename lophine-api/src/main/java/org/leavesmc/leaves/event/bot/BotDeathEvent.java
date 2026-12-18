@@ -49,11 +49,11 @@ public class BotDeathEvent extends BotEvent implements Cancellable {
         return handlers;
     }
 
-    public Component deathMessage() {
+    public @Nullable Component deathMessage() {
         return deathMessage;
     }
 
-    public void deathMessage(Component deathMessage) {
+    public void deathMessage(@Nullable Component deathMessage) {
         this.deathMessage = deathMessage;
     }
 

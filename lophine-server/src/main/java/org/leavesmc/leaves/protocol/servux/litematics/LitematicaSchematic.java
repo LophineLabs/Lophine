@@ -157,7 +157,7 @@ public record LitematicaSchematic(Map<String, SubRegion> subRegions, SchematicMe
                 BlockPos containerSize = posMax.subtract(posMin).offset(1, 1, 1);
                 blockContainers = LitematicaBlockStateContainer.createFrom(palette, blockStateArr, containerSize);
                 if (minecraftDataVersion < MINECRAFT_DATA_VERSION) {
-                    ServuxProtocol.LOGGER.warn("Cannot process minecraft data version: {}", minecraftDataVersion);
+                    ServuxProtocol.LOGGER.debug("Loading older schematic data version {} without conversion", minecraftDataVersion);
                 }
             }
 

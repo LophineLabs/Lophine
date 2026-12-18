@@ -36,6 +36,10 @@ import org.jetbrains.annotations.Nullable;
 
 public class NbtUtils {
 
+    public static BlockState readBlockState(HolderGetter<Block> blocks, CompoundTag tag) {
+        return readBlockState(blocks, (Tag) tag);
+    }
+
     public static BlockState readBlockState(HolderGetter<Block> blocks, Tag value) {
         if (value instanceof StringTag name) {
             var id = ResourceKey.create(Registries.BLOCK, Identifier.parse(name.value()));

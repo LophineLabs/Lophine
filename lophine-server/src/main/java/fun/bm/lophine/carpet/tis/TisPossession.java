@@ -1,319 +1,677 @@
-// Adapted from Carpet TIS Addition 1.85.1 (LGPL-3.0-or-later).
+// SPDX-License-Identifier: LGPL-3.0-or-later
+// Adapted from Carpet TIS Addition, copyright 2026 Fallen_Breath and contributors.
 package fun.bm.lophine.carpet.tis;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.external.ScarpetNativeWork;
-import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.builder.LiteralArgumentBuilder;
-import com.mojang.brigadier.context.CommandContext;
-import com.mojang.brigadier.suggestion.SuggestionProvider;
-import fun.bm.lophine.carpet.CarpetCommandPermissions;
+import carpet.script.external.ScarpetPlayerInventoryGate;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.logging.LogUtils;
 import fun.bm.lophine.carpet.CarpetFakePlayer;
 import fun.bm.lophine.carpet.CarpetFakePlayerPacketListener;
-import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
+import fun.bm.lophine.carpet.CarpetPlayerBirths;
 import io.netty.channel.ChannelFutureListener;
-import java.util.Set;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.Connection;
-import net.minecraft.network.DisconnectionDetails;
-import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.PacketListener;
+import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketType;
-import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
-import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
-import net.minecraft.network.protocol.common.ClientboundKeepAlivePacket;
-import net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket;
-import net.minecraft.network.protocol.configuration.ServerboundFinishConfigurationPacket;
+import net.minecraft.network.protocol.common.ClientboundTransferPacket;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import net.minecraft.network.protocol.game.*;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.commands.GameModeCommand;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.network.CommonListenerCookie;
-import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.server.players.NameAndId;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Input;
-import org.jspecify.annotations.Nullable;
-import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.phys.Vec3;
+import org.bukkit.craftbukkit.entity.CraftPlayer;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
+import org.leavesmc.leaves.protocol.servux.litematics.ServuxLitematicsProtocol;
+import org.slf4j.Logger;
 
-import static net.minecraft.commands.Commands.argument;
-import static net.minecraft.commands.Commands.literal;
-import static net.minecraft.commands.suggestions.SuggestionContext.suggest;
-import static net.minecraft.network.protocol.common.CommonPacketTypes.*;
-import static net.minecraft.network.protocol.game.GamePacketTypes.*;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+
+import static fun.bm.lophine.carpet.tis.TisPossessionCommand.detachCommand;
+import static fun.bm.lophine.carpet.tis.TisPossessionCommand.error;
+import static fun.bm.lophine.carpet.tis.TisPossessionCommand.message;
 
 /**
- * Routes gameplay to the Carpet body while the real connection stays on the account's region.
- * Both players must be owned by the current region for every forwarded input packet.
+ * The network connection never leaves the account region. Each role keeps its own game
+ * listener and packet processor. The session monitor orders clientbound traffic against
+ * protocol changes. Never wait for another owner or invoke a plugin under that monitor.
  */
 public final class TisPossession {
-    private static final Component INTERRUPTED = Component.literal("The Carpet possession session was interrupted.");
-    private static final Set<PacketType<?>> BODY_INPUT = Set.of(
-        SERVERBOUND_ACCEPT_TELEPORTATION, SERVERBOUND_ATTACK, SERVERBOUND_BUNDLE_ITEM_SELECTED,
-        SERVERBOUND_CHUNK_BATCH_RECEIVED, SERVERBOUND_CLIENT_TICK_END, SERVERBOUND_CONTAINER_BUTTON_CLICK,
-        SERVERBOUND_CONTAINER_CLICK, SERVERBOUND_CONTAINER_CLOSE, SERVERBOUND_CONTAINER_SLOT_STATE_CHANGED,
-        SERVERBOUND_EDIT_BOOK, SERVERBOUND_INTERACT, SERVERBOUND_MOVE_PLAYER_POS, SERVERBOUND_MOVE_PLAYER_POS_ROT,
-        SERVERBOUND_MOVE_PLAYER_ROT, SERVERBOUND_MOVE_PLAYER_STATUS_ONLY, SERVERBOUND_MOVE_VEHICLE,
-        SERVERBOUND_PADDLE_BOAT, SERVERBOUND_PICK_ITEM_FROM_BLOCK, SERVERBOUND_PICK_ITEM_FROM_ENTITY,
-        SERVERBOUND_PLACE_RECIPE, SERVERBOUND_PLAYER_ABILITIES, SERVERBOUND_PLAYER_ACTION, SERVERBOUND_PLAYER_COMMAND,
-        SERVERBOUND_PLAYER_INPUT, SERVERBOUND_PLAYER_LOADED, SERVERBOUND_PUNCH,
-        SERVERBOUND_RECIPE_BOOK_CHANGE_SETTINGS, SERVERBOUND_RECIPE_BOOK_SEEN_RECIPE, SERVERBOUND_RENAME_ITEM,
-        SERVERBOUND_SELECT_TRADE, SERVERBOUND_SET_BEACON, SERVERBOUND_SET_CARRIED_ITEM,
-        SERVERBOUND_SET_CREATIVE_MODE_SLOT, SERVERBOUND_SIGN_UPDATE, SERVERBOUND_USE_ITEM_ON, SERVERBOUND_USE_ITEM
-    );
-    private static final Set<PacketType<?>> ACCOUNT_INPUT = Set.of(
-        SERVERBOUND_CHAT, SERVERBOUND_CHAT_ACK, SERVERBOUND_CHAT_COMMAND, SERVERBOUND_CHAT_COMMAND_SIGNED,
-        SERVERBOUND_CHAT_SESSION_UPDATE, SERVERBOUND_COMMAND_SUGGESTION, SERVERBOUND_CONFIGURATION_ACKNOWLEDGED,
-        SERVERBOUND_CLIENT_INFORMATION, SERVERBOUND_CUSTOM_PAYLOAD, SERVERBOUND_KEEP_ALIVE,
-        SERVERBOUND_PONG, SERVERBOUND_RESOURCE_PACK, SERVERBOUND_CUSTOM_CLICK_ACTION
-    );
-    private static final SuggestionProvider<CommandSourceStack> BOT_NAMES = (context, builder) ->
-        suggest(context.getSource().getServer().getPlayerList().getPlayers().stream()
-            .filter(CarpetFakePlayer.class::isInstance).map(ServerPlayer::getScoreboardName), builder);
-
-    private enum Phase { ATTACHING, POSSESSED, DETACHING, CLOSED }
+    private static final Logger LOGGER = LogUtils.getLogger();
+    private static final Set<TisPossession> SESSIONS = new HashSet<>();
+    private static final long SWITCH_TIMEOUT = 30_000L;
+    private enum Phase { RESERVED, RETURNING, ACK, CONFIGURATION, REJOIN, SYNC_BODY, SYNC_ACCOUNT, ACTIVE, CLOSED }
 
     private final MinecraftServer server;
     private final ServerPlayer account;
-    private final CarpetFakePlayer bot;
-    private final ServerGamePacketListenerImpl accountListener;
-    private final CarpetFakePlayerPacketListener botListener;
-    private volatile Phase phase = Phase.ATTACHING;
-    private volatile long switchDeadline;
+    private final CarpetFakePlayer body;
+    private final ServerGamePacketListenerImpl game;
+    private final CarpetFakePlayerPacketListener target;
+    private final CraftPlayer accountOwner;
+    private final CraftPlayer bodyOwner;
+    private final NameAndId accountProfile;
+    private final NameAndId bodyProfile;
+    private final PossessionPackets mapping;
+    private final PendingMessages pending = new PendingMessages();
 
-    private TisPossession(ServerPlayer account, CarpetFakePlayer bot, CarpetFakePlayerPacketListener listener) {
-        this.server = account.level().getServer();
+    private volatile Phase phase = Phase.RESERVED;
+    private volatile boolean returning;
+    private volatile boolean activity;
+    private volatile boolean bodyCreative;
+    private volatile boolean mayCopyData;
+    private volatile long started = Util.getMillis();
+    private PossessionConfiguration configuration;
+
+    private TisPossession(MinecraftServer server, ServerPlayer account, CarpetFakePlayer body,
+                          ServerGamePacketListenerImpl game, CarpetFakePlayerPacketListener target) {
+        this.server = server;
         this.account = account;
-        this.bot = bot;
-        this.accountListener = account.connection;
-        this.botListener = listener;
+        this.body = body;
+        this.game = game;
+        this.target = target;
+        this.accountOwner = account.getBukkitEntity();
+        this.bodyOwner = body.getBukkitEntity();
+        this.accountProfile = account.nameAndId();
+        this.bodyProfile = body.nameAndId();
+        this.mapping = new PossessionPackets(accountProfile.id(), bodyProfile.id());
     }
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(root("possession"));
-        dispatcher.register(root("possess").then(argument("target", StringArgumentType.word()).suggests(BOT_NAMES)
-            .executes(context -> attach(context, StringArgumentType.getString(context, "target")))));
+    private static TisPossession session(ServerPlayer player) {
+        var listener = player.connection;
+        return listener == null ? null : listener.connection.tisPossession;
     }
 
-    private static LiteralArgumentBuilder<CommandSourceStack> root(String name) {
-        return literal(name)
-            .requires(source -> enabled(source))
-            .then(literal("attach").then(argument("target", StringArgumentType.word()).suggests(BOT_NAMES)
-                .executes(context -> attach(context, StringArgumentType.getString(context, "target")))))
-            .then(literal("detach").executes(TisPossession::detach));
+    public static boolean busy(ServerPlayer player) {
+        return session(player) != null;
     }
 
-    private static boolean enabled(CommandSourceStack source) {
-        return CarpetCommandPermissions.canUse(source, GeneralCompatConfig.commandPossession);
-    }
-
-    public static boolean canAttach(CommandSourceStack source) {
-        return enabled(source) && source.getEntity() instanceof ServerPlayer player && !player.isFakePlayer();
-    }
-
-    public static int attach(CommandContext<CommandSourceStack> context, String name) {
-        CommandSourceStack source = context.getSource();
-        if (!enabled(source) || !(source.getEntity() instanceof ServerPlayer account) || account.isFakePlayer()
-            || !TickThread.isTickThreadFor(account) || ScarpetNativeWork.isDraining(source.getServer())) return 0;
-        if (!(source.getServer().getPlayerList().getPlayerByName(name) instanceof CarpetFakePlayer bot)
-            || !TickThread.isTickThreadFor(bot) || bot.level() != account.level()) {
-            source.sendFailure(Component.literal("Choose a live Carpet fake player in your region."));
-            return 0;
+    public static void checkTransfer(CommandSourceStack source, ServerPlayer player) throws CommandSyntaxException {
+        var session = session(player);
+        if (session == null || session.account != player) return;
+        String name = session.accountProfile.name();
+        Component reason;
+        if (session.returning) {
+            reason = message("transfer.detach_in_progress", "%1$s is still detaching and cannot transfer yet", name);
+        } else if (session.phase == Phase.RESERVED) {
+            reason = message("transfer.pending_attachment", "%1$s has an attachment pending and cannot transfer yet", name);
+        } else {
+            reason = message("transfer.must_detach", "%1$s must detach before transferring", name);
         }
-        if (!(bot.connection instanceof CarpetFakePlayerPacketListener botListener)
-            || botListener.possession != null || account.connection.tisPossession != null
-            || !account.connection.isAcceptingMessages() || !account.connection.hasClientLoaded()
-            || !account.isAlive() || !bot.isAlive() || bot.hasDisconnected() || !bot.carpetPlacementReady || bot.carpetShadow
-            || bot.isPassenger() || account.isPassenger() || bot.isSpectator() || account.isSpectator()
-            || source.getServer().getPlayerList().isOp(bot.nameAndId())
-            || bot.hasInfiniteMaterials() && !account.hasInfiniteMaterials()) {
-            source.sendFailure(Component.literal("This Carpet fake player cannot be possessed in its current state."));
-            return 0;
-        }
-        TisPossession session = new TisPossession(account, bot, botListener);
-        endActions(account);
-        endActions(bot);
-        account.connection.tisPossession = session;
-        botListener.possession = session;
-        session.beginSwitch();
-        return 1;
+        if (!(source.getEntity() instanceof ServerPlayer)) reason = TisTranslations.translateText(reason, TisTranslations.serverLanguage());
+        throw new SimpleCommandExceptionType(reason).create();
     }
 
-    private static int detach(CommandContext<CommandSourceStack> context) {
-        if (context.getSource().getEntity() instanceof ServerPlayer account && TickThread.isTickThreadFor(account)) {
-            TisPossession session = account.connection.tisPossession;
-            if (session != null && session.phase == Phase.POSSESSED) {
-                session.startDetach();
-                return 1;
+    public static boolean paused(ServerPlayer player) {
+        return player instanceof CarpetFakePlayer && session(player) != null;
+    }
+
+    public static boolean controlled(ServerPlayer player) {
+        var session = session(player);
+        return session != null && session.body == player && session.driving();
+    }
+
+    public static boolean detachedBody(ServerPlayer player) {
+        var current = session(player);
+        if (current == null || current.account != player) return false;
+        Phase phase = current.phase;
+        return phase != Phase.RESERVED && phase != Phase.CLOSED && phase != Phase.SYNC_ACCOUNT;
+    }
+
+    private boolean driving() {
+        Phase now = phase;
+        return !returning && (now == Phase.SYNC_BODY || now == Phase.ACTIVE);
+    }
+
+    static boolean permits(boolean accountOp, int accountLevel, boolean fakeOp, int fakeLevel) {
+        return (accountOp || !fakeOp) && accountLevel >= fakeLevel;
+    }
+
+    private boolean permissionsMatch() {
+        var players = server.getPlayerList();
+        return permits(players.isOp(accountProfile), server.getProfilePermissions(accountProfile).level().id(),
+                players.isOp(bodyProfile), server.getProfilePermissions(bodyProfile).level().id());
+    }
+
+    private static void require(boolean accepted, String reason) {
+        if (!accepted) throw new IllegalStateException(reason);
+    }
+
+    private static void checkLive(ServerPlayer player) {
+        TickThread.ensureTickThread(player, "Possession must prepare each player on its owning region");
+        if (player.isRemoved() || player.hasDisconnected() || !player.isAlive() || player.wonGame
+                || CarpetPlayerBirths.playerPending(player) || player.connection == null
+                || !player.connection.isAcceptingMessages()) {
+            throw error("players_must_be_alive", "Both players must be alive and online");
+        }
+    }
+
+    private static void checkAccount(MinecraftServer server, ServerPlayer player) {
+        checkLive(player);
+        require(!player.isFakePlayer() && server.getPlayerList().getPlayer(player.getUUID()) == player
+                && server.getPlayerList().realPlayers.contains(player)
+                && player.connection.connection.getPacketListener() == player.connection
+                && player.connection.hasClientLoaded() && !player.isChangingDimension(), "A fully loaded player is required");
+        require(!ScarpetNativeWork.isDraining(server) && server.isRunning(), "Server stopping");
+        var vehicle = player.getRootVehicle();
+        if (vehicle != player && vehicle.getControllingPassenger() == player) {
+            throw error("dismount_before_attaching", "Dismount before attaching");
+        }
+        require(TisPossessionCommand.enabled(player.createCommandSourceStack()), "Possession permission denied");
+    }
+
+    static CompletableFuture<Integer> attach(CommandSourceStack source, ServerPlayer account, CarpetFakePlayer fake) {
+        var server = source.getServer();
+        return TisCommandContinuations.then(TisCommandContinuations.owned(account, () -> {
+            checkAccount(server, account);
+            var active = session(account);
+            if (active != null) {
+                if (active.returning) throw error("wait_for_switch", "You are still detaching. Try again shortly");
+                if (active.phase != Phase.ACTIVE) throw error("operation_in_progress", "An attachment request is already pending");
+                throw error("detach_before_attaching", "You are already attached. Use %1$s first", detachCommand());
             }
-        }
-        context.getSource().sendFailure(Component.literal("You do not have an active possession session."));
-        return 0;
+            require(account.getBukkitEntity().canSee(fake.getBukkitEntity()), "Target is not visible");
+            return account.connection;
+        }), game -> TisCommandContinuations.owned(fake, () -> {
+            checkLive(fake);
+            if (!fake.carpetPlacementReady || !(fake.connection instanceof CarpetFakePlayerPacketListener)
+                    || server.getCarpetFakePlayers().getBot(fake.getUUID()) != fake) {
+                throw error("target_must_be_fake", "The target must be an online Carpet fake player");
+            }
+            var session = new TisPossession(server, account, fake, game, (CarpetFakePlayerPacketListener) fake.connection);
+            if (!session.permissionsMatch()) throw error("higher_target_permissions", "The target has higher permissions");
+            session.reserve();
+            // A Scarpet command can already be part of an accepted inventory operation.
+            // Return its admission result before waiting for the two inventory gates.
+            session.schedule(session.bodyOwner, fake, session::prepare);
+            return 1;
+        }));
     }
 
-    private static void endActions(ServerPlayer player) {
-        if (player.containerMenu != player.inventoryMenu) player.closeContainer();
-        player.carpetActionPack.stopAll();
+    private void prepare() {
+        ScarpetPlayerInventoryGate.whenIdle(body, () -> {
+            checkLive(body);
+            require(!returning && phase == Phase.RESERVED && body.connection == target, "Target changed");
+            endActions(body);
+            return null;
+        }).thenCompose(ignored -> ScarpetPlayerInventoryGate.whenIdle(account, () -> {
+            checkAccount(server, account);
+            require(account.connection == game && phase == Phase.RESERVED && !returning && permissionsMatch()
+                    && accountOwner.canSee(bodyOwner), "Attachment cancelled");
+            beginSwitch();
+            return null;
+        })).whenComplete((ignored, error) -> {
+            if (error != null) failed(error);
+        });
+    }
+
+    private void reserve() {
+        synchronized (SESSIONS) {
+            var current = target.connection.tisPossession;
+            if (current != null && current.phase == Phase.ACTIVE) {
+                throw error("target_already_attached", "Another player is already attached to %1$s", bodyProfile.name());
+            }
+            if (game.connection.tisPossession != null || current != null) {
+                throw error("operation_in_progress", "An attachment request is already pending");
+            }
+            require(game.connection.isConnected() && game.connection.getPacketListener() == game, "Account disconnected");
+            SESSIONS.add(this);
+            game.connection.tisPossession = this;
+            target.connection.tisPossession = this;
+        }
+    }
+
+    static boolean detach(ServerPlayer player) {
+        var session = session(player);
+        if (session == null || session.account != player) return false;
+        session.returning = true;
+        return true;
+    }
+
+    public static void returnToAccount(ServerPlayer player) {
+        var session = session(player);
+        if (session != null) session.returning = true;
+    }
+
+    public static void disconnected(ServerGamePacketListenerImpl listener) {
+        var session = listener.connection.tisPossession;
+        if (session == null) return;
+        if (session.game == listener) session.close();
+        else session.returning = true;
+    }
+
+    public static void shutdown(MinecraftServer server) {
+        List<TisPossession> sessions;
+        synchronized (SESSIONS) {
+            sessions = List.copyOf(SESSIONS);
+        }
+        for (var session : sessions) if (session.server == server) session.close();
+    }
+
+    private void endActions(ServerPlayer player) {
+        TickThread.ensureTickThread(player, "Possession must close a menu on the player region");
+        if (player.containerMenu != player.inventoryMenu || !player.inventoryMenu.getCarried().isEmpty()
+                || !player.inventoryMenu.carpetScreenListeners().isEmpty()) {
+            player.closeContainer();
+        } else {
+            player.carpetInvalidateMenu();
+        }
         player.stopUsingItem();
         player.setLastClientInput(Input.EMPTY);
-    }
-
-    private boolean canForward() {
-        return phase == Phase.POSSESSED && canControlHere();
-    }
-
-    private boolean canControlHere() {
-        return TickThread.isTickThreadFor(account) && TickThread.isTickThreadFor(bot)
-            && account.level() == bot.level() && account.isAlive() && bot.isAlive() && !bot.hasDisconnected()
-            && account.connection == accountListener && bot.connection == botListener
-            && !bot.isChangingDimension() && !account.isChangingDimension() && !account.isSpectator() && !bot.isSpectator()
-            && enabled(account.createCommandSourceStack())
-            && !account.level().getServer().getPlayerList().isOp(bot.nameAndId())
-            && (!bot.hasInfiniteMaterials() || account.hasInfiniteMaterials());
+        player.setKnownMovement(Vec3.ZERO);
+        player.xxa = player.zza = 0;
+        player.setJumping(false);
+        player.setShiftKeyDown(false);
+        player.setSprinting(false);
+        player.connection.tisResetMovement();
     }
 
     private void beginSwitch() {
-        org.leavesmc.leaves.protocol.servux.litematics.ServuxLitematicsProtocol.discardIncompleteUpload(account);
-        switchDeadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
-        accountListener.tisBeginPossessionSwitch();
+        endActions(account);
+        TisSpeedTestCommand.preparingPossession(account);
+        ServuxLitematicsProtocol.discardUpload(account);
+        mayCopyData = accountOwner.hasPermission("minecraft.nbt.copy");
+        var next = new PossessionConfiguration(server, this, game);
+        game.tisStartSwitch(() -> {
+            synchronized (this) {
+                require(phase == Phase.RESERVED || phase == Phase.RETURNING, "Switch already in progress");
+                configuration = next;
+                started = Util.getMillis();
+                phase = Phase.ACK;
+                next.start();
+            }
+        });
     }
 
-    private void startDetach() {
-        phase = Phase.DETACHING;
-        releaseBot();
-        beginSwitch();
+    public synchronized boolean acknowledge(ServerGamePacketListenerImpl listener) {
+        if (game != listener || phase != Phase.ACK) return false;
+        phase = Phase.CONFIGURATION;
+        configuration.acknowledged();
+        return true;
     }
 
-    private void releaseBot() {
-        Runnable release = () -> {
-            if (botListener.possession != this) return;
-            botListener.possession = null;
-            if (bot.isAlive() && !bot.hasDisconnected()) endActions(bot);
+    void configured(PossessionConfiguration listener) {
+        synchronized (this) {
+            if (configuration != listener || phase != Phase.CONFIGURATION) return;
+            phase = Phase.REJOIN;
+            configuration = null;
+        }
+        schedule(accountOwner, account, () -> {
+            game.tisResetChat();
+            // Snapshot visibility on the account region after the handshake. Keep queuing changes
+            // until the destination region has sent its login and the new player list.
+            var initialPlayers = PossessionSync.visiblePlayers(server, account);
+            if (returning || !account.isAlive() || !permissionsMatch() || !accountOwner.canSee(bodyOwner)) {
+                returning = true;
+                resync(account, initialPlayers);
+            } else {
+                schedule(bodyOwner, body, () -> {
+                    if (returning || !body.isAlive() || body.hasDisconnected() || !body.carpetPlacementReady || !permissionsMatch()) {
+                        restoreAccount();
+                    } else {
+                        resync(body, initialPlayers);
+                    }
+                });
+            }
+        });
+    }
+
+    private void restoreAccount() {
+        returning = true;
+        schedule(accountOwner, account, () -> resync(account, PossessionSync.visiblePlayers(server, account)));
+    }
+
+    private void schedule(CraftPlayer owner, ServerPlayer expected, Runnable action) {
+        Runnable retired = () -> {
+            if (phase == Phase.CLOSED) return;
+            if (expected == body && phase == Phase.REJOIN) restoreAccount();
+            else failed(new IllegalStateException("Player retired during possession"));
         };
-        if (TickThread.isTickThreadFor(bot)) release.run();
-        else if (!bot.getBukkitEntity().getScheduler().execute(MinecraftInternalPlugin.INSTANCE, release,
-            () -> botListener.possession = null, 1L)) botListener.possession = null;
+        if (!owner.taskScheduler.schedule(owned -> {
+            if (phase == Phase.CLOSED) return;
+            if (owned != expected || expected.isRemoved() || expected.hasDisconnected()) {
+                retired.run();
+                return;
+            }
+            try {
+                action.run();
+            } catch (Throwable error) {
+                failed(error);
+            }
+        }, ignored -> retired.run(), 1L)) retired.run();
     }
 
-    public void tickAccount() {
-        if (phase == Phase.POSSESSED && !canForward()) startDetach();
-        else if ((phase == Phase.ATTACHING || phase == Phase.DETACHING) && System.nanoTime() - switchDeadline >= 0L) {
-            accountListener.connection.disconnect(INTERRUPTED);
+    private void resync(ServerPlayer player, ClientboundPlayerInfoUpdatePacket initialPlayers) {
+        TickThread.ensureTickThread(player, "Possession must snapshot the body on its owner");
+        boolean attach = player == body;
+        if (attach) bodyCreative = player.hasInfiniteMaterials();
+        var login = PossessionSync.login(server, player);
+        synchronized (this) {
+            if (phase != Phase.REJOIN) return;
+            phase = attach ? Phase.SYNC_BODY : Phase.SYNC_ACCOUNT;
+            pending.remember(initialPlayers);
+            game.connection.tisSend(login, null, true);
+            game.connection.tisSend(attach ? mapping.rewrite(initialPlayers) : initialPlayers, null, true);
+        }
+        PossessionSync.resend(server, player, server.getProfilePermissions(accountProfile));
+        if (attach) schedule(accountOwner, account, this::finishSwitch);
+        else finishSwitch();
+    }
+
+    private void finishSwitch() {
+        TickThread.ensureTickThread(account, "Possession must restore account state on the account owner");
+        boolean attach = phase == Phase.SYNC_BODY;
+        if (phase == Phase.CLOSED) return;
+        game.tisStartSwitch(() -> {
+            synchronized (this) {
+                if (phase == Phase.CLOSED) return;
+                // The account queue and signed chat share the same ordering fence as the terminal packet.
+                pending.drain();
+                phase = attach ? Phase.ACTIVE : Phase.SYNC_ACCOUNT;
+            }
+        });
+        if (!attach) close();
+        if (pending.refreshPlayers) {
+            // ADD_PLAYER alone cannot replace a profile from a dropped REMOVE_PLAYER update.
+            game.send(new ClientboundPlayerInfoRemovePacket(List.copyOf(pending.added)));
+            game.send(PossessionSync.visiblePlayers(server, account));
+        }
+        pending.resetPlayers();
+        if (pending.lost > 0) {
+            account.sendSystemMessage(message("undelivered_messages", "Missed %1$s messages while switching to %2$s (%3$s ms)",
+                    pending.lost, attach ? bodyProfile.name() : accountProfile.name(), Util.getMillis() - started));
+            pending.lost = 0;
+        }
+        if (!attach) server.getPlayerList().sendPlayerPermissionLevel(account, false);
+        server.getCommands().sendCommands(account);
+        accountOwner.sendSupportedChannels();
+        org.leavesmc.leaves.protocol.core.LeavesProtocolManager.sendPlayChannels(account);
+        account.sendSystemMessage(attach
+                ? message("attached", "Attached to %1$s. Use %2$s to return.", bodyProfile.name(), detachCommand())
+                : message("detached", "Detached from %1$s", bodyProfile.name()));
+    }
+
+    public void tick(ServerGamePacketListenerImpl listener) {
+        if (listener == target) {
+            bodyCreative = body.hasInfiniteMaterials();
+            if (!body.isAlive() || body.hasDisconnected() || body.wonGame) returning = true;
+            return;
+        }
+        if (listener != game || phase == Phase.CLOSED) return;
+        if (activity) {
+            activity = false;
+            account.resetLastActionTime();
+        }
+        if (!account.isAlive() || account.wonGame || !permissionsMatch() || !accountOwner.canSee(bodyOwner)
+                || !TisPossessionCommand.enabled(account.createCommandSourceStack())) returning = true;
+        if (phase == Phase.ACTIVE && returning) {
+            synchronized (this) {
+                if (phase != Phase.ACTIVE) return;
+                phase = Phase.RETURNING;
+                started = Util.getMillis();
+            }
+            ScarpetPlayerInventoryGate.whenIdle(account, () -> {
+                if (phase == Phase.RETURNING) beginSwitch();
+                return null;
+            }).whenComplete((ignored, failure) -> {
+                if (failure != null) failed(failure);
+            });
+        } else if (phase != Phase.ACTIVE && Util.getMillis() - started > SWITCH_TIMEOUT) {
+            failed(new IllegalStateException("Possession switch timed out"));
         }
     }
 
-    public boolean tickBot() {
-        if (canForward()) botListener.tisTickControlledPlayer();
-        return phase != Phase.CLOSED && phase != Phase.DETACHING;
+    private void failed(Throwable failure) {
+        Phase now = phase;
+        if (now == Phase.CLOSED) return;
+        if (now == Phase.RESERVED && game.connection.isConnected()) {
+            accountOwner.taskScheduler.schedule(owned -> {
+                if (owned == account && account.connection == game && !account.hasDisconnected()) {
+                    account.sendSystemMessage(message("attachment_cancelled", "Attachment to %1$s was cancelled", bodyProfile.name()));
+                }
+            }, null, 1L);
+        } else if (game.connection.isConnected()) {
+            LOGGER.warn("Failed to switch player view for {}", account.getUUID(), failure);
+            // After the terminal configuration packet a play-only recovery would corrupt the stream.
+            game.connection.channel.close();
+        }
+        close();
     }
 
-    public void disconnect() {
-        phase = Phase.CLOSED;
-        accountListener.tisPossession = null;
-        releaseBot();
+    private void close() {
+        synchronized (this) {
+            if (phase == Phase.CLOSED) return;
+            phase = Phase.CLOSED;
+            configuration = null;
+            pending.clear();
+        }
+        synchronized (SESSIONS) {
+            SESSIONS.remove(this);
+            if (game.connection.tisPossession == this) game.connection.tisPossession = null;
+        }
+        Runnable release = () -> {
+            synchronized (SESSIONS) {
+                if (target.connection.tisPossession == this) target.connection.tisPossession = null;
+            }
+        };
+        if (!server.isRunning() || !bodyOwner.taskScheduler.schedule(owned -> {
+            if (owned != body || body.isRemoved() || body.hasDisconnected() || !body.isAlive()) {
+                release.run();
+                return;
+            }
+            ScarpetPlayerInventoryGate.whenIdle(body, () -> {
+                if (target.connection.tisPossession == this) endActions(body);
+                return null;
+            }).whenComplete((ignored, failure) -> {
+                release.run();
+                if (failure != null && server.isRunning()) LOGGER.debug("Fake player retired while releasing possession", failure);
+            });
+        }, ignored -> release.run(), 1L)) release.run();
     }
 
-    public void bodyUnavailable() {
-        if (account.getBukkitEntity().getScheduler().execute(MinecraftInternalPlugin.INSTANCE, () -> {
-            if (phase == Phase.POSSESSED) startDetach();
-            else if (phase == Phase.ATTACHING) accountListener.connection.disconnect(INTERRUPTED);
-        }, null, 1L)) return;
-        accountListener.connection.disconnect(INTERRUPTED);
+    public boolean creativeInput(ServerGamePacketListenerImpl listener) {
+        return listener == game && driving() ? bodyCreative : listener.player.hasInfiniteMaterials();
     }
 
-    public static boolean routeOnOwner(ServerGamePacketListenerImpl listener, Packet<?> packet) {
-        return listener.tisPossession != null && !ACCOUNT_INPUT.contains(packet.type());
+    public static boolean mayTrack(ServerPlayer viewer, ServerPlayer other) {
+        var session = session(viewer);
+        if (session == null || session.body != viewer || !session.driving()) return true;
+        synchronized (session) {
+            return session.mapping.isVisible(other.getUUID());
+        }
     }
 
-    public boolean handleBodyPacket(Packet<?> packet) {
-        if (!routeOnOwner(accountListener, packet)) return false;
-        if (BODY_INPUT.contains(packet.type()) && canForward()) handleGamePacket(packet, botListener);
+    /** Called on the physical connection after the Paper packet limiter and before packet dispatch. */
+    public boolean intercept(PacketListener listener, Packet<?> packet) {
+        if (listener != game || phase == Phase.RESERVED) return false;
+        if (PossessionPackets.accountInput(packet)) {
+            if (packet instanceof ServerboundConfigurationAcknowledgedPacket) return false;
+            return (packet instanceof ServerboundCustomPayloadPacket || packet instanceof ServerboundChangeGameModePacket)
+                    && phase != Phase.ACTIVE && phase != Phase.SYNC_ACCOUNT;
+        }
+        if (phase == Phase.SYNC_ACCOUNT) return false;
+        if (driving() && PossessionPackets.bodyInput(packet)) enqueue(packet);
         return true;
     }
 
     @SuppressWarnings("unchecked")
-    private static void handleGamePacket(Packet<?> packet, ServerGamePacketListenerImpl listener) {
-        ((Packet<ServerGamePacketListener>) packet).handle(listener);
+    private void enqueue(Packet<?> packet) {
+        Packet<?> actual = switch (packet) {
+            case ServerboundTeleportToEntityPacket teleport -> new ServerboundTeleportToEntityPacket(mapping.toServer(teleport.tisTargetId()));
+            case ServerboundPickItemFromBlockPacket pick when pick.includeData() && !mayCopyData ->
+                    new ServerboundPickItemFromBlockPacket(pick.pos(), false);
+            case ServerboundPickItemFromEntityPacket pick when pick.includeData() && !mayCopyData ->
+                    new ServerboundPickItemFromEntityPacket(pick.id(), false);
+            default -> packet;
+        };
+        bodyOwner.schedulePacket(target, new BodyPacket(this, (Packet<ServerGamePacketListener>) actual));
     }
 
-    public boolean allowAccountOutput(Packet<?> packet) {
-        if (packet instanceof ClientboundKeepAlivePacket) return true;
-        return phase == Phase.POSSESSED && (packet instanceof ClientboundPlayerChatPacket
-            || packet instanceof ClientboundSystemChatPacket || packet instanceof ClientboundDisguisedChatPacket
-            || packet instanceof ClientboundDeleteChatPacket || packet instanceof ClientboundCommandsPacket
-            || packet instanceof ClientboundCommandSuggestionsPacket || packet instanceof ClientboundPlayerInfoUpdatePacket
-            || packet instanceof ClientboundPlayerInfoRemovePacket || packet instanceof ClientboundTabListPacket
-            || packet instanceof ClientboundDisconnectPacket || packet instanceof ClientboundCustomPayloadPacket);
-    }
-
-    public void sendBodyPacket(Packet<?> packet, @Nullable ChannelFutureListener completion) {
-        if (phase == Phase.POSSESSED && accountListener.isAcceptingMessages() && !packet.isTerminal()
-            && !(packet instanceof ClientboundKeepAlivePacket) && !allowAccountOutput(packet)) {
-            accountListener.connection.send(packet, completion, true);
-        }
-    }
-
-    public static boolean hideEntity(Entity entity, ServerPlayer viewer) {
-        if (!(viewer.connection instanceof CarpetFakePlayerPacketListener listener)) return false;
-        TisPossession session = listener.possession;
-        return session != null && session.phase == Phase.POSSESSED
-            && (entity == session.account || !session.account.getBukkitEntity().canSee(entity.getBukkitEntity()));
-    }
-
-    public ServerConfigurationPacketListenerImpl configuration(Connection connection, CommonListenerCookie cookie) {
-        return new Reconfiguration(connection, cookie);
-    }
-
-    public final class Reconfiguration extends ServerConfigurationPacketListenerImpl {
-        private boolean finishScheduled;
-
-        Reconfiguration(Connection connection, CommonListenerCookie cookie) {
-            super(TisPossession.this.server, connection, cookie);
-            this.switchToMain = account;
+    private record BodyPacket(TisPossession session, Packet<ServerGamePacketListener> delegate)
+            implements Packet<ServerGamePacketListener> {
+        @Override
+        public PacketType<? extends Packet<ServerGamePacketListener>> type() {
+            return delegate.type();
         }
 
         @Override
-        public void returnToWorld() {
-            this.send(ClientboundFinishConfigurationPacket.INSTANCE);
-        }
-
-        @Override
-        public void handleConfigurationFinished(ServerboundFinishConfigurationPacket packet) {
-            if (finishScheduled) return;
-            finishScheduled = true;
-            if (!account.getBukkitEntity().getScheduler().execute(MinecraftInternalPlugin.INSTANCE, this::finishOnOwner,
-                () -> this.connection.disconnect(INTERRUPTED), 1L)) this.connection.disconnect(INTERRUPTED);
-        }
-
-        private void finishOnOwner() {
-            if (!this.connection.isConnected() || accountListener.tisPossession != TisPossession.this) return;
-            var codec = RegistryFriendlyByteBuf.decorator(this.server.registryAccess());
-            this.connection.setupOutboundProtocol(GameProtocols.CLIENTBOUND_TEMPLATE.bind(codec));
-            ServerPlayer body = account;
-            if (phase == Phase.ATTACHING && canControlHere() && botListener.possession == TisPossession.this) {
-                phase = Phase.POSSESSED;
-                body = bot;
-            } else {
-                TisPossession.this.disconnect();
+        public void handle(ServerGamePacketListener listener) {
+            if (listener != session.target || !session.driving() || session.target.connection.tisPossession != session) return;
+            TickThread.ensureTickThread(session.body, "Possession packet dispatched on the wrong region");
+            if (!session.body.isAlive() || session.body.isRemoved() || !session.permissionsMatch()) {
+                session.returning = true;
+                return;
             }
-            accountListener.tisFinishPossessionSwitch();
-            this.connection.setupInboundProtocol(GameProtocols.SERVERBOUND_TEMPLATE.bind(codec, accountListener), accountListener);
-            this.server.getPlayerList().tisResyncPossession(account, body);
-            account.getBukkitEntity().sendSupportedChannels();
-            org.leavesmc.leaves.protocol.core.LeavesProtocolManager.sendPlayChannels(account);
-            account.sendSystemMessage(Component.literal(body == account ? "Returned to your player." : "Possessing " + bot.getScoreboardName() + "."));
+            long idle = session.body.getLastActionTime();
+            delegate.handle(listener);
+            if (idle != session.body.getLastActionTime()) session.activity = true;
+        }
+    }
+
+    /** A player may have queued a world action on their old listener just before the switch. */
+    public static boolean admitQueued(ServerGamePacketListenerImpl listener, Packet<?> packet) {
+        var session = listener.connection.tisPossession;
+        if (session == null || listener != session.game || session.phase == Phase.RESERVED || session.phase == Phase.SYNC_ACCOUNT)
+            return true;
+        if (packet instanceof ServerboundCustomPayloadPacket && session.phase != Phase.ACTIVE) return false;
+        return PossessionPackets.accountInput(packet);
+    }
+
+    /** Vanilla and Paper have checked the account's game-mode permission before invoking this hook. */
+    public boolean changeGameMode(ServerGamePacketListenerImpl listener, GameType mode) {
+        if (listener != game || phase == Phase.RESERVED || phase == Phase.SYNC_ACCOUNT) return false;
+        if (driving()) schedule(bodyOwner, body, () -> {
+            if (driving() && permissionsMatch()) GameModeCommand.setGameMode(body.createCommandSourceStack(), body, mode,
+                    PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER);
+        });
+        return true;
+    }
+
+    public synchronized boolean deferChat(ServerGamePacketListenerImpl listener, PlayerChatMessage message, ChatType.Bound type) {
+        if (listener == target) return true;
+        if (listener != game || !deferring()) return false;
+        pending.deferChat(() -> game.sendPlayerChatMessage(message, type));
+        return true;
+    }
+
+    private boolean deferring() {
+        return !pending.replaying && phase != Phase.ACTIVE && phase != Phase.RESERVED && phase != Phase.CLOSED;
+    }
+
+    public void send(Connection sender, Packet<?> packet, ChannelFutureListener callback, boolean flush) {
+        if (route(sender, packet, callback, flush) || callback == null) return;
+        // A suppressed packet still has a completion contract (for example a pending protocol send).
+        completeDiscarded(callback);
+    }
+
+    private void completeDiscarded(ChannelFutureListener callback) {
+        if (callback != null) {
+            var channel = game.connection.channel;
+            channel.eventLoop().execute(() -> channel.newSucceededFuture().addListener(callback));
+        }
+    }
+
+    private synchronized boolean route(Connection sender, Packet<?> packet, ChannelFutureListener callback, boolean flush) {
+        boolean original = sender == game.connection;
+        if (!original && sender != target.connection) return false;
+        if (packet instanceof ClientboundTransferPacket) return false;
+        if (phase == Phase.RESERVED || phase == Phase.CLOSED) {
+            if (original) sender.tisSend(packet, callback, flush);
+            return original;
+        }
+        if (original && PossessionPackets.common(packet)) {
+            sender.tisSend(packet, callback, flush);
+            return true;
+        }
+        if (original && deferring() && (PossessionPackets.notification(packet) || PossessionPackets.playerList(packet))) {
+            return pending.offer(packet, () -> game.connection.send(packet, callback, flush), () -> completeDiscarded(callback));
         }
 
-        @Override
-        public void tick() {
-            keepConnectionAlive();
-            tickAccount();
+        if (phase == Phase.SYNC_ACCOUNT) {
+            if (original) sender.tisSend(packet, callback, flush);
+            return original;
+        }
+        if (phase != Phase.ACTIVE && phase != Phase.SYNC_BODY) return false;
+        if (original != PossessionPackets.forAccount(packet)) return false;
+        if (!original && (returning || packet.isTerminal())) return false;
+        var outgoing = mapping.rewrite(packet);
+        if (outgoing == null) return false;
+        game.connection.tisSend(outgoing, callback, flush);
+        return true;
+    }
+
+    static final class PendingMessages {
+        static final int LIMIT = 256;
+
+        private record Delivery(Runnable send, Runnable discard) {}
+
+        private final ArrayDeque<Delivery> queue = new ArrayDeque<>();
+        private final Set<java.util.UUID> added = new HashSet<>();
+        private Delivery lastTabList;
+        int lost;
+        boolean refreshPlayers;
+        boolean replaying;
+
+        void remember(ClientboundPlayerInfoUpdatePacket packet) {
+            for (var entry : packet.newEntries()) added.add(entry.profileId());
         }
 
-        @Override
-        public void onDisconnect(DisconnectionDetails details) {
-            accountListener.onDisconnect(details);
+        boolean offer(Packet<?> packet, Runnable send, Runnable discard) {
+            if (queue.size() < LIMIT) {
+                queue.addLast(new Delivery(send, discard));
+                if (packet instanceof ClientboundPlayerInfoUpdatePacket update) remember(update);
+                return true;
+            }
+            if (packet instanceof ClientboundTabListPacket) {
+                if (lastTabList != null) lastTabList.discard.run();
+                lastTabList = new Delivery(send, discard);
+                return true;
+            }
+            if (PossessionPackets.playerList(packet)) refreshPlayers = true;
+            else ++lost;
+            return false;
+        }
+
+        void deferChat(Runnable send) {
+            if (queue.size() < LIMIT) queue.addLast(new Delivery(send, () -> {}));
+            else ++lost;
+        }
+
+        void drain() {
+            replaying = true;
+            try {
+                while (!queue.isEmpty()) queue.removeFirst().send.run();
+                if (lastTabList != null) lastTabList.send.run();
+            } finally {
+                lastTabList = null;
+                replaying = false;
+            }
+        }
+
+        void resetPlayers() {
+            added.clear();
+            refreshPlayers = false;
+        }
+
+        void clear() {
+            while (!queue.isEmpty()) queue.removeFirst().discard.run();
+            if (lastTabList != null) lastTabList.discard.run();
+            lastTabList = null;
         }
     }
 }

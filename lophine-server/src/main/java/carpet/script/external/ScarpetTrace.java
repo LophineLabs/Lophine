@@ -18,7 +18,10 @@ import net.minecraft.world.phys.*;
 import net.minecraft.world.phys.shapes.EntityCollisionContext;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import carpet.script.utils.Tracer;
+import fun.bm.lophine.carpet.CarpetRegionLease;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -80,6 +83,94 @@ public final class ScarpetTrace {
         } else if (argument != null) reach = (float) NumericValue.asNumber(argument).getDouble();
         if (!Float.isFinite(reach)) throw new InternalExpressionException("Trace reach must be finite");
         return new Options(reach, entities, liquids, blocks, exact);
+    }
+
+    record AimRequest(Value target, double reach, Vec3 preferred) {
+        static AimRequest parse(Value argument) {
+            if (argument == null) throw new InternalExpressionException("'aim_target' requires a positioned block or an entity");
+            List<Value> args = argument instanceof ListValue list ? list.getItems() : List.of(argument);
+            if (args.isEmpty() || args.size() > 3)
+                throw new InternalExpressionException("'aim_target' expects a target, optional reach and optional preferred point");
+            double reach = args.size() > 1 ? NumericValue.asNumber(args.get(1)).getDouble() : 4.5;
+            if (!Double.isFinite(reach) || reach <= 0)
+                throw new InternalExpressionException("'aim_target' reach must be positive and finite");
+            Vec3 preferred = null;
+            if (args.size() == 3 && !args.get(2).isNull()) {
+                if (!(args.get(2) instanceof ListValue point) || point.getItems().size() != 3)
+                    throw new InternalExpressionException("'aim_target' preferred point must be a coordinate triple");
+                List<Value> coordinates = point.getItems();
+                double x = NumericValue.asNumber(coordinates.get(0)).getDouble();
+                double y = NumericValue.asNumber(coordinates.get(1)).getDouble();
+                double z = NumericValue.asNumber(coordinates.get(2)).getDouble();
+                if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z))
+                    throw new InternalExpressionException("'aim_target' preferred point must be finite");
+                preferred = new Vec3(x, y, z);
+            }
+            Value target = args.getFirst();
+            if (!(target instanceof EntityValue) && !(target instanceof BlockValue block && block.getPos() != null && block.getWorld() != null))
+                throw new InternalExpressionException("'aim_target' requires a positioned block or an entity");
+            return new AimRequest(target, reach, preferred);
+        }
+    }
+
+    private record AimBounds(ServerLevel world, Vec3 eye, AABB box) {}
+
+    public static Value aim(Entity source, Value argument) {
+        AimRequest request = AimRequest.parse(argument);
+        var origin = ScarpetRuntime.atEntity(source, () -> new AimBounds((ServerLevel) source.level(), source.getEyePosition(1), source.getBoundingBox()));
+        ServerLevel world = origin.world();
+        Entity target = request.target() instanceof EntityValue value ? value.getEntity() : null;
+        BlockPos block = request.target() instanceof BlockValue value ? value.getPos().immutable() : null;
+        AABB bounds;
+        if (target != null) {
+            if (target == source) return Value.NULL;
+            bounds = ScarpetRuntime.atEntity(target, () -> target.level() == world && !target.isRemoved()
+                    ? target.getBoundingBox().inflate(target.getPickRadius()) : null);
+            if (bounds == null) return Value.NULL;
+        } else {
+            if (((BlockValue) request.target()).getWorld() != world) return Value.NULL;
+            bounds = new AABB(block).inflate(1);
+        }
+        if (bounds.distanceToSqr(origin.eye()) > request.reach() * request.reach()) return Value.NULL;
+
+        // Lease the sight line to the target, never an arbitrary radius supplied by a script.
+        // A missing chunk cannot produce a valid planned ray and must not trigger generation.
+        AABB area = bounds.minmax(origin.box()).inflate(2);
+        int minX = net.minecraft.util.Mth.floor(area.minX) >> 4;
+        int minZ = net.minecraft.util.Mth.floor(area.minZ) >> 4;
+        int maxX = net.minecraft.util.Mth.floor(area.maxX) >> 4;
+        int maxZ = net.minecraft.util.Mth.floor(area.maxZ) >> 4;
+        // Check the unpadded interior even when one axis lies entirely in a single chunk.
+        int fromX = net.minecraft.util.Mth.floor(Math.min(origin.eye().x, bounds.getCenter().x)) >> 4;
+        int fromZ = net.minecraft.util.Mth.floor(Math.min(origin.eye().z, bounds.getCenter().z)) >> 4;
+        int toX = net.minecraft.util.Mth.floor(Math.max(origin.eye().x, bounds.getCenter().x)) >> 4;
+        int toZ = net.minecraft.util.Mth.floor(Math.max(origin.eye().z, bounds.getCenter().z)) >> 4;
+        for (int x = fromX; x <= toX; x++)
+            for (int z = fromZ; z <= toZ; z++)
+                if (world.getChunkIfLoadedImmediately(x, z) == null) return Value.NULL;
+
+        var plan = ScarpetRuntime.<Value>captureOwnerOperation(() -> {
+            if (!TickThread.isTickThreadFor(source) || source.isRemoved() || source.level() != world) return Value.NULL;
+            Tracer.AimTarget aim = target == null
+                    ? Tracer.aimTarget(source, block, request.reach(), request.preferred())
+                    : Tracer.aimTarget(source, target, request.reach(), request.preferred());
+            if (aim == null) return Value.NULL;
+            Value hit = switch (aim.hit()) {
+                case BlockHitResult blockHit -> new BlockValue(world, blockHit.getBlockPos());
+                case EntityHitResult entityHit -> new EntityValue(entityHit.getEntity());
+                default -> Value.NULL;
+            };
+            return MapValue.wrap(new java.util.HashMap<>(Map.of(
+                    StringValue.of("point"), ValueConversions.of(aim.point()),
+                    StringValue.of("hit"), hit,
+                    StringValue.of("visible"), BooleanValue.of(aim.visible()),
+                    StringValue.of("blockers"), ListValue.wrap(aim.blockers().stream()
+                            .map(blockHit -> new BlockValue(world, blockHit.getBlockPos()))))));
+        });
+        if (TickThread.isTickThreadFor(world, minX, minZ, maxX, maxZ)) return plan.get();
+        var work = CarpetRegionLease.<Value>runLoadedValue(world, minX, minZ, maxX, maxZ, ignored -> plan.get());
+        ScarpetNativeWork.record(work);
+        return ScarpetRuntime.await(work);
     }
 
     public static Value live(Entity source, Value argument) {

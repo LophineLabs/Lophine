@@ -20,12 +20,15 @@ package org.leavesmc.leaves.entity.bot.action;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.util.Vector;
+import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Represents an action for a bot to look at a specific position or player.
  * <p>
  * If both a position and a player are set, the player target takes precedence.
  */
+@NullMarked
 public interface LookAction extends BotAction<LookAction> {
 
     /**
@@ -45,7 +48,7 @@ public interface LookAction extends BotAction<LookAction> {
      *
      * @return the {@link Vector} position to look at, or {@code null} if not set
      */
-    Vector getPos();
+    @Nullable Vector getPos();
 
     /**
      * Sets the player for the bot to look at.
@@ -56,14 +59,14 @@ public interface LookAction extends BotAction<LookAction> {
      * @param player the {@link Player} to look at, or {@code null} to clear the target
      * @return this {@code LookAction} instance for method chaining
      */
-    LookAction setTarget(Player player);
+    LookAction setTarget(@Nullable Player player);
 
     /**
      * Gets the player that the bot is set to look at.
      *
      * @return the {@link Player} target, or {@code null} if not set
      */
-    Player getTarget();
+    @Nullable Player getTarget();
 
     static LookAction create() {
         return Bukkit.getBotManager().newAction(LookAction.class);

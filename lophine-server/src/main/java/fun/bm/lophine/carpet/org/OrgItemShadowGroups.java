@@ -1420,6 +1420,9 @@ public final class OrgItemShadowGroups {
 
     public static boolean owned(net.minecraft.world.Container container) {
         if (container == null) return true;
+        // A cached double inventory is safe to watch only while both backing blocks are local.
+        if (container instanceof net.caffeinemc.mods.lithium.common.hopper.LithiumDoubleInventory pair)
+            return owned(pair.container1) && owned(pair.container2);
         if (container instanceof net.minecraft.world.entity.Entity entity)
             return ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity);
         if (container instanceof net.minecraft.world.level.block.entity.BlockEntity block)

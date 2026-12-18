@@ -17,6 +17,7 @@
 
 package fun.bm.lophine.carpet;
 
+import fun.bm.lophine.carpet.tis.TisPossession;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
@@ -30,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
 import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
 
 public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl {
-    public volatile fun.bm.lophine.carpet.tis.TisPossession possession;
 
     public CarpetFakePlayerPacketListener(MinecraftServer server, CarpetFakePlayer bot) {
         this(server, bot, new FakePlayerConnection());
@@ -43,14 +43,11 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
     @Override
     public void send(@NotNull Packet<?> packet, @Nullable ChannelFutureListener listener) {
-        var session = this.possession;
-        if (session != null) session.sendBodyPacket(packet, listener);
+        if (this.connection.tisPossession != null) this.connection.send(packet, listener);
     }
 
     @Override
     public void disconnect(@NotNull DisconnectionDetails disconnectionInfo) {
-        var session = this.possession;
-        if (session != null) session.bodyUnavailable();
         CarpetFakePlayer fake = (CarpetFakePlayer) this.player;
         Runnable remove = () -> {
             if (fake.hasDisconnected()) return;
@@ -76,13 +73,13 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
     @Override
     public void tick() {
-        var session = this.possession;
-        if (session == null || !session.tickBot()) ((CarpetFakePlayer) this.player).networkTick();
+        if (TisPossession.controlled(this.player)) super.tick();
+        else ((CarpetFakePlayer) this.player).networkTick();
     }
 
     @Override
     public boolean hasClientLoaded() {
-        return true; // Don't kick me out!
+        return !TisPossession.controlled(this.player) || super.hasClientLoaded();
     }
 
     public static class FakePlayerConnection extends Connection {
@@ -128,6 +125,8 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
         @Override
         public void send(@NotNull Packet<?> packet, @javax.annotation.Nullable ChannelFutureListener channelFutureListener, boolean flag) {
+            var session = this.tisPossession;
+            if (session != null) session.send(this, packet, channelFutureListener, flag);
         }
     }
 }

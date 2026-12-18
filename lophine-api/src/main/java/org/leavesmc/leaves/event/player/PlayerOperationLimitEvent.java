@@ -32,7 +32,7 @@ public class PlayerOperationLimitEvent extends PlayerEvent {
     private final Block block;
     private final Operation operation;
 
-    public PlayerOperationLimitEvent(@NotNull Player who, Operation operation, Block block) {
+    public PlayerOperationLimitEvent(@NotNull Player who, @NotNull Operation operation, @NotNull Block block) {
         super(who);
         this.block = block;
         this.operation = operation;
@@ -48,7 +48,7 @@ public class PlayerOperationLimitEvent extends PlayerEvent {
      *
      * @return block
      */
-    public Block getBlock() {
+    public @NotNull Block getBlock() {
         return block;
     }
 
@@ -57,7 +57,7 @@ public class PlayerOperationLimitEvent extends PlayerEvent {
      *
      * @return operation type
      */
-    public Operation getOperation() {
+    public @NotNull Operation getOperation() {
         return operation;
     }
 

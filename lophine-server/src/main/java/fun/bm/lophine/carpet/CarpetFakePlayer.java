@@ -21,6 +21,7 @@ import com.mojang.authlib.GameProfile;
 import fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig;
 import fun.bm.lophine.carpet.org.OrgFakePlayerInventory;
 import fun.bm.lophine.carpet.org.OrgPlayerInventoryMenus;
+import fun.bm.lophine.carpet.tis.TisPossession;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
@@ -90,8 +91,7 @@ public class CarpetFakePlayer extends ServerPlayer {
         this.joining = false;
         super.tick();
         if (this.isRemoved() || this.hasDisconnected()) return;
-        if (!FakePlayerCompatConfig.fakePlayerTicksLikeRealPlayer
-            && !(this.connection instanceof CarpetFakePlayerPacketListener listener && listener.possession != null)) this.doTick();
+        if (!FakePlayerCompatConfig.fakePlayerTicksLikeRealPlayer && !TisPossession.controlled(this)) this.doTick();
     }
 
     public void doTick() {
@@ -104,7 +104,7 @@ public class CarpetFakePlayer extends ServerPlayer {
         if (this.isRemoved() || this.hasDisconnected()) return;
         this.updateItemInHand(InteractionHand.MAIN_HAND);
         this.updateItemInHand(InteractionHand.OFF_HAND);
-        if (!(this.connection instanceof CarpetFakePlayerPacketListener listener && listener.possession != null)) tickAutoFish();
+        if (!TisPossession.paused(this)) tickAutoFish();
     }
 
     public void networkTick() {
@@ -207,7 +207,7 @@ public class CarpetFakePlayer extends ServerPlayer {
     }
 
     public boolean canSimulateMovement() {
-        return true;
+        return !TisPossession.controlled(this) || super.canSimulateMovement();
     }
 
     public void removeVehicle() {
@@ -218,7 +218,7 @@ public class CarpetFakePlayer extends ServerPlayer {
     public void rideTick() {
         super.rideTick();
         this.handsBusy = false;
-        if (this.getControlledVehicle() instanceof AbstractBoat abstractBoat) {
+        if (!TisPossession.controlled(this) && this.getControlledVehicle() instanceof AbstractBoat abstractBoat) {
             Input input = this.getLastClientInput();
             abstractBoat.setInput(input.left(), input.right(), input.forward(), input.backward());
             this.handsBusy = this.handsBusy | (input.left() || input.right() || input.forward() || input.backward());
@@ -227,7 +227,7 @@ public class CarpetFakePlayer extends ServerPlayer {
 
     public void attack(@NotNull Entity target) {
         super.attack(target);
-        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
+        if (!TisPossession.controlled(this)) this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, true);
     }
 
     public void sendPlayerInfo(ServerPlayer player) {

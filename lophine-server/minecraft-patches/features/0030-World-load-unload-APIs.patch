@@ -275,11 +275,11 @@ index 91f97efee397e6865e92abac9be5f23fba5ddf70..b6f8ab9f07bb81504ff5a84d97a06e90
      // CraftBukkit start
      private final ResourceKey<LevelStem> typeKey;
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 5eaaba12f891aac3077b73c23822bbd4e15923ba..72229ae416c581555e43b110281e5dd47b0709f1 100644
+index f8ff9878c169fd611a7a56d165dfccc52d232d56..854ebeeb0b65dfd3600ad178baaf73bc3d4dcbdf 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1752,7 +1752,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-         // Anonymous end - Fix incorrect teleport hold ticket placement
+@@ -1797,7 +1797,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+
          ServerLevel origin = this.level();
          ServerPlayer.RespawnConfig respawnConfig = this.getRespawnConfig();
 -        ServerLevel respawnWorld = this.server.getLevel(ServerPlayer.RespawnConfig.getDimensionOrDefault(respawnConfig));
@@ -307,10 +307,10 @@ index 5eaaba12f891aac3077b73c23822bbd4e15923ba..72229ae416c581555e43b110281e5dd4
 +            }
 +        };
 +        // Luminol end
- 
+
          // modified based off PlayerList#respawn
- 
-@@ -1803,8 +1826,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+
+@@ -1852,8 +1875,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      // now the respawn logic is complete
  
                      // last, call the function callback
@@ -429,10 +429,10 @@ index 9fad06eda81b4c2c1889a9cfa7a6948e7ee01862..854f8954ccfd8c34c9f9c91fd1805260
          private final Vec2 spawnAngle;
  
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a762fe952c4 100644
+index a68c96b8179903f3370ed410d05a20339cf9494c..f3408bb5505645cdfab99b2d6f8d7fedb93121f0 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -399,6 +399,9 @@ public abstract class Entity
+@@ -394,6 +394,9 @@ public abstract class Entity
      public void inactiveTick() {
      }
      // Paper end - EAR 2
@@ -442,7 +442,7 @@ index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a76
      // CraftBukkit end
  
      // Paper start
-@@ -4672,6 +4675,17 @@ public abstract class Entity
+@@ -4684,6 +4687,17 @@ public abstract class Entity
              }
          }
  
@@ -460,7 +460,7 @@ index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a76
          // TODO any events that can modify go HERE
  
          // check for same region
-@@ -4690,6 +4704,14 @@ public abstract class Entity
+@@ -4702,6 +4716,14 @@ public abstract class Entity
              }
  
              for (EntityTreeNode entity : passengerTree.getFullTree()) {
@@ -475,7 +475,7 @@ index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a76
                  entity.root.teleportSyncSameRegion(pos, yaw, pitch, velocity);
              }
  
-@@ -4705,8 +4727,8 @@ public abstract class Entity
+@@ -4717,8 +4739,8 @@ public abstract class Entity
                  // performs add/remove from world logic which will also perform add/remove tracker logic
              }
  
@@ -486,16 +486,16 @@ index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a76
              }
              return true;
          }
-@@ -4727,7 +4749,7 @@ public abstract class Entity
+@@ -4735,7 +4757,7 @@ public abstract class Entity
              node.root = node.root.transformForAsyncTeleport(destination, pos, yaw, pitch, velocity);
          }
- 
--        passengerTree.root.placeInAsync(originWorld, originPos, destination, teleportFlags, passengerTree, teleportComplete); // Anonymous - Fix incorrect teleport hold ticket placement
-+        passengerTree.root.placeInAsync(originWorld, originPos, destination, teleportFlags, passengerTree, finalTeleportComplete); // Anonymous - Fix incorrect teleport hold ticket placement  // Luminol - Level hot unload apis
- 
+
+-        passengerTree.root.placeInAsync(originWorld, destination, teleportFlags, passengerTree, teleportComplete);
++        passengerTree.root.placeInAsync(originWorld, destination, teleportFlags, passengerTree, finalTeleportComplete); // Luminol - Level hot unload apis
+
          return true;
      }
-@@ -5008,6 +5030,13 @@ public abstract class Entity
+@@ -5016,6 +5038,13 @@ public abstract class Entity
              ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(initialPosition),
              ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(initialPosition)
          );
@@ -509,7 +509,7 @@ index 82dd6315c433d889be0f6021e65bbe5f417777e7..d471164fe19f8e0569c6890d70994a76
  
          // first, remove entity/passengers from world
          EntityTreeNode passengerTree = this.detachPassengers();
-@@ -5065,6 +5094,10 @@ public abstract class Entity
+@@ -5073,6 +5102,10 @@ public abstract class Entity
                      if (info.postTeleportTransition() != null) {
                          info.postTeleportTransition().onTransition(teleported);
                      }

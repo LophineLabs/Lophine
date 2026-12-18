@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action where a bot uses an item to an entity.
  */
+@NullMarked
 public interface UseItemToAction extends TimerBotAction<UseItemToAction> {
 
     /**

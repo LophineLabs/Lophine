@@ -191,11 +191,11 @@ public final class CarpetProtocalDataBase {
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandManipulate", GeneralCompatConfig.commandManipulate));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandPlayerActionPerTick", GeneralCompatConfig.commandPlayerActionPerTick));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRaid", GeneralCompatConfig.commandRaid));
-        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandPossession", GeneralCompatConfig.commandPossession));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRaycast", GeneralCompatConfig.commandRaycast));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRefresh", GeneralCompatConfig.commandRefresh));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRemoveEntity", GeneralCompatConfig.commandRemoveEntity));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandSleep", GeneralCompatConfig.commandSleep));
+        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandPossession", GeneralCompatConfig.commandPossession));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandSpeedTest", GeneralCompatConfig.commandSpeedTest));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "creativeHitRemoveEntity", GeneralCompatConfig.creativeHitRemoveEntity));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "creativeInstantTame", GeneralCompatConfig.creativeInstantTame));

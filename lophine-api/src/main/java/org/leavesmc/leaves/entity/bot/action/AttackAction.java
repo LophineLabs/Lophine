@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action for a bot to attack entities.
  */
+@NullMarked
 public interface AttackAction extends TimerBotAction<AttackAction> {
     static AttackAction create() {
         return Bukkit.getBotManager().newAction(AttackAction.class);

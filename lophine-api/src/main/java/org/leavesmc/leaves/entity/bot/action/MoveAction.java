@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action for a bot to move to a specific direction.
  */
+@NullMarked
 public interface MoveAction extends StateBotAction<MoveAction> {
 
     /**

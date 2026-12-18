@@ -79,6 +79,40 @@ index 72a3478a98912caae8899df37218dd2a628a6e05..faf4d9c6e421f29a2e862be9ea94ad6d
              final String ex = "Thread failed main thread check: " +
                  reason + ", context=" + getThreadContext() + ", world=" + WorldUtil.getWorldName(world) + ", block_pos=" + new Vec3(blockX, 0.0, blockZ);
              LOGGER.error(ex, new Throwable());
+diff --git a/src/main/java/org/bukkit/craftbukkit/advancement/CraftAdvancementProgress.java b/src/main/java/org/bukkit/craftbukkit/advancement/CraftAdvancementProgress.java
+index ec3b9cb901913b093c3eb0bda8dc0dbb738c165e..69c8059d3341ec9d3be2b68071e11f0431161fc6 100644
+--- a/src/main/java/org/bukkit/craftbukkit/advancement/CraftAdvancementProgress.java
++++ b/src/main/java/org/bukkit/craftbukkit/advancement/CraftAdvancementProgress.java
+@@ -44,7 +44,8 @@ public class CraftAdvancementProgress implements AdvancementProgress {
+     @Override
+     public Date getDateAwarded(String criteria) {
+         CriterionProgress criterion = this.handle.getCriterion(criteria);
+-        return (criterion == null) ? null : criterion.getObtained() == null ? null : Date.from(criterion.getObtained()); // Paper - fix NPE if criterion isn't obtained
++        final java.time.Instant obtained = criterion == null ? null : criterion.getObtained(); // Anonymous - Revocation can race this read
++        return obtained == null ? null : Date.from(obtained);
+     }
+
+     @Override
+diff --git a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
+index 3afdecc8ce6fdcfc1d13a1d210c842d0e40f09c4..2820cb81c7f443de3db7e2fc5353dbfcef678c28 100644
+--- a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
++++ b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
+@@ -282,7 +282,14 @@ public final class CraftMagicNumbers implements UnsafeValues {
+     }
+
+     private List<Advancement> loadAdvancements(final Map<Key, String> advancements, final boolean persist, final boolean lenient) {
+-        final ServerAdvancementManager manager = MinecraftServer.getServer().getAdvancements();
++        // Anonymous start - Register advancements before the shared tree is visible to ticking regions
++        if (advancements.isEmpty()) return List.of();
++        final MinecraftServer server = MinecraftServer.getServer();
++        if (Thread.currentThread() != server.getRunningThread() || !server.getPlayerList().getPlayers().isEmpty()) {
++            throw new UnsupportedOperationException("Loading advancements is only supported during server startup");
++        }
++        // Anonymous end
++        final ServerAdvancementManager manager = server.getAdvancements();
+         for (final Key key : advancements.keySet()) {
+             final Identifier id = PaperAdventure.asVanilla(key);
+             Preconditions.checkArgument(manager.get(id) == null, "Advancement %s already exists" , id);
 diff --git a/src/main/java/org/spigotmc/AsyncCatcher.java b/src/main/java/org/spigotmc/AsyncCatcher.java
 index 7e7a0ed944961af5ab7a49bc659da2862d2e2c82..f2867e3758ebfc5ea1066b0d5d2fe6f2dfab8248 100644
 --- a/src/main/java/org/spigotmc/AsyncCatcher.java

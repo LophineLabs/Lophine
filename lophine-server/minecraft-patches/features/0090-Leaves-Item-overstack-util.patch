@@ -144,6 +144,52 @@ index 8ede615f1f13d47762bd2ff121052463d5e51ab2..c37113247851710eef84be3bba07841b
          ItemStack thisItemStack = this.getItem();
          ItemStack otherItemStack = other.getItem();
          if (Objects.equals(this.target, other.target) && areMergable(thisItemStack, otherItemStack)) {
+diff --git a/net/minecraft/world/entity/npc/InventoryCarrier.java b/net/minecraft/world/entity/npc/InventoryCarrier.java
+index 6e4aa90e43b963a98f8f8d449283a1d4eb6fa7bb..0086f2e4c0c62cfcfa05d0575da8b65ee4375b03 100644
+--- a/net/minecraft/world/entity/npc/InventoryCarrier.java
++++ b/net/minecraft/world/entity/npc/InventoryCarrier.java
+@@ -23,24 +23,35 @@ public interface InventoryCarrier {
+             }
+
+             // CraftBukkit start
+-            ItemStack remaining = new SimpleContainer(inventory).addItem(itemStack);
+-            if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityPickupItemEvent(mob, itemEntity, remaining.getCount()).isCancelled()) {
++            SimpleContainer preview = new SimpleContainer(inventory);
++            preview.setMaxStackSize(inventory.getMaxStackSize());
++            int remaining = addPickup(preview, itemStack);
++            if (org.bukkit.craftbukkit.event.CraftEventFactory.callEntityPickupItemEvent(mob, itemEntity, remaining).isCancelled()) {
+                 return;
+             }
+             // CraftBukkit end
+
+             mob.onItemPickup(itemEntity);
+             int count = itemStack.getCount();
+-            ItemStack remainder = inventory.addItem(itemStack);
+-            mob.take(itemEntity, count - remainder.getCount());
+-            if (remainder.isEmpty()) {
++            int remainder = addPickup(inventory, itemStack);
++            mob.take(itemEntity, count - remainder);
++            if (remainder == 0) {
+                 itemEntity.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.PICKUP); // CraftBukkit - add Bukkit remove cause
+             } else {
+-                itemStack.setCount(remainder.getCount());
++                itemStack.setCount(remainder);
+             }
+         }
+     }
+
++    // Leaves - offer at most one vanilla stack and keep the rest on the item entity.
++    // The event preview and the actual pickup use the same limit, without changing the live stack.
++    private static int addPickup(SimpleContainer inventory, ItemStack stack) {
++        int limit = Math.min(stack.getMaxStackSize(), inventory.getMaxStackLeaves(stack));
++        if (limit <= 0) return stack.getCount();
++        if (stack.getCount() <= limit) return inventory.addItem(stack).getCount();
++        return stack.getCount() - limit + inventory.addItem(stack.copyWithCount(limit)).getCount();
++    }
++
+     default void readInventoryFromTag(final ValueInput input) {
+         input.list("Inventory", ItemStack.CODEC).ifPresent(list -> this.getInventory().fromItemList((ValueInput.TypedInputList<ItemStack>)list));
+     }
 diff --git a/net/minecraft/world/entity/player/Inventory.java b/net/minecraft/world/entity/player/Inventory.java
 index 59dc40b542b537ef08b06cf1209a2b9866358431..282ccfc3b6a422bdccaf65446186db625983e763 100644
 --- a/net/minecraft/world/entity/player/Inventory.java
@@ -415,7 +461,7 @@ index 35aafd51eb16a317c0fda06a7186d59cb263de30..d95ae36d4924bfb78142749d0e3bd73b
              org.bukkit.inventory.ItemStack oitemstack = org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitMirror(remaining);
  
 diff --git a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
-index de3174fb4b2d4c53ab55aef845b339b886c713f2..de41749c5802f338d9aed4a69003a8907e4b7110 100644
+index 2bcafe9b36e464e1d98838408e37bd04d99c726e..0ae7c54aebe0b686b3497aec3abd71d31fbab26e 100644
 --- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 @@ -427,7 +427,7 @@ public abstract class AbstractFurnaceBlockEntity extends BaseContainerBlockEntit
@@ -441,7 +487,7 @@ index d8dc1961ffa7061e9fa42ed2b7a807bc22f526b0..07ade480f65f4df115276cfcdd9cc4fe
      }
  
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 962d28bedca2d7e382950e83a52615f5635ad015..5673f5b7fba9e119b1dadd1da7cb2c2b90a1fdee 100644
+index 8396ff03765d7b20c0df468d5a6d164612537912..7ebc4c927c8bfc3d5cbce59b3728cf1d7b0e9858 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -134,7 +134,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
@@ -453,7 +499,26 @@ index 962d28bedca2d7e382950e83a52615f5635ad015..5673f5b7fba9e119b1dadd1da7cb2c2b
      }
  
      @Override
-@@ -656,9 +656,9 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+@@ -604,7 +604,17 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+         // CraftBukkit end
+         } // Paper - Perf: Optimize Hoppers
+         ItemStack copy = entity.getItem().copy();
+-        ItemStack result = addItem(null, container, copy, null);
++        ItemStack result;
++        if (copy.getCount() > copy.getMaxStackSize() && org.leavesmc.leaves.util.ItemOverstackUtils.isStackable(copy)) {
++            ItemStack one = copy.split(copy.getMaxStackSize());
++            int before = one.getCount();
++            ItemStack remaining = addItem(null, container, one, null);
++            copy.grow(remaining.getCount());
++            changed = before != remaining.getCount();
++            result = copy;
++        } else {
++            result = addItem(null, container, copy, null);
++        }
+         if (result.isEmpty()) {
+             changed = true;
+             entity.setItem(ItemStack.EMPTY);
+@@ -656,9 +666,9 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
              if (current.isEmpty()) {
                  // Spigot start - SPIGOT-6693, SimpleContainer#setItem
                  ItemStack leftover = ItemStack.EMPTY; // Paper - Make hoppers respect inventory max stack size

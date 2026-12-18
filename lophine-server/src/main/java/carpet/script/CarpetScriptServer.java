@@ -367,6 +367,7 @@ public class CarpetScriptServer extends ScriptServer {
 
     public void onClose() {
         CarpetEventServer.Event.SHUTDOWN.onTick(server);
+        globalHost.closeScreens();
         for (CarpetScriptHost host : modules.values()) {
             host.onClose();
             events.removeAllHostEvents(host);

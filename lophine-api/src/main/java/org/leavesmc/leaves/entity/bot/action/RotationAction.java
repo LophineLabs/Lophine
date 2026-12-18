@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action for a bot to rotate to a specific yaw and pitch.
  */
+@NullMarked
 public interface RotationAction extends BotAction<RotationAction> {
 
     /**

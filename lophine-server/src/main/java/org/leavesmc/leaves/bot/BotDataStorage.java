@@ -71,7 +71,7 @@ public class BotDataStorage {
         this.save(player, true);
     }
 
-    synchronized boolean save(Player player, boolean flushList) {
+    synchronized boolean save(Player player, boolean flush) {
         try {
             CompoundTag nbt = TagUtil.saveEntityWithoutId(player);
             File file = new File(this.botDir, player.getStringUUID() + ".dat");
@@ -88,9 +88,7 @@ public class BotDataStorage {
             nbt.store("uuid", UUIDUtil.CODEC, bot.getUUID());
             nbt.putBoolean("resume", bot.resume);
             this.savedBotList.put(bot.createState.fullName().toLowerCase(Locale.ROOT), nbt);
-            if (flushList) {
-                this.saveBotList();
-            }
+            if (flush) this.saveBotList();
         }
         return true;
     }
@@ -147,7 +145,7 @@ public class BotDataStorage {
         try {
             writeAtomic(this.savedBotList, this.botListFile.toPath());
         } catch (Exception exception) {
-            BotDataStorage.LOGGER.warn("Failed to save player data list");
+            BotDataStorage.LOGGER.warn("Failed to save player data list", exception);
         }
     }
 

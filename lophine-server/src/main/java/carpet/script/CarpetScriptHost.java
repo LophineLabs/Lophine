@@ -19,7 +19,6 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.CommandPermissionLevels;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
@@ -44,28 +43,43 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 public class CarpetScriptHost extends ScriptHost {
+    // Only owned or callback-bearing handles need tracking. Operations on each menu run
+    // on its player's region, so never hold this monitor while scheduling an owner.
+    private final Set<ScreenValue> screens = Collections.newSetFromMap(new IdentityHashMap<>());
 
-    private final java.util.Set<carpet.script.value.ScreenValue> screens = Collections.synchronizedSet(
-            Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
-
-    public boolean ownsScreenCallbacks(CarpetScriptHost owner) {
-        return (this.parent == null ? this : this.parent) == owner;
-    }
-
-    public void trackScreen(carpet.script.value.ScreenValue screen) {
-        screens.add(screen);
-    }
-
-    public void untrackScreen(carpet.script.value.ScreenValue screen) {
-        screens.remove(screen);
-    }
-
-    public void clearScreenCallbacks(carpet.script.value.ScreenValue screen) {
-        List<carpet.script.value.ScreenValue> matching;
+    public boolean trackScreen(ScreenValue screen) {
         synchronized (screens) {
-            matching = screens.stream().filter(other -> other != screen && other.equals(screen)).toList();
+            if (isTerminating()) return false;
+            screens.add(screen);
+            return true;
         }
-        matching.forEach(carpet.script.value.ScreenValue::removeCallback);
+    }
+
+    public void untrackScreen(ScreenValue screen) {
+        synchronized (screens) {
+            screens.remove(screen);
+        }
+    }
+
+    public void clearScreenCallbacks(ScreenValue screen) {
+        List<ScreenValue> previous;
+        synchronized (screens) {
+            previous = screens.stream().filter(other -> other != screen && other.equals(screen)).toList();
+        }
+        previous.forEach(ScreenValue::removeCallback);
+    }
+
+    public boolean ownsScreenCallbacks(CarpetScriptHost app) {
+        return !isTerminating() && app == (parent == null ? this : parent);
+    }
+
+    public void closeScreens() {
+        List<ScreenValue> pending;
+        synchronized (screens) {
+            pending = List.copyOf(screens);
+            screens.clear();
+        }
+        pending.forEach(ScreenValue::onHostClosed);
     }
 
     public CommandSourceStack responsibleSource;
@@ -772,23 +786,13 @@ public class CarpetScriptHost extends ScriptHost {
     public void onClose() {
         try (var closingContext = carpet.script.external.ScarpetRuntime.closingContext(); var closingHost = carpet.script.external.ScarpetRuntime.closingHost(this)) {
             super.onClose();
-            FunctionValue closing = getFunction("__on_close");
-            if (closing != null && (parent != null || !isPerUser()))
-            // either global instance of a global task, or
-            // user host in player scoped app
-            {
-                callNow(closing, Collections.emptyList());
-            }
-            List<carpet.script.value.ScreenValue> activeScreens;
-            synchronized (screens) {
-                activeScreens = List.copyOf(screens);
-                screens.clear();
-            }
-            for (var screen : activeScreens) {
-                carpet.script.external.ScarpetRuntime.await(carpet.script.external.ScarpetRuntime.atEntityFuture(screen.getPlayer(), () -> {
-                    screen.onHostClosed();
-                    return (Void) null;
-                }).exceptionally(failure -> null));
+            try {
+                FunctionValue closing = getFunction("__on_close");
+                if (closing != null && (parent != null || !isPerUser())) {
+                    callNow(closing, Collections.emptyList());
+                }
+            } finally {
+                closeScreens();
             }
             if (user == null) {
 

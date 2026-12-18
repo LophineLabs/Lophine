@@ -5,10 +5,10 @@ Subject: [PATCH] World load/unload APIs
 
 
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index 7fa51a68cf3dfa1de44e794fb35eb7c8bf938c27..9f35d6d5d74456cc6c512efee8d1878a8cbe9feb 100644
+index 9eb9a7ad2205e2bae43905be4a7df538092b9db5..f9a8dba1e752785c3942e9d8d8cad04149f9981e 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
-@@ -777,6 +777,17 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
+@@ -780,6 +780,17 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
       * @throws IllegalStateException when {@link #isTickingWorlds() isTickingWorlds} is true
       */
      public boolean unloadWorld(@NotNull World world, boolean save);
@@ -21,8 +21,8 @@ index 7fa51a68cf3dfa1de44e794fb35eb7c8bf938c27..9f35d6d5d74456cc6c512efee8d1878a
 +     * @param save whether to save the chunks before unloading
 +     * @param callback the callback to accept the result, true if successful, false otherwise
 +     */
-+    public void unloadWorld(World world, boolean save, java.util.concurrent.CompletableFuture<Boolean> callback);
++    public void unloadWorld(@Nullable World world, boolean save, @NotNull java.util.concurrent.CompletableFuture<Boolean> callback);
 +    // Luminol end
- 
+
      /**
       * Gets the world that players respawn in.

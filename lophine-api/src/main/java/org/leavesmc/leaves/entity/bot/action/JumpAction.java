@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action for a bot to perform a jump.
  */
+@NullMarked
 public interface JumpAction extends TimerBotAction<JumpAction> {
     static JumpAction create() {
         return Bukkit.getBotManager().newAction(JumpAction.class);

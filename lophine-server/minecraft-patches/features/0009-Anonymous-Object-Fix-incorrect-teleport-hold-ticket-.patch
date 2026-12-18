@@ -11,48 +11,33 @@ Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 Reset stored positions before async placement following Folia PR 555.
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index feb1a72f3d2765dacb354f34723ababec458a27e..e4865bc19a11cd0527bfafebb2798e5f5a540ece 100644
+index 3a18d2a50052662f8bedaa3f5a15b3e77e9ddecc..2a52e6dfec5ee972197365f73dd040d21fb524aa 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1747,6 +1747,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
-             throw new IllegalStateException("Dead player should not be a vehicle or passenger");
-         }
- 
-+        // Anonymous start - Fix incorrect teleport hold ticket placement
-+        Vec3 originPos = this.position();
-+        // Anonymous end - Fix incorrect teleport hold ticket placement
-         ServerLevel origin = this.level();
-         ServerPlayer.RespawnConfig respawnConfig = this.getRespawnConfig();
-         ServerLevel respawnWorld = this.server.getLevel(ServerPlayer.RespawnConfig.getDimensionOrDefault(respawnConfig));
-@@ -1779,7 +1782,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1824,6 +1824,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+             ServerPlayer.this.setYHeadRot(spawnLoc.getYaw());
+             ServerPlayer.this.setXRot(spawnLoc.getPitch());
+             ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
++            // Anonymous start - Clear pre-respawn interpolation and movement state before handing off to the destination
++            ServerPlayer.this.setOldPosAndRot();
++            ServerPlayer.this.resetStoredPositions();
++            // Anonymous end
              // placeInAsync will update the world
- 
+
              this.placeInAsync(
--                origin,
-+                origin, originPos, // Anonymous - Fix incorrect teleport hold ticket placement
-                 // use the load chunk flag just in case the spawn loc isn't loaded, and to ensure the chunks
-                 // stay loaded for a bit with the teleport ticket
-                 ((org.bukkit.craftbukkit.CraftWorld)spawnLoc.getWorld()).getHandle(),
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 89760c31fdaa783ce2653c54362d4391972efe1f..e9ace8f355da9c362657ade8548f922c05cdd1db 100644
+index 89760c31fdaa783ce2653c54362d4391972efe1f..eb047a74c9d5f48f9744c7f616911f8651b8e7fd 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4427,12 +4427,12 @@ public abstract class Entity
-         destination.addDuringTeleport(this);
-     }
- 
--    protected final void placeInAsync(ServerLevel originWorld, ServerLevel destination, long teleportFlags,
-+    protected final void placeInAsync(ServerLevel originWorld, Vec3 originPos, ServerLevel destination, long teleportFlags, // Anonymous - Fix incorrect teleport hold ticket placement
-                                       EntityTreeNode passengerTree, java.util.function.Consumer<Entity> teleportComplete) {
-         Vec3 pos = this.position();
-         ChunkPos posChunk = new ChunkPos(
--            ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(pos),
--            ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(pos)
-+            ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(originPos), // Anonymous - Fix incorrect teleport hold ticket placement
-+            ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(originPos) // Anonymous - Fix incorrect teleport hold ticket placement
-         );
- 
-         // ensure the region is always ticking in case of a shutdown
+@@ -4449,7 +4449,7 @@ public abstract class Entity
+         Runnable scheduleEntityJoin = () -> {
+             io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
+                 destination,
+-                ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(pos), ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(pos),
++                posChunk.x(), posChunk.z(), // Anonymous - Join on the destination chunk held by the teleport ticket
+                 () -> {
+                     if (!destination.removePendingTeleport(pendingTeleport)) {
+                         // shutdown logic placed the entity already, and we are shutting down - do nothing to ensure
 @@ -4463,6 +4463,7 @@ public abstract class Entity
                      );
                      List<EntityTreeNode> fullTree = passengerTree.getFullTree();
@@ -69,32 +54,3 @@ index 89760c31fdaa783ce2653c54362d4391972efe1f..e9ace8f355da9c362657ade8548f922c
      }
 
      protected final Entity transformForAsyncTeleport(TeleportTransition telpeort) {
-@@ -4661,6 +4663,10 @@ public abstract class Entity
-             return true;
-         }
- 
-+        // Anonymous start - Fix incorrect teleport hold ticket placement
-+        Vec3 originPos = this.position();
-+        // Anonymous end - Fix incorrect teleport hold ticket placement
-+
-         EntityTreeNode passengerTree = this.detachPassengers();
-         List<EntityTreeNode> fullPassengerTree = passengerTree.getFullTree();
-         ServerLevel originWorld = (ServerLevel)this.level;
-@@ -4673,7 +4679,7 @@ public abstract class Entity
-             node.root = node.root.transformForAsyncTeleport(destination, pos, yaw, pitch, velocity);
-         }
- 
--        passengerTree.root.placeInAsync(originWorld, destination, teleportFlags, passengerTree, teleportComplete);
-+        passengerTree.root.placeInAsync(originWorld, originPos, destination, teleportFlags, passengerTree, teleportComplete); // Anonymous - Fix incorrect teleport hold ticket placement
- 
-         return true;
-     }
-@@ -5004,7 +5010,7 @@ public abstract class Entity
- 
-             // place
-             passengerTree.root.placeInAsync(
--                originWorld, destination, Entity.TELEPORT_FLAG_LOAD_CHUNK | (takePassengers ? Entity.TELEPORT_FLAG_TELEPORT_PASSENGERS : 0L),
-+                originWorld, initialPosition, destination, Entity.TELEPORT_FLAG_LOAD_CHUNK | (takePassengers ? Entity.TELEPORT_FLAG_TELEPORT_PASSENGERS : 0L), // Anonymous - Fix incorrect teleport hold ticket placement
-                 passengerTree,
-                 (Entity teleported) -> {
-                     if (info.postTeleportTransition() != null) {

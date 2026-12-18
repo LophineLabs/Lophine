@@ -18,10 +18,12 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jspecify.annotations.NullMarked;
 
 /**
  * Represents an action where a bot uses an item, fully simulating the effect of a player right-clicking.
  */
+@NullMarked
 public interface UseItemAutoAction extends TimerBotAction<UseItemAutoAction> {
 
     /**
