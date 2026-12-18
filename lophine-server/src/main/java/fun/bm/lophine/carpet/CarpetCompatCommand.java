@@ -36,6 +36,7 @@ public final class CarpetCompatCommand {
         OrgFinderCommands.register(dispatcher, buildContext);
         CarpetLogCommand.register(dispatcher);
         TisUtilityCommands.register(dispatcher);
+        fun.bm.lophine.carpet.tis.TisPossession.register(dispatcher);
         TisRefreshCommand.register(dispatcher);
         TisRaycastCommand.register(dispatcher);
         CarpetProfileCommand.register(dispatcher);

@@ -153,7 +153,7 @@ public final class Carpet {
     }
 
     public static void applyRuleSideEffects(CommandSourceStack source, String name, Object value) {
-        if (name.equals("commandScriptACE")) ScarpetRuntime.of(source.getServer()).updateRunPermission(source);
+        if (name.equals("commandScriptACE")) ScarpetRuntime.of(source.getServer()).updateRunPermission(value.toString());
         if (name.equals("commandLocationTag") && !"false".equals(value)) {
             fun.bm.lophine.carpet.ams.AmsLocationTags.rescan(source.getServer());
         }
@@ -168,15 +168,9 @@ public final class Carpet {
 
     public static void validateRuleChange(CommandSourceStack source, String name, Object value) {
         if (!name.equals("commandScriptACE") || source == null) return;
-        net.minecraft.server.permissions.PermissionCheck required = switch (value.toString()) {
-            case "0", "false" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_ALL;
-            case "1" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_MODERATORS;
-            case "2", "true", "ops" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_GAMEMASTERS;
-            case "3" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS;
-            case "4" -> net.minecraft.commands.CommandPermissionLevels.LEVEL_OWNERS;
-            default -> throw new IllegalArgumentException("Invalid Scarpet ACE level");
-        };
-        if (!required.check(source.permissions()))
+        var level = ScarpetRuntime.configuredRunPermission(value.toString());
+        if (level != net.minecraft.server.permissions.PermissionLevel.ALL
+                && !source.permissions().hasPermission(new net.minecraft.server.permissions.Permission.HasCommandLevel(level)))
             throw new IllegalArgumentException("You must have the permission level you are giving Scarpet");
     }
 }

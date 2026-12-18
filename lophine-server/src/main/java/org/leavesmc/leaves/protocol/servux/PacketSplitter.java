@@ -88,6 +88,11 @@ public class PacketSplitter {
         return receive(key, buf, DEFAULT_MAX_RECEIVE_SIZE_C2S);
     }
 
+    public static void discard(long key) {
+        ReadingSession session = READING_SESSIONS.remove(key);
+        if (session != null) session.release();
+    }
+
     @Nullable
     private static FriendlyByteBuf receive(long key, FriendlyByteBuf buf, int maxLength) {
         ReadingSession session = READING_SESSIONS.computeIfAbsent(key, ReadingSession::new);
@@ -113,6 +118,7 @@ public class PacketSplitter {
         private final long key;
         private int expectedSize = -1;
         private FriendlyByteBuf received;
+        private boolean finished;
         private volatile long lastReceivedTime = System.currentTimeMillis();
 
         private ReadingSession(long key) {
@@ -121,6 +127,7 @@ public class PacketSplitter {
 
         @Nullable
         private synchronized FriendlyByteBuf receive(FriendlyByteBuf data, int maxLength) {
+            if (finished) return null;
             data.readerIndex(0);
             lastReceivedTime = System.currentTimeMillis();
 
@@ -137,7 +144,7 @@ public class PacketSplitter {
                     if (data.isReadable()) {
                         throw new IllegalArgumentException("Servux empty payload contains trailing data");
                     }
-                    return received;
+                    return finish();
                 }
             }
 
@@ -146,10 +153,18 @@ public class PacketSplitter {
                 throw new IllegalArgumentException("Servux payload exceeded its declared size");
             }
             received.writeBytes(data, data.readableBytes());
-            return received.writerIndex() == expectedSize ? received : null;
+            return received.writerIndex() == expectedSize ? finish() : null;
+        }
+
+        private FriendlyByteBuf finish() {
+            FriendlyByteBuf packet = received;
+            received = null;
+            finished = true;
+            return packet;
         }
 
         private synchronized void release() {
+            finished = true;
             if (received != null && received.refCnt() > 0) {
                 received.release();
             }

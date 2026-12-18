@@ -56,6 +56,16 @@ public final class CarpetConfigHooks implements ConfigsInstanceHooks {
             if (!file.contains(dropperPath) && (previous instanceof Boolean || "true".equals(previous) || "false".equals(previous))) {
                 file.set(dropperPath, previous);
             }
+            String recordServerCommand = CarpetRuleRegistry.get("recordServerCommand").path();
+            String legacyCommandLog = recordServerCommand.replace("recordServerCommand", "recordPlayerCommand");
+            for (String legacy : List.of(legacyCommandLog, legacyCommandLog.replace(".org.", ".general."))) {
+                if (!file.contains(legacy)) continue;
+                if (!file.contains(recordServerCommand)) {
+                    Object previousLogSetting = file.get(legacy);
+                    file.set(recordServerCommand, "true".equalsIgnoreCase(String.valueOf(previousLogSetting)) ? "all" : "false");
+                }
+                file.remove(legacy);
+            }
             for (String name : List.of("naturalSpawningUse13Heightmap", "naturalSpawningUse13HeightmapExtra")) {
                 String corrected = CarpetRuleRegistry.get(name).path();
                 String legacy = corrected.replace(name, name.replace("natural", "natual"));

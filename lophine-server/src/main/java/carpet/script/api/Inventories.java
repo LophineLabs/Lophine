@@ -381,6 +381,36 @@ public class Inventories {
             return new NumericValue(item.getItem().getCount());
         }));
 
+        expression.addContextFunction("current_screen", 1, ActorFunctions.player(0, (c, t, lv) -> {
+            CarpetContext cc = (CarpetContext) c;
+            ServerPlayer player = EntityValue.getPlayerByValue(cc.server(), lv.getFirst());
+            if (player == null || player.hasDisconnected() || cc.server().getPlayerList().getPlayer(player.getUUID()) != player) {
+                throw new InternalExpressionException("'current_screen' requires a valid online player");
+            }
+            return ScreenValue.current(player, c);
+        }));
+
+        expression.addContextFunction("screen_action", -1, (c, t, lv) -> {
+            if (lv.size() < 2 || lv.size() > 3 || !(lv.getFirst() instanceof ScreenValue screen)) {
+                throw new InternalExpressionException("'screen_action' requires a screen, an action and an optional data map");
+            }
+            MapValue data = new MapValue(java.util.Set.of());
+            if (lv.size() == 3) {
+                if (!(lv.get(2) instanceof MapValue map)) throw new InternalExpressionException("'screen_action' data must be a map");
+                data = MapValue.wrap(new java.util.HashMap<>(map.getMap()));
+            }
+            return carpet.script.utils.ScreenActions.perform(screen, lv.get(1).getString(), data);
+        });
+
+        expression.addContextFunction("screen_callback", 2, ActorFunctions.inventory((c, t, lv) -> {
+            if (!(lv.getFirst() instanceof ScreenValue screen) || !screen.belongsTo(c)) {
+                throw new InternalExpressionException("Obtain this app's screen handle with 'current_screen' before setting its callback");
+            }
+            FunctionValue function = FunctionArgument.findIn(c, expression.module, lv, 1, true, false).function;
+            screen.setCallback(function);
+            return Value.TRUE;
+        }));
+
         expression.addContextFunction("create_screen", -1, ActorFunctions.player(0, (c, t, lv) ->
         {
             if (lv.size() < 3) {
@@ -407,11 +437,7 @@ public class Inventories {
             if (!(value instanceof ScreenValue screenValue)) {
                 throw new InternalExpressionException("'close_screen' requires a screen value as the first argument.");
             }
-            if (!screenValue.isOpen()) {
-                return Value.FALSE;
-            }
-            screenValue.close();
-            return Value.TRUE;
+            return BooleanValue.of(screenValue.close());
         }));
 
         expression.addContextFunction("screen_property", -1, ActorFunctions.inventory((c, t, lv) ->

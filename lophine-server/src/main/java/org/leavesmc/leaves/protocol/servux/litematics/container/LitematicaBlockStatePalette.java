@@ -19,7 +19,6 @@ package org.leavesmc.leaves.protocol.servux.litematics.container;
 
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.block.Block;
@@ -49,10 +48,7 @@ public interface LitematicaBlockStatePalette {
         final int size = tagList.size();
 
         for (int i = 0; i < size; ++i) {
-            final int paletteIndex = i;
-            CompoundTag tag = tagList.getCompound(i)
-                    .orElseThrow(() -> new IllegalArgumentException("Invalid block state palette entry at index " + paletteIndex));
-            BlockState state = NbtUtils.readBlockState(lookup, tag);
+            BlockState state = NbtUtils.readBlockState(lookup, tagList.get(i));
 
             if (i > 0 || state != LitematicaBlockStateContainer.AIR_BLOCK_STATE) {
                 this.requestNewId(state);

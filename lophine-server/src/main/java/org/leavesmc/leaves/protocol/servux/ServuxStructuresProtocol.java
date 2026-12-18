@@ -24,6 +24,8 @@ import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.longs.LongIterator;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -39,6 +41,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.protocol.core.LeavesCustomPayload;
@@ -224,61 +227,51 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
 
     public static void sendStructures(ServerPlayer player, Map<Structure, LongSet> references, long tickCounter) {
         ServerLevel world = player.level();
-        Map<ChunkPos, StructureStart> starts = getStructureStarts(world, references);
-
-        if (!starts.isEmpty()) {
+        ListTag structures = getStructureList(world, references);
+        if (!structures.isEmpty() && players.get(player.getId()) == player) {
             addOrRefreshTimeouts(player.getUUID(), references, tickCounter);
-
-            ListTag structureList = getStructureList(starts, world);
-
-            if (players.containsKey(player.getId())) {
-                CompoundTag test = new CompoundTag();
-                test.put("Structures", structureList.copy());
-                sendPacket(player, new StructuresPayload(StructuresPayloadType.PACKET_S2C_STRUCTURE_DATA_START, test));
-            }
+            CompoundTag data = new CompoundTag();
+            data.put("Structures", structures);
+            sendPacket(player, new StructuresPayload(StructuresPayloadType.PACKET_S2C_STRUCTURE_DATA_START, data));
         }
     }
 
-    public static ListTag getStructureList(Map<ChunkPos, StructureStart> structures, ServerLevel world) {
+    private static ListTag getStructureList(ServerLevel world, Map<Structure, LongSet> references) {
         ListTag list = new ListTag();
-        StructurePieceSerializationContext ctx = StructurePieceSerializationContext.fromLevel(world);
-
-        for (Map.Entry<ChunkPos, StructureStart> entry : structures.entrySet()) {
-            ChunkPos pos = entry.getKey();
-            list.add(entry.getValue().createTag(ctx, pos));
-        }
-
-        return list;
-    }
-
-    public static Map<ChunkPos, StructureStart> getStructureStarts(ServerLevel world, Map<Structure, LongSet> references) {
-        Map<ChunkPos, StructureStart> starts = new HashMap<>();
+        StructurePieceSerializationContext context = StructurePieceSerializationContext.fromLevel(world);
+        var registry = world.registryAccess().lookupOrThrow(Registries.STRUCTURE);
 
         for (Map.Entry<Structure, LongSet> entry : references.entrySet()) {
             Structure structure = entry.getKey();
-            LongSet startChunks = entry.getValue();
-            LongIterator iter = startChunks.iterator();
+            Identifier id = registry.getKey(structure);
+            if (id == null) {
+                continue;
+            }
 
-            while (iter.hasNext()) {
-                ChunkPos pos = ChunkPos.unpack(iter.nextLong()); // Leaves - Paper 26.1: ChunkPos constructor replaced with unpack
-
-                if (!world.hasChunk(pos.x(), pos.z())) { // Leaves - Paper 26.1: ChunkPos record accessors
+            Identifier type = BuiltInRegistries.STRUCTURE_TYPE.getKey(structure.type());
+            boolean expandBox = structure.terrainAdaptation() != TerrainAdjustment.NONE;
+            LongIterator positions = entry.getValue().iterator();
+            while (positions.hasNext()) {
+                ChunkPos pos = ChunkPos.unpack(positions.nextLong());
+                if (!world.hasChunk(pos.x(), pos.z())) {
                     continue;
                 }
-
-                ChunkAccess chunk = world.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS, false); // Leaves - Paper 26.1: ChunkPos record accessors
-                StructureStart start = null;
-                if (chunk != null) {
-                    start = chunk.getStartForStructure(structure);
-                }
-
+                ChunkAccess chunk = world.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS, false);
+                StructureStart start = chunk == null ? null : chunk.getStartForStructure(structure);
                 if (start != null) {
-                    starts.put(pos, start);
+                    CompoundTag tag = start.createTag(context, pos);
+                    // In 26.4 the structure ID is supplied by the registry, not by StructureStart.
+                    tag.putString("id", id.toString());
+                    if (type != null) {
+                        tag.putString("Type", type.toString());
+                    }
+                    tag.putBoolean("ExpandBox", expandBox);
+                    list.add(tag);
                 }
             }
         }
 
-        return starts;
+        return list;
     }
 
     public static void refreshTrackedChunks(ServerPlayer player, long tickCounter) {

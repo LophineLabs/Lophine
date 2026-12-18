@@ -257,6 +257,31 @@ index 44ab06f7d97648ed41fa1fc96c50e90be2ad4b14..50d3b6d162a6e7f1d6046c23b29cc09f
          if (uncompressedLength > 8388608) {
              throw new IllegalArgumentException("Packet too big (is " + uncompressedLength + ", should be less than 8388608)");
          }
+diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
+index c8dcde8712f918db73296229d537d603ddde4864..f0d8903dc3d37f0a284d3a99bf6e2c59249a1bb2 100644
+--- a/net/minecraft/network/Connection.java
++++ b/net/minecraft/network/Connection.java
+@@ -96,6 +96,8 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+     public final net.minecraft.server.level.ServerPlayer getPlayer() {
+         if (this.packetListener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl impl) {
+             return impl.player;
++        } else if (this.packetListener instanceof fun.bm.lophine.carpet.tis.TisPossession.Reconfiguration configuration) {
++            return configuration.switchToMain;
+         } else if (this.packetListener instanceof net.minecraft.server.network.ServerCommonPacketListenerImpl impl) {
+             return null;
+         }
+@@ -342,6 +344,11 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
+     }
+
+     private static <T extends PacketListener> void genericsFtw(final Packet<T> packet, final PacketListener listener) {
++        if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game
++            && fun.bm.lophine.carpet.tis.TisPossession.routeOnOwner(game, packet)) {
++            game.player.getBukkitEntity().schedulePacket(game, (Packet<net.minecraft.network.protocol.game.ServerGamePacketListener>) packet);
++            return;
++        }
+         packet.handle((T)listener);
+     }
+
 diff --git a/net/minecraft/network/PacketEncoder.java b/net/minecraft/network/PacketEncoder.java
 index 27316db9eb78660c6f54e1d1ea4dc7d584c7bb55..4d99595ef9d974d3d83179530501d311cec50a04 100644
 --- a/net/minecraft/network/PacketEncoder.java
@@ -276,18 +301,45 @@ index 27316db9eb78660c6f54e1d1ea4dc7d584c7bb55..4d99595ef9d974d3d83179530501d311
              if (LOGGER.isDebugEnabled()) {
                  LOGGER.debug(
 diff --git a/net/minecraft/network/PacketProcessor.java b/net/minecraft/network/PacketProcessor.java
-index 737026031e774971b9189e2f5a44fdb4d7f0a01e..25c2d73ccb3ef8509166079ceed171c91f8f0ab4 100644
+index 694c129d06cfadefa9b6291cb6e606e02d6d65c9..bb6799197518329bcc8c47df002ed0cfc8f97386 100644
 --- a/net/minecraft/network/PacketProcessor.java
 +++ b/net/minecraft/network/PacketProcessor.java
-@@ -103,7 +103,7 @@ public class PacketProcessor implements AutoCloseable {
+@@ -52,7 +52,8 @@ public class PacketProcessor implements AutoCloseable {
+         // Paper start - improve tick loop
+         // wake up main thread inbetween ticks to process packets
+         final boolean isEmpty = this.packetsToBeHandled.isEmpty();
+-        final ListenerAndPacket<T> toAdd = new PacketProcessor.ListenerAndPacket<>(listener, packet);
++        var possession = listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game ? game.tisPossession : null;
++        final ListenerAndPacket<T> toAdd = new PacketProcessor.ListenerAndPacket<>(listener, packet, possession);
+         this.packetsToBeHandled.add(toAdd);
+         if (isEmpty || this.packetsToBeHandled.peek() == toAdd) {
+             // only unpark if we are the first packet OR are at the head of the queue
+@@ -99,16 +100,22 @@ public class PacketProcessor implements AutoCloseable {
+         void onPacketError(Packet<?> packet, Exception cause) throws ReportedException;
+     }
+
+-    private record ListenerAndPacket<T extends PacketListener & PacketProcessor.Handler>(T listener, Packet<? super T> packet) {
++    private record ListenerAndPacket<T extends PacketListener & PacketProcessor.Handler>(T listener, Packet<? super T> packet,
++        fun.bm.lophine.carpet.tis.@org.jspecify.annotations.Nullable TisPossession possession) {
+         public void handle() {
++            if (this.listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game
++                && game.tisPossession != this.possession) return;
+             packetProcessing.push(this.listener); // Paper - detailed watchdog information
+             try { // Paper - detailed watchdog information
+             if (this.listener.shouldHandleMessage(this.packet)) {
                  try {
                      final ca.spottedleaf.leafprofiler.RegionizedProfiler.Handle profiler = io.papermc.paper.threadedregions.TickRegionScheduler.getProfiler(); // Folia - profiler
                      final int packetTimerId = profiler.getOrCreateTimerAndStart(() -> "Packet Handler: ".concat(ListenerAndPacket.this.packet.getClass().getName())); try { // Folia - profiler
 -                    try {
+-                        this.packet.handle(this.listener);
 +                    try (var carpetMicroPhase = fun.bm.lophine.carpet.tis.TisMicroTiming.packet(this.listener, this.packet)) {
-                         this.packet.handle(this.listener);
++                        if (!(this.listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl game)
++                            || !game.tisHandlePossessionPacket(this.packet)) {
++                            this.packet.handle(this.listener);
++                        }
                      } catch (RuntimeException exception) {
                          fun.bm.lophine.carpet.org.OrgUpdateSuppression.packetFailure(exception, this.packet, this.listener);
+                         throw exception;
 diff --git a/net/minecraft/network/chat/SignedMessageValidator.java b/net/minecraft/network/chat/SignedMessageValidator.java
 index 916eef53a2b56156bbbaa05d317e605cf1ff560e..588d55442f04b83c7a88bde21b940bb96a2140fb 100644
 --- a/net/minecraft/network/chat/SignedMessageValidator.java
@@ -764,6 +816,21 @@ index fc253e8b4d0c6a16c670a8688e9043311fd294c0..9c6dc9fecf0765a239fcd1d456c3b3b3
          }; // Folia start - region threading
          java.util.concurrent.CompletableFuture
              .runAsync(sync, io.papermc.paper.threadedregions.RegionizedServer.getInstance()::addTask)
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index 5d13abb3b16910a824f8ea9c6f4365152195086b..1c3b27b37c0c74034a35507fdc308ec7d0c1a91a 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -1400,6 +1400,10 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+
+         public void updatePlayer(final ServerPlayer player) {
+             org.spigotmc.AsyncCatcher.catchOp("player tracker update"); // Spigot
++            if (fun.bm.lophine.carpet.tis.TisPossession.hideEntity(this.entity, player)) {
++                this.removePlayer(player);
++                return;
++            }
+             if (player != this.entity) {
+                 // Paper start - remove allocation of Vec3 here
+                 // Vec3 deltaToPlayer = player.position().subtract(this.entity.position());
 diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
 index b3715395edb7cbc8eee6487a8de52e1a34414982..5a0b26f5da31f8a58c5d0cd8dd8611ea880fda24 100644
 --- a/net/minecraft/server/level/ServerChunkCache.java
@@ -1031,10 +1098,10 @@ index 94743b4c30212c7a81be83c7991eca975e5bf959..66ff08be286faa5d469891be5f67f7a0
          Optional<Holder<PoiType>> newType = PoiTypes.forState(newState);
          if (!Objects.equals(oldType, newType)) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index b59ccad6ecfd6ffd80e289a17f56b4fad7d171aa..8d2bc16b23a413feae78f1fd32d428c40b1d7228 100644
+index 54494127e9739ef637d466fb026dece8c99c150e..69544fe118d56070fbaef1daee9826e6f279ae56 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -264,6 +264,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -268,6 +268,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      private int requestedViewDistance = 2;
      public String language = null; // Paper - default to null
      public java.util.Locale adventure$locale = java.util.Locale.US; // Paper
@@ -1042,19 +1109,21 @@ index b59ccad6ecfd6ffd80e289a17f56b4fad7d171aa..8d2bc16b23a413feae78f1fd32d428c4
      private @Nullable Vec3 startingToFallPosition;
      private @Nullable Vec3 enteredNetherPosition;
      private @Nullable Vec3 enteredLavaOnVehiclePosition;
-@@ -870,7 +871,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -917,7 +918,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          fun.bm.lophine.carpet.org.OrgExperienceTransfers.tick(this);
          fun.bm.lophine.carpet.org.OrgInventoryTransfers.tick(this);
          fun.bm.lophine.carpet.org.OrgNavigation.tick(this);
 -        this.carpetActionPack.onUpdate();
-+        if (!(this instanceof fun.bm.lophine.carpet.CarpetFakePlayer bot
++        if (this.connection.tisPossession == null
++            && !(this.connection instanceof fun.bm.lophine.carpet.CarpetFakePlayerPacketListener listener && listener.possession != null)
++            && !(this instanceof fun.bm.lophine.carpet.CarpetFakePlayer
 +            && fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig.fakePlayerTicksLikeRealPlayer)) {
 +            this.carpetActionPack.onUpdate();
 +        }
          fun.bm.lophine.carpet.org.OrgHiddenPlayerActions.tick(this);
          fun.bm.lophine.carpet.org.OrgFakePlayerActions.tick(this);
          fun.bm.lophine.carpet.org.OrgPlayerManager.observe(this);
-@@ -3021,6 +3025,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3097,6 +3103,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
          fun.bm.lophine.carpet.ams.AmsManagementCommands.onRespawn(this, restoreAll);
          // Lophine start - Carpet features
@@ -1064,7 +1133,7 @@ index b59ccad6ecfd6ffd80e289a17f56b4fad7d171aa..8d2bc16b23a413feae78f1fd32d428c4
          fun.bm.lophine.carpet.org.OrgNavigation.copyFrom(this, oldPlayer);
          // Lophine end - Carpet features
      }
-@@ -3211,7 +3218,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3287,7 +3296,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void sendSystemMessage(final Component rawMessage, final boolean overlay) {
@@ -1073,7 +1142,7 @@ index b59ccad6ecfd6ffd80e289a17f56b4fad7d171aa..8d2bc16b23a413feae78f1fd32d428c4
          if (this.acceptsSystemMessages(overlay)) {
              this.connection
                  .send(
-@@ -3296,6 +3303,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3372,6 +3381,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.particleStatus = information.particleStatus();
          this.getEntityData().set(DATA_PLAYER_MODE_CUSTOMISATION, (byte)information.modelCustomisation());
          this.getEntityData().set(DATA_PLAYER_MAIN_HAND, information.mainHand());
@@ -1137,10 +1206,89 @@ index 650ce1664d54c0c2d309d1555a90f877e32de19b..1d9ac01724e3177b7c97907daad3ead3
  
      private static class Request {
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 7316d316d2a4c27c41989d87f4759069fbcaee19..f0d0e102fc90b89b19520ea58cf9b5b191f4c6c0 100644
+index 13b02471f582636112832fa5aabd116d6325000b..7d1c1e95c5319b180be4f5977dcdf6a702172cc4 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -1503,7 +1503,7 @@ public class ServerGamePacketListenerImpl
+@@ -275,6 +275,39 @@ public class ServerGamePacketListenerImpl
+     private static final Component INVALID_COMMAND_SIGNATURE = Component.translatable("chat.disabled.invalid_command_signature").withStyle(ChatFormatting.RED);
+     public ServerPlayer player;
+     public final PlayerChunkSender chunkSender;
++    public volatile fun.bm.lophine.carpet.tis.@Nullable TisPossession tisPossession;
++    private volatile boolean tisSwitchingPossession;
++
++    public boolean tisHandlePossessionPacket(Packet<?> packet) {
++        var session = this.tisPossession;
++        return session != null && session.handleBodyPacket(packet);
++    }
++
++    public void tisTickControlledPlayer() {
++        this.carpetFlushBlockAcks();
++        this.tickPlayer();
++    }
++
++    public void tisBeginPossessionSwitch() {
++        this.tisSwitchingPossession = true;
++        this.connection.send(ClientboundStartConfigurationPacket.INSTANCE,
++            future -> { if (future.isSuccess()) this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND); });
++    }
++
++    public void tisFinishPossessionSwitch() {
++        this.tisSwitchingPossession = false;
++        this.lastSeenMessages = new LastSeenMessagesValidator(20);
++        this.messageSignatureCache = MessageSignatureCache.createDefault();
++        this.nextChatIndex = 0;
++        this.chatSession = null;
++        this.signedMessageDecoder = SignedMessageChain.Decoder.unsigned(this.player.getUUID(), this.server::enforceSecureProfile);
++    }
++
++    @Override
++    public void send(Packet<?> packet, io.netty.channel.@Nullable ChannelFutureListener listener) {
++        var session = this.tisPossession;
++        if (session == null || session.allowAccountOutput(packet)) super.send(packet, listener);
++    }
+     private int tickCount;
+     private int ackBlockChangesUpTo = -1;
+     // Prediction acknowledgements belong to the current client level/player, not the connection lifetime.
+@@ -327,9 +360,9 @@ public class ServerGamePacketListenerImpl
+     private @Nullable RemoteChatSession chatSession;
+     private boolean hasLoggedExpiry = false; // Paper - Prevent causing expired keys from impacting new joins
+     private SignedMessageChain.Decoder signedMessageDecoder;
+-    private final LastSeenMessagesValidator lastSeenMessages = new LastSeenMessagesValidator(20);
++    private volatile LastSeenMessagesValidator lastSeenMessages = new LastSeenMessagesValidator(20);
+     private int nextChatIndex;
+-    private final MessageSignatureCache messageSignatureCache = MessageSignatureCache.createDefault();
++    private MessageSignatureCache messageSignatureCache = MessageSignatureCache.createDefault();
+     private final FutureChain chatMessageChain;
+     public volatile boolean waitingForSwitchToConfig; // Folia - rewrite login process - fix bad ordering of this field write + public
+     private boolean waitingForRespawn;
+@@ -382,6 +415,9 @@ public class ServerGamePacketListenerImpl
+     @Override
+     public void tick() {
+         // Folia start - region threading
++        var session = this.tisPossession;
++        if (session != null) session.tickAccount();
++        if (this.tisSwitchingPossession) return;
+         this.keepConnectionAlive();
+         if (this.carpetSwitchingConfigRemoval) return;
+         if (this.player.wonGame) {
+@@ -503,13 +539,14 @@ public class ServerGamePacketListenerImpl
+
+     @Override
+     public boolean isAcceptingMessages() {
+-        return this.connection.isConnected() && !this.carpetSwitchingConfigRemoval && !this.waitingForSwitchToConfig;
++        return this.connection.isConnected() && !this.carpetSwitchingConfigRemoval && !this.waitingForSwitchToConfig && !this.tisSwitchingPossession;
+     }
+
+     @Override
+     public boolean shouldHandleMessage(final Packet<?> packet) {
+         return super.shouldHandleMessage(packet)
+-            || this.waitingForSwitchToConfig && this.connection.isConnected() && packet instanceof ServerboundConfigurationAcknowledgedPacket;
++            || (this.waitingForSwitchToConfig || this.tisSwitchingPossession) && this.connection.isConnected()
++                && packet instanceof ServerboundConfigurationAcknowledgedPacket;
+     }
+
+     @Override
+@@ -1511,7 +1548,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleEntityTagQuery(final ServerboundEntityTagQueryPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1149,7 +1297,7 @@ index 7316d316d2a4c27c41989d87f4759069fbcaee19..f0d0e102fc90b89b19520ea58cf9b5b1
              Entity entity = this.player.level().getEntity(packet.getEntityId());
              if (entity != null) {
                  carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetTagQueries.entity(this.player, entity,
-@@ -1557,10 +1557,15 @@ public class ServerGamePacketListenerImpl
+@@ -1565,10 +1602,15 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleBlockEntityTagQuery(final ServerboundBlockEntityTagQueryPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1169,7 +1317,16 @@ index 7316d316d2a4c27c41989d87f4759069fbcaee19..f0d0e102fc90b89b19520ea58cf9b5b1
          }
      }
  
-@@ -3020,7 +3025,8 @@ public class ServerGamePacketListenerImpl
+@@ -2582,6 +2624,8 @@ public class ServerGamePacketListenerImpl
+
+     @Override
+     public void onDisconnect(final DisconnectionDetails details) {
++        var session = this.tisPossession;
++        if (session != null) session.disconnect();
+         if (!this.waitingForSwitchToConfig) carpet.script.external.ScarpetRuntime.onLeave(this.player, details.reason());
+         LOGGER.info("{} lost connection: {}", this.player.getPlainTextName(), details.reason().getString());
+         // Paper start - Fix kick event leave message not being sent
+@@ -3041,7 +3085,8 @@ public class ServerGamePacketListenerImpl
  
          // CraftBukkit start - replaced with thread safe throttle
          // throttler.increment();
@@ -1179,7 +1336,28 @@ index 7316d316d2a4c27c41989d87f4759069fbcaee19..f0d0e102fc90b89b19520ea58cf9b5b1
          // CraftBukkit end - replaced with thread safe throttle
              && !this.server.getPlayerList().isOp(this.player.nameAndId())
              && !this.server.isSingleplayerOwner(this.player.nameAndId())) {
-@@ -3988,7 +3994,9 @@ public class ServerGamePacketListenerImpl
+@@ -3170,6 +3215,7 @@ public class ServerGamePacketListenerImpl
+     }
+
+     public void sendPlayerChatMessage(final PlayerChatMessage message, final ChatType.Bound chatType) {
++        if (this.tisSwitchingPossession) return;
+         // CraftBukkit start - SPIGOT-7262: if hidden we have to send as disguised message. Query whether we should send at all (but changing this may not be expected).
+         if (!this.getCraftPlayer().canSeePlayer(message.link().sender())) {
+             this.sendDisguisedChatMessage(message.decoratedContent(), chatType);
+@@ -3237,7 +3283,11 @@ public class ServerGamePacketListenerImpl
+         // the field write ordering is bad as it allows the client to send the response packet before the player is
+         // removed from the world
+         // Folia end - rewrite login process - fix bad ordering of this field write - move after removed from world
+-        if (this.carpetSwitchingConfigRemoval || this.waitingForSwitchToConfig) return;
++        if (this.carpetSwitchingConfigRemoval || this.waitingForSwitchToConfig || this.tisSwitchingPossession) return;
++        if (this.tisPossession != null) {
++            this.tisPossession.bodyUnavailable();
++            return;
++        }
+         this.hackSwitchingConfig = true; // Folia - rewrite login process - avoid adding logout ticket here
+         this.carpetSwitchingConfigRemoval = true;
+         this.carpetRemovePlayerFromWorld(null, ignored -> this.carpetFinishSwitchToConfig());
+@@ -4009,7 +4059,9 @@ public class ServerGamePacketListenerImpl
                  if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
              } else if (drop && validData) {
                  if (this.dropSpamThrottler.isUnderThreshold()) {
@@ -1190,7 +1368,7 @@ index 7316d316d2a4c27c41989d87f4759069fbcaee19..f0d0e102fc90b89b19520ea58cf9b5b1
                      this.player.drop(itemStack, true, Prediction.PREDICTED);
                  } else {
                      LOGGER.warn("Player {} was dropping items too fast in creative mode, ignoring.", this.player.getPlainTextName());
-@@ -4093,6 +4101,9 @@ public class ServerGamePacketListenerImpl
+@@ -4114,6 +4166,9 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleChangeGameMode(final ServerboundChangeGameModePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1200,6 +1378,62 @@ index 7316d316d2a4c27c41989d87f4759069fbcaee19..f0d0e102fc90b89b19520ea58cf9b5b1
          if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.preventAdministratorCheat) return;
          if (!GameModeCommand.PERMISSION_CHECK.check(this.player.permissions()) && !this.player.getBukkitEntity().hasPermission("minecraft.command.gamemode")) { // Paper - add permission check
              LOGGER.warn(
+@@ -4162,6 +4217,13 @@ public class ServerGamePacketListenerImpl
+
+     @Override
+     public void handleConfigurationAcknowledged(final ServerboundConfigurationAcknowledgedPacket packet) {
++        var session = this.tisPossession;
++        if (this.tisSwitchingPossession && session != null) {
++            var configuration = session.configuration(this.connection, this.createCookie(this.player.clientInformation()));
++            this.connection.setupInboundProtocol(ConfigurationProtocols.SERVERBOUND, configuration);
++            configuration.returnToWorld();
++            return;
++        }
+         if (!this.waitingForSwitchToConfig) {
+             throw new IllegalStateException("Client acknowledged config, but none was requested");
+         }
+diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
+index b1500fbbbbf6811a0c8fc33fc45581d9f7011912..4f2e510934a0385da2cffc20aecf2fb506c805dc 100644
+--- a/net/minecraft/server/players/PlayerList.java
++++ b/net/minecraft/server/players/PlayerList.java
+@@ -1395,6 +1395,37 @@ public abstract class PlayerList {
+     public void reloadWhiteList() {
+     }
+
++    public void tisResyncPossession(final ServerPlayer account, final ServerPlayer body) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(body, "Possession resync requires the body owner");
++        ServerLevel level = body.level();
++        LevelData data = level.getLevelData();
++        GameRules rules = level.getGameRules();
++        var listener = body.connection;
++        listener.send(new ClientboundLoginPacket(body.getId(), data.isHardcore(), this.server.levelKeys(), this.getMaxPlayers(),
++            io.papermc.paper.FeatureHooks.getViewDistance(level), io.papermc.paper.FeatureHooks.getSimulationDistance(level),
++            rules.get(GameRules.REDUCED_DEBUG_INFO), !rules.get(GameRules.IMMEDIATE_RESPAWN), rules.get(GameRules.LIMITED_CRAFTING),
++            body.createCommonSpawnInfo(level), this.server.usesAuthentication(), this.server.enforceSecureProfile()));
++        listener.send(new ClientboundChangeDifficultyPacket(data.getDifficulty(), data.isDifficultyLocked()));
++        listener.send(new ClientboundPlayerAbilitiesPacket(body.getAbilities()));
++        var recipeManager = this.server.getRecipeManager();
++        listener.send(new ClientboundUpdateRecipesPacket(recipeManager.getSynchronizedItemProperties(), recipeManager.getSynchronizedStonecutterRecipes()));
++        body.getRecipeBook().sendInitialRecipeBook(body);
++        var visible = this.players.stream().filter(other -> account.getBukkitEntity().canSee(other.getBukkitEntity())).toList();
++        account.connection.send(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(visible, account));
++        this.server.getCommands().sendCommands(account);
++        listener.internalTeleport(body.getX(), body.getY(), body.getZ(), body.getYRot(), body.getXRot());
++        this.sendLevelInfo(body, level);
++        this.sendAllPlayerInfo(body);
++        body.resetSentInfo();
++        var loader = level.moonrise$getPlayerChunkLoader();
++        loader.removePlayer(body);
++        for (var entity : level.getCurrentWorldData().trackerEntities) {
++            var tracker = entity.moonrise$getTrackedEntity();
++            if (tracker != null) tracker.removePlayer(body);
++        }
++        loader.addPlayer(body);
++    }
++
+     public void sendLevelInfo(final ServerPlayer player, final ServerLevel level) {
+         WorldBorder worldBorder = level.getWorldBorder();
+         player.connection.send(new ClientboundInitializeBorderPacket(worldBorder));
 diff --git a/net/minecraft/util/RandomSource.java b/net/minecraft/util/RandomSource.java
 index 664c1b3008b62c533b8e3302baa994ed0c135c42..cf903e068238fb30312d79e5b769d9f9f5ee9a13 100644
 --- a/net/minecraft/util/RandomSource.java

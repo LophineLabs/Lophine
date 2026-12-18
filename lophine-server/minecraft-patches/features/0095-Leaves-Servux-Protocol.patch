@@ -12,10 +12,19 @@ Budget large Servux pastes with spare region tick time. Pause block-related work
 Co-authored-by: wdsj-cmd <125710718+wdsj-cmd@users.noreply.github.com>
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index bed422e3d72f58d25cf7cc61fc4f97fbba7679ae..65a51655e7b477768e56fd30e0cb6fc201d690aa 100644
+index 57ba4c68d81654f9291534f36e64c255ec53527a..3757e59b979ff2dfc4527715f34478c8f7db4f79 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1041,6 +1041,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -286,7 +286,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+     private final ServerTickRateManager tickRateManager;
+     private final ServerDebugSubscribers debugSubscribers = new ServerDebugSubscribers(this);
+     protected WorldData worldData;
+-    private LevelData.RespawnData effectiveRespawnData = LevelData.RespawnData.DEFAULT;
++    private volatile LevelData.RespawnData effectiveRespawnData = LevelData.RespawnData.DEFAULT; // Lophine - share immutable spawn data with region readers
+     private int emptyTicks;
+     private volatile boolean isSaving;
+     private final SuppressedExceptionCollector suppressedExceptions = new SuppressedExceptionCollector();
+@@ -1046,6 +1046,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      // Folia end - region threading
  
      public void stopServer() { // Folia - region threading - public
@@ -23,7 +32,7 @@ index bed422e3d72f58d25cf7cc61fc4f97fbba7679ae..65a51655e7b477768e56fd30e0cb6fc2
          // Folia start - region threading
          // halt scheduler
          // don't wait, we may be on a scheduler thread
-@@ -1177,6 +1178,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1182,6 +1183,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          this.halt(wait, false);
      }
      public void halt(final boolean wait, final boolean isRestarting) {
@@ -31,7 +40,7 @@ index bed422e3d72f58d25cf7cc61fc4f97fbba7679ae..65a51655e7b477768e56fd30e0cb6fc2
          this.isRestarting = isRestarting;
          this.hasLoggedStop = true; // Paper - Debugging
          if (this.isDebugging()) io.papermc.paper.util.TraceUtil.dumpTraceForThread("Server stopped"); // Paper - Debugging
-@@ -1807,6 +1809,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1812,6 +1814,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
          ProfilerFiller profiler = Profiler.get();
          //this.server.spark.executeMainThreadTasks(); // Paper - spark // Folia - region threading
@@ -55,10 +64,10 @@ index 8432d0ce22ddc9c9bfa98901e403697f40e53c99..9ec141359c4422c1574dac71a88b7f50
 +    // Leaves end - servux
  }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 72d00df59e90d7123ec521f44492f5fd2160f3f5..3ecc92e2eee659dc56d7eadff6dc3b06dd1f1801 100644
+index ff5f1452825eb3eb0040654e4afe1461559518ff..56c6d09e03be2f430d05a1dfb9a6c2a1aef5c77c 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1086,6 +1086,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1084,6 +1084,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
          for (int sectionIndex = 0, sectionsLen = sections.length; sectionIndex < sectionsLen; sectionIndex++) {
              final int offsetY = (sectionIndex + minSection) << 4;
@@ -66,7 +75,7 @@ index 72d00df59e90d7123ec521f44492f5fd2160f3f5..3ecc92e2eee659dc56d7eadff6dc3b06
              final LevelChunkSection section = sections[sectionIndex];
              final net.minecraft.world.level.chunk.PalettedContainer<net.minecraft.world.level.block.state.BlockState> states = section.getStates();
              if (!section.isRandomlyTickingBlocks()) {
-@@ -1187,6 +1188,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1185,6 +1186,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public void tickPrecipitation(final BlockPos pos) {
          BlockPos topPos = this.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
          BlockPos belowPos = topPos.below();
@@ -74,7 +83,7 @@ index 72d00df59e90d7123ec521f44492f5fd2160f3f5..3ecc92e2eee659dc56d7eadff6dc3b06
          Biome biome = this.getBiome(topPos).value();
          if (biome.shouldFreeze(this, belowPos)) {
              org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockFormEvent(this, belowPos, Blocks.ICE.defaultBlockState(), Block.UPDATE_ALL, null); // CraftBukkit
-@@ -2291,6 +2293,10 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2284,6 +2286,10 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          BlockEventData eventData;
          while ((eventData = worldRegionData.removeFirstBlockEvent()) != null) {
              // Folia end - regionised ticking
@@ -85,12 +94,12 @@ index 72d00df59e90d7123ec521f44492f5fd2160f3f5..3ecc92e2eee659dc56d7eadff6dc3b06
              if (this.shouldTickBlocksAt(eventData.pos())) {
                  if (this.doBlockEvent(eventData)) {
                      this.server
-@@ -2855,6 +2861,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -2848,6 +2854,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              this.server.updateEffectiveRespawnData();
          }
          // Paper end
 +
-+        org.leavesmc.leaves.protocol.servux.ServuxHudDataProtocol.refreshSpawnMetadata = true; // Leaves - servux
++        org.leavesmc.leaves.protocol.servux.ServuxHudDataProtocol.spawnChanged(); // Leaves - Servux
      }
  
      @Override

@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.protocol.jade.accessor;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.google.common.base.Suppliers;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -111,12 +112,16 @@ public class EntityAccessor extends Accessor<EntityHitResult> {
         );
 
         public EntityAccessor unpack(ServerPlayer player) {
-            Supplier<Entity> entity = Suppliers.memoize(() -> CommonUtil.getPartEntity(player.level().getEntity(id), partIndex));
+            ServerLevel level = player.level();
+            Entity parent = level.getEntity(id);
+            if (parent == null || !TickThread.isTickThreadFor(parent)) return null;
+            Entity target = CommonUtil.getPartEntity(parent, partIndex);
+            if (target == null) return null;
             return new Builder()
-                    .level(player.level())
+                    .level(level)
                     .player(player)
-                    .entity(entity)
-                    .hit(Suppliers.memoize(() -> new EntityHitResult(entity.get(), hitVec)))
+                    .entity(() -> target)
+                    .hit(Suppliers.memoize(() -> new EntityHitResult(target, hitVec)))
                     .build();
         }
     }

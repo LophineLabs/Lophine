@@ -349,6 +349,9 @@ public class GeneralCompatConfig {
     @ConfigInfo(name = "fillCommandModeEnhance", section = "tis")
     public static volatile String fillCommandModeEnhance = "true";
 
+    @ConfigInfo(name = "commandPossession", section = "tis")
+    public static volatile String commandPossession = "ops";
+
     @ConfigInfo(name = "commandRaycast", section = "tis")
     public static volatile String commandRaycast = "ops";
 
@@ -395,8 +398,8 @@ public class GeneralCompatConfig {
     @ConfigInfo(name = "autoSyncPlayerStatus", section = "org")
     public static volatile boolean autoSyncPlayerStatus = false;
 
-    @ConfigInfo(name = "recordPlayerCommand", section = "org")
-    public static volatile boolean recordPlayerCommand = false;
+    @ConfigInfo(name = "recordServerCommand", section = "org")
+    public static volatile String recordServerCommand = "false";
 
     @ConfigInfo(name = "fakePlayerAutoRestock", section = "org")
     public static volatile boolean fakePlayerAutoRestock = false;
@@ -1767,8 +1770,8 @@ public class GeneralCompatConfig {
         net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
         if (server == null || !server.isReady()) return;
         if (!java.util.Objects.equals(appliedScriptACE, commandScriptACE)) {
+            carpet.script.external.ScarpetRuntime.of(server).updateRunPermission(commandScriptACE);
             appliedScriptACE = commandScriptACE;
-            carpet.script.external.ScarpetRuntime.of(server).updateRunPermission(null);
         }
         if (!java.util.Objects.equals(appliedScriptsAppStore, scriptsAppStore)) {
             appliedScriptsAppStore = scriptsAppStore;

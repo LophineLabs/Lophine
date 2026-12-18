@@ -88,6 +88,7 @@ import java.util.function.Predicate;
 import static net.minecraft.server.MinecraftServer.getServer;
 
 public class ServerBot extends ServerPlayer {
+    volatile long lastResumeSaveNanos = System.nanoTime();
     private static final int AUTO_FISH_RECAST_DELAY = 4;
     private static final int AUTO_FISH_ENTITY_DELAY = 20;
 

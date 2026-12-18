@@ -18,7 +18,6 @@
 package org.leavesmc.leaves.protocol.syncmatica;
 
 import fun.bm.lophine.config.modules.function.protocol.SyncmaticaProtocolConfig;
-import org.apache.commons.io.FilenameUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
@@ -30,6 +29,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 public class SyncmaticaProtocol {
 
@@ -41,8 +41,8 @@ public class SyncmaticaProtocol {
     private static final FeatureSet featureSet = new FeatureSet(Arrays.asList(Feature.values()));
     private static final SyncmaticManager syncmaticManager = new SyncmaticManager();
     private static final FileStorage fileStorage = new FileStorage();
-    private static final int[] ILLEGAL_CHARS = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 58, 42, 63, 92, 47, 34, 60, 62, 124};
-    private static final String ILLEGAL_PATTERNS = "(^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?$)|(^\\.\\.*$)";
+    private static final int MAX_FILENAME_LENGTH = 255;
+    private static final Pattern RESERVED_NAME = Pattern.compile("(?i)(?:con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(?:\\..*)?");
     private static volatile boolean loaded = false;
 
     public static File getLitematicFolder() {
@@ -93,31 +93,36 @@ public class SyncmaticaProtocol {
             }
         } while (numRead != -1);
 
-        fis.close();
         return UUID.nameUUIDFromBytes(messageDigest.digest());
     }
 
     @NotNull
     public static String sanitizeFileName(final @NotNull String badFileName) {
-        String input = badFileName;
-        try {
-            input = FilenameUtils.getName(input);
-        } catch (Exception ignored) {
-        }
-        final StringBuilder sanitized = new StringBuilder();
-        final int len = input.codePointCount(0, input.length());
+        int separator = Math.max(badFileName.lastIndexOf('/'), badFileName.lastIndexOf('\\'));
+        String input = badFileName.substring(separator + 1).strip();
+        StringBuilder sanitized = new StringBuilder();
 
-        for (int i = 0; i < len; i++) {
-            final int c = input.codePointAt(i);
-            if (Arrays.binarySearch(ILLEGAL_CHARS, c) < 0) {
-                sanitized.appendCodePoint(c);
-                if (sanitized.length() == 255) {
-                    break;
-                }
+        for (int offset = 0; offset < input.length();) {
+            int codePoint = input.codePointAt(offset);
+            offset += Character.charCount(codePoint);
+            if (Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.SURROGATE
+                || "<>:\"\\|?*/".indexOf(codePoint) >= 0) {
+                codePoint = '_';
             }
+            if (sanitized.length() + Character.charCount(codePoint) > MAX_FILENAME_LENGTH) {
+                break;
+            }
+            sanitized.appendCodePoint(codePoint);
         }
 
-        return sanitized.toString().replaceAll(ILLEGAL_PATTERNS, "_");
+        String result = sanitized.toString().stripTrailing();
+        while (result.endsWith(".")) {
+            result = result.substring(0, result.length() - 1).stripTrailing();
+        }
+        if (result.isBlank() || RESERVED_NAME.matcher(result).matches()) {
+            return "_";
+        }
+        return result;
     }
 
     public static boolean isOverQuota(int sent) {

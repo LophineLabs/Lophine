@@ -13,12 +13,15 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * The shared first world-directory access performs the upstream whole-directory migration.
  */
 public final class OrgWorldFormat {
+    private static final Pattern RESERVED_NAME = Pattern.compile("CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]");
     private static final ConcurrentHashMap<Path, Attempt> ATTEMPTS = new ConcurrentHashMap<>();
 
     private static final class Attempt {
@@ -44,6 +47,16 @@ public final class OrgWorldFormat {
             }
         }
         return modern;
+    }
+
+    static boolean isLegalFileName(String name) {
+        if (name == null || name.isBlank() || name.startsWith(".")
+            || name.chars().anyMatch(character -> character < 32 || "<>:\"\\|?*/".indexOf(character) >= 0)) {
+            return false;
+        }
+        int dot = name.indexOf('.');
+        String stem = dot == -1 ? name : name.substring(0, dot);
+        return !RESERVED_NAME.matcher(stem.stripTrailing().toUpperCase(Locale.ROOT)).matches();
     }
 
     static void close(MinecraftServer server) {

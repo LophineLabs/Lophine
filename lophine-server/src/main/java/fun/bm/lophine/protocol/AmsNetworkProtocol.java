@@ -39,7 +39,7 @@ public final class AmsNetworkProtocol implements LeavesProtocol {
     }
 
     // Pinned upstream gradle.properties declares mod_version=26.3 (750310179368b2569dd6121a2769b2fb1bbc7343).
-    public static final String VERSION = "26.3";
+    public static final String VERSION = "26.4";
     public static final String IMPLEMENTATION = "Carpet AMS Addition";
     private static final Set<String> PACKETS = Set.of("unknown", "handshake_c2s", "handshake_s2c", "request_client_mod_version_s2c", "request_client_mod_version_c2s", "request_handshake_s2c", "sync_custom_block_hardness", "client_player_fps_c2s", "client_player_fps_s2c", "update_player_pose_s2c", "lazy_settings_s2c");
     private static final String HARDNESS_QUERY = "block_hardness_sync_protocol_c2s";

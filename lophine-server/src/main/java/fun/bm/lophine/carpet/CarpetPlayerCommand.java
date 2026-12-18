@@ -14,6 +14,7 @@ import fun.bm.lophine.carpet.CarpetPlayerActionPack.Action;
 import fun.bm.lophine.carpet.CarpetPlayerActionPack.ActionType;
 import fun.bm.lophine.carpet.ams.AmsFakePlayers;
 import fun.bm.lophine.carpet.org.*;
+import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import fun.bm.lophine.carpet.tis.TisFakePlayerRules;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
@@ -26,6 +27,8 @@ import net.minecraft.commands.arguments.GameModeArgument;
 import net.minecraft.commands.arguments.coordinates.RotationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.server.level.ServerLevel;
@@ -53,6 +56,8 @@ public class CarpetPlayerCommand {
                 .requires((player) -> (CarpetCommandPermissions.canUse(player, fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig.commandPlayer) || OrgPlayerInventoryMenus.canUsePlayerExtensions(player)))
                 .then(argument("player", StringArgumentType.word())
                         .suggests((c, b) -> suggest(getPlayerSuggestions(c.getSource()), b))
+                        .then(literal("attach").requires(source -> canUseNative(source) && fun.bm.lophine.carpet.tis.TisPossession.canAttach(source))
+                                .executes(context -> fun.bm.lophine.carpet.tis.TisPossession.attach(context, StringArgumentType.getString(context, "player"))))
                         .then(literal("stop").requires(CarpetPlayerCommand::canUseNative).executes(manipulation(CarpetPlayerActionPack::stopAll)))
                         .then(makeActionCommand("use", ActionType.USE))
                         .then(makeActionCommand("jump", ActionType.JUMP))
@@ -66,6 +71,8 @@ public class CarpetPlayerCommand {
                                 .then(argument("slot", IntegerArgumentType.integer(1, 9))
                                         .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgumentType.getInteger(c, "slot"))))))
                         .then(literal("kill").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::kill))
+                        .then(literal("respawn").requires(CarpetPlayerCommand::canUseNative).executes(context -> realPlayerAction(context, true)))
+                        .then(literal("wakeUp").requires(CarpetPlayerCommand::canUseNative).executes(context -> realPlayerAction(context, false)))
                         .then(literal("shadow").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::shadow))
                         .then(literal("mount").requires(CarpetPlayerCommand::canUseNative).executes(manipulation(ap -> ap.mount(true)))
                                 .then(literal("anything").requires(CarpetPlayerCommand::canUseNative).executes(manipulation(ap -> ap.mount(false)))))
@@ -201,6 +208,46 @@ public class CarpetPlayerCommand {
 
     private static Command<CommandSourceStack> manipulation(Consumer<CarpetPlayerActionPack> action) {
         return context -> manipulate(context, action);
+    }
+
+    private static int realPlayerAction(CommandContext<CommandSourceStack> context, boolean respawn) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = getPlayer(context);
+        if (!canManipulate(source, player)) return 0;
+        if (player.isFakePlayer()) {
+            feedback(source, "This action requires a real player", true);
+            return 0;
+        }
+        var result = CarpetAsyncCommandResults.defer(source);
+        var work = TisCommandContinuations.owned(player, () -> {
+            if (!canManipulate(source, player)) return false;
+            var listener = player.connection;
+            if (listener == null || !listener.isAcceptingMessages() || listener.player != player || listener.tisPossession != null) {
+                feedback(source, "This action requires a connected player in the play phase", true);
+                return false;
+            }
+            if (respawn) {
+                if (player.getHealth() > 0.0F && !player.wonGame) {
+                    feedback(source, "Player is not waiting to respawn", true);
+                    return false;
+                }
+                player.carpetActionPack.stopAll();
+                listener.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+            } else {
+                if (!player.isSleeping() || !listener.hasClientLoaded()) {
+                    feedback(source, "Player must be sleeping with a loaded client", true);
+                    return false;
+                }
+                listener.handlePlayerCommand(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
+            }
+            return true;
+        });
+        work.whenComplete((success, failure) -> {
+            if (failure != null) feedback(source, "Could not control player: " + failure.getMessage(), true);
+            boolean accepted = Boolean.TRUE.equals(success);
+            result.complete(accepted, accepted ? 1 : 0);
+        });
+        return work.isDone() && (work.isCompletedExceptionally() || !work.getNow(false)) ? 0 : 1;
     }
 
     private static int kill(CommandContext<CommandSourceStack> context) {

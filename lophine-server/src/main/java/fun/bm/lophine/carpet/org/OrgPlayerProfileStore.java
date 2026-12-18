@@ -28,7 +28,7 @@ public final class OrgPlayerProfileStore {
     }
 
     private Path path(String name) {
-        if (name == null || name.isBlank() || name.equals(".") || name.equals("..") || name.chars().anyMatch(character -> character < 32 || "<>:\\|?*/".indexOf(character) >= 0))
+        if (!OrgWorldFormat.isLegalFileName(name))
             throw new IllegalArgumentException("Invalid fake-player profile name");
         Path path = directory.resolve(name + ".json").normalize();
         if (!directory.equals(path.getParent()))
@@ -39,7 +39,7 @@ public final class OrgPlayerProfileStore {
     public synchronized List<String> names() throws IOException {
         if (!Files.isDirectory(directory)) return List.of();
         try (var paths = Files.list(directory)) {
-            return paths.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".json")).map(name -> name.substring(0, name.length() - 5)).sorted().toList();
+            return paths.filter(Files::isRegularFile).map(path -> path.getFileName().toString()).filter(name -> name.endsWith(".json")).map(name -> name.substring(0, name.length() - 5)).filter(OrgWorldFormat::isLegalFileName).sorted().toList();
         }
     }
 

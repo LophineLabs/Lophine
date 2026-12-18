@@ -892,6 +892,11 @@ public class CarpetPlayerActionPack {
         }
     }
 
+    public boolean isContinuousUseActive() {
+        Action action = this.actions.get(ActionType.USE);
+        return action != null && action.isContinuous && !action.done && !action.cancelled;
+    }
+
     public static class Action {
         public boolean isContinuous() {
             return this.isContinuous;

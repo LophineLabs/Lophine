@@ -31,11 +31,11 @@ public final class OrgFinderCommands {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext access) {
         var root = Commands.literal("finder").requires(source -> OrgUtilityCommands.permitted(source, GeneralCompatConfig.commandFinder));
-        var blocks = Commands.argument("blockState", BlockPredicateArgument.blockPredicate()).executes(context -> world(context, OrgFinderService.Kind.BLOCK, 64, false));
+        var blocks = Commands.argument("blockState", BlockPredicateArgument.blockPredicate()).executes(context -> world(context, OrgFinderService.Kind.BLOCK, 128, false));
         blocks.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.BLOCK, IntegerArgumentType.getInteger(context, "radius"), false)));
         blocks.then(Commands.literal("from").then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.literal("to").then(Commands.argument("to", BlockPosArgument.blockPos()).executes(context -> world(context, OrgFinderService.Kind.BLOCK, 0, true))))));
         root.then(Commands.literal("block").requires(source -> OrgServerPermissions.allowed(source, "finder.block")).then(blocks));
-        var items = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).executes(context -> world(context, OrgFinderService.Kind.ITEM, 64, false));
+        var items = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).executes(context -> world(context, OrgFinderService.Kind.ITEM, 128, false));
         items.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.ITEM, IntegerArgumentType.getInteger(context, "radius"), false)));
         var itemFrom = Commands.literal("from");
         itemFrom.then(Commands.argument("from", BlockPosArgument.blockPos())
@@ -44,9 +44,9 @@ public final class OrgFinderCommands {
         itemFrom.then(Commands.literal("offline_player").requires(source -> OrgServerPermissions.allowed(source, "finder.item.from.offline_player")).executes(context -> OrgFinderFiles.start(context, false)));
         items.then(itemFrom);
         root.then(Commands.literal("item").requires(source -> OrgServerPermissions.allowed(source, "finder.item")).then(items));
-        var trade = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).executes(context -> world(context, OrgFinderService.Kind.TRADE, 64, false));
+        var trade = Commands.argument("itemStack", ItemPredicateArgument.itemPredicate()).executes(context -> world(context, OrgFinderService.Kind.TRADE, 128, false));
         trade.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.TRADE, IntegerArgumentType.getInteger(context, "radius"), false)));
-        var books = Commands.argument("enchantment", ResourceArgument.resource(Registries.ENCHANTMENT)).executes(context -> world(context, OrgFinderService.Kind.BOOK, 64, false));
+        var books = Commands.argument("enchantment", ResourceArgument.resource(Registries.ENCHANTMENT)).executes(context -> world(context, OrgFinderService.Kind.BOOK, 128, false));
         books.then(Commands.argument("radius", IntegerArgumentType.integer(0, 512)).suggests(RADII).executes(context -> world(context, OrgFinderService.Kind.BOOK, IntegerArgumentType.getInteger(context, "radius"), false)));
         root.then(Commands.literal("trade").requires(source -> OrgServerPermissions.allowed(source, "finder.trade")).then(Commands.literal("item").then(trade)).then(Commands.literal("enchanted_book").then(books)));
         root.then(Commands.literal("worldEater").requires(source -> OrgHiddenPlayerActions.enabled() && OrgServerPermissions.allowed(source, "finder.worldEater")).then(Commands.argument("from", BlockPosArgument.blockPos()).then(Commands.argument("to", BlockPosArgument.blockPos()).executes(context -> {
@@ -54,7 +54,7 @@ public final class OrgFinderCommands {
             try {
                 var bounds = OrgFinderBounds.of(player.level(), BlockPosArgument.getBlockPos(context, "from"), BlockPosArgument.getBlockPos(context, "to"));
                 var completion = CarpetAsyncCommandResults.defer(context.getSource());
-                OrgFinderService.start(context.getSource(), player, bounds, OrgFinderService.Kind.BLOCK, block -> OrgFinderService.worldEater((net.minecraft.server.level.ServerLevel) block.getLevel(), block.getPos()), null, null, state -> !state.isAir(), OrgFinderText.finder("world_eater.head"), "")
+                OrgFinderService.start(context.getSource(), player, bounds, OrgFinderService.Kind.BLOCK, block -> OrgFinderService.worldEater((net.minecraft.server.level.ServerLevel) block.getLevel(), block.getPos()), null, java.util.Set.of(), state -> !state.isAir(), OrgFinderText.finder("world_eater.head"), "")
                         .whenComplete((ignored, failure) -> completion.complete(failure == null, failure == null ? 1 : 0));
                 return 1;
             } catch (IllegalArgumentException | IllegalStateException failure) {
@@ -80,7 +80,7 @@ public final class OrgFinderCommands {
             var completion = CarpetAsyncCommandResults.defer(context.getSource());
             String input = OrgFinderText.argument(context, kind == OrgFinderService.Kind.BLOCK ? "blockState" : "itemStack");
             Component label = kind == OrgFinderService.Kind.BOOK ? enchantment.value().description() : kind == OrgFinderService.Kind.BLOCK ? OrgFinderText.blockLabel(input) : OrgFinderText.itemLabel(input, item);
-            OrgFinderService.start(context.getSource(), player, bounds, kind, block, item, enchantment, block == null ? state -> !state.isAir() : OrgFinderPalette.of(block), label, input)
+            OrgFinderService.start(context.getSource(), player, bounds, kind, block, item, enchantment == null ? java.util.Set.of() : java.util.Set.of(enchantment), block == null ? state -> !state.isAir() : OrgFinderPalette.of(block), label, input)
                     .whenComplete((ignored, failure) -> completion.complete(failure == null, failure == null ? 1 : 0));
             return 1;
         } catch (IllegalArgumentException | IllegalStateException failure) {

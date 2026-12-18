@@ -27,7 +27,6 @@ import fun.bm.lophine.config.modules.function.OldFeatureConfig;
 import io.papermc.paper.adventure.PaperAdventure;
 import io.papermc.paper.profile.MutablePropertyMap;
 import io.papermc.paper.threadedregions.RegionizedServer;
-import io.papermc.paper.util.MCUtil;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.Style;
 import net.minecraft.nbt.CompoundTag;
@@ -59,7 +58,10 @@ import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class BotList {
 
@@ -79,6 +81,7 @@ public class BotList {
     private final Map<String, Set<String>> botsNameByWorldUuid = Maps.newHashMap();
     private final Map<String, Set<String>> legacyBotsNameByWorldUuid = Maps.newHashMap();
 
+    private final AtomicBoolean savingResumeBots = new AtomicBoolean();
     public volatile boolean forceShutdown = false;
     private volatile java.util.concurrent.CompletableFuture<Void> shutdown;
 
@@ -90,25 +93,58 @@ public class BotList {
     }
 
     public void saveAllResumeBots(final int interval) {
-        MCUtil.ensureMain("Save Bots", () -> {
-            final long now = System.currentTimeMillis() / 50;
-            for (ServerBot bot : bots) {
-                if (interval == -1 || now - bot.lastSave >= interval) {
-                    this.resumeDataStorage.save(bot);
-                    bot.lastSave = now;
-                }
-            }
-            return null;
-        });
-    }
-
-    public void saveAllResumeBots() {
-        if (!FakeplayerConfig.checkEnabled() || !FakeplayerConfig.resident) {
+        if (!FakeplayerConfig.checkEnabled() || !FakeplayerConfig.resident || this.shutdown != null
+                || this.bots.isEmpty() || !this.savingResumeBots.compareAndSet(false, true)) {
             return;
         }
+
+        final long now = System.nanoTime();
+        final long intervalNanos = TimeUnit.MILLISECONDS.toNanos(interval * 50L);
+        final int maxPerTick = io.papermc.paper.configuration.GlobalConfiguration.get().players.autoSave.maxPerTick();
+        final List<CompletableFuture<Boolean>> saves = new ArrayList<>();
         for (ServerBot bot : this.bots) {
-            this.resumeDataStorage.save(bot);
+            if (interval >= 0 && saves.size() >= maxPerTick) {
+                break;
+            }
+            if ((interval >= 0 && now - bot.lastResumeSaveNanos < intervalNanos)
+                    || !bot.actualPlacement.isDone() || bot.actualPlacement.isCompletedExceptionally()) {
+                continue;
+            }
+
+            final CompletableFuture<Boolean> saved = new CompletableFuture<>();
+            saves.add(saved);
+            final Runnable saveOnOwner = () -> {
+                boolean written = false;
+                try {
+                    if (this.shutdown == null && !bot.isRemoved() && !bot.hasDisconnected()
+                            && this.getBot(bot.getUUID()) == bot) {
+                        written = this.resumeDataStorage.save(bot, false);
+                        if (written) {
+                            bot.lastResumeSaveNanos = System.nanoTime();
+                        }
+                    }
+                } catch (RuntimeException exception) {
+                    LOGGER.warn("Failed to autosave Leaves fake player {}", bot.getUUID(), exception);
+                } finally {
+                    saved.complete(written);
+                }
+            };
+            if (TickThread.isTickThreadFor(bot)) {
+                saveOnOwner.run();
+            } else if (!bot.getBukkitEntity().taskScheduler.schedule(owner -> saveOnOwner.run(), retired -> saved.complete(false), 1L)) {
+                saved.complete(false);
+            }
         }
+        // Flush the shared index once after the owner-side saves for this batch have settled.
+        CompletableFuture.allOf(saves.toArray(CompletableFuture[]::new)).whenComplete((ignored, failure) -> {
+            try {
+                if (saves.stream().anyMatch(save -> save.getNow(false))) {
+                    this.resumeDataStorage.saveBotList();
+                }
+            } finally {
+                this.savingResumeBots.set(false);
+            }
+        });
     }
 
     public ServerBot createNewBot(@NotNull BotCreateState state) {

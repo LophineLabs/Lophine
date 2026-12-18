@@ -191,6 +191,7 @@ public final class CarpetProtocalDataBase {
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandManipulate", GeneralCompatConfig.commandManipulate));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandPlayerActionPerTick", GeneralCompatConfig.commandPlayerActionPerTick));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRaid", GeneralCompatConfig.commandRaid));
+        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandPossession", GeneralCompatConfig.commandPossession));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRaycast", GeneralCompatConfig.commandRaycast));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRefresh", GeneralCompatConfig.commandRefresh));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRemoveEntity", GeneralCompatConfig.commandRemoveEntity));
@@ -395,7 +396,7 @@ public final class CarpetProtocalDataBase {
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "applyToolEffectsImmediately", GeneralCompatConfig.applyToolEffectsImmediately));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "forceRestock", GeneralCompatConfig.forceRestock));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "autoSyncPlayerStatus", GeneralCompatConfig.autoSyncPlayerStatus));
-        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "recordPlayerCommand", GeneralCompatConfig.recordPlayerCommand));
+        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "recordServerCommand", GeneralCompatConfig.recordServerCommand));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "protectionEnchantmentCompatible", GeneralCompatConfig.protectionEnchantmentCompatible));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "damageEnchantmentCompatible", GeneralCompatConfig.damageEnchantmentCompatible));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "maxLinesPerPage", GeneralCompatConfig.maxLinesPerPage));

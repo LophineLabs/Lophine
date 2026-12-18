@@ -44,8 +44,7 @@ public final class OrgWaypointStore {
     }
 
     private Path path(String name) {
-        if (name == null || name.isBlank() || name.equals(".") || name.equals("..")
-                || name.chars().anyMatch(character -> character < 32 || "<>:\\|?*/".indexOf(character) >= 0)) {
+        if (!OrgWorldFormat.isLegalFileName(name)) {
             throw new IllegalArgumentException("Invalid waypoint file name");
         }
         String filename = name.endsWith(".json") ? name : name + ".json";
@@ -60,7 +59,7 @@ public final class OrgWaypointStore {
             if (!Files.isDirectory(directory)) return List.of();
             try (var paths = Files.list(directory)) {
                 return paths.filter(Files::isRegularFile).map(file -> file.getFileName().toString())
-                        .filter(name -> name.endsWith(".json")).map(name -> name.substring(0, name.length() - 5)).sorted(java.util.Comparator.comparing(name -> name.toLowerCase(java.util.Locale.ROOT))).toList();
+                        .filter(name -> name.endsWith(".json")).map(name -> name.substring(0, name.length() - 5)).filter(OrgWorldFormat::isLegalFileName).sorted(java.util.Comparator.comparing(name -> name.toLowerCase(java.util.Locale.ROOT))).toList();
             }
         }
     }

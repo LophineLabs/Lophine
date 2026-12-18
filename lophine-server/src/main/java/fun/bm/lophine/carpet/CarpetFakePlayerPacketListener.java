@@ -30,6 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
 
 public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl {
+    public volatile fun.bm.lophine.carpet.tis.TisPossession possession;
 
     public CarpetFakePlayerPacketListener(MinecraftServer server, CarpetFakePlayer bot) {
         this(server, bot, new FakePlayerConnection());
@@ -42,10 +43,14 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
     @Override
     public void send(@NotNull Packet<?> packet, @Nullable ChannelFutureListener listener) {
+        var session = this.possession;
+        if (session != null) session.sendBodyPacket(packet, listener);
     }
 
     @Override
     public void disconnect(@NotNull DisconnectionDetails disconnectionInfo) {
+        var session = this.possession;
+        if (session != null) session.bodyUnavailable();
         CarpetFakePlayer fake = (CarpetFakePlayer) this.player;
         Runnable remove = () -> {
             if (fake.hasDisconnected()) return;
@@ -71,7 +76,8 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
     @Override
     public void tick() {
-        ((CarpetFakePlayer) this.player).networkTick();
+        var session = this.possession;
+        if (session == null || !session.tickBot()) ((CarpetFakePlayer) this.player).networkTick();
     }
 
     @Override

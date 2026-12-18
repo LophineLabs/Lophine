@@ -7,6 +7,18 @@ Co-authored by: violetc <58360096+s-yh-china@users.noreply.github.com>
 As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/9d2bd3f7b0a48f00df7bc8c74292338ed9c3a458/leaves-server/minecraft-patches/features/0122-Leaves-Protocol-Core.patch)
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
+diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
+index 632827490c7d28b408c48b037b934ae437662d03..68291e569891eb43763cf133e7671bea6b6bc83b 100644
+--- a/net/minecraft/commands/Commands.java
++++ b/net/minecraft/commands/Commands.java
+@@ -355,6 +355,7 @@ public class Commands {
+                     .redirect(flattenedAliasTarget));
+         }
+         // Paper end - Brigadier Command API
++        org.leavesmc.leaves.protocol.jade.JadeProtocol.registerCommand(dispatcher); // Lophine - Jade server commands
+     }
+
+     public void performPrefixedCommand(final CommandSourceStack sender, String command) {
 diff --git a/net/minecraft/network/protocol/common/custom/CustomPacketPayload.java b/net/minecraft/network/protocol/common/custom/CustomPacketPayload.java
 index 08e253662a2c183c0ab53a51cc07485cff33bf2c..1bd678d668a1febc129f4cb4d0d95ea27acc4252 100644
 --- a/net/minecraft/network/protocol/common/custom/CustomPacketPayload.java

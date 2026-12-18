@@ -90,7 +90,8 @@ public class CarpetFakePlayer extends ServerPlayer {
         this.joining = false;
         super.tick();
         if (this.isRemoved() || this.hasDisconnected()) return;
-        if (!FakePlayerCompatConfig.fakePlayerTicksLikeRealPlayer) this.doTick();
+        if (!FakePlayerCompatConfig.fakePlayerTicksLikeRealPlayer
+            && !(this.connection instanceof CarpetFakePlayerPacketListener listener && listener.possession != null)) this.doTick();
     }
 
     public void doTick() {
@@ -103,7 +104,7 @@ public class CarpetFakePlayer extends ServerPlayer {
         if (this.isRemoved() || this.hasDisconnected()) return;
         this.updateItemInHand(InteractionHand.MAIN_HAND);
         this.updateItemInHand(InteractionHand.OFF_HAND);
-        tickAutoFish();
+        if (!(this.connection instanceof CarpetFakePlayerPacketListener listener && listener.possession != null)) tickAutoFish();
     }
 
     public void networkTick() {

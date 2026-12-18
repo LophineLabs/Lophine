@@ -42,7 +42,7 @@ index 2238f5b9b4237619a0ab548c7caecbd3cbf38acf..88a9510384f74b960bc4a95f87f26639
  
          return null;
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index ab0a3c7219c9c5bb43f799a8cd55ed7a916cf7d7..d1cc7647040b352d9c50d1173df3819d322312e0 100644
+index 0562f852e21ec56727af5f911fdafcc5b964bb48..b46d0a36e9131c5cd6de5a6dcace08ac20a3657b 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -335,7 +335,14 @@ public class Commands {
@@ -60,11 +60,12 @@ index ab0a3c7219c9c5bb43f799a8cd55ed7a916cf7d7..d1cc7647040b352d9c50d1173df3819d
          fun.bm.lophine.carpet.ams.AmsClientQueryCommands.register(dispatcher);
          fun.bm.lophine.carpet.ams.AmsManagementCommands.register(dispatcher, context);
          fun.bm.lophine.carpet.ams.AmsAdministratorProtection.apply(dispatcher);
-@@ -407,6 +414,9 @@ public class Commands {
+@@ -408,6 +415,10 @@ public class Commands {
          }
          try {
              if (commandChain != null) {
-+                if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.recordPlayerCommand) {
++                String recordCommand = fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.recordServerCommand;
++                if ("all".equals(recordCommand) || "only_player".equals(recordCommand) && executionContext.isPlayer()) {
 +                    LOGGER.info("<{}> [Command: /{}]", executionContext.getTextName(), commandString);
 +                }
                  executeCommandInContext(

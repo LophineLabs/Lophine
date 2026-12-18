@@ -48,6 +48,7 @@ import org.leavesmc.leaves.protocol.servux.logger.DataLogger;
 import javax.annotation.Nonnull;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @LeavesProtocol.Register(namespace = "servux")
 public class ServuxHudDataProtocol implements LeavesProtocol {
@@ -62,7 +63,11 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
     private static final Map<DataLogger.Type, DataLogger<?>> LOGGERS = new ConcurrentHashMap<>();
     private static final AbstractConcurrentTable<DataLogger.Type, ServerPlayer, Tag> DATA = new OptimizedConcurrentTable<>(false, false, true);
 
-    public static volatile boolean refreshSpawnMetadata = false;
+    private static final AtomicBoolean SPAWN_CHANGED = new AtomicBoolean();
+
+    public static void spawnChanged() {
+        SPAWN_CHANGED.set(true);
+    }
 
     @ProtocolHandler.Init
     private static void initializeLoggers() {
@@ -197,17 +202,21 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
     }
 
     private static void putWorldData(@NotNull CompoundTag metadata, ServerPlayer player) {
-        ServerLevel level = MinecraftServer.getServer().overworld();
-        BlockPos spawnPos = level.getLevelData().getRespawnData().pos();
-        metadata.putString("spawnDimension", level.dimension().identifier().toString());
+        MinecraftServer server = MinecraftServer.getServer();
+        ServerLevel level = server.findRespawnDimension();
+        var spawn = server.getRespawnData().globalPos();
+        BlockPos spawnPos = spawn.pos();
+        metadata.putString("spawnDimension", spawn.dimension().identifier().toString());
         metadata.putInt("spawnPosX", spawnPos.getX());
         metadata.putInt("spawnPosY", spawnPos.getY());
         metadata.putInt("spawnPosZ", spawnPos.getZ());
-        metadata.putInt("spawnChunkRadius", level.getGameRules().get(GameRules.RESPAWN_RADIUS));
+        if (players.getOrDefault(player, PROTOCOL_VERSION) == LEGACY_PROTOCOL_VERSION) {
+            metadata.putInt("spawnChunkRadius", level.getGameRules().get(GameRules.RESPAWN_RADIUS));
+        }
 
         if (ServuxProtocolConfig.hudMetadataShareSeed
                 && ServuxProtocol.hasPermissionLevel(player, ServuxProtocolConfig.hudSeedPermissionLevel)) {
-            metadata.putLong("worldSeed", level.getSeed());
+            metadata.putLong("worldSeed", server.overworld().getSeed());
         }
     }
 
@@ -243,13 +252,11 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
 
     @ProtocolHandler.Ticker
     public void protocolTick() {
+        boolean refreshSpawn = SPAWN_CHANGED.getAndSet(false);
         for (ServerPlayer player : players.keySet()) {
-            if (refreshSpawnMetadata) {
-                refreshSpawnMetadata(player);
-            }
+            if (refreshSpawn) refreshSpawnMetadata(player);
             refreshWeatherData(player);
         }
-        refreshSpawnMetadata = false;
     }
 
     @ProtocolHandler.Ticker(tickerId = "logger")

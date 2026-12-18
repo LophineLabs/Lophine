@@ -49,7 +49,8 @@ import java.util.*;
 
 public record LitematicaSchematic(Map<String, SubRegion> subRegions, SchematicMetadata metadata) {
 
-    public static final int MINECRAFT_DATA_VERSION = SharedConstants.getProtocolVersion();
+    public static final int MINECRAFT_DATA_VERSION = SharedConstants.getCurrentVersion().dataVersion().version();
+    private static final int LEGACY_MINECRAFT_DATA_VERSION = 1139;
     public static final int SCHEMATIC_VERSION = 7;
     private static final long MAX_REGION_VOLUME = 16_777_216L;
 
@@ -58,7 +59,7 @@ public record LitematicaSchematic(Map<String, SubRegion> subRegions, SchematicMe
     public static LitematicaSchematic readFromNBT(@NotNull CompoundTag nbt) {
         if (nbt.contains("Version")) {
             final int version = nbt.getIntOr("Version", -1);
-            final int minecraftDataVersion = nbt.getIntOr("MinecraftDataVersion", SharedConstants.getProtocolVersion());
+            final int minecraftDataVersion = nbt.getIntOr("MinecraftDataVersion", LEGACY_MINECRAFT_DATA_VERSION);
 
             if (version >= 1 && version <= SCHEMATIC_VERSION) {
                 SchematicMetadata metadata = SchematicMetadata.readFromNBT(nbt.getCompoundOrEmpty("Metadata"), version, minecraftDataVersion, FileType.LITEMATICA_SCHEMATIC);

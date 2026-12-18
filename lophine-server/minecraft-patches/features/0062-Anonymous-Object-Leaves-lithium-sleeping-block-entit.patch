@@ -15,6 +15,10 @@ Parts of: https://github.com/Winds-Studio/Leaf/blob/7d098cd9fe930fa3004a1d8f1b19
 
  https://github.com/LeavesMC/Leaves/blob/a8bb2728c548b4a3d5ab510f9888be7a06551bbc/LICENSE.md
 
+For Minecraft 26.4, retain equipment subscriptions across nonzero count changes and preserve the hopper tick order while sleeping. Keep Folia region time offsets and the vanilla exact-full check.
+
+Upstream references: Lithium 27f07fc3, bd29fdf3, cd3a911b and 5355457e.
+
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java
 index 306216138e21c41937e4728e8004220a02d6ea4b..f8fc3a1da48ea1588d41ac24fe32fc37346ab651 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java
@@ -402,7 +406,7 @@ index 6d64478745546b4e5b9469f5cc2da1ff224a70bb..27f6bce0e2b66267e7ee3922411a7725
      public boolean shouldTickHot() { return this.tickCount > 20 * 10 && this.isAlive(); } // KioCG
  }
 diff --git a/net/minecraft/world/entity/EntityEquipment.java b/net/minecraft/world/entity/EntityEquipment.java
-index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..222268f81d96712cc14355135e70456dc98c7604 100644
+index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..efa7dca531445933233e43a47b412464d365f370 100644
 --- a/net/minecraft/world/entity/EntityEquipment.java
 +++ b/net/minecraft/world/entity/EntityEquipment.java
 @@ -8,7 +8,7 @@ import java.util.Map.Entry;
@@ -546,10 +550,10 @@ index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..222268f81d96712cc14355135e70456d
 +    @Override
 +    public void lithium$notifyCount(final ItemStack publisher, final int zero, final int newCount) {
 +        if (newCount == 0) {
-+            publisher.lithium$unsubscribeWithData(this, zero);
++            this.onEquipmentReplaced(publisher, ItemStack.EMPTY);
++        } else {
++            this.hasUnsentEquipmentChanges = true;
 +        }
-+
-+        this.onEquipmentReplaced(publisher, ItemStack.EMPTY);
 +    }
 +
 +    @Override
@@ -2151,7 +2155,7 @@ index c669d0ad531fc43bb7799bd011ed73ccf7b6244a..bd31b47dc4629d34a6cc89b3e99763f9
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b3511f5f3 100644
+index 6719dec55affcb9958c075f84acce856e8ba198b..7e8192a1fa9ebf1eadeb1fad10e1093445d3552e 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -28,7 +28,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -2168,7 +2172,7 @@ index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b
      public void updateTicks(final long fromTickOffset, final long fromRedstoneTimeOffset) {
          super.updateTicks(fromTickOffset, fromRedstoneTimeOffset);
 -        if (this.tickedGameTime != Long.MIN_VALUE) {
-+        if (this.tickedGameTime != Long.MIN_VALUE && this.tickedGameTime != Long.MAX_VALUE) { // Anonymous - Region threading for lithium sleeping block entity
++        if (this.tickedGameTime != Long.MIN_VALUE) { // Lithium - sleeping hoppers also track their region's tick time
              this.tickedGameTime += fromRedstoneTimeOffset;
          }
 +        // Anonymous start - Region threading for lithium sleeping block entity
@@ -2284,27 +2288,21 @@ index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b
          org.bukkit.craftbukkit.block.CraftBlock hopper,
          org.bukkit.craftbukkit.block.CraftBlock searchLocation,
          org.bukkit.event.inventory.HopperInventorySearchEvent.ContainerType containerType
-@@ -782,6 +819,19 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+@@ -782,6 +819,13 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
      }
  
      public void setCooldown(final int time) {
 +        // Leaves start - Lithium Sleeping Block Entity
-+        if (me.earthme.luminol.config.modules.optimizations.LeavesSleepingBlockEntityConfig.enabled.get()) {
-+            if (time == (this.level == null ? MOVE_ITEM_SPEED : this.level.paperConfig().tickRates.hopperTransfer) - 1) {
-+                if (this.tickedGameTime == Long.MAX_VALUE) {
-+                    this.sleepOnlyCurrentTick();
-+                } else {
-+                    this.wakeUpNow();
-+                }
-+            } else if (time > 0 && this.sleepingTicker != null) {
-+                this.wakeUpNow();
-+            }
++        if (me.earthme.luminol.config.modules.optimizations.LeavesSleepingBlockEntityConfig.enabled.get()
++            && this.isSleeping()
++            && (time > 0 || time == (this.level == null ? MOVE_ITEM_SPEED : this.level.paperConfig().tickRates.hopperTransfer) - 1)) {
++            this.wakeUpNow();
 +        }
 +        // Leaves end - Lithium Sleeping Block Entity
          this.cooldownTime = time;
      }
  
-@@ -790,7 +840,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+@@ -790,7 +834,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
      }
  
      private boolean isOnCustomCooldown() {
@@ -2313,7 +2311,7 @@ index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b
      }
  
      @Override
-@@ -801,6 +851,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+@@ -801,6 +845,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
      @Override
      protected void setItems(final NonNullList<ItemStack> items) {
          this.items = items;
@@ -2321,7 +2319,7 @@ index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b
      }
  
      public static void entityInside(final Level level, final BlockPos pos, final BlockState blockState, final Entity entity, final HopperBlockEntity hopper) {
-@@ -815,4 +866,771 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
+@@ -815,4 +860,773 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
      protected AbstractContainerMenu createMenu(final int containerId, final Inventory inventory) {
          return new HopperMenu(containerId, inventory, this);
      }
@@ -2383,7 +2381,7 @@ index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b
 +
 +        net.caffeinemc.mods.lithium.common.hopper.LithiumStackList thisStackList = net.caffeinemc.mods.lithium.common.hopper.InventoryHelper.getLithiumStackList(this);
 +
-+        if (this.extractionMode != net.caffeinemc.mods.lithium.common.hopper.HopperCachingState.BlockInventory.BLOCK_STATE && thisStackList.getFullSlots() != thisStackList.size()) {
++        if (this.extractionMode != net.caffeinemc.mods.lithium.common.hopper.HopperCachingState.BlockInventory.BLOCK_STATE && !this.inventoryFull()) { // Lithium - distinguish exactly full stacks from overstacked stacks
 +            if (this.extractionMode == net.caffeinemc.mods.lithium.common.hopper.HopperCachingState.BlockInventory.REMOVAL_TRACKING_BLOCK_ENTITY) {
 +                Container blockInventory = this.extractBlockInventory;
 +                if (this.extractStackList != null &&
@@ -2493,13 +2491,15 @@ index 6719dec55affcb9958c075f84acce856e8ba198b..9d544a57aaa67233f63f1c6bbe4bf01b
 +            this.lithium$setSleepingTicker(tickWrapper.ticker);
 +            tickWrapper.rebind(net.caffeinemc.mods.lithium.common.block.entity.SleepingBlockEntity.SLEEPING_BLOCK_ENTITY_TICKER);
 +
-+            // Set the last tick time to max value, so other hoppers transferring into this hopper will set it to 7gt
-+            // cooldown. Then when waking up, we make sure to not tick this hopper in the same gametick.
-+            // This makes the observable hopper cooldown not be different from vanilla.
-+            this.tickedGameTime = Long.MAX_VALUE;
 +            return true;
 +        }
 +        return false;
++    }
++
++    public void lithium$markSleepingTick() {
++        if (this.level != null) {
++            this.tickedGameTime = this.level.getRedstoneGameTime();
++        }
 +    }
 +
 +    @Override
@@ -3417,10 +3417,10 @@ index 44fcc919a2de54c3ceb0fd0875aadaea083fabad..4ebcc22e38b1b0d8b644f7070e08cca9
      }
  
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index f17c2c90bf47f573edb00e817a70c8ccc05dc1d3..b1ee41522b1e6661e6ed7a0cc1d71d7ea163c78c 100644
+index 5d1883cfa46ed949d1e71d2cf73d7b1732acac9a..53fb87d42a859ffa7832fa2b9fbd402bf620d656 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -626,6 +626,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -612,6 +612,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          LevelChunk.RebindableTickingBlockEntityWrapper ticker = this.tickersInLevel.remove(pos);
          if (ticker != null) {
              ticker.rebind(NULL_TICKER);
@@ -3428,7 +3428,7 @@ index f17c2c90bf47f573edb00e817a70c8ccc05dc1d3..b1ee41522b1e6661e6ed7a0cc1d71d7e
          }
      }
  
-@@ -885,6 +886,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -871,6 +872,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          this.blockEntities.values().forEach(BlockEntity::setRemoved);
          this.blockEntities.clear();
          this.tickersInLevel.values().forEach(ticker -> ticker.rebind(NULL_TICKER));
@@ -3436,7 +3436,7 @@ index f17c2c90bf47f573edb00e817a70c8ccc05dc1d3..b1ee41522b1e6661e6ed7a0cc1d71d7e
          this.tickersInLevel.clear();
      }
  
-@@ -918,10 +920,14 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -904,10 +906,14 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
              this.tickersInLevel.compute(blockEntity.getBlockPos(), (blockPos, existingTicker) -> {
                  TickingBlockEntity actualTicker = this.createTicker(blockEntity, ticker);
                  if (existingTicker != null) {
@@ -3451,7 +3451,7 @@ index f17c2c90bf47f573edb00e817a70c8ccc05dc1d3..b1ee41522b1e6661e6ed7a0cc1d71d7e
                      this.level.addBlockEntityTicker(result);
                      return result;
                  } else {
-@@ -1030,21 +1036,23 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -1016,27 +1022,34 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          void run(LevelChunk levelChunk);
      }
  
@@ -3479,7 +3479,19 @@ index f17c2c90bf47f573edb00e817a70c8ccc05dc1d3..b1ee41522b1e6661e6ed7a0cc1d71d7e
          }
          // Folia end - region threading
  
-@@ -1060,7 +1068,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+         @Override
+         public void tick() {
+-            this.ticker.tick();
++            if (this.ticker == net.caffeinemc.mods.lithium.common.block.entity.SleepingBlockEntity.SLEEPING_BLOCK_ENTITY_TICKER
++                && this.createdBy instanceof net.minecraft.world.level.block.entity.HopperBlockEntity hopper) {
++                hopper.lithium$markSleepingTick(); // Lithium - keep hopper transfer cooldowns in block entity tick order
++            } else {
++                this.ticker.tick();
++            }
+         }
+
+         @Override
+@@ -1046,7 +1059,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
  
          @Override
          public BlockPos getPos() {
@@ -3489,7 +3501,7 @@ index f17c2c90bf47f573edb00e817a70c8ccc05dc1d3..b1ee41522b1e6661e6ed7a0cc1d71d7e
          }
  
          @Override
-@@ -1072,6 +1081,16 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -1058,6 +1072,16 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          public String toString() {
              return this.ticker + " <wrapped>";
          }

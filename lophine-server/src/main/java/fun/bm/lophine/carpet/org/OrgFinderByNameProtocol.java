@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Wire format from Carpet Org Addition 69264014, copyright (c) 2024 fcsailboat.
+// Wire format from Carpet Org Addition 69264014 and 614ede16, copyright (c) 2024 fcsailboat.
 package fun.bm.lophine.carpet.org;
 
 import carpet.script.external.ScarpetNativeWork;
@@ -7,9 +7,11 @@ import com.google.gson.JsonParser;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 
@@ -30,6 +32,7 @@ public final class OrgFinderByNameProtocol {
             String field = switch (type) {
                 case "item", "trade_item", "offline_player_item" -> "items";
                 case "block" -> "blocks";
+                case "trade_enchanted_book" -> "enchantments";
                 default -> null;
             };
             if (field == null) return null;
@@ -59,7 +62,7 @@ public final class OrgFinderByNameProtocol {
             if (player.hasDisconnected()) return null;
             var source = player.createCommandSourceStack();
             String permission = switch (request.type()) {
-                case "trade_item" -> "finder.trade";
+                case "trade_item", "trade_enchanted_book" -> "finder.trade";
                 case "offline_player_item" -> "finder.item.from.offline_player";
                 default -> "finder." + request.type();
             };
@@ -74,7 +77,14 @@ public final class OrgFinderByNameProtocol {
                 if (request.type().equals("block")) {
                     var blocks = request.ids().stream().map(BuiltInRegistries.BLOCK::getOptional).flatMap(java.util.Optional::stream).collect(java.util.stream.Collectors.toUnmodifiableSet());
                     if (!blocks.isEmpty()) OrgFinderService.start(source, player, bounds, OrgFinderService.Kind.BLOCK,
-                            block -> blocks.contains(block.getState().getBlock()), null, null, state -> blocks.contains(state.getBlock()), label, "");
+                            block -> blocks.contains(block.getState().getBlock()), null, Set.of(), state -> blocks.contains(state.getBlock()), label, "");
+                } else if (request.type().equals("trade_enchanted_book")) {
+                    var registry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+                    var enchantments = request.ids().stream().map(id -> ResourceKey.create(Registries.ENCHANTMENT, id))
+                            .map(registry::get).flatMap(java.util.Optional::stream)
+                            .collect(java.util.stream.Collectors.<net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment>>toUnmodifiableSet());
+                    if (!enchantments.isEmpty()) OrgFinderService.start(source, player, bounds, OrgFinderService.Kind.BOOK,
+                            null, null, enchantments, state -> !state.isAir(), label, "");
                 } else {
                     Set<Item> items = request.ids().stream().map(BuiltInRegistries.ITEM::getOptional).flatMap(java.util.Optional::stream)
                             .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -84,7 +94,7 @@ public final class OrgFinderByNameProtocol {
                     if (bounds == null) OrgFinderFiles.start(source, player, false, predicate, label, "");
                     else OrgFinderService.start(source, player, bounds,
                             request.type().equals("trade_item") ? OrgFinderService.Kind.TRADE : OrgFinderService.Kind.ITEM,
-                            null, predicate, null, state -> !state.isAir(), label, "");
+                            null, predicate, Set.of(), state -> !state.isAir(), label, "");
                 }
             } catch (IllegalStateException | IllegalArgumentException failure) {
                 source.sendFailure(OrgFinderService.commandFailure(failure));

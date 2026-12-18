@@ -8,6 +8,30 @@ As requested by the original author, this patch will be anonymous and hide the o
 This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
+Reset stored positions before async placement following Folia PR 555.
+Sync tracked passenger positions on pairing following Paper e31a9a890.
+
+diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
+index f3154bc448a990bbb18b2f58144d639a21678e1f..b5a9203c464fe716c0b92d181c95c3c42e27c802 100644
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -425,6 +425,16 @@ public class ServerEntity {
+             // CraftBukkit end
+         }
+
++        // Paper start - pair passengers at their actual position after a teleport
++        if (this.entity.isPassenger()) {
++            this.positionCodec.setBase(this.entity.trackingPosition());
++            this.wasRiding = true;
++        } else if (this.entity instanceof ServerPlayer
++            && (net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().x()) != this.entity.chunkPosition().x()
++                || net.minecraft.core.SectionPos.blockToSectionCoord(this.getPositionBase().z()) != this.entity.chunkPosition().z())) {
++            this.onTeleport();
++        }
++        // Paper end - pair passengers at their actual position after a teleport
+         Packet<ClientGamePacketListener> packet = this.entity.getAddEntityPacket(this);
+         broadcast.accept(packet);
+         if (this.trackedDataValues != null) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
 index feb1a72f3d2765dacb354f34723ababec458a27e..e4865bc19a11cd0527bfafebb2798e5f5a540ece 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
@@ -32,10 +56,10 @@ index feb1a72f3d2765dacb354f34723ababec458a27e..e4865bc19a11cd0527bfafebb2798e5f
                  // stay loaded for a bit with the teleport ticket
                  ((org.bukkit.craftbukkit.CraftWorld)spawnLoc.getWorld()).getHandle(),
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 262f75861b9fb7c5b4bb208371f6cd427e8d5aa3..9a9adff23dab21d7a584f88fe9a8827f2631691c 100644
+index 89760c31fdaa783ce2653c54362d4391972efe1f..e9ace8f355da9c362657ade8548f922c05cdd1db 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4417,12 +4417,12 @@ public abstract class Entity
+@@ -4427,12 +4427,12 @@ public abstract class Entity
          destination.addDuringTeleport(this);
      }
  
@@ -51,7 +75,23 @@ index 262f75861b9fb7c5b4bb208371f6cd427e8d5aa3..9a9adff23dab21d7a584f88fe9a8827f
          );
  
          // ensure the region is always ticking in case of a shutdown
-@@ -4651,6 +4651,10 @@ public abstract class Entity
+@@ -4463,6 +4463,7 @@ public abstract class Entity
+                     );
+                     List<EntityTreeNode> fullTree = passengerTree.getFullTree();
+                     for (EntityTreeNode node : fullTree) {
++                        node.root.resetStoredPositions(); // Lophine - reset region-specific movement state before adding the entity
+                         node.root.placeSingleSync(originWorld, destination, node, teleportFlags);
+                     }
+
+@@ -4554,6 +4555,7 @@ public abstract class Entity
+             this.setPosRaw(pos.x, pos.y, pos.z);
+         }
+         this.setOldPosAndRot();
++        this.resetStoredPositions(); // Lophine - do not keep cached support blocks from the origin
+     }
+
+     protected final Entity transformForAsyncTeleport(TeleportTransition telpeort) {
+@@ -4661,6 +4663,10 @@ public abstract class Entity
              return true;
          }
  
@@ -62,7 +102,7 @@ index 262f75861b9fb7c5b4bb208371f6cd427e8d5aa3..9a9adff23dab21d7a584f88fe9a8827f
          EntityTreeNode passengerTree = this.detachPassengers();
          List<EntityTreeNode> fullPassengerTree = passengerTree.getFullTree();
          ServerLevel originWorld = (ServerLevel)this.level;
-@@ -4663,7 +4667,7 @@ public abstract class Entity
+@@ -4673,7 +4679,7 @@ public abstract class Entity
              node.root = node.root.transformForAsyncTeleport(destination, pos, yaw, pitch, velocity);
          }
  
@@ -71,7 +111,7 @@ index 262f75861b9fb7c5b4bb208371f6cd427e8d5aa3..9a9adff23dab21d7a584f88fe9a8827f
  
          return true;
      }
-@@ -4994,7 +4998,7 @@ public abstract class Entity
+@@ -5004,7 +5010,7 @@ public abstract class Entity
  
              // place
              passengerTree.root.placeInAsync(

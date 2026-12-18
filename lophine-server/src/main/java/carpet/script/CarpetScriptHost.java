@@ -44,6 +44,30 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 public class CarpetScriptHost extends ScriptHost {
+
+    private final java.util.Set<carpet.script.value.ScreenValue> screens = Collections.synchronizedSet(
+            Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
+
+    public boolean ownsScreenCallbacks(CarpetScriptHost owner) {
+        return (this.parent == null ? this : this.parent) == owner;
+    }
+
+    public void trackScreen(carpet.script.value.ScreenValue screen) {
+        screens.add(screen);
+    }
+
+    public void untrackScreen(carpet.script.value.ScreenValue screen) {
+        screens.remove(screen);
+    }
+
+    public void clearScreenCallbacks(carpet.script.value.ScreenValue screen) {
+        List<carpet.script.value.ScreenValue> matching;
+        synchronized (screens) {
+            matching = screens.stream().filter(other -> other != screen && other.equals(screen)).toList();
+        }
+        matching.forEach(carpet.script.value.ScreenValue::removeCallback);
+    }
+
     public CommandSourceStack responsibleSource;
 
     private Tag globalState;
@@ -754,6 +778,17 @@ public class CarpetScriptHost extends ScriptHost {
             // user host in player scoped app
             {
                 callNow(closing, Collections.emptyList());
+            }
+            List<carpet.script.value.ScreenValue> activeScreens;
+            synchronized (screens) {
+                activeScreens = List.copyOf(screens);
+                screens.clear();
+            }
+            for (var screen : activeScreens) {
+                carpet.script.external.ScarpetRuntime.await(carpet.script.external.ScarpetRuntime.atEntityFuture(screen.getPlayer(), () -> {
+                    screen.onHostClosed();
+                    return (Void) null;
+                }).exceptionally(failure -> null));
             }
             if (user == null) {
 

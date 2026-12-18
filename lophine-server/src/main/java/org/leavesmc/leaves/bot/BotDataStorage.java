@@ -67,7 +67,11 @@ public class BotDataStorage {
         }
     }
 
-    public synchronized void save(Player player) {
+    public void save(Player player) {
+        this.save(player, true);
+    }
+
+    synchronized boolean save(Player player, boolean flushList) {
         try {
             CompoundTag nbt = TagUtil.saveEntityWithoutId(player);
             File file = new File(this.botDir, player.getStringUUID() + ".dat");
@@ -75,7 +79,7 @@ public class BotDataStorage {
             writeAtomic(nbt, file.toPath());
         } catch (Exception exception) {
             BotDataStorage.LOGGER.warn("Failed to save fakeplayer data for {}", player.getScoreboardName(), exception);
-            return;
+            return false;
         }
 
         if (player instanceof ServerBot bot) {
@@ -84,8 +88,11 @@ public class BotDataStorage {
             nbt.store("uuid", UUIDUtil.CODEC, bot.getUUID());
             nbt.putBoolean("resume", bot.resume);
             this.savedBotList.put(bot.createState.fullName().toLowerCase(Locale.ROOT), nbt);
-            this.saveBotList();
+            if (flushList) {
+                this.saveBotList();
+            }
         }
+        return true;
     }
 
     public synchronized Optional<ValueInput> load(@NotNull ServerBot bot, ProblemReporter reporter) {
@@ -136,7 +143,7 @@ public class BotDataStorage {
         return Optional.empty();
     }
 
-    private void saveBotList() {
+    synchronized void saveBotList() {
         try {
             writeAtomic(this.savedBotList, this.botListFile.toPath());
         } catch (Exception exception) {

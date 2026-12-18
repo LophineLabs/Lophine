@@ -359,6 +359,9 @@ public final class CarpetFakePlayerManager {
     }
 
     private boolean carpetFinishBotRemoval(CarpetFakePlayer bot, Removal event) {
+        if (bot.connection instanceof CarpetFakePlayerPacketListener listener && listener.possession != null) {
+            listener.possession.bodyUnavailable();
+        }
         bot.level().getCurrentWorldData().connections.remove(bot.connection.connection);
         CarpetSyntheticPlayerChannel.close(bot.connection.connection);
         fun.bm.lophine.carpet.ams.AmsFakePlayers.removed(bot);

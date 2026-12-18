@@ -25,7 +25,8 @@ import net.minecraft.world.entity.npc.villager.Villager;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -68,20 +69,9 @@ final class OrgFinderService {
     }
 
     static CompletableFuture<Void> start(CommandSourceStack source, ServerPlayer player, OrgFinderBounds bounds, Kind kind,
-                                         Predicate<BlockInWorld> block, Predicate<ItemStack> item, Holder<Enchantment> enchantment) {
-        return start(source, player, bounds, kind, block, item, enchantment, state -> !state.isAir());
-    }
-
-    static CompletableFuture<Void> start(CommandSourceStack source, ServerPlayer player, OrgFinderBounds bounds, Kind kind,
-                                         Predicate<BlockInWorld> block, Predicate<ItemStack> item, Holder<Enchantment> enchantment, Predicate<BlockState> palette) {
-        Component label = kind == Kind.BOOK ? enchantment.value().description() : Component.literal(kind == Kind.BLOCK ? "blocks" : "items");
-        return start(source, player, bounds, kind, block, item, enchantment, palette, label, "");
-    }
-
-    static CompletableFuture<Void> start(CommandSourceStack source, ServerPlayer player, OrgFinderBounds bounds, Kind kind,
-                                         Predicate<BlockInWorld> block, Predicate<ItemStack> item, Holder<Enchantment> enchantment, Predicate<BlockState> palette, Component label, String itemInput) {
+                                         Predicate<BlockInWorld> block, Predicate<ItemStack> item, Set<Holder<Enchantment>> enchantments, Predicate<BlockState> palette, Component label, String itemInput) {
         TickThread.ensureTickThread(player, "Finder starts on its requester's owner");
-        Task task = new Task(source, player, bounds, kind, block, item, enchantment, palette, label, itemInput);
+        Task task = new Task(source, player, bounds, kind, block, item, enchantments, palette, label, itemInput);
         synchronized (TASKS) {
             if (TASKS.get(player) != null) throw new QueryConflict();
             TASKS.put(player, task);
@@ -198,7 +188,7 @@ final class OrgFinderService {
         final Kind kind;
         final Predicate<BlockInWorld> blocks;
         final Predicate<ItemStack> items;
-        final Holder<Enchantment> enchantment;
+        final Set<Holder<Enchantment>> enchantments;
         final Predicate<BlockState> palette;
         final Component label;
         final String itemInput;
@@ -223,7 +213,7 @@ final class OrgFinderService {
             cancelled = true;
         }
 
-        Task(CommandSourceStack source, ServerPlayer player, OrgFinderBounds bounds, Kind kind, Predicate<BlockInWorld> blocks, Predicate<ItemStack> items, Holder<Enchantment> enchantment, Predicate<BlockState> palette, Component label, String itemInput) {
+        Task(CommandSourceStack source, ServerPlayer player, OrgFinderBounds bounds, Kind kind, Predicate<BlockInWorld> blocks, Predicate<ItemStack> items, Set<Holder<Enchantment>> enchantments, Predicate<BlockState> palette, Component label, String itemInput) {
             this.palette = palette;
             this.source = source;
             this.player = player;
@@ -233,7 +223,7 @@ final class OrgFinderService {
             this.kind = kind;
             this.blocks = blocks;
             this.items = items;
-            this.enchantment = enchantment;
+            this.enchantments = enchantments;
             this.label = label.copy();
             this.itemInput = itemInput;
             chunkX = bounds.minX() >> 4;
@@ -430,23 +420,43 @@ final class OrgFinderService {
             return true;
         }
 
+        private record TradeMatch(Holder<Enchantment> enchantment, int level) {}
+
         void scanTrade(AbstractVillager merchant) {
-            var indices = new TreeMap<Integer, List<Integer>>(Comparator.reverseOrder());
+            var indices = new LinkedHashMap<TradeMatch, List<Integer>>();
             var offers = merchant.getOffers();
+            int matches = 0;
             for (int index = 0; index < offers.size(); index++) {
                 ItemStack result = offers.get(index).getResult();
-                int level = kind == Kind.BOOK && result.is(Items.ENCHANTED_BOOK) ? EnchantmentHelper.getEnchantmentsForCrafting(result).getLevel(enchantment) : 0;
-                if (kind == Kind.BOOK ? level > 0 : items.test(result))
-                    indices.computeIfAbsent(level, ignored -> new ArrayList<>()).add(index + 1);
+                int slot = index + 1;
+                if (kind == Kind.TRADE) {
+                    if (!items.test(result)) continue;
+                    indices.computeIfAbsent(new TradeMatch(null, 0), ignored -> new ArrayList<>()).add(slot);
+                    matches++;
+                } else if (result.is(Items.ENCHANTED_BOOK)) {
+                    boolean match = false;
+                    var stored = result.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+                    for (var entry : stored.entrySet()) {
+                        if (entry.getIntValue() <= 0 || !enchantments.contains(entry.getKey())) continue;
+                        var key = new TradeMatch(entry.getKey(), entry.getIntValue());
+                        indices.computeIfAbsent(key, ignored -> new ArrayList<>()).add(slot);
+                        match = true;
+                    }
+                    if (match) matches++;
+                }
             }
+            if (matches == 0) return;
+            merchants++;
+            tradeCount += matches;
             BlockPos position = merchant.blockPosition().immutable();
             Component name = merchant.getName().copy();
-            if (!indices.isEmpty()) merchants++;
-            indices.forEach((level, slots) -> {
+            indices.forEach((match, slots) -> {
                 String slotText = slots.size() == 1 ? Integer.toString(slots.getFirst()) : slots.toString();
-                Component text = kind == Kind.BOOK ? OrgFinderText.finder("trade.enchanted_book.each", position(position), name, slotText, Enchantment.getFullname(enchantment, level)) : OrgFinderText.finder("trade.item.each", position(position), name, slotText);
-                tradeCount += slots.size();
-                rows.add(new Row(position, name, slots.size(), level, text));
+                Component text = kind == Kind.BOOK
+                        ? OrgFinderText.finder("trade.enchanted_book.each", position(position), name, slotText,
+                                Enchantment.getFullname(match.enchantment(), match.level()))
+                        : OrgFinderText.finder("trade.item.each", position(position), name, slotText);
+                rows.add(new Row(position, name, slots.size(), match.level(), text));
             });
         }
 

@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionSet;
+import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.leavesmc.leaves.plugin.MinecraftInternalPlugin;
@@ -301,8 +302,19 @@ public final class ScarpetRuntime {
         return this.runPermission;
     }
 
-    public void updateRunPermission(CommandSourceStack source) {
-        this.runPermission = source == null ? LevelBasedPermissionSet.GAMEMASTER : source.permissions();
+    public void updateRunPermission(String value) {
+        this.runPermission = LevelBasedPermissionSet.forLevel(configuredRunPermission(value));
+    }
+
+    static PermissionLevel configuredRunPermission(String value) {
+        return switch (value) {
+            case "0", "false" -> PermissionLevel.ALL;
+            case "1" -> PermissionLevel.MODERATORS;
+            case "2", "true", "ops" -> PermissionLevel.GAMEMASTERS;
+            case "3" -> PermissionLevel.ADMINS;
+            case "4" -> PermissionLevel.OWNERS;
+            default -> throw new IllegalArgumentException("Invalid Scarpet ACE level");
+        };
     }
 
     public <T> CompletableFuture<T> submit(Supplier<T> action) {

@@ -797,10 +797,10 @@ index 4ebcc22e38b1b0d8b644f7070e08cca98a88603c..fcb149606dc4d40886f807a4ef3a01be
              this.getBlock().affectNeighborsAfterRemoval(this.asState(), level, pos, movedByPiston);
          }
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index 04dc02feb79b7a5c9fc2b3cc45cec9439fa2ec3c..cbd1e43bf8c4508040b606a5df1e5dab49af92c4 100644
+index 8bc10459fcab15cda83077d7c90c867c3e0087fc..72bdc320039e856b3f75644fd1ebc23683848ff2 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
-@@ -429,6 +429,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -415,6 +415,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          boolean blockChanged = !oldState.is(newBlock);
          boolean movedByPiston = (flags & Block.UPDATE_MOVE_BY_PISTON) != 0;
          boolean sideEffects = (flags & Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS) == 0;
@@ -809,11 +809,11 @@ index 04dc02feb79b7a5c9fc2b3cc45cec9439fa2ec3c..cbd1e43bf8c4508040b606a5df1e5dab
          if (blockChanged && oldState.hasBlockEntity() && !state.shouldChangedStateKeepBlockEntity(oldState)) {
              if (!this.level.isClientSide() && sideEffects) {
                  BlockEntity blockEntity = this.level.getBlockEntity(pos);
-@@ -445,6 +447,10 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -431,6 +433,10 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
              && ((flags & Block.UPDATE_NEIGHBORS) != 0 || movedByPiston)) {
              oldState.affectNeighborsAfterRemoval(serverLevel, pos, movedByPiston);
          }
-+        } else {
++        } else if (!(oldState.hasBlockEntity() && state.shouldChangedStateKeepBlockEntity(oldState))) {
 +            oldState.onRemove(this.level, pos, state, movedByPiston);
 +        }
 +        // Leaves end - behaviour 1.21.1-
