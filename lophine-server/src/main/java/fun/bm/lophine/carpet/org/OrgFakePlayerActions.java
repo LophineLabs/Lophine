@@ -258,8 +258,8 @@ public final class OrgFakePlayerActions {
                 menu.slotsChanged(menu.getSlot(0).container);
         });
         var action = TisCommandContinuations.then(prepared, ignored -> switch (state.action.kind) {
-            case "craft_inventory", "craft_table" -> steps.craft();
-            case "stonecutting" -> steps.stonecut();
+            case "craft_inventory", "craft_table" -> steps.produce(steps::craft);
+            case "stonecutting" -> steps.produce(steps::stonecut);
             case "trade" -> steps.trade();
             case "rename" -> steps.rename();
             case "enchanting" -> steps.enchant();
@@ -451,23 +451,49 @@ public final class OrgFakePlayerActions {
             return result;
         }
 
-        CompletableFuture<Boolean> collect(int output) {
+        // Keep outputs inside the accepted inventory operation until all drop events have completed.
+        // Even if a later menu step fails, previously crafted items must still leave the collector.
+        CompletableFuture<Void> produce(Function<OrgItemStackCollector, CompletableFuture<Void>> operation) {
+            var collector = new OrgItemStackCollector();
+            var work = operation.apply(collector);
+            return after(work.handle((ignored, failure) -> failure), failure -> {
+                var dropped = repeat(Integer.MAX_VALUE, null, index -> {
+                    if (collector.isEmpty()) return CompletableFuture.completedFuture(false);
+                    return OrgMenuNativeEffects.run(player, () -> {
+                        player.drop(collector.poll(), false, Prediction.PREDICTED);
+                        return !collector.isEmpty();
+                    });
+                });
+                return after(dropped, ignored -> failure == null ? CompletableFuture.completedFuture(null)
+                        : CompletableFuture.failedFuture(failure));
+            });
+        }
+
+        CompletableFuture<Boolean> collect(int output, OrgItemStackCollector collector) {
             return after(cursor(), ignored -> after(read(() -> menu.getSlot(output).getItem().copy()), expected -> {
                 if (expected.isEmpty()) return CompletableFuture.completedFuture(false);
                 var produced = new java.util.concurrent.atomic.AtomicBoolean();
                 var loop = repeat(1200, "Item collection exceeded upstream loop limit", index -> after(read(() -> {
                     Slot slot = menu.getSlot(output);
                     return slot.hasItem() && slot.mayPickup(player) && ItemStack.isSameItemSameComponents(expected, slot.getItem());
-                }), ready -> !ready ? CompletableFuture.completedFuture(false) : after(click(output, 0), picked -> after(read(() -> !menu.getCarried().isEmpty()), carried -> {
-                    if (!carried) return CompletableFuture.completedFuture(false);
+                }), ready -> !ready ? CompletableFuture.completedFuture(false) : after(click(output, 0), picked -> read(() -> {
+                    ItemStack carried = menu.getCarried();
+                    if (carried.isEmpty()) return false;
+                    // Live shadow groups must remain associated with their original stack.
+                    if (OrgItemShadowGroups.managed(carried)) {
+                        menu.clicked(AbstractContainerMenu.SLOT_CLICKED_OUTSIDE, 0, ContainerInput.PICKUP, player);
+                    } else {
+                        collector.collect(carried);
+                        menu.setCarried(ItemStack.EMPTY);
+                    }
                     produced.set(true);
-                    return after(dropCursor(), dropped -> CompletableFuture.completedFuture(true));
+                    return true;
                 }))));
                 return after(loop, finished -> CompletableFuture.completedFuture(produced.get()));
             }));
         }
 
-        CompletableFuture<Void> craft() {
+        CompletableFuture<Void> craft(OrgItemStackCollector collector) {
             int size = state.action.filters.size();
             if (size == 9 && !(menu instanceof CraftingMenu) || size == 4 && !(menu instanceof InventoryMenu))
                 return CompletableFuture.completedFuture(null);
@@ -484,7 +510,7 @@ public final class OrgFakePlayerActions {
                                         return CompletableFuture.completedFuture(true);
                                     }))));
                 });
-                return after(filled, ignored -> !ready.get() ? CompletableFuture.completedFuture(false) : after(collect(0), produced -> {
+                return after(filled, ignored -> !ready.get() ? CompletableFuture.completedFuture(false) : after(collect(0, collector), produced -> {
                     if (produced) return read(() -> !completed(count.incrementAndGet()));
                     return after(effect(() -> {
                         STATES.remove(player, state);
@@ -494,7 +520,7 @@ public final class OrgFakePlayerActions {
             });
         }
 
-        CompletableFuture<Void> stonecut() {
+        CompletableFuture<Void> stonecut(OrgItemStackCollector collector) {
             if (!(menu instanceof StonecutterMenu cutter)) return CompletableFuture.completedFuture(null);
             var count = new java.util.concurrent.atomic.AtomicInteger();
             Filter filter = state.action.filters.getFirst();
@@ -503,7 +529,7 @@ public final class OrgFakePlayerActions {
                 var supplied = after(cleared, ignored -> after(read(() -> menu.getSlot(0).getItem().isEmpty()), empty -> empty ? supply(0, 2, filter, false) : CompletableFuture.completedFuture(true)));
                 return after(supplied, available -> {
                     if (!available) return CompletableFuture.completedFuture(false);
-                    return after(effect(() -> cutter.clickMenuButton(player, state.action.index)), selected -> after(collect(1), produced -> {
+                    return after(effect(() -> cutter.clickMenuButton(player, state.action.index)), selected -> after(collect(1, collector), produced -> {
                         if (produced) return read(() -> !completed(count.incrementAndGet()));
                         return after(effect(() -> {
                             STATES.remove(player, state);

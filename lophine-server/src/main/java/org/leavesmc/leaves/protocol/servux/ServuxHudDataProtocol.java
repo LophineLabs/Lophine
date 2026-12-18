@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.protocol.servux;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.serialization.DataResult;
 import fun.bm.lophine.config.modules.function.protocol.ServuxProtocolConfig;
 import fun.bm.lophine.utils.concurrent.AbstractConcurrentTable;
@@ -48,6 +49,7 @@ import org.leavesmc.leaves.protocol.servux.logger.DataLogger;
 import javax.annotation.Nonnull;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @LeavesProtocol.Register(namespace = "servux")
 public class ServuxHudDataProtocol implements LeavesProtocol {
@@ -62,7 +64,11 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
     private static final Map<DataLogger.Type, DataLogger<?>> LOGGERS = new ConcurrentHashMap<>();
     private static final AbstractConcurrentTable<DataLogger.Type, ServerPlayer, Tag> DATA = new OptimizedConcurrentTable<>(false, false, true);
 
-    public static volatile boolean refreshSpawnMetadata = false;
+    private static final AtomicBoolean SPAWN_CHANGED = new AtomicBoolean();
+
+    public static void spawnChanged() {
+        SPAWN_CHANGED.set(true);
+    }
 
     @ProtocolHandler.Init
     private static void initializeLoggers() {
@@ -86,6 +92,12 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PayloadReceiver(payload = HudDataPayload.class)
     public static void onPacketReceive(ServerPlayer player, HudDataPayload payload) {
+        if (!TickThread.isTickThreadFor(player)) {
+            player.getBukkitEntity().taskScheduler.schedule(current -> {
+                if (current == player && !player.hasDisconnected()) onPacketReceive(player, payload);
+            }, null, 1L);
+            return;
+        }
         switch (payload.packetType) {
             case PACKET_C2S_METADATA_REQUEST -> {
                 int version = payload.nbt.getIntOr("version", -1);
@@ -129,7 +141,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
         sendPacket(player, new HudDataPayload(HudDataPayloadType.PACKET_S2C_METADATA, metadata));
     }
 
-    public static void refreshSpawnMetadata(ServerPlayer player) { // TODO: 1.21.9 removed spawn chunk, should we keep this?
+    public static void refreshSpawnMetadata(ServerPlayer player) {
         CompoundTag metadata = new CompoundTag();
         metadata.putString("id", HudDataPayload.CHANNEL.toString());
         metadata.putString("servux", ServuxProtocol.SERVUX_STRING);
@@ -197,17 +209,24 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
     }
 
     private static void putWorldData(@NotNull CompoundTag metadata, ServerPlayer player) {
-        ServerLevel level = MinecraftServer.getServer().overworld();
-        BlockPos spawnPos = level.getLevelData().getRespawnData().pos();
-        metadata.putString("spawnDimension", level.dimension().identifier().toString());
+        boolean shareSeed = ServuxProtocolConfig.hudMetadataShareSeed
+                && ServuxProtocol.hasPermissionLevel(player, ServuxProtocolConfig.hudSeedPermissionLevel);
+        putWorldData(metadata, MinecraftServer.getServer(), players.getOrDefault(player, PROTOCOL_VERSION), shareSeed);
+    }
+
+    static void putWorldData(CompoundTag metadata, MinecraftServer server, int version, boolean shareSeed) {
+        var spawn = server.getRespawnData().globalPos();
+        BlockPos spawnPos = spawn.pos();
+        metadata.putString("spawnDimension", spawn.dimension().identifier().toString());
         metadata.putInt("spawnPosX", spawnPos.getX());
         metadata.putInt("spawnPosY", spawnPos.getY());
         metadata.putInt("spawnPosZ", spawnPos.getZ());
-        metadata.putInt("spawnChunkRadius", level.getGameRules().get(GameRules.RESPAWN_RADIUS));
+        if (version == LEGACY_PROTOCOL_VERSION) {
+            metadata.putInt("spawnChunkRadius", server.findRespawnDimension().getGameRules().get(GameRules.RESPAWN_RADIUS));
+        }
 
-        if (ServuxProtocolConfig.hudMetadataShareSeed
-                && ServuxProtocol.hasPermissionLevel(player, ServuxProtocolConfig.hudSeedPermissionLevel)) {
-            metadata.putLong("worldSeed", level.getSeed());
+        if (shareSeed) {
+            metadata.putLong("worldSeed", server.overworld().getSeed());
         }
     }
 
@@ -243,13 +262,23 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
 
     @ProtocolHandler.Ticker
     public void protocolTick() {
+        boolean refreshSpawn = SPAWN_CHANGED.getAndSet(false);
+        if (!refreshSpawn && !ServuxProtocolConfig.hudShareWeatherStatus) return;
         for (ServerPlayer player : players.keySet()) {
-            if (refreshSpawnMetadata) {
-                refreshSpawnMetadata(player);
+            if (TickThread.isTickThreadFor(player)) {
+                refreshWorldData(player, refreshSpawn);
+            } else {
+                player.getBukkitEntity().taskScheduler.schedule(current -> {
+                    if (current == player) refreshWorldData(player, refreshSpawn);
+                }, null, 1L);
             }
-            refreshWeatherData(player);
         }
-        refreshSpawnMetadata = false;
+    }
+
+    private static void refreshWorldData(ServerPlayer player, boolean refreshSpawn) {
+        if (!players.containsKey(player) || player.hasDisconnected()) return;
+        if (refreshSpawn) refreshSpawnMetadata(player);
+        refreshWeatherData(player);
     }
 
     @ProtocolHandler.Ticker(tickerId = "logger")

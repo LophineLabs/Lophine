@@ -22,7 +22,7 @@ public class PreEntityPortalEvent extends Event implements Cancellable {
 
     private boolean cancelled = false;
 
-    public PreEntityPortalEvent(Entity entity, Location portalPos, World destination) {
+    public PreEntityPortalEvent(@NotNull Entity entity, @NotNull Location portalPos, @NotNull World destination) {
         Validate.notNull(entity, "entity cannot be null!");
         Validate.notNull(portalPos, "portalPos cannot be null!");
         Validate.notNull(destination, "destination cannot be null!");

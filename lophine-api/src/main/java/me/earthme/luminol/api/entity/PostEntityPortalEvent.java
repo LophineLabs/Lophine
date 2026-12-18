@@ -15,7 +15,7 @@ public class PostEntityPortalEvent extends Event {
 
     private final Entity teleportedEntity;
 
-    public PostEntityPortalEvent(Entity teleportedEntity) {
+    public PostEntityPortalEvent(@NotNull Entity teleportedEntity) {
         Validate.notNull(teleportedEntity, "teleportedEntity cannot be null!");
 
         this.teleportedEntity = teleportedEntity;
@@ -26,7 +26,7 @@ public class PostEntityPortalEvent extends Event {
      *
      * @return the entity which was teleported
      */
-    public Entity getTeleportedEntity() {
+    public @NotNull Entity getTeleportedEntity() {
         return this.teleportedEntity;
     }
 

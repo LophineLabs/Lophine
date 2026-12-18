@@ -46,6 +46,31 @@ public final class OrgWorldFormat {
         return modern;
     }
 
+    private static final java.util.regex.Pattern RESERVED = java.util.regex.Pattern.compile(
+            "(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    // Carpet Org Addition 48cbbd4: validate every operation, including lookup and deletion.
+    static Path jsonFile(Path directory, String name) {
+        return jsonFile(directory, name, true);
+    }
+
+    static Path jsonFile(Path directory, String name, boolean acceptsExtension) {
+        if (name == null || name.isBlank() || name.startsWith(".")
+                || name.chars().anyMatch(ch -> ch < 32 || "<>:\"\\|?*/".indexOf(ch) >= 0)) {
+            throw new IllegalArgumentException("Invalid Carpet Org file name");
+        }
+        int dot = name.indexOf('.');
+        if (RESERVED.matcher((dot < 0 ? name : name.substring(0, dot)).stripTrailing()).matches()) {
+            throw new IllegalArgumentException("Reserved Carpet Org file name");
+        }
+        Path root = directory.toAbsolutePath().normalize();
+        Path path = root.resolve(acceptsExtension && name.endsWith(".json") ? name : name + ".json").normalize();
+        if (!root.equals(path.getParent()) || Files.isSymbolicLink(path)) {
+            throw new IllegalArgumentException("Invalid Carpet Org file path");
+        }
+        return path;
+    }
+
     static void close(MinecraftServer server) {
         ATTEMPTS.remove(server.getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize());
     }

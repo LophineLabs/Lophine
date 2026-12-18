@@ -17,6 +17,7 @@
 
 package fun.bm.lophine.carpet;
 
+import fun.bm.lophine.carpet.tis.TisPossession;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
@@ -42,6 +43,7 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
     @Override
     public void send(@NotNull Packet<?> packet, @Nullable ChannelFutureListener listener) {
+        if (this.connection.tisPossession != null) this.connection.send(packet, listener);
     }
 
     @Override
@@ -71,12 +73,13 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
     @Override
     public void tick() {
-        ((CarpetFakePlayer) this.player).networkTick();
+        if (TisPossession.controlled(this.player)) super.tick();
+        else ((CarpetFakePlayer) this.player).networkTick();
     }
 
     @Override
     public boolean hasClientLoaded() {
-        return true; // Don't kick me out!
+        return !TisPossession.controlled(this.player) || super.hasClientLoaded();
     }
 
     public static class FakePlayerConnection extends Connection {
@@ -122,6 +125,8 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
 
         @Override
         public void send(@NotNull Packet<?> packet, @javax.annotation.Nullable ChannelFutureListener channelFutureListener, boolean flag) {
+            var session = this.tisPossession;
+            if (session != null) session.send(this, packet, channelFutureListener, flag);
         }
     }
 }

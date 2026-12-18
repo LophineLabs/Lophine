@@ -27,15 +27,15 @@ import java.util.function.Consumer;
 
 public interface BotCreator {
 
-    static BotCreator of(String rawName, Location location) {
+    static @NotNull BotCreator of(@NotNull String rawName, @NotNull Location location) {
         return Bukkit.getBotManager().botCreator(rawName, location);
     }
 
-    BotCreator name(String name);
+    @NotNull BotCreator name(@NotNull String name);
 
-    BotCreator skinName(String skinName);
+    @NotNull BotCreator skinName(@Nullable String skinName);
 
-    BotCreator skin(String[] skin);
+    @NotNull BotCreator skin(String @Nullable [] skin);
 
     /**
      * Sets the skin of the bot using the Mojang API based on the provided skin name.
@@ -44,11 +44,11 @@ public interface BotCreator {
      *
      * @return BotCreator
      */
-    BotCreator mojangAPISkin();
+    @NotNull BotCreator mojangAPISkin();
 
-    BotCreator location(@NotNull Location location);
+    @NotNull BotCreator location(@NotNull Location location);
 
-    BotCreator creator(@Nullable CommandSender creator);
+    @NotNull BotCreator creator(@Nullable CommandSender creator);
 
     /**
      * Create a bot directly
@@ -65,5 +65,5 @@ public interface BotCreator {
      *
      * @param consumer Consumer
      */
-    void spawnWithSkin(Consumer<Bot> consumer);
+    void spawnWithSkin(@Nullable Consumer<Bot> consumer);
 }

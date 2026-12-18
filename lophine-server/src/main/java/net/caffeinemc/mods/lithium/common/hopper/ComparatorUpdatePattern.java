@@ -38,29 +38,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * @author 2No2Name
  */
 public enum ComparatorUpdatePattern {
-    NO_UPDATE {
-        //example: empty inventory, inventory that does not send comparator updates on hopper pull attempt
-
-        @Override
-        public ComparatorUpdatePattern thenUpdate() {
-            return UPDATE;
-        }
-
-        @Override
-        public ComparatorUpdatePattern thenDecrementUpdateIncrementUpdate() {
-            return DECREMENT_UPDATE_INCREMENT_UPDATE;
-        }
-    },
+    NO_UPDATE,
     UPDATE {
         //example: inventory with items, but removing any single item does not change the signal strength
         @Override
         public void apply(BlockEntity blockEntity, LithiumStackList stackList) {
             blockEntity.setChanged();
-        }
-
-        @Override
-        public ComparatorUpdatePattern thenDecrementUpdateIncrementUpdate() {
-            return UPDATE_DECREMENT_UPDATE_INCREMENT_UPDATE;
         }
     },
     DECREMENT_UPDATE_INCREMENT_UPDATE {
@@ -68,14 +51,12 @@ public enum ComparatorUpdatePattern {
         @Override
         public void apply(BlockEntity blockEntity, LithiumStackList stackList) {
             stackList.setReducedSignalStrengthOverride();
+            try {
+                blockEntity.setChanged();
+            } finally {
+                stackList.clearSignalStrengthOverride();
+            }
             blockEntity.setChanged();
-            stackList.clearSignalStrengthOverride();
-            blockEntity.setChanged();
-        }
-
-        @Override
-        public boolean isChainable() {
-            return false;
         }
     },
     UPDATE_DECREMENT_UPDATE_INCREMENT_UPDATE {
@@ -85,30 +66,16 @@ public enum ComparatorUpdatePattern {
         public void apply(BlockEntity blockEntity, LithiumStackList stackList) {
             blockEntity.setChanged();
             stackList.setReducedSignalStrengthOverride();
+            try {
+                blockEntity.setChanged();
+            } finally {
+                stackList.clearSignalStrengthOverride();
+            }
             blockEntity.setChanged();
-            stackList.clearSignalStrengthOverride();
-            blockEntity.setChanged();
-        }
-
-        @Override
-        public boolean isChainable() {
-            return false;
         }
     };
 
     public void apply(BlockEntity blockEntity, LithiumStackList stackList) {
 
-    }
-
-    public ComparatorUpdatePattern thenUpdate() {
-        return this;
-    }
-
-    public ComparatorUpdatePattern thenDecrementUpdateIncrementUpdate() {
-        return this;
-    }
-
-    public boolean isChainable() {
-        return true;
     }
 }

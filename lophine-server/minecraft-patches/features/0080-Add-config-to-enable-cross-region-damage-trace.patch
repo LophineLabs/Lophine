@@ -47,6 +47,21 @@ index f5679d20870a4fc63cc2331632dd221bdaf31ce0..93c0b808c80b0d95bd8606e81a81544d
      private void tellNeutralMobsThatIDied() {
          AABB aabb = new AABB(this.blockPosition()).inflate(32.0, 10.0, 32.0);
          this.level()
+diff --git a/net/minecraft/world/damagesource/CombatTracker.java b/net/minecraft/world/damagesource/CombatTracker.java
+index 75c4e1966008826060047eead980b7b0f6e09ae4..49f33d951a09911aeb9900b2e566952db6f73ec1 100644
+--- a/net/minecraft/world/damagesource/CombatTracker.java
++++ b/net/minecraft/world/damagesource/CombatTracker.java
+@@ -50,8 +50,8 @@ public class CombatTracker {
+         // Paper start - Fix mem leak (MC-301114)
+         final io.papermc.paper.configuration.type.number.IntOr.Disabled maxTrackingCombatEntries;
+         if (!this.entries.isEmpty() && (maxTrackingCombatEntries = io.papermc.paper.configuration.GlobalConfiguration.get().misc.maxTrackingCombatEntries).enabled()) {
+-            final int maxEntries = maxTrackingCombatEntries.intValue();
+-            while (this.entries.size() > maxEntries) {
++            final int maxEntries = Math.max(1, maxTrackingCombatEntries.intValue());
++            while (this.entries.size() >= maxEntries) { // Lophine - Leaves MC-301114 - reserve a slot for the incoming hit
+                 this.entries.removeFirst();
+             }
+         }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
 index 597083646f877cd59818dfac7a294b633fa6766a..2f5b93cda96fdca9b41aa61348f1419d52bc039d 100644
 --- a/net/minecraft/world/entity/LivingEntity.java

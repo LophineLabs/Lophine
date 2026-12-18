@@ -89,25 +89,12 @@ final class OrgHiddenMaterialStorage {
     }
 
     private ItemStack most(Predicate<ItemStack> accept) {
-        var representatives = new ArrayList<ItemStack>();
-        var counts = new ArrayList<Integer>();
+        var collector = new OrgItemStackCollector();
         for (int slot = 0; slot < inventory.size(); slot++) {
             ItemStack stack = inventory.getItem(slot);
-            if (!accept.test(stack)) continue;
-            int index = -1;
-            for (int i = 0; i < representatives.size(); i++)
-                if (ItemStack.isSameItemSameComponents(stack, representatives.get(i))) {
-                    index = i;
-                    break;
-                }
-            if (index < 0) {
-                representatives.add(stack.copy());
-                counts.add(stack.getCount());
-            } else counts.set(index, counts.get(index) + stack.getCount());
+            if (accept.test(stack)) collector.collect(stack);
         }
-        int index = -1;
-        for (int i = 0; i < counts.size(); i++) if (index < 0 || counts.get(i) > counts.get(index)) index = i;
-        return index < 0 ? ItemStack.EMPTY : representatives.get(index);
+        return collector.mostAbundant();
     }
 
     private void sort() {

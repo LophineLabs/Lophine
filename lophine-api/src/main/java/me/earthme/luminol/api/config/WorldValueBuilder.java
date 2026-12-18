@@ -1,6 +1,7 @@
 package me.earthme.luminol.api.config;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Builds a {@link WorldValue}.
@@ -14,7 +15,7 @@ public interface WorldValueBuilder<T> {
      * @param value the default value
      * @return this builder
      */
-    @NotNull WorldValueBuilder<T> global(T value);
+    @NotNull WorldValueBuilder<T> global(@Nullable T value);
 
     /**
      * Builds the world-config value.

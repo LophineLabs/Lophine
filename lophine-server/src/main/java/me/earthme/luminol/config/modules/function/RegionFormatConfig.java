@@ -31,7 +31,7 @@ public class RegionFormatConfig {
     public static int blinearIoThreadCount = 6;
 
     @DoNotLoad
-    public static BufferedLinearRegionFileFlusher blinearFlusher = null;
+    public static volatile BufferedLinearRegionFileFlusher blinearFlusher = null;
 
     @NeedRun(when = EnumRunnableType.ON_LOADED)
     public void onLoaded(@Nullable Set<Exception> exs) {
@@ -43,10 +43,13 @@ public class RegionFormatConfig {
             }
         }
 
-        if (regionFormat == EnumRegionFormat.B_LINEAR) {
-            blinearFlusher = new BufferedLinearRegionFileFlusher(blinearIoThreadCount, 20, blinearIoFlushDelayMs);
+        startFlusherIfEnabled();
+    }
 
+    private static synchronized void startFlusherIfEnabled() {
+        if (regionFormat == EnumRegionFormat.B_LINEAR && blinearFlusher == null) {
             checkCompressionLevel();
+            blinearFlusher = new BufferedLinearRegionFileFlusher(blinearIoThreadCount, 20, blinearIoFlushDelayMs);
         }
     }
 

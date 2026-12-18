@@ -6,9 +6,10 @@
 package org.leavesmc.leaves.plugin;
 
 import java.util.Set;
+import org.jetbrains.annotations.NotNull;
 
 public interface FeatureManager {
-    Set<String> getAvailableFeatures();
+    @NotNull Set<String> getAvailableFeatures();
 
-    boolean isFeatureAvailable(String feature);
+    boolean isFeatureAvailable(@NotNull String feature);
 }

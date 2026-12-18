@@ -18,6 +18,7 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents an action where a bot uses an item in its offhand to an entity.
@@ -38,9 +39,9 @@ public interface UseItemToOffhandAction extends TimerBotAction<UseItemToOffhandA
      * @param timeout the equivalent right-click hold duration timeout
      * @return this action instance
      */
-    UseItemToOffhandAction setUseTickTimeout(int timeout);
+    @NotNull UseItemToOffhandAction setUseTickTimeout(int timeout);
 
-    static UseItemToOffhandAction create() {
+    static @NotNull UseItemToOffhandAction create() {
         return Bukkit.getBotManager().newAction(UseItemToOffhandAction.class);
     }
 }

@@ -18,6 +18,7 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents an action for a bot to rotate to a specific yaw and pitch.
@@ -30,7 +31,7 @@ public interface RotationAction extends BotAction<RotationAction> {
      * @param yaw the yaw to set
      * @return this action instance
      */
-    RotationAction setYaw(float yaw);
+    @NotNull RotationAction setYaw(float yaw);
 
     /**
      * Sets the pitch of the rotation.
@@ -38,7 +39,7 @@ public interface RotationAction extends BotAction<RotationAction> {
      * @param pitch the pitch to set
      * @return this action instance
      */
-    RotationAction setPitch(float pitch);
+    @NotNull RotationAction setPitch(float pitch);
 
     /**
      * Gets the yaw of the rotation.
@@ -54,7 +55,7 @@ public interface RotationAction extends BotAction<RotationAction> {
      */
     float getPitch();
 
-    static RotationAction create() {
+    static @NotNull RotationAction create() {
         return Bukkit.getBotManager().newAction(RotationAction.class);
     }
 }

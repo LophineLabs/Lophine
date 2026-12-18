@@ -27,13 +27,13 @@ import fun.bm.lophine.config.modules.function.OldFeatureConfig;
 import io.papermc.paper.adventure.PaperAdventure;
 import io.papermc.paper.profile.MutablePropertyMap;
 import io.papermc.paper.threadedregions.RegionizedServer;
-import io.papermc.paper.util.MCUtil;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.Style;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -90,25 +90,30 @@ public class BotList {
     }
 
     public void saveAllResumeBots(final int interval) {
-        MCUtil.ensureMain("Save Bots", () -> {
-            final long now = System.currentTimeMillis() / 50;
-            for (ServerBot bot : bots) {
-                if (interval == -1 || now - bot.lastSave >= interval) {
-                    this.resumeDataStorage.save(bot);
+        if (this.bots.isEmpty()) return;
+        // Match Folia PlayerList.saveAll: lastSave is in nanoseconds and only the owner
+        // may serialize a bot. Each region flushes the shared index once per batch.
+        final long now = System.nanoTime();
+        final long period = (long) interval * io.papermc.paper.threadedregions.TickRegionScheduler.TIME_BETWEEN_TICKS;
+        final int limit = interval == -1 ? Integer.MAX_VALUE : FakeplayerConfig.autosaveLimit();
+        int saved = 0;
+        try {
+            for (ServerBot bot : this.bots) {
+                if (!bot.actualPlacement.isDone() || bot.actualPlacement.isCompletedExceptionally()) continue;
+                if (!TickThread.isTickThreadFor(bot) && !TickThread.isShutdownThread()) continue;
+                if (bot.isRemoved() || (interval != -1 && now - bot.lastSave < period)) continue;
+                if (this.resumeDataStorage.save(bot, false)) {
                     bot.lastSave = now;
+                    if (++saved >= limit) break;
                 }
             }
-            return null;
-        });
+        } finally {
+            if (saved > 0) this.resumeDataStorage.saveBotList();
+        }
     }
 
     public void saveAllResumeBots() {
-        if (!FakeplayerConfig.checkEnabled() || !FakeplayerConfig.resident) {
-            return;
-        }
-        for (ServerBot bot : this.bots) {
-            this.resumeDataStorage.save(bot);
-        }
+        if (FakeplayerConfig.checkEnabled() && FakeplayerConfig.resident) this.saveAllResumeBots(-1);
     }
 
     public ServerBot createNewBot(@NotNull BotCreateState state) {
@@ -204,7 +209,6 @@ public class BotList {
         if (bot.connection.connection.getPlayer() != bot) {
             throw new IllegalStateException("Bot connection is not bound to its bot player");
         }
-        bot.connection.markClientLoaded();
         bot.getBukkitEntity().setMetadata("NPC", new FixedMetadataValue(MinecraftInternalPlugin.INSTANCE, true));
         bot.setServerLevel(world);
 
@@ -237,6 +241,8 @@ public class BotList {
 
         Runnable task = () -> {
             try {
+                // The synthetic listener acknowledges the initial load on the destination region.
+                bot.connection.handleAcceptPlayerLoad(new ServerboundPlayerLoadedPacket());
                 targetWorld.addNewPlayer(bot);
                 optional.ifPresent(nbt -> {
                     bot.loadAndSpawnEnderPearls(nbt);

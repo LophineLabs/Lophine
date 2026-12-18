@@ -18,6 +18,7 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents an action for a bot to move to a specific direction.
@@ -29,7 +30,7 @@ public interface MoveAction extends StateBotAction<MoveAction> {
      *
      * @return the direction of the move action
      */
-    MoveDirection getDirection();
+    @NotNull MoveDirection getDirection();
 
     /**
      * Sets the direction of the move action.
@@ -37,7 +38,7 @@ public interface MoveAction extends StateBotAction<MoveAction> {
      * @param direction the direction to set
      * @return this action instance
      */
-    MoveAction setDirection(MoveDirection direction);
+    @NotNull MoveAction setDirection(@NotNull MoveDirection direction);
 
     /**
      * Represents possible movement directions for the bot.
@@ -55,7 +56,7 @@ public interface MoveAction extends StateBotAction<MoveAction> {
         }
     }
 
-    static MoveAction create() {
+    static @NotNull MoveAction create() {
         return Bukkit.getBotManager().newAction(MoveAction.class);
     }
 }

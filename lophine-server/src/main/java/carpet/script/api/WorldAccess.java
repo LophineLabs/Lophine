@@ -19,7 +19,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.*;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
@@ -70,6 +69,31 @@ import java.util.stream.Collectors;
 import static carpet.script.utils.WorldTools.canHasChunk;
 
 public class WorldAccess {
+    static Value weather(ServerLevel world, List<Value> args) {
+        if (args.isEmpty()) {
+            return new StringValue(world.isThundering() ? "thunder" : world.isRaining() ? "rain" : "clear");
+        }
+        if (args.size() > 2) throw new InternalExpressionException("'weather' requires 0, 1 or 2 arguments");
+        String weather = args.getFirst().getString().toLowerCase(Locale.ROOT);
+        if (args.size() == 1) {
+            WeatherData data = world.getWeatherData();
+            return NumericValue.of(switch (weather) {
+                case "clear" -> data.getClearWeatherTime();
+                case "rain" -> world.isRaining() ? data.getRainTime() : 0;
+                case "thunder" -> world.isThundering() ? data.getThunderTime() : 0;
+                default -> throw new InternalExpressionException("Weather can only be 'clear', 'rain' or 'thunder'");
+            });
+        }
+        int ticks = NumericValue.asNumber(args.get(1), "tick_time in 'weather'").getInt();
+        switch (weather) {
+            case "clear" -> world.getServer().setWeatherParameters(world, ticks, 0, false, false);
+            case "rain" -> world.getServer().setWeatherParameters(world, 0, ticks, true, false);
+            case "thunder" -> world.getServer().setWeatherParameters(world, 0, ticks, true, true);
+            default -> throw new InternalExpressionException("Weather can only be 'clear', 'rain' or 'thunder'");
+        }
+        return NumericValue.of(ticks);
+    }
+
     private static final Map<String, Direction> DIRECTION_MAP = Arrays.stream(Direction.values()).collect(Collectors.toMap(Direction::getName, Function.identity()));
 
     static {
@@ -292,45 +316,8 @@ public class WorldAccess {
         }));
 
 
-        expression.addContextFunction("weather", -1, ActorFunctions.global((c, t, lv) -> {
-            ServerLevel world = ((CarpetContext) c).level();
-            MinecraftServer server = world.getServer();
-
-            if (lv.isEmpty())//cos it can thunder when raining or when clear.
-            {
-                return new StringValue(world.isThundering() ? "thunder" : (world.isRaining() ? "rain" : "clear"));
-            }
-
-            Value weather = lv.get(0);
-            WeatherData worldProperties = server.getWeatherData();
-            if (lv.size() == 1) {
-                return new NumericValue(switch (weather.getString().toLowerCase(Locale.ROOT)) {
-                    case "clear" -> worldProperties.getClearWeatherTime();
-                    case "rain" ->
-                            world.isRaining() ? worldProperties.getRainTime() : 0;//cos if not it gives 1 for some reason
-                    case "thunder" -> world.isThundering() ? worldProperties.getThunderTime() : 0;//same dealio here
-                    default ->
-                            throw new InternalExpressionException("Weather can only be 'clear', 'rain' or 'thunder'");
-                });
-            }
-            if (lv.size() == 2) {
-                int ticks = NumericValue.asNumber(lv.get(1), "tick_time in 'weather'").getInt();
-                switch (weather.getString().toLowerCase(Locale.ROOT)) {
-                    case "clear" -> server.setWeatherParameters(((CarpetContext) c).level(), ticks, 0, false, false);
-                    case "rain" -> server.setWeatherParameters(((CarpetContext) c).level(), 0, ticks, true, false);
-                    case "thunder" -> server.setWeatherParameters(((CarpetContext) c).level(),
-                            0,
-                            ticks,//this is used to set thunder time, idk why...
-                            true,
-                            true
-                    );
-                    default ->
-                            throw new InternalExpressionException("Weather can only be 'clear', 'rain' or 'thunder'");
-                }
-                return NumericValue.of(ticks);
-            }
-            throw new InternalExpressionException("'weather' requires 0, 1 or 2 arguments");
-        }));
+        expression.addContextFunction("weather", -1, ActorFunctions.global((c, t, lv) ->
+                weather(((CarpetContext) c).level(), lv)));
 
         expression.addUnaryFunction("pos", v ->
         {

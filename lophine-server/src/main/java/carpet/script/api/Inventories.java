@@ -8,6 +8,7 @@ import carpet.script.exception.ThrowStatement;
 import carpet.script.exception.Throwables;
 import carpet.script.external.ActorFunctions;
 import carpet.script.utils.InputValidator;
+import carpet.script.utils.ScreenActions;
 import carpet.script.utils.RecipeHelper;
 import carpet.script.value.*;
 import net.minecraft.core.HolderSet;
@@ -381,6 +382,35 @@ public class Inventories {
             return new NumericValue(item.getItem().getCount());
         }));
 
+        expression.addContextFunction("current_screen", 1, ActorFunctions.player(0, (c, t, lv) -> {
+            var server = ((CarpetContext) c).server();
+            ServerPlayer player = EntityValue.getPlayerByValue(server, lv.getFirst());
+            if (player == null || server.getPlayerList().getPlayer(player.getUUID()) != player)
+                throw new InternalExpressionException("'current_screen' requires a valid online player");
+            return ScreenValue.current(player, c);
+        }));
+
+        expression.addContextFunction("screen_action", -1, (c, t, lv) -> {
+            if (lv.size() < 2 || lv.size() > 3 || !(lv.getFirst() instanceof ScreenValue screen))
+                throw new InternalExpressionException("'screen_action' requires a screen, an action and an optional data map");
+            if (lv.size() == 3 && !(lv.get(2) instanceof MapValue))
+                throw new InternalExpressionException("'screen_action' data must be a map");
+            MapValue data = lv.size() == 3 ? (MapValue) lv.get(2).deepcopy() : new MapValue(Set.of());
+            return ScreenActions.perform(screen, lv.get(1).getString(), data);
+        });
+
+        expression.addContextFunction("screen_callback", 2, (c, t, lv) -> {
+            if (!(lv.getFirst() instanceof ScreenValue screen))
+                throw new InternalExpressionException("'screen_callback' requires a screen value");
+            if (!screen.belongsTo(c))
+                throw new InternalExpressionException("Obtain this app's screen handle with 'current_screen' before setting its callback");
+            FunctionValue callback = FunctionArgument.findIn(c, expression.module, lv, 1, true, false).function;
+            return carpet.script.external.ScarpetRuntime.atEntity(screen.getPlayer(), () -> {
+                screen.setCallback(callback);
+                return Value.TRUE;
+            });
+        });
+
         expression.addContextFunction("create_screen", -1, ActorFunctions.player(0, (c, t, lv) ->
         {
             if (lv.size() < 3) {
@@ -401,21 +431,16 @@ public class Inventories {
             return new ScreenValue(player, type, name, function, c);
         }));
 
-        expression.addContextFunction("close_screen", 1, ActorFunctions.inventory((c, t, lv) ->
+        expression.addContextFunction("close_screen", 1, (c, t, lv) ->
         {
             Value value = lv.get(0);
             if (!(value instanceof ScreenValue screenValue)) {
                 throw new InternalExpressionException("'close_screen' requires a screen value as the first argument.");
             }
-            if (!screenValue.isOpen()) {
-                return Value.FALSE;
-            }
-            screenValue.close();
-            return Value.TRUE;
-        }));
+            return BooleanValue.of(screenValue.isOpen() && screenValue.close());
+        });
 
-        expression.addContextFunction("screen_property", -1, ActorFunctions.inventory((c, t, lv) ->
-        {
+        expression.addContextFunction("screen_property", -1, (c, t, lv) -> {
             if (lv.size() < 2) {
                 throw new InternalExpressionException("'screen_property' requires at least a screen and a property name");
             }
@@ -426,11 +451,11 @@ public class Inventories {
             return lv.size() >= 3
                     ? screenValue.modifyProperty(propertyName, lv.subList(2, lv.size()))
                     : screenValue.queryProperty(propertyName);
-        }));
+        });
     }
 
     private static void syncPlayerInventory(NBTSerializableValue.InventoryLocator inventory) {
-        if (inventory.owner() instanceof ServerPlayer player && !inventory.isEnder() && !(inventory.inventory() instanceof ScreenValue.ScreenHandlerInventory)) {
+        if (inventory.owner() instanceof ServerPlayer player && !inventory.isEnder()) {
             player.containerMenu.broadcastChanges();
         }
     }

@@ -44,22 +44,14 @@ public final class OrgWaypointStore {
     }
 
     private Path path(String name) {
-        if (name == null || name.isBlank() || name.equals(".") || name.equals("..")
-                || name.chars().anyMatch(character -> character < 32 || "<>:\\|?*/".indexOf(character) >= 0)) {
-            throw new IllegalArgumentException("Invalid waypoint file name");
-        }
-        String filename = name.endsWith(".json") ? name : name + ".json";
-        Path resolved = this.directory.resolve(filename).normalize();
-        if (!resolved.getParent().equals(this.directory))
-            throw new IllegalArgumentException("Waypoint path leaves its config directory");
-        return resolved;
+        return OrgWorldFormat.jsonFile(this.directory, name);
     }
 
     public List<String> names() throws IOException {
         synchronized (lock) {
             if (!Files.isDirectory(directory)) return List.of();
             try (var paths = Files.list(directory)) {
-                return paths.filter(Files::isRegularFile).map(file -> file.getFileName().toString())
+                return paths.filter(path -> Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)).map(file -> file.getFileName().toString())
                         .filter(name -> name.endsWith(".json")).map(name -> name.substring(0, name.length() - 5)).sorted(java.util.Comparator.comparing(name -> name.toLowerCase(java.util.Locale.ROOT))).toList();
             }
         }

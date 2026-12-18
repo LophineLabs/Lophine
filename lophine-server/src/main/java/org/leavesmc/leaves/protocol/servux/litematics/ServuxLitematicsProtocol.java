@@ -111,9 +111,14 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLeave(ServerPlayer player) {
         registeredPlayers.remove(player.getUUID());
-        playerSession.remove(player.getUUID());
+        discardUpload(player);
         ServuxLitematicaTasks.onPlayerLeave(player);
         ServuxPasteManager.cancel(player);
+    }
+
+    public static void discardUpload(ServerPlayer player) {
+        Long id = playerSession.remove(player.getUUID());
+        if (id != null) PacketSplitter.discard(id);
     }
 
     @ProtocolHandler.Ticker
@@ -136,7 +141,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
             }
             case PACKET_C2S_UNREGISTER_REPLY -> {
                 registeredPlayers.remove(player.getUUID());
-                playerSession.remove(player.getUUID());
+                discardUpload(player);
             }
 
             case PACKET_C2S_BLOCK_ENTITY_REQUEST -> {
@@ -161,7 +166,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                     ServuxProtocol.LOGGER.debug("packet is none");
                     return;
                 }
-                playerSession.remove(uuid);
+                playerSession.remove(uuid, session);
                 try {
                     ServuxPasteManager.receive(player, fullPacket);
                 } catch (RuntimeException exception) {

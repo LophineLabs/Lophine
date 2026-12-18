@@ -40,6 +40,11 @@ public final class CarpetBlockPredictionFence {
     private CarpetBlockPredictionFence() {
     }
 
+    /** A fresh client play listener starts its block prediction counter from zero, even within the same level. */
+    public static void reset(ServerGamePacketListenerImpl connection) {
+        STATES.remove(connection);
+    }
+
     public static void retain(ServerGamePacketListenerImpl connection, int sequence, CompletableFuture<?> actual) {
         if (sequence < 0) throw new IllegalArgumentException("Block prediction sequence must be nonnegative");
         if (actual.isDone()) return;

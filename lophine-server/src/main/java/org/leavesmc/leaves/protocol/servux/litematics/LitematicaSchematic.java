@@ -49,7 +49,7 @@ import java.util.*;
 
 public record LitematicaSchematic(Map<String, SubRegion> subRegions, SchematicMetadata metadata) {
 
-    public static final int MINECRAFT_DATA_VERSION = SharedConstants.getProtocolVersion();
+    public static final int MINECRAFT_DATA_VERSION = SharedConstants.getCurrentVersion().dataVersion().version();
     public static final int SCHEMATIC_VERSION = 7;
     private static final long MAX_REGION_VOLUME = 16_777_216L;
 
@@ -58,9 +58,12 @@ public record LitematicaSchematic(Map<String, SubRegion> subRegions, SchematicMe
     public static LitematicaSchematic readFromNBT(@NotNull CompoundTag nbt) {
         if (nbt.contains("Version")) {
             final int version = nbt.getIntOr("Version", -1);
-            final int minecraftDataVersion = nbt.getIntOr("MinecraftDataVersion", SharedConstants.getProtocolVersion());
+            final int minecraftDataVersion = nbt.getIntOr("MinecraftDataVersion", MINECRAFT_DATA_VERSION);
 
             if (version >= 1 && version <= SCHEMATIC_VERSION) {
+                if (minecraftDataVersion < MINECRAFT_DATA_VERSION) {
+                    ServuxProtocol.LOGGER.debug("Loading older schematic data version {} without conversion", minecraftDataVersion);
+                }
                 SchematicMetadata metadata = SchematicMetadata.readFromNBT(nbt.getCompoundOrEmpty("Metadata"), version, minecraftDataVersion, FileType.LITEMATICA_SCHEMATIC);
                 Map<String, SubRegion> subRegions = readSubRegionsFromNBT(nbt.getCompoundOrEmpty("Regions"), version, minecraftDataVersion);
                 if (subRegions.isEmpty()) {
@@ -155,9 +158,6 @@ public record LitematicaSchematic(Map<String, SubRegion> subRegions, SchematicMe
                 BlockPos posMax = PositionUtils.getMaxCorner(position, posEndRel);
                 BlockPos containerSize = posMax.subtract(posMin).offset(1, 1, 1);
                 blockContainers = LitematicaBlockStateContainer.createFrom(palette, blockStateArr, containerSize);
-                if (minecraftDataVersion < MINECRAFT_DATA_VERSION) {
-                    ServuxProtocol.LOGGER.warn("Cannot process minecraft data version: {}", minecraftDataVersion);
-                }
             }
 
             return new SubRegion(blockContainers, tileEntities, pendingBlockTicks, pendingFluidTicks, entities, position, size);

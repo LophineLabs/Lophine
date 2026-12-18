@@ -45,6 +45,7 @@ public final class CarpetCompatCommand {
         CarpetPerimeterInfoCommand.register(dispatcher, buildContext);
         TisRaidCommand.register(dispatcher);
         TisXpCounter.register(dispatcher);
+        TisPossessionCommand.register(dispatcher);
         TisSpeedTestCommand.register(dispatcher);
         TisManipulateCommand.register(dispatcher, buildContext);
         TisLifetimeTracker.register(dispatcher);

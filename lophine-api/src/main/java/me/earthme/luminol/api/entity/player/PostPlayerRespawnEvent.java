@@ -14,7 +14,7 @@ public class PostPlayerRespawnEvent extends Event {
 
     private final Player player;
 
-    public PostPlayerRespawnEvent(Player player) {
+    public PostPlayerRespawnEvent(@NotNull Player player) {
         Validate.notNull(player, "Player cannot be a null value!");
 
         this.player = player;

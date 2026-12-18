@@ -67,7 +67,7 @@ public abstract class WorldValues {
      * @param <T>    the value type
      * @return a new {@link WorldValue}
      */
-    public static <T> @NotNull WorldValue<T> key(T global) {
+    public static <T> @NotNull WorldValue<T> key(@Nullable T global) {
         return WorldValues.<T>builder().global(global).build();
     }
 
@@ -78,7 +78,7 @@ public abstract class WorldValues {
      * @param <T> the value type
      * @return the world value, or the key's global default
      */
-    public static <T> T get(@NotNull WorldValue<T> key) {
+    public static <T> @Nullable T get(@NotNull WorldValue<T> key) {
         return get(null, key);
     }
 
@@ -90,7 +90,7 @@ public abstract class WorldValues {
      * @param <T>   the value type
      * @return the world value, or the key's global default
      */
-    public static <T> T get(@Nullable World world, @NotNull WorldValue<T> key) {
+    public static <T> @Nullable T get(@Nullable World world, @NotNull WorldValue<T> key) {
         Objects.requireNonNull(key, "key");
         WorldValues factory = getInstance();
         if (world == null) {
@@ -148,7 +148,7 @@ public abstract class WorldValues {
      * @param <T> the value type
      * @return the world value, or the key's global default
      */
-    protected abstract <T> T resolveCurrent(@NotNull WorldValue<T> key);
+    protected abstract <T> @Nullable T resolveCurrent(@NotNull WorldValue<T> key);
 
     /**
      * Resolves {@code key} for {@code world}.
@@ -158,7 +158,7 @@ public abstract class WorldValues {
      * @param <T>   the value type
      * @return the world value, or the key's global default
      */
-    protected abstract <T> T resolve(@NotNull World world, @NotNull WorldValue<T> key);
+    protected abstract <T> @Nullable T resolve(@NotNull World world, @NotNull WorldValue<T> key);
 
     /**
      * Binds a value to a loaded config path.

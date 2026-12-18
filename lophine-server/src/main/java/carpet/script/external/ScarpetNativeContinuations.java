@@ -37,20 +37,39 @@ public final class ScarpetNativeContinuations {
     private static final WeakIdentityMap<ServerPlayerGameMode, Map<Operation, CompletableFuture<Boolean>>> BLOCK_RESULTS = new WeakIdentityMap<>();
     private static final WeakIdentityMap<ServerPlayerGameMode, Map<Operation, CompletableFuture<Boolean>>> PAUSED_BLOCK_RESULTS = new WeakIdentityMap<>();
 
-    private record MenuSnapshot(AbstractContainerMenu menu, int state, List<ItemStack> slots, ItemStack carried) {
+    private record MenuSnapshot(AbstractContainerMenu menu, long generation, int state, List<ItemStack> slots, ItemStack carried) {
         static MenuSnapshot capture(ServerPlayer player) {
             AbstractContainerMenu menu = player.containerMenu;
-            return new MenuSnapshot(menu, menu.getStateId(), menu.slots.stream().map(slot -> slot.getItem().copy()).toList(), menu.getCarried().copy());
+            return new MenuSnapshot(menu, player.carpetMenuGeneration, menu.getStateId(), menu.slots.stream().map(slot -> slot.getItem().copy()).toList(), menu.getCarried().copy());
         }
 
         boolean valid(ServerPlayer player) {
-            if (player.isRemoved() || player.containerMenu != menu || menu.getStateId() != state || !menu.stillValid(player)
+            if (player.isRemoved() || player.hasDisconnected() || player.carpetMenuGeneration != generation
+                    || player.containerMenu != menu || menu.getStateId() != state || !menu.stillValid(player)
                     || menu.slots.size() != slots.size() || !ItemStack.matches(carried, menu.getCarried()))
                 return false;
             for (int i = 0; i < slots.size(); ++i)
                 if (!ItemStack.matches(slots.get(i), menu.slots.get(i).getItem())) return false;
             return true;
         }
+    }
+
+    public static Supplier<Boolean> menuStillValid(ServerPlayer player) {
+        MenuSnapshot snapshot = MenuSnapshot.capture(player);
+        return () -> snapshot.valid(player);
+    }
+
+    public static boolean menuAction(ServerGamePacketListenerImpl connection, Object packet, String action,
+                                     Supplier<Map<carpet.script.value.Value, carpet.script.value.Value>> data, Runnable replay) {
+        ServerPlayer player = connection.player;
+        if (ScarpetRuntime.isReplaying(packet) || player.isSpectator() || !player.containerMenu.stillValid(player)) return false;
+        var listeners = player.containerMenu.carpetScreenListeners();
+        if (listeners.isEmpty()) return false;
+        var args = data.get();
+        List<Supplier<Boolean>> callbacks = listeners.stream().<Supplier<Boolean>>map(listener ->
+                () -> listener.onAction(player, action, args)).toList();
+        return ScarpetRuntime.deferDecisions(player, packet, () -> ScarpetRuntime.captureDecisions(callbacks),
+                menuStillValid(player), replay, () -> resync(player));
     }
 
     private static void resync(ServerPlayer player) {

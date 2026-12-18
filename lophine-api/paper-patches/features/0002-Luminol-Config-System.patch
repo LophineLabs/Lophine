@@ -5,7 +5,7 @@ Subject: [PATCH] Luminol Config System
 
 
 diff --git a/src/main/java/org/bukkit/Server.java b/src/main/java/org/bukkit/Server.java
-index 9af62399a458c016024875c2c8f6214a8257d888..f6c6c9886850c0a3e9d3766b207b06f471cf7678 100644
+index 9af62399a458c016024875c2c8f6214a8257d888..b2c72928b1b91089b2a794f0dfcd8b5f3553d4c9 100644
 --- a/src/main/java/org/bukkit/Server.java
 +++ b/src/main/java/org/bukkit/Server.java
 @@ -2850,6 +2850,12 @@ public interface Server extends PluginMessageRecipient, net.kyori.adventure.audi
@@ -14,8 +14,8 @@ index 9af62399a458c016024875c2c8f6214a8257d888..f6c6c9886850c0a3e9d3766b207b06f4
      // Paper end - API to check if the server is sleeping
 +
 +    // Luminol start - Luminol Config API
-+    me.earthme.luminol.api.config.LuminolConfigsInstance getLuminolConfigs(String name);
-+    me.earthme.luminol.api.config.LuminolConfigBuilder getLuminolConfigBuilder();
++    @Nullable me.earthme.luminol.api.config.LuminolConfigsInstance getLuminolConfigs(@NotNull String name);
++    @NotNull me.earthme.luminol.api.config.LuminolConfigBuilder getLuminolConfigBuilder();
 +    // Luminol end - Luminol Config API
 +
      // Folia start - region TPS API

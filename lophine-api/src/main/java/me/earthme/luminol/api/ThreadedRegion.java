@@ -2,6 +2,7 @@ package me.earthme.luminol.api;
 
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -40,7 +41,7 @@ public interface ThreadedRegion {
      *
      * @return The tick region data
      */
-    TickRegionData getTickRegionData();
+    @NotNull TickRegionData getTickRegionData();
 
     /**
      * Get the world of this tick region</br>
