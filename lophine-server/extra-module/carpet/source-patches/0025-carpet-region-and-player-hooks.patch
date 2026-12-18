@@ -1,0 +1,2049 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Fri, 18 Dec 2026 01:00:00 +0800
+Subject: [PATCH] carpet-region-and-player-hooks
+
+Adapt native menu, placement, player and world hooks to Paper and Folia.
+Use region-local update scopes, Moonrise ticket snapshots and the existing
+ownership checks for collision, XP, player commands and block breaking.
+
+diff --git a/src/main/java/carpet/CarpetServer.java b/src/main/java/carpet/CarpetServer.java
+index 4d334601248be7a3ef133fdf3950318eb460e3fe..cf532fd6962a6a5840ddb64f1355a612b0bd7183 100644
+--- a/src/main/java/carpet/CarpetServer.java
++++ b/src/main/java/carpet/CarpetServer.java
+@@ -47,7 +47,7 @@ import org.jspecify.annotations.Nullable;
+ public class CarpetServer // static for now - easier to handle all around the code, its one anyways
+ {
+     public static MinecraftServer minecraft_server;
+-    public static CarpetScriptServer scriptServer;
++    public static volatile CarpetScriptServer scriptServer;
+     public static carpet.settings.SettingsManager settingsManager; // to change type to api type, can't change right now because of binary and source compat
+     public static final List<CarpetExtension> extensions = new ArrayList<>();
+
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index e1e3a490f1c85cfcd06e44dc8ac4b87681968d83..327e113bcdbe6a6058e335b2ee06a8f3bcdd5470 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -152,7 +152,7 @@ public class CarpetSettings
+
+ 
+     @Rule(desc = "Gbhs sgnf sadsgras fhskdpri!!!", category = EXPERIMENTAL)
+-    public static boolean superSecretSetting = false;
++    public static volatile boolean superSecretSetting = false;
+
+     // Lophine start - fake player residence (carpet-managed rule)
+     @Rule(desc = "Fake players remain in the world and are saved and restored across restarts", category = FEATURE)
+@@ -321,7 +321,7 @@ public class CarpetSettings
+             },
+             category = {CREATIVE, SURVIVAL}
+     )
+-    public static boolean antiCheatDisabled = false;
++    public static volatile boolean antiCheatDisabled = false;
+
+     private static class QuasiConnectivityValidator extends Validator<Integer> {
+
+@@ -371,7 +371,7 @@ public class CarpetSettings
+             },
+             category = {COMMAND, CREATIVE, FEATURE}
+     )
+-    public static boolean hopperCounters = false;
++    public static volatile boolean hopperCounters = false;
+
+     @Rule(
+             desc = "Allows Budding Amethyst blocks to be moved",
+@@ -612,7 +612,7 @@ public class CarpetSettings
+     public static String commandTrackAI = "ops";
+
+     @Rule(desc = "Placing carpets may issue carpet commands for non-op players", category = SURVIVAL)
+-    public static boolean carpets = false;
++    public static volatile boolean carpets = false;
+
+     @Rule(
+             desc = "Glass can be broken faster with pickaxes",
+@@ -621,10 +621,10 @@ public class CarpetSettings
+     public static volatile boolean missingTools = false;
+
+     @Rule(desc = "fill/clone/setblock and structure blocks cause block updates", category = CREATIVE)
+-    public static boolean fillUpdates = true;
++    public static volatile boolean fillUpdates = true;
+
+     @Rule(desc = "placing blocks cause block updates", category = CREATIVE)
+-    public static boolean interactionUpdates = true;
++    public static volatile boolean interactionUpdates = true;
+
+     @Rule(desc = "Disables breaking of blocks caused by flowing liquids", category = CREATIVE)
+     public static volatile boolean liquidDamageDisabled = false;
+@@ -909,7 +909,7 @@ public class CarpetSettings
+             },
+             category = {SURVIVAL, CLIENT}
+     )
+-    public static boolean cleanLogs = false;
++    public static volatile boolean cleanLogs = false;
+
+     public static class StructureBlockLimitValidator extends Validator<Integer> {
+
+@@ -985,7 +985,7 @@ public class CarpetSettings
+             strict = false,
+             validate = UpdateSuppressionBlockModes.class
+     )
+-    public static int updateSuppressionBlock = -1;
++    public static volatile int updateSuppressionBlock = -1;
+
+     private static class UpdateSuppressionBlockModes extends Validator<Integer> {
+         @Override
+@@ -1004,7 +1004,7 @@ public class CarpetSettings
+             },
+             category = {CREATIVE, FEATURE}
+     )
+-    public static boolean creativePlayersLoadChunks = true;
++    public static volatile boolean creativePlayersLoadChunks = true;
+
+     @Rule(
+             desc = "Customizable sculk sensor range",
+diff --git a/src/main/java/carpet/fakes/LevelInterface.java b/src/main/java/carpet/fakes/LevelInterface.java
+index 701e223f499592b9e6fc0b6c7b812f017ed64fc9..4b0e99871b9123591209d10d28add68ee3c3753a 100644
+--- a/src/main/java/carpet/fakes/LevelInterface.java
++++ b/src/main/java/carpet/fakes/LevelInterface.java
+@@ -19,6 +19,15 @@ import net.minecraft.world.phys.AABB;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public interface LevelInterface
+ {
++    // Lophine - publish only the contracts implemented by the active Folia hooks.
++    interface Collisions {
++        List<Entity> getOtherEntitiesLimited(@Nullable Entity except, AABB box, Predicate<? super Entity> predicate, int limit);
++    }
++
++    interface Neighbors {
++        CollectingNeighborUpdater getNeighborUpdater();
++    }
++
+     Map<EntityType<?>, Entity> getPrecookedMobs();
+     
+     boolean setBlockStateWithBlockEntity(BlockPos blockPos, BlockState blockState, BlockEntity newBlockEntity, int int1);
+diff --git a/src/main/java/carpet/helpers/HopperCounter.java b/src/main/java/carpet/helpers/HopperCounter.java
+index b0947d5d829e979106356b02d19a359b0cc95e17..a5b64c6cd55a25fe7bad72c8b20062e2a5962102 100644
+--- a/src/main/java/carpet/helpers/HopperCounter.java
++++ b/src/main/java/carpet/helpers/HopperCounter.java
+@@ -117,7 +117,7 @@ public class HopperCounter
+      * {@link HopperCounter#startMillis} variables are initialised, so you can place the counters and then start the farm
+      * after all the collection is sorted out.
+      */
+-    public void add(MinecraftServer server, ItemStack stack)
++    public synchronized void add(MinecraftServer server, ItemStack stack)
+     {
+         if (startTick < 0)
+         {
+@@ -132,7 +132,7 @@ public class HopperCounter
+     /**
+      * Resets the counter, clearing its items but keeping the clock running.
+      */
+-    public void reset(MinecraftServer server)
++    public synchronized void reset(MinecraftServer server)
+     {
+         counter.clear();
+         startTick = server.overworld().getGameTime();
+@@ -149,10 +149,9 @@ public class HopperCounter
+     {
+         for (HopperCounter counter : COUNTERS.values())
+         {
+-            counter.reset(server);
+-            if (fresh)
+-            {
+-                counter.startTick = -1;
++            synchronized (counter) {
++                counter.reset(server);
++                if (fresh) counter.startTick = -1;
+             }
+         }
+     }
+@@ -187,7 +186,7 @@ public class HopperCounter
+      * Prints a single counter's contents and timings to chat, with the option to keep it short (so no item breakdown,
+      * only rates). Again, realtime displays IRL time as opposed to in game time.
+      */
+-    public List<Component> format(MinecraftServer server, boolean realTime, boolean brief)
++    public synchronized List<Component> format(MinecraftServer server, boolean realTime, boolean brief)
+     {
+         long ticks = Math.max(realTime ? (System.currentTimeMillis() - startMillis) / 50 : server.overworld().getGameTime() - startTick, 1);
+         if (startTick < 0 || ticks == 0)
+@@ -463,7 +462,7 @@ public class HopperCounter
+     /**
+      * The total number of items in the counter
+      */
+-    public long getTotalItems()
++    public synchronized long getTotalItems()
+     {
+         return counter.isEmpty() ? 0 : counter.values().longStream().sum();
+     }
+diff --git a/src/main/java/carpet/mixins/AbstractContainerMenu_scarpetMixin.java b/src/main/java/carpet/mixins/AbstractContainerMenu_scarpetMixin.java
+index 23abe221638ddb3384724a97c596e18d76578537..057441f2bd63a8e1e645a7c3d88fb0e3d1d8db30 100644
+--- a/src/main/java/carpet/mixins/AbstractContainerMenu_scarpetMixin.java
++++ b/src/main/java/carpet/mixins/AbstractContainerMenu_scarpetMixin.java
+@@ -26,54 +26,55 @@ public abstract class AbstractContainerMenu_scarpetMixin implements AbstractCont
+ {
+     @Shadow @Final private List<ContainerListener> containerListeners;
+     @Shadow public abstract void sendAllDataToRemote();
+-    @Shadow @Final private List<DataSlot> dataSlots;
++    @Shadow public List<DataSlot> dataSlots;
+
+     @Inject(method = "doClick", at = @At("HEAD"), cancellable = true)
+     private void callSlotClickListener(int slotIndex, int button, ContainerInput actionType, Player player, CallbackInfo ci) {
+         if(!(player instanceof ServerPlayer serverPlayerEntity)) return;
+-        for(ContainerListener screenHandlerListener : this.containerListeners) {
+-            if(screenHandlerListener instanceof ScreenValue.ScarpetScreenHandlerListener scarpetScreenHandlerListener) {
+-                if(scarpetScreenHandlerListener.onSlotClick(serverPlayerEntity, actionType, slotIndex, button)) {
+-                    ci.cancel();
+-                    sendAllDataToRemote();
+-                }
++        for (var scarpetScreenHandlerListener : carpetScreenListeners()) {
++            if(scarpetScreenHandlerListener.onSlotClick(serverPlayerEntity, actionType, slotIndex, button)) {
++                ci.cancel();
++                sendAllDataToRemote();
+             }
+         }
+     }
+
+-    @Inject(method = "removed", at = @At("HEAD"), cancellable = true)
++    @Inject(method = "removed", at = @At("HEAD"))
+     private void callCloseListener(Player player, CallbackInfo ci) {
+         if(!(player instanceof ServerPlayer serverPlayerEntity)) return;
+-        for(ContainerListener screenHandlerListener : this.containerListeners) {
+-            if(screenHandlerListener instanceof ScreenValue.ScarpetScreenHandlerListener scarpetScreenHandlerListener) {
+-                scarpetScreenHandlerListener.onClose(serverPlayerEntity);
+-            }
++        for (var scarpetScreenHandlerListener : carpetScreenListeners()) {
++            scarpetScreenHandlerListener.onClose(serverPlayerEntity);
+         }
+     }
+
+     @Override
+     public boolean callButtonClickListener(int button, Player player) {
+         if(!(player instanceof ServerPlayer serverPlayerEntity)) return false;
+-        for(ContainerListener screenHandlerListener : containerListeners) {
+-            if(screenHandlerListener instanceof ScreenValue.ScarpetScreenHandlerListener scarpetScreenHandlerListener) {
+-                if(scarpetScreenHandlerListener.onButtonClick(serverPlayerEntity, button))
+-                    return true;
+-            }
++        for (var scarpetScreenHandlerListener : carpetScreenListeners()) {
++            if(scarpetScreenHandlerListener.onButtonClick(serverPlayerEntity, button))
++                return true;
+         }
+         return false;
+     }
+
+     @Override
+     public boolean callSelectRecipeListener(ServerPlayer player, RecipeHolder<?> recipe, boolean craftAll) {
+-        for(ContainerListener screenHandlerListener : containerListeners) {
+-            if(screenHandlerListener instanceof ScreenValue.ScarpetScreenHandlerListener scarpetScreenHandlerListener) {
+-                if(scarpetScreenHandlerListener.onSelectRecipe(player, recipe, craftAll))
+-                    return true;
+-            }
++        for (var scarpetScreenHandlerListener : carpetScreenListeners()) {
++            if(scarpetScreenHandlerListener.onSelectRecipe(player, recipe, craftAll))
++                return true;
+         }
+         return false;
+     }
+
++    @Override
++    public List<ScreenValue.ScarpetScreenHandlerListener> carpetScreenListeners() {
++        // Lophine - a callback can close its own menu and remove a listener.
++        if (this.containerListeners.isEmpty()) return List.of();
++        return this.containerListeners.stream()
++                .filter(ScreenValue.ScarpetScreenHandlerListener.class::isInstance)
++                .map(ScreenValue.ScarpetScreenHandlerListener.class::cast).toList();
++    }
++
+     @Override
+     public DataSlot getDataSlot(int index) {
+         return this.dataSlots.get(index);
+diff --git a/src/main/java/carpet/mixins/ArmorStand_scarpetMarkerMixin.java b/src/main/java/carpet/mixins/ArmorStand_scarpetMarkerMixin.java
+index 963ab0fcbf452b710eb22d7cb03014c4f179d6aa..00b6585faad5a91a8f450e03b99cdc115d9b924e 100644
+--- a/src/main/java/carpet/mixins/ArmorStand_scarpetMarkerMixin.java
++++ b/src/main/java/carpet/mixins/ArmorStand_scarpetMarkerMixin.java
+@@ -32,7 +32,8 @@ public abstract class ArmorStand_scarpetMarkerMixin extends LivingEntity
+     @Inject(method = "readAdditionalSaveData", at = @At("HEAD"))
+     private void checkScarpetMarkerUnloaded(CallbackInfo ci)
+     {
+-        if (!level().isClientSide())
++        var scripts = CarpetServer.scriptServer;
++        if (!level().isClientSide() && scripts != null && !scripts.stopAll)
+         {
+             if (entityTags().contains(Auxiliary.MARKER_STRING))
+             {
+@@ -41,7 +42,7 @@ public abstract class ArmorStand_scarpetMarkerMixin extends LivingEntity
+                 if (owner.isPresent())
+                 {
+                     String hostName = StringUtils.removeStart(owner.get(),prefix);
+-                    if (!hostName.isEmpty() && CarpetServer.scriptServer.getAppHostByName(hostName) == null)
++                    if (!hostName.isEmpty() && scripts.getAppHostByName(hostName) == null)
+                     {
+                         discard();  //discard
+                     }
+diff --git a/src/main/java/carpet/mixins/BarrierBlock_updateSuppressionBlockMixin.java b/src/main/java/carpet/mixins/BarrierBlock_updateSuppressionBlockMixin.java
+index 5bdec21a5dc9b35e6fd5e37b19af675ad1e621bc..09a1fa188cdc6d094095e51abb3487749ddd4467 100644
+--- a/src/main/java/carpet/mixins/BarrierBlock_updateSuppressionBlockMixin.java
++++ b/src/main/java/carpet/mixins/BarrierBlock_updateSuppressionBlockMixin.java
+@@ -4,7 +4,6 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ import carpet.CarpetSettings;
+ import carpet.fakes.LevelInterface;
+-import net.minecraft.world.level.redstone.CollectingNeighborUpdater;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.world.level.redstone.Orientation;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -23,25 +22,29 @@ import net.minecraft.world.level.block.state.BlockState;
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(BarrierBlock.class)
+ public class BarrierBlock_updateSuppressionBlockMixin extends Block {
+-    private boolean shouldPower = false;
++    @org.spongepowered.asm.mixin.Unique
++    private static final ThreadLocal<BlockPos> carpet$powered = new ThreadLocal<>();
+
+     public BarrierBlock_updateSuppressionBlockMixin(Properties settings) { super(settings); }
+
+     @Override
+     public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+-        return (shouldPower && direction == Direction.DOWN) ? 15 : 0;
++        return (direction == Direction.DOWN && pos.equals(carpet$powered.get())) ? 15 : 0;
+     }
+
+     @Override
+     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, Orientation fromPos, boolean notify) {
+-        if (CarpetSettings.updateSuppressionBlock != -1) {
+-            if (true/*fromPos.equals(pos.above())*/) { // todo neighbour updates don't have source
+-                BlockState stateAbove = level.getBlockState(pos.above());
+-                if (stateAbove.is(Blocks.ACTIVATOR_RAIL) && !stateAbove.getValue(PoweredRailBlock.POWERED)) {
+-                    level.scheduleTick(pos, this, 1);
+-                    CollectingNeighborUpdater updater = ((LevelInterface)level).getNeighborUpdater();
+-                    if (updater instanceof CollectingNeighborUpdaterAccessor cnua)
+-                        cnua.setCount(cnua.getMaxChainedNeighborUpdates()-CarpetSettings.updateSuppressionBlock);
++        int remaining = CarpetSettings.updateSuppressionBlock;
++        if (remaining >= 0 && level instanceof ServerLevel && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level, pos)) {
++            BlockState above = level.getBlockState(pos.above());
++            if (above.is(Blocks.ACTIVATOR_RAIL) && !above.getValue(PoweredRailBlock.POWERED)) {
++                level.scheduleTick(pos, this, 1);
++                var updater = ((LevelInterface.Neighbors) level).getNeighborUpdater();
++                if (updater instanceof CollectingNeighborUpdaterAccessor access) {
++                    int count = access.carpet$getCount();
++                    int limit = access.getMaxChainedNeighborUpdates();
++                    // Only an active chain will reset its counter in finally.
++                    if (count > 0 && limit > remaining && limit - remaining > count) access.setCount(limit - remaining);
+                 }
+             }
+         }
+@@ -50,12 +53,18 @@ public class BarrierBlock_updateSuppressionBlockMixin extends Block {
+
+     @Override
+     public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
++        if (CarpetSettings.updateSuppressionBlock < 0) return;
+         BlockPos posAbove = pos.above();
+-        BlockState stateAbove = level.getBlockState(posAbove);
+-        if (stateAbove.is(Blocks.ACTIVATOR_RAIL) && !stateAbove.getValue(PoweredRailBlock.POWERED)) {
+-            shouldPower = true;
+-            level.setBlock(posAbove, stateAbove.setValue(PoweredRailBlock.POWERED, true), Block.UPDATE_CLIENTS | Block.UPDATE_NONE);
+-            shouldPower = false;
++        BlockState above = level.getBlockState(posAbove);
++        if (above.is(Blocks.ACTIVATOR_RAIL) && !above.getValue(PoweredRailBlock.POWERED)) {
++            BlockPos previous = carpet$powered.get();
++            carpet$powered.set(pos.immutable());
++            try {
++                level.setBlock(posAbove, above.setValue(PoweredRailBlock.POWERED, true), Block.UPDATE_CLIENTS | Block.UPDATE_NONE);
++            } finally {
++                if (previous == null) carpet$powered.remove();
++                else carpet$powered.set(previous);
++            }
+         }
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/BlockItem_scarpetEventMixin.java b/src/main/java/carpet/mixins/BlockItem_scarpetEventMixin.java
+index c82f15ab975c048d4dac285472bde048f8bd685d..e957bee13dab34965b242a54cb40c653947de02b 100644
+--- a/src/main/java/carpet/mixins/BlockItem_scarpetEventMixin.java
++++ b/src/main/java/carpet/mixins/BlockItem_scarpetEventMixin.java
+@@ -8,11 +8,9 @@ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+-import static carpet.script.CarpetEventServer.Event.PLAYER_PLACES_BLOCK;
+ import static carpet.script.CarpetEventServer.Event.PLAYER_PLACING_BLOCK;
+
+ import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.item.BlockItem;
+ import net.minecraft.world.item.context.BlockPlaceContext;
+
+@@ -20,17 +18,7 @@ import net.minecraft.world.item.context.BlockPlaceContext;
+ @Mixin(BlockItem.class)
+ public class BlockItem_scarpetEventMixin
+ {
+-    @Inject(method = "place(Lnet/minecraft/world/item/context/BlockPlaceContext;)Lnet/minecraft/world/InteractionResult;", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/level/block/Block;setPlacedBy(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;)V",
+-            shift = At.Shift.AFTER
+-    ))
+-    private void afterPlacement(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> cir)
+-    {
+-        if (context.getPlayer() instanceof ServerPlayer && PLAYER_PLACES_BLOCK.isNeeded())
+-            PLAYER_PLACES_BLOCK.onBlockPlaced((ServerPlayer) context.getPlayer(), context.getClickedPos(), context.getHand(), context.getItemInHand());
+-    }
+-    
++    // Paper confirms placement later in ItemStack.useOn (WoolCarpetBlock_placeMixin).
+     @Inject(method = "placeBlock", at = @At("HEAD"), cancellable = true)
+     private void beforePlacement(BlockPlaceContext context, BlockState placementState, CallbackInfoReturnable<Boolean> cir) {
+         if (context.getPlayer() instanceof ServerPlayer && PLAYER_PLACING_BLOCK.isNeeded()) {
+diff --git a/src/main/java/carpet/mixins/ChunkMap_creativePlayersLoadChunksMixin.java b/src/main/java/carpet/mixins/ChunkMap_creativePlayersLoadChunksMixin.java
+index a905f895c8ae6970231568c91f5bdc041fc6aefb..f559e9f5274b34c31a8b01499b50fd5ca83eb71c 100644
+--- a/src/main/java/carpet/mixins/ChunkMap_creativePlayersLoadChunksMixin.java
++++ b/src/main/java/carpet/mixins/ChunkMap_creativePlayersLoadChunksMixin.java
+@@ -3,7 +3,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.CarpetSettings;
+-import net.minecraft.server.level.ChunkMap;
++import ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader;
+ import net.minecraft.server.level.ServerPlayer;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -11,14 +11,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ChunkMap.class)
++@Mixin(RegionizedPlayerChunkLoader.PlayerChunkLoaderData.class)
+ public class ChunkMap_creativePlayersLoadChunksMixin {
+
+-    @Inject(method = "skipPlayer(Lnet/minecraft/server/level/ServerPlayer;)Z", at = @At("HEAD"), cancellable = true)
+-    private void startProfilerSection(ServerPlayer serverPlayer, CallbackInfoReturnable<Boolean> cir)
+-    {
+-        if (!CarpetSettings.creativePlayersLoadChunks && serverPlayer.isCreative()) {
+-            cir.setReturnValue(true);
+-        }
++    @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private ServerPlayer player;
++
++    // Lophine - Folia schedules generation in the regionized player loader.
++    @Inject(method = "canPlayerGenerateChunks", at = @At("HEAD"), cancellable = true)
++    private void carpet$canGenerate(CallbackInfoReturnable<Boolean> cir) {
++        if (!CarpetSettings.creativePlayersLoadChunks && player.isCreative()) cir.setReturnValue(false);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/CollectingNeighborUpdaterAccessor.java b/src/main/java/carpet/mixins/CollectingNeighborUpdaterAccessor.java
+index 2f4ff0ad878da0fe40c0307dae76f8ac949b428c..7d993d04c987b1af90fb94fcc370e07daafeb354 100644
+--- a/src/main/java/carpet/mixins/CollectingNeighborUpdaterAccessor.java
++++ b/src/main/java/carpet/mixins/CollectingNeighborUpdaterAccessor.java
+@@ -9,6 +9,8 @@ import org.spongepowered.asm.mixin.gen.Accessor;
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(CollectingNeighborUpdater.class)
+ public interface CollectingNeighborUpdaterAccessor {
++    @Accessor("count")
++    int carpet$getCount();
+     @Accessor("count")
+     void setCount(int count);
+     @Accessor("maxChainedNeighborUpdates")
+diff --git a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+index c8cf450c8a8ee3c6d424f74bdf0bcd7bfc962d67..4d86fbf69418c4eb2c26614b017a204f092faa55 100644
+--- a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
++++ b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+@@ -1,61 +1,58 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import carpet.CarpetServer;
+ import carpet.CarpetSettings;
+-import com.mojang.brigadier.CommandDispatcher;
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+ import com.mojang.brigadier.ParseResults;
++import com.mojang.brigadier.CommandDispatcher;
++import fun.bm.lophine.carpet.LophineCarpetLifecycle;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.commands.CommandBuildContext;
+ import net.minecraft.commands.CommandSourceStack;
+ import net.minecraft.commands.Commands;
+-import org.slf4j.Logger;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(Commands.class)
+-public abstract class Commands_customCommandsMixin
+-{
+-
++@Mixin(value = Commands.class, remap = false)
++public abstract class Commands_customCommandsMixin {
+     @Shadow
+     @Final
+     private CommandDispatcher<CommandSourceStack> dispatcher;
+
+-    @Inject(method = "<init>", at = @At("RETURN"))
+-    private void onRegister(Commands.CommandSelection commandSelection, CommandBuildContext commandBuildContext, CallbackInfo ci) {
+-        CarpetServer.registerCarpetCommands(this.dispatcher, commandSelection, commandBuildContext);
++    // The two-argument constructor delegates here; the modern overload is also
++    // built separately by Paper, so bootstrap must be process-wide and idempotent.
++    @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("HEAD"))
++    private static void lophine$gameStarted(Commands.CommandSelection selection, CommandBuildContext context,
++                                            boolean modern, CallbackInfo ci) {
++        LophineCarpetLifecycle.gameStarted();
+     }
+
+-    @Inject(method = "performCommand", at = @At("HEAD"))
+-    private void onExecuteBegin(ParseResults<CommandSourceStack> parseResults, String string, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.fillUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(true);
++    @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("RETURN"))
++    private void lophine$registerCommands(Commands.CommandSelection selection, CommandBuildContext context,
++                                          boolean modern, CallbackInfo ci) {
++        CarpetServer.registerCarpetCommands(this.dispatcher, selection, context);
+     }
+
+-    @Inject(method = "performCommand", at = @At("RETURN"))
+-    private void onExecuteEnd(ParseResults<CommandSourceStack> parseResults, String string, CallbackInfo ci)
+-    {
+-        CarpetSettings.impendingFillSkipUpdates.set(false);
++    @WrapMethod(method = "performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;Z)V")
++    private void carpet$execute(ParseResults<CommandSourceStack> parse, String command, boolean rethrow, Operation<Void> original) {
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        try {
++            if (!CarpetSettings.fillUpdates) CarpetSettings.impendingFillSkipUpdates.set(true);
++            original.call(parse, command, rethrow);
++        } finally {
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
++        }
+     }
+
+-    @Redirect(method = "performCommand", at = @At(
+-                value = "INVOKE",
+-                target = "Lorg/slf4j/Logger;isDebugEnabled()Z",
+-                remap = false
+-            ),
+-        require = 0
+-    )
+-    private boolean doesOutputCommandStackTrace(Logger logger)
+-    {
+-        if (CarpetSettings.superSecretSetting)
+-            return true;
+-        return logger.isDebugEnabled();
++    @org.spongepowered.asm.mixin.injection.Redirect(method = "performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;Z)V",
++            at = @At(value = "INVOKE", target = "Lorg/slf4j/Logger;isDebugEnabled()Z"))
++    private boolean doesOutputCommandStackTrace(org.slf4j.Logger logger) {
++        return CarpetSettings.superSecretSetting || logger.isDebugEnabled();
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Connection_packetCounterMixin.java b/src/main/java/carpet/mixins/Connection_packetCounterMixin.java
+index 9b2beb11b86c260618bee024518c5a292074ffa4..28b95f43be88a92641f9bc4c20261880f3da22ed 100644
+--- a/src/main/java/carpet/mixins/Connection_packetCounterMixin.java
++++ b/src/main/java/carpet/mixins/Connection_packetCounterMixin.java
+@@ -3,7 +3,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.fakes.ClientConnectionInterface;
+-import carpet.logging.logHelpers.PacketCounter;
++import fun.bm.lophine.carpet.CarpetPacketCounter;
+ import io.netty.channel.Channel;
+ import io.netty.channel.ChannelFutureListener;
+ import io.netty.channel.ChannelHandlerContext;
+@@ -24,17 +24,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ public abstract class Connection_packetCounterMixin implements ClientConnectionInterface
+ {
+     // Add to the packet counter whenever a packet is received.
+-    @Inject(method = "channelRead0", at = @At("HEAD"))
++    @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"))
+     private void packetInCount(ChannelHandlerContext channelHandlerContext_1, Packet<?> packet_1, CallbackInfo ci)
+     {
+-        PacketCounter.totalIn++;
++        CarpetPacketCounter.received();
+     }
+     
+     // Add to the packet counter whenever a packet is sent.
+     @Inject(method = "sendPacket", at = @At("HEAD"))
+     private void packetOutCount(Packet<?> packet, ChannelFutureListener channelFutureListener, boolean bl, CallbackInfo ci)
+     {
+-        PacketCounter.totalOut++;
++        CarpetPacketCounter.sent();
+     }
+
+     @Override
+diff --git a/src/main/java/carpet/mixins/FillCommandMixin.java b/src/main/java/carpet/mixins/FillCommandMixin.java
+index a20ce8e3a2910bea9e154103f336591ff98af7d8..f25f31f4b769e1e47cc7b7eb768297133a49d005 100644
+--- a/src/main/java/carpet/mixins/FillCommandMixin.java
++++ b/src/main/java/carpet/mixins/FillCommandMixin.java
+@@ -16,7 +16,20 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+ @Mixin(FillCommand.class)
+ public abstract class FillCommandMixin
+ {
+-    @Redirect(method = "fillBlocks", at = @At(
++    // Folia performs placement on the owning region after the command scope has ended.
++    @Redirect(method = "lambda$fillBlocks$0", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/commands/arguments/blocks/BlockInput;place(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;I)Z"))
++    private static boolean carpet$place(net.minecraft.commands.arguments.blocks.BlockInput input, ServerLevel level, BlockPos pos, int flags) {
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        try {
++            if (!CarpetSettings.fillUpdates) CarpetSettings.impendingFillSkipUpdates.set(true);
++            return input.place(level, pos, flags);
++        } finally {
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
++        }
++    }
++
++    @Redirect(method = "lambda$fillBlocks$0", at = @At(
+             value = "INVOKE",
+             target = "Lnet/minecraft/server/level/ServerLevel;updateNeighboursOnBlockSet(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"
+     ))
+diff --git a/src/main/java/carpet/mixins/ForceLoadCommand_forceLoadLimitMixin.java b/src/main/java/carpet/mixins/ForceLoadCommand_forceLoadLimitMixin.java
+index cd5c4c7caed5761a2c62ca3ff5635b3dfd3023cb..7bb55fe7a33465fab46c463efd4c731df905d905 100644
+--- a/src/main/java/carpet/mixins/ForceLoadCommand_forceLoadLimitMixin.java
++++ b/src/main/java/carpet/mixins/ForceLoadCommand_forceLoadLimitMixin.java
+@@ -1,26 +1,26 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
+ import carpet.CarpetSettings;
++import com.llamalad7.mixinextras.sugar.Share;
++import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.server.commands.ForceLoadCommand;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.Constant;
+ import org.spongepowered.asm.mixin.injection.ModifyConstant;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ForceLoadCommand.class)
+-public class ForceLoadCommand_forceLoadLimitMixin
+-{
+-    @ModifyConstant(method = "changeForceLoad", constant = @Constant(longValue = 256L))
+-    private static long forceloadLimit(long original)
+-    {
+-        return CarpetSettings.forceloadLimit;
++@Mixin(value = ForceLoadCommand.class, remap = false)
++public abstract class ForceLoadCommand_forceLoadLimitMixin {
++    @ModifyConstant(method = "lambda$changeForceLoad$0", constant = @Constant(longValue = 256L), require = 1, expect = 1, allow = 1)
++    private static long carpet$forceLoadLimit(long original, @Share("carpetLimit") LocalIntRef limit) {
++        int configured = Math.clamp(CarpetSettings.forceloadLimit, 1, 20_000_000);
++        limit.set(configured);
++        return configured;
+     }
+
+-    @ModifyConstant(method = "changeForceLoad", constant = @Constant(intValue = 256))
+-    private static int forceloadLimitError(int original)
+-    {
+-        return CarpetSettings.forceloadLimit;
++    @ModifyConstant(method = "lambda$changeForceLoad$0", constant = @Constant(intValue = 256), require = 1, expect = 1, allow = 1)
++    private static int carpet$forceLoadError(int original, @Share("carpetLimit") LocalIntRef limit) {
++        return limit.get();
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/HopperBlockEntity_counterMixin.java b/src/main/java/carpet/mixins/HopperBlockEntity_counterMixin.java
+index ac5fcb34152304592be827c2c8f896be50221fde..ac6d9cd7e8fe2d0a371522f74acfa9d61c9fbd4e 100644
+--- a/src/main/java/carpet/mixins/HopperBlockEntity_counterMixin.java
++++ b/src/main/java/carpet/mixins/HopperBlockEntity_counterMixin.java
+@@ -3,16 +3,13 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.CarpetSettings;
+-import net.minecraft.core.Direction;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ import carpet.helpers.HopperCounter;
+ import carpet.utils.WoolTool;
+ import net.minecraft.core.BlockPos;
+-import net.minecraft.world.Container;
+ import net.minecraft.world.item.DyeColor;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.Level;
+@@ -37,33 +34,24 @@ public abstract class HopperBlockEntity_counterMixin extends RandomizableContain
+
+     //@Shadow public abstract void setItem(int slot, ItemStack stack);
+
+-    @Shadow private Direction facing;
+-
+-    /**
+-     * A method to remove items from hoppers pointing into wool and count them via {@link HopperCounter#add} method
+-     */
+     @Inject(method = "ejectItems", at = @At("HEAD"), cancellable = true)
+-    private static void onInsert(Level world, BlockPos blockPos, HopperBlockEntity hopperBlockEntity, CallbackInfoReturnable<Boolean> cir)
+-    {
+-        if (CarpetSettings.hopperCounters) {
+-            Direction hopperFacing = world.getBlockState(blockPos).getValue(HopperBlock.FACING);
+-            DyeColor woolColor = WoolTool.getWoolColorAtPosition(
+-                    world,
+-                    blockPos.relative(hopperFacing));
+-            if (woolColor != null)
+-            {
+-                Container inventory = HopperBlockEntity.getContainerAt(world, blockPos);
+-                for (int i = 0; i < inventory.getContainerSize(); ++i)
+-                {
+-                    if (!inventory.getItem(i).isEmpty())
+-                    {
+-                        ItemStack itemstack = inventory.getItem(i);//.copy();
+-                        HopperCounter.getCounter(woolColor).add(world.getServer(), itemstack);
+-                        inventory.setItem(i, ItemStack.EMPTY);
+-                    }
+-                }
+-                cir.setReturnValue(true);
++    private static void onInsert(Level world, BlockPos pos, HopperBlockEntity hopper, CallbackInfoReturnable<Boolean> cir) {
++        if (!CarpetSettings.hopperCounters) return;
++        BlockPos output = pos.relative(hopper.getBlockState().getValue(HopperBlock.FACING));
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, output)
++                || world.getBlockStateIfLoaded(output) == null) return;
++        DyeColor color = WoolTool.getWoolColorAtPosition(world, output);
++        if (color == null) return;
++        HopperCounter counter = HopperCounter.getCounter(color);
++        boolean counted = false;
++        for (int slot = 0; slot < hopper.getContainerSize(); slot++) {
++            ItemStack stack = hopper.getItem(slot);
++            if (!stack.isEmpty()) {
++                counter.add(world.getServer(), stack);
++                hopper.setItem(slot, ItemStack.EMPTY);
++                counted = true;
+             }
+         }
++        cir.setReturnValue(counted);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/HugeFungusFeatureMixin.java b/src/main/java/carpet/mixins/HugeFungusFeatureMixin.java
+index 7dc0fcfe2d12961a6b75e0cd764a99c21767f354..f756404ad70ea5082359a21ac37e64264dadfc2a 100644
+--- a/src/main/java/carpet/mixins/HugeFungusFeatureMixin.java
++++ b/src/main/java/carpet/mixins/HugeFungusFeatureMixin.java
+@@ -1,36 +1,31 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
+ import carpet.CarpetSettings;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.world.level.levelgen.feature.HugeFungusFeature;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.ModifyArgs;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+-import org.spongepowered.asm.mixin.injection.invoke.arg.Args;
+-
+-import static carpet.CarpetSettings.FungusGrowthMode.*;
++import org.spongepowered.asm.mixin.injection.Redirect;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(HugeFungusFeature.class)
+-public class HugeFungusFeatureMixin {
+-    @Inject( method = "planted", at = @At("HEAD"), cancellable = true)
+-    private void planted(CallbackInfoReturnable<Boolean> cir) {
+-        if (CarpetSettings.thickFungusGrowth == ALL) {
+-            cir.setReturnValue(true);
+-        }
++@Mixin(value = HugeFungusFeature.class, remap = false)
++public abstract class HugeFungusFeatureMixin {
++    // Only the second planted() call gates isHuge. Keep native height checks
++    // and the record's planted field controlling destruction and placement.
++    @Redirect(method = "place(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)Z",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/feature/HugeFungusFeature;planted()Z", ordinal = 1), require = 1)
++    private boolean lophine$allowPlantedHugeFungus(HugeFungusFeature feature) {
++        return feature.planted() && CarpetSettings.thickFungusGrowth == CarpetSettings.FungusGrowthMode.FALSE;
+     }
+
+-    /*@ModifyArgs(method = "place", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/feature/HugeFungusFeature;placeStem(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/levelgen/feature/HugeFungusConfiguration;Lnet/minecraft/core/BlockPos;IZ)V"))
+-    private void mixin(Args args) {
+-        boolean natural = !((HugeFungusConfiguration) args.get(2)).planted;
+-        args.set(5, natural && ((boolean) args.get(5)) ||
+-            !natural && (CarpetSettings.thickFungusGrowth == ALL ||
+-            CarpetSettings.thickFungusGrowth == RANDOM && ((RandomSource) args.get(1)).nextFloat() < 0.06F)
+-        );
+-    }*/
++    @Redirect(method = "place(Lnet/minecraft/world/level/WorldGenLevel;Lnet/minecraft/world/level/chunk/ChunkGenerator;Lnet/minecraft/util/RandomSource;Lnet/minecraft/core/BlockPos;)Z",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextFloat()F", ordinal = 0), require = 1)
++    private float lophine$hugeFungusChance(RandomSource random) {
++        HugeFungusFeature feature = (HugeFungusFeature) (Object) this;
++        if (feature.planted() && CarpetSettings.thickFungusGrowth == CarpetSettings.FungusGrowthMode.ALL) {
++            return 0.0F;
++        }
++        return random.nextFloat();
++    }
+ }
+diff --git a/src/main/java/carpet/mixins/Inventory_scarpetEventMixin.java b/src/main/java/carpet/mixins/Inventory_scarpetEventMixin.java
+index e887ae9371b595386ca43a8a88d3c57d3b24a3b7..7f5831a3a3492c4b27852c098c9fd14c3bff2709 100644
+--- a/src/main/java/carpet/mixins/Inventory_scarpetEventMixin.java
++++ b/src/main/java/carpet/mixins/Inventory_scarpetEventMixin.java
+@@ -28,11 +28,11 @@ public abstract class Inventory_scarpetEventMixin
+     private boolean onItemAcquired(Inventory playerInventory, int slot, ItemStack stack)
+     {
+         if (!PLAYER_PICKS_UP_ITEM.isNeeded() || !(player instanceof ServerPlayer))
+-            return playerInventory.add(-1, stack);
++            return playerInventory.add(slot, stack);
+         int count = stack.getCount();
+         ItemStack previous = stack.copy();
+-        boolean res = playerInventory.add(-1, stack);
+-        if (count != stack.getCount()) // res returns false for larger item adding to a almost full ineventory
++        boolean res = playerInventory.add(slot, stack);
++        if (count > stack.getCount()) // res returns false for larger item adding to a almost full ineventory
+         {
+             ItemStack diffStack = previous.copyWithCount(count - stack.getCount());
+             PLAYER_PICKS_UP_ITEM.onItemAction((ServerPlayer) player, null, diffStack);
+diff --git a/src/main/java/carpet/mixins/LevelChunk_fillUpdatesMixin.java b/src/main/java/carpet/mixins/LevelChunk_fillUpdatesMixin.java
+index 460441d24bca6e0c6c97dd1d8cf99c450aeb81ec..4541b94224a371cc0669484f633d2e7a26238180 100644
+--- a/src/main/java/carpet/mixins/LevelChunk_fillUpdatesMixin.java
++++ b/src/main/java/carpet/mixins/LevelChunk_fillUpdatesMixin.java
+@@ -6,7 +6,6 @@ import carpet.CarpetSettings;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -28,17 +27,7 @@ public class LevelChunk_fillUpdatesMixin
+             blockState.onPlace(world_1, blockPos_1, blockState_1, boolean_1);
+     }
+
+-    @Redirect(method = "setBlockState", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/level/block/entity/BlockEntity;preRemoveSideEffects(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"
+-    ))
+-    private void onPreRemoveSideEffects(BlockEntity blockEntity, BlockPos blockPos_1, BlockState blockState_1)
+-    {
+-        if (!CarpetSettings.impendingFillSkipUpdates.get())
+-        {
+-            blockEntity.preRemoveSideEffects(blockPos_1, blockState_1);
+-        }
+-    }
++    // Lophine - leave container cleanup and drops to Paper's block update flags.
+
+     @Redirect(method = "setBlockState", at = @At(
+             value = "INVOKE",
+diff --git a/src/main/java/carpet/mixins/Level_fillUpdatesMixin.java b/src/main/java/carpet/mixins/Level_fillUpdatesMixin.java
+index 6dc8f54f510de6bc70a046cd9a562219d1718a4c..7bd71e3dc62303bdf27ac608592f4aaeb9390e12 100644
+--- a/src/main/java/carpet/mixins/Level_fillUpdatesMixin.java
++++ b/src/main/java/carpet/mixins/Level_fillUpdatesMixin.java
+@@ -3,34 +3,18 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.CarpetSettings;
+-import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.Block;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Constant;
+-import org.spongepowered.asm.mixin.injection.ModifyConstant;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(Level.class)
+ public abstract class Level_fillUpdatesMixin
+ {
+-    @ModifyConstant(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", //setBlockState main
+-            constant = @Constant(intValue = 16))
+-    private int addFillUpdatesInt(int original) {
+-        if (CarpetSettings.impendingFillSkipUpdates.get())
+-            return -1;
+-        return original;
++    // Lophine - Paper also calls this method after accepting captured placements.
++    @org.spongepowered.asm.mixin.injection.ModifyVariable(method = "notifyAndUpdatePhysics", at = @At("HEAD"), argsOnly = true, ordinal = 0)
++    private int carpet$updateFlags(int flags) {
++        return CarpetSettings.impendingFillSkipUpdates.get() ? (flags | Block.UPDATE_KNOWN_SHAPE) & ~Block.UPDATE_NEIGHBORS : flags;
+     }
+-
+-    @Redirect(method = "setBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;II)Z", at = @At( //setBlockState main
+-            value = "INVOKE",
+-            target  = "Lnet/minecraft/world/level/Level;updateNeighborsAt(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/Block;)V"
+-    ))
+-    private void updateNeighborsMaybe(Level world, BlockPos blockPos, Block block)
+-    {
+-        if (!CarpetSettings.impendingFillSkipUpdates.get()) world.updateNeighborsAt(blockPos, block);
+-    }
+-
+ }
+diff --git a/src/main/java/carpet/mixins/Level_getOtherEntitiesLimited.java b/src/main/java/carpet/mixins/Level_getOtherEntitiesLimited.java
+index 5940c76cf2201db0187503a4fd64e70c493c3eac..f0f4ff46df460dec0abc04a5c695301087a45b94 100644
+--- a/src/main/java/carpet/mixins/Level_getOtherEntitiesLimited.java
++++ b/src/main/java/carpet/mixins/Level_getOtherEntitiesLimited.java
+@@ -3,61 +3,25 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.fakes.LevelInterface;
+-import com.google.common.collect.Lists;
+-import net.minecraft.util.profiling.Profiler;
+ import org.jetbrains.annotations.Nullable;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+
+ import java.util.List;
+-import java.util.concurrent.atomic.AtomicInteger;
+ import java.util.function.Predicate;
+ import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.boss.enderdragon.EnderDragonPart;
+-import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.entity.LevelEntityGetter;
+ import net.minecraft.world.phys.AABB;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(Level.class)
+-public abstract class Level_getOtherEntitiesLimited implements LevelInterface {
+-
+-    private static final RuntimeException CONTROL_FLOW_EXCEPTION = new RuntimeException("Should be caught for control flow in World_getOtherEntitiesLimited!");
+-
++public abstract class Level_getOtherEntitiesLimited implements LevelInterface.Collisions {
+     @Override
+     public List<Entity> getOtherEntitiesLimited(@Nullable Entity except, AABB box, Predicate<? super Entity> predicate, int limit) {
+-        Profiler.get().incrementCounter("getEntities"); // visit
+-        AtomicInteger checkedEntities = new AtomicInteger();
+-        List<Entity> list = Lists.newArrayList();
+-        try {
+-            this.getEntities().get(box, (entity) -> {
+-                if (checkedEntities.getAndIncrement() > limit) {
+-                    throw CONTROL_FLOW_EXCEPTION;
+-                }
+-
+-                if (entity != except && predicate.test(entity)) {
+-                    list.add(entity);
+-                }
+-
+-                if (entity instanceof EnderDragon) {
+-                    EnderDragonPart[] var4 = ((EnderDragon) entity).getSubEntities();
+-
+-                    for (EnderDragonPart enderDragonPart : var4) {
+-                        if (entity != except && predicate.test(enderDragonPart)) {
+-                            list.add(enderDragonPart);
+-                        }
+-                    }
+-                }
+-            });
+-        } catch (RuntimeException e) {
+-            if (e != CONTROL_FLOW_EXCEPTION)
+-                // If it wasn't the exception we were watching, rethrow it
+-                throw e;
++        List<Entity> candidates = new java.util.ArrayList<>();
++        if (limit > 0) {
++            ((Level) (Object) this).getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(Entity.class),
++                    box, candidate -> candidate != except && predicate.test(candidate), candidates, limit);
+         }
+-        return list;
++        return candidates;
+     }
+-
+-    @Shadow
+-    protected abstract LevelEntityGetter<Entity> getEntities();
+ }
+diff --git a/src/main/java/carpet/mixins/Level_tickMixin.java b/src/main/java/carpet/mixins/Level_tickMixin.java
+index 7fad9fc9b56424201bbf3db8f996acf597731b47..9092013765ead67cfe1cada1f52abcb2b7abe0c0 100644
+--- a/src/main/java/carpet/mixins/Level_tickMixin.java
++++ b/src/main/java/carpet/mixins/Level_tickMixin.java
+@@ -1,68 +1,18 @@
+ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+-
+ import carpet.fakes.LevelInterface;
+-import carpet.utils.CarpetProfiler;
+ import net.minecraft.world.level.redstone.CollectingNeighborUpdater;
+-import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.Unique;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+-import java.util.HashMap;
+-import java.util.Map;
+-import java.util.function.Consumer;
+-import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.level.Level;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(Level.class)
+-public abstract class Level_tickMixin implements LevelInterface
+-{
+-    @Shadow @Final public boolean isClientSide;
+-    @Shadow @Final protected CollectingNeighborUpdater neighborUpdater;
+-    CarpetProfiler.ProfilerToken currentSection;
+-    CarpetProfiler.ProfilerToken entitySection;
+-
+-    Map<EntityType<?>, Entity> precookedMobs = new HashMap<>();
+-
++public abstract class Level_tickMixin implements LevelInterface.Neighbors {
++    // Lophine - never retain a region's updater on the shared level.
+     @Override
+-    @Unique
+     public CollectingNeighborUpdater getNeighborUpdater() {
+-        return this.neighborUpdater;
+-    }
+-
+-    @Override
+-    public Map<EntityType<?>, Entity> getPrecookedMobs()
+-    {
+-        return precookedMobs;
+-    }
+-
+-    @Inject(method = "tickBlockEntities", at = @At("HEAD"))
+-    private void startBlockEntities(CallbackInfo ci) {
+-        currentSection = CarpetProfiler.start_section((Level) (Object) this, "Block Entities", CarpetProfiler.TYPE.GENERAL);
++        return ((Level) (Object) this).getCurrentWorldData().neighborUpdater;
+     }
+-
+-    @Inject(method = "tickBlockEntities", at = @At("TAIL"))
+-    private void endBlockEntities(CallbackInfo ci) {
+-        CarpetProfiler.end_current_section(currentSection);
+-    }
+-
+-    @Inject(method = "guardEntityTick", at = @At("HEAD"), cancellable = true)
+-    private void startEntity(Consumer<Entity> consumer_1, Entity e, CallbackInfo ci)
+-    {
+-        entitySection =  CarpetProfiler.start_entity_section((Level) (Object) this, e, CarpetProfiler.TYPE.ENTITY);
+-    }
+-
+-    @Inject(method = "guardEntityTick", at = @At("TAIL"))
+-    private void endEntity(Consumer<Entity> call, Entity e, CallbackInfo ci) {
+-        CarpetProfiler.end_current_entity_section(entitySection);
+-    }
+-
+-
+ }
+diff --git a/src/main/java/carpet/mixins/LivingEntity_cleanLogsMixin.java b/src/main/java/carpet/mixins/LivingEntity_cleanLogsMixin.java
+index 5e92aca6b272c36bfa30bb4663445a7c9c188a30..c1df31348904a15a6505592eb480519ba05e92f5 100644
+--- a/src/main/java/carpet/mixins/LivingEntity_cleanLogsMixin.java
++++ b/src/main/java/carpet/mixins/LivingEntity_cleanLogsMixin.java
+@@ -23,9 +23,9 @@ public abstract class LivingEntity_cleanLogsMixin extends Entity
+         super(type, world);
+     }
+
+-    @Redirect(method = "die", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hasCustomName()Z"))
++    @Redirect(method = "lambda$die$0", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;hasCustomName()Z"))
+     private boolean shouldLogDeaths(LivingEntity livingEntity)
+     {
+-        return livingEntity.hasCustomName() && livingEntity.level() instanceof ServerLevel serverLevel &&  CarpetSettings.cleanLogs && serverLevel.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES);
++        return livingEntity.hasCustomName() && livingEntity.level() instanceof ServerLevel serverLevel && (!CarpetSettings.cleanLogs || serverLevel.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES));
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/LivingEntity_maxCollisionsMixin.java b/src/main/java/carpet/mixins/LivingEntity_maxCollisionsMixin.java
+index 0912d623c72cce5447881078ef3ec5668daeec23..f2c53c910bd70f9a9f611246200d44f7156e467f 100644
+--- a/src/main/java/carpet/mixins/LivingEntity_maxCollisionsMixin.java
++++ b/src/main/java/carpet/mixins/LivingEntity_maxCollisionsMixin.java
+@@ -1,96 +1,47 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
+ import carpet.CarpetSettings;
+-import carpet.fakes.LevelInterface;
++import com.llamalad7.mixinextras.sugar.Share;
++import com.llamalad7.mixinextras.sugar.ref.LocalIntRef;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.configuration.WorldConfiguration;
+ import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.EntitySelector;
++import net.minecraft.world.entity.LivingEntity;
++import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.gamerules.GameRules;
++import net.minecraft.world.phys.AABB;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+ import java.util.List;
+-import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.EntitySelector;
+-import net.minecraft.world.entity.EntityType;
+-import net.minecraft.world.entity.LivingEntity;
+-import net.minecraft.world.level.Level;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LivingEntity.class)
+-public abstract class LivingEntity_maxCollisionsMixin extends Entity
+-{
+-
+-    public LivingEntity_maxCollisionsMixin(EntityType<?> entityType_1, Level world_1)
+-    {
+-        super(entityType_1, world_1);
++@Mixin(value = LivingEntity.class, remap = false)
++public abstract class LivingEntity_maxCollisionsMixin {
++    @Inject(method = "pushEntities", at = @At("HEAD"), require = 1)
++    private void carpet$collisionSnapshot(CallbackInfo ci, @Share("carpetCollisionLimit") LocalIntRef limit) {
++        limit.set(CarpetSettings.maxEntityCollisions);
+     }
+
+-    @Shadow protected abstract void doPush(Entity entity_1);
+-
+-    @Inject(method = "pushEntities", cancellable = true, at = @At("HEAD"))
+-    private void tickPushingReplacement(CallbackInfo ci) {
+-        if (CarpetSettings.maxEntityCollisions == 0)
+-        {
+-            return;
+-        }
+-
+-        if (!(this.level() instanceof ServerLevel serverLevel))
+-        {
+-            return;
+-        }
+-
+-        List<Entity> entities;
+-        int maxEntityCramming =-1;
+-        if (CarpetSettings.maxEntityCollisions > 0)
+-        {
+-            maxEntityCramming = serverLevel.getGameRules().get(GameRules.MAX_ENTITY_CRAMMING);
+-            entities = ((LevelInterface) serverLevel).getOtherEntitiesLimited(
+-                    this,
+-                    this.getBoundingBox(),
+-                    EntitySelector.pushableBy(this),
+-                    Math.max(CarpetSettings.maxEntityCollisions, maxEntityCramming));
+-        }
+-        else
+-        {
+-            entities = serverLevel.getEntities(this, this.getBoundingBox(), EntitySelector.pushableBy(this));
+-        }
+-
+-        if (!entities.isEmpty()) {
+-            if (maxEntityCramming < 0) maxEntityCramming = serverLevel.getGameRules().get(GameRules.MAX_ENTITY_CRAMMING);
+-            if (maxEntityCramming > 0 && entities.size() > maxEntityCramming - 1 && this.random.nextInt(4) == 0) {
+-                int candidates = 0;
+-
+-                for (Entity entity : entities) {
+-                    if (!entity.isPassenger()) {
+-                        ++candidates;
+-                    }
+-                }
++    @Redirect(method = "pushEntities", at = @At(value = "FIELD", target = "Lio/papermc/paper/configuration/WorldConfiguration$Collisions;maxEntityCollisions:I"), require = 3, expect = 3, allow = 3)
++    private int carpet$collisionBudget(WorldConfiguration.Collisions collisions, @Share("carpetCollisionLimit") LocalIntRef limit) {
++        return limit.get() > 0 ? limit.get() : collisions.maxEntityCollisions;
++    }
+
+-                if (candidates > maxEntityCramming - 1) {
+-                    this.hurt(damageSources().cramming(), 6.0F);
+-                }
+-            }
+-            if (CarpetSettings.maxEntityCollisions > 0 && entities.size() > CarpetSettings.maxEntityCollisions)
+-            {
+-                for (Entity entity : entities.subList(0, CarpetSettings.maxEntityCollisions))
+-                {
+-                    this.doPush(entity);
+-                }
+-            }
+-            else
+-            {
+-                for (Entity entity : entities)
+-                {
+-                    this.doPush(entity);
+-                }
+-            }
++    @Redirect(method = "pushEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/Level;getPushableEntities(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/AABB;)Ljava/util/List;"), require = 1, expect = 1, allow = 1)
++    private List<Entity> carpet$collisionCandidates(Level level, Entity pusher, AABB box, @Share("carpetCollisionLimit") LocalIntRef limit) {
++        int configured = limit.get();
++        // Cramming counts non-passengers after a chance roll. A bounded prefix can
++        // hide that threshold behind passengers, so retain its complete native query.
++        if (configured <= 0 || ((ServerLevel) level).getGameRules().get(GameRules.MAX_ENTITY_CRAMMING) > 0) {
++            return level.getPushableEntities(pusher, box);
+         }
+-        ci.cancel();
++        return ((carpet.fakes.LevelInterface.Collisions) level).getOtherEntitiesLimited(
++                pusher, box, EntitySelector.pushableBy(pusher), configured);
+     }
+-
+-
+ }
+diff --git a/src/main/java/carpet/mixins/MerchantResultSlot_scarpetEventMixin.java b/src/main/java/carpet/mixins/MerchantResultSlot_scarpetEventMixin.java
+index 093453a084bedef597dd8a5338b32c91ebf50588..d70da2db37e011f95ca5fb9dcdae6d9f72ebecc0 100644
+--- a/src/main/java/carpet/mixins/MerchantResultSlot_scarpetEventMixin.java
++++ b/src/main/java/carpet/mixins/MerchantResultSlot_scarpetEventMixin.java
+@@ -13,7 +13,6 @@ import static carpet.script.CarpetEventServer.Event.PLAYER_TRADES;
+
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.inventory.MerchantContainer;
+ import net.minecraft.world.inventory.MerchantResultSlot;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.item.trading.Merchant;
+@@ -23,15 +22,14 @@ import net.minecraft.world.item.trading.Merchant;
+ public abstract class MerchantResultSlot_scarpetEventMixin {
+     @Shadow @Final private Merchant merchant;
+
+-    @Shadow @Final private MerchantContainer slots;
+
++    // Lophine - Paper has validated payment and allowed plugins to replace the offer.
+     @Inject(method = "onTake", at = @At(value = "INVOKE",
+-            target = "Lnet/minecraft/world/item/trading/Merchant;notifyTrade(Lnet/minecraft/world/item/trading/MerchantOffer;)V")
+-    )
+-    private void onTrade(Player player, ItemStack stack, CallbackInfo ci) {
+-        if(PLAYER_TRADES.isNeeded() && !player.level().isClientSide())
+-        {
+-            PLAYER_TRADES.onTrade((ServerPlayer) player, merchant, slots.getActiveOffer());
++            target = "Lnet/minecraft/world/item/trading/Merchant;processTrade(Lnet/minecraft/world/item/trading/MerchantOffer;Lio/papermc/paper/event/player/PlayerPurchaseEvent;)V"))
++    private void onTrade(Player player, ItemStack stack, CallbackInfo ci,
++                         @com.llamalad7.mixinextras.sugar.Local net.minecraft.world.item.trading.MerchantOffer offer) {
++        if (player instanceof ServerPlayer buyer && PLAYER_TRADES.isNeeded()) {
++            PLAYER_TRADES.onTrade(buyer, merchant, offer);
+         }
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/PlayerList_coreMixin.java b/src/main/java/carpet/mixins/PlayerList_coreMixin.java
+index 6352720d1223f0042fea7a31818da0f48d41a8f4..7496c5c55b0136c81dc65251634252d1db643e33 100644
+--- a/src/main/java/carpet/mixins/PlayerList_coreMixin.java
++++ b/src/main/java/carpet/mixins/PlayerList_coreMixin.java
+@@ -1,33 +1,41 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
+-import carpet.CarpetServer;
++import carpet.logging.LoggerRegistry;
+ import carpet.network.ServerNetworkHandler;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.network.Connection;
+-import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.network.CommonListenerCookie;
+ import net.minecraft.server.players.PlayerList;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
++/**
++ * These callbacks run on the player's owning region, after successful placement.
++ */
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(PlayerList.class)
+-public class PlayerList_coreMixin
+-{
+-
++@Mixin(value = PlayerList.class, remap = false)
++public abstract class PlayerList_coreMixin {
+     @Inject(method = "placeNewPlayer", at = @At("RETURN"))
+-    private void onPlayerConnected(Connection connection, ServerPlayer player, CommonListenerCookie i, CallbackInfo ci)
+-    {
+-        CarpetServer.onPlayerLoggedIn(player);
++    private void carpet$joined(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
++        ServerNetworkHandler.onPlayerJoin(player);
++        LoggerRegistry.playerConnected(player);
++        // Scarpet and extension callbacks need a separate Folia-aware executor.
++        // They access global script state and live entity state in the same callback.
+     }
+
++    @Inject(method = "remove(Lnet/minecraft/server/level/ServerPlayer;Lnet/kyori/adventure/text/Component;)Lnet/kyori/adventure/text/Component;", at = @At("HEAD"))
++    private void carpet$left(ServerPlayer player, net.kyori.adventure.text.Component message,
++                             CallbackInfoReturnable<net.kyori.adventure.text.Component> cir) {
++        ServerNetworkHandler.onPlayerLoggedOut(player);
++        LoggerRegistry.playerDisconnected(player);
++    }
+     @Inject(method = "sendLevelInfo", at = @At("RETURN"))
+-    private void onLevelChanged(final ServerPlayer serverPlayer, final ServerLevel serverLevel, final CallbackInfo ci)
+-    {
+-        ServerNetworkHandler.sendPlayerLevelData(serverPlayer, serverLevel);
++    private void onLevelChanged(ServerPlayer player, ServerLevel level, CallbackInfo ci) {
++        ServerNetworkHandler.sendPlayerLevelData(player, level);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Player_antiCheatDisabledMixin.java b/src/main/java/carpet/mixins/Player_antiCheatDisabledMixin.java
+index b3865c81f68325ba0df3a5024409c05748e3f5a1..825e367241ae32317f83f77cae2819c7fa9a0382 100644
+--- a/src/main/java/carpet/mixins/Player_antiCheatDisabledMixin.java
++++ b/src/main/java/carpet/mixins/Player_antiCheatDisabledMixin.java
+@@ -40,7 +40,7 @@ public abstract class Player_antiCheatDisabledMixin extends LivingEntity
+             ItemStack itemStack_1 = equipment.get(EquipmentSlot.CHEST);
+             if (itemStack_1.getItem() == Items.ELYTRA && !itemStack_1.nextDamageWillBreak()) {
+                 startFallFlying();
+-                cir.setReturnValue(true);
++                cir.setReturnValue(isFallFlying());
+             }
+         }
+     }
+diff --git a/src/main/java/carpet/mixins/Player_xpNoCooldownMixin.java b/src/main/java/carpet/mixins/Player_xpNoCooldownMixin.java
+index 40e961ab7da9db7612077ec61599cb388a7c6fe1..e9e5fb7bec98b88eda0b4187f1fb2b06235498db 100644
+--- a/src/main/java/carpet/mixins/Player_xpNoCooldownMixin.java
++++ b/src/main/java/carpet/mixins/Player_xpNoCooldownMixin.java
+@@ -1,31 +1,65 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.CarpetSettings;
++import fun.bm.lophine.carpet.xpguard.XpPickupOwner;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.player.Player;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.phys.AABB;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Redirect;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+
+ import java.util.List;
+-import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.player.Player;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(Player.class)
++@Mixin(value = Player.class, remap = false)
+ public abstract class Player_xpNoCooldownMixin {
++    @Shadow(remap = false)
++    private void touch(Entity entity) {
++        throw new AssertionError("Mixin shadow");
++    }
+
+-    @Shadow
+-    protected abstract void touch(Entity entity);
+-
+-    @Redirect(method = "aiStep",at = @At(value = "INVOKE", target = "java/util/List.add(Ljava/lang/Object;)Z"))
+-    public boolean processXpOrbCollisions(List<Entity> instance, Object e) {
+-        Entity entity = (Entity) e;
+-        if (CarpetSettings.xpNoCooldown) {
+-            this.touch(entity);
+-            return true;
++    @Inject(method = "aiStep()V",
++            at = @At(value = "INVOKE", target = "Ljava/util/List;isEmpty()Z"),
++            locals = LocalCapture.CAPTURE_FAILHARD, cancellable = true,
++            remap = false, require = 1, expect = 1, allow = 1)
++    private void lophine$touchAllXp(CallbackInfo ci, AABB pickupArea, List<Entity> entities, List<Entity> orbs) {
++        if (!CarpetSettings.xpNoCooldown) {
++            return;
++        }
++        Player player = (Player) (Object) this;
++        if (!TickThread.isTickThreadFor(player)) {
++            ci.cancel();
++            return;
++        }
++        Level level = player.level();
++        if (!XpPickupOwner.ownsPlayer(player, level)) {
++            ci.cancel();
++            return;
++        }
++        // All native non-orb touches already ran. Use their original collection order.
++        for (Entity orb : orbs) {
++            if (!XpPickupOwner.ownsPlayer(player, level)) {
++                ci.cancel();
++                return;
++            }
++            if (!XpPickupOwner.ownsPair(player, orb, level)) {
++                continue;
++            }
++            this.touch(orb);
++            if (!XpPickupOwner.ownsPlayer(player, level)) {
++                // Do not reach shoulder/inventory work on a retired or different owner.
++                ci.cancel();
++                return;
++            }
+         }
+-        return instance.add(entity);
++        // Only the fresh native local list is cleared; no extra RNG draw is made.
++        orbs.clear();
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_antiCheatDisabledMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_antiCheatDisabledMixin.java
+index 84147578387fefb387d9e97906f9b659747cf93e..76d4faafda84d14f8379cfb7d3c227d90e3d10a9 100644
+--- a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_antiCheatDisabledMixin.java
++++ b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_antiCheatDisabledMixin.java
+@@ -51,12 +51,8 @@ public abstract class ServerGamePacketListenerImpl_antiCheatDisabledMixin extend
+         return isSingleplayerOwner() || CarpetSettings.antiCheatDisabled;
+     }
+
+-    @Redirect(method = "handlePlayerPositionChange", require = 0, // don't crash with immersive portals,
+-             at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;isChangingDimension()Z"))
+-    private boolean relaxMoveRestrictions(ServerPlayer serverPlayerEntity)
+-    {
+-        return CarpetSettings.antiCheatDisabled || serverPlayerEntity.isChangingDimension();
++    @Inject(method = "shouldCheckPlayerMovement", at = @At("HEAD"), cancellable = true)
++    private void relaxMoveRestrictions(boolean flying, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
++        if (CarpetSettings.antiCheatDisabled) cir.setReturnValue(false);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_interactionUpdatesMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_interactionUpdatesMixin.java
+index 8dd611d712a0b3ddf065a8d7762942da39e8f54a..63f562867b28fc496770a791e98e96ab87fb2cb1 100644
+--- a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_interactionUpdatesMixin.java
++++ b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_interactionUpdatesMixin.java
+@@ -3,82 +3,62 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.CarpetSettings;
+-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+-import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+-import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
+ import net.minecraft.server.network.ServerGamePacketListenerImpl;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.ServerPlayerGameMode;
++import net.minecraft.world.InteractionHand;
++import net.minecraft.world.InteractionResult;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.level.Level;
++import net.minecraft.world.phys.BlockHitResult;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(ServerGamePacketListenerImpl.class)
+ public class ServerGamePacketListenerImpl_interactionUpdatesMixin
+ {
+-    @Inject(method = "handleUseItemOn", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void beforeBlockInteracted(ServerboundUseItemOnPacket playerInteractBlockC2SPacket_1, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.interactionUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(true);
+-    }
+-
+-    @Inject(method = "handleUseItemOn", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;",
+-            shift = At.Shift.AFTER
+-    ))
+-    private void afterBlockInteracted(ServerboundUseItemOnPacket playerInteractBlockC2SPacket_1, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.interactionUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(false);
++    @WrapOperation(method = "handleUseItemOn", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
++    private InteractionResult carpet$useItemOn(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack, InteractionHand hand, BlockHitResult hit,
++            Operation<InteractionResult> original) {
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        try {
++            if (!CarpetSettings.interactionUpdates) CarpetSettings.impendingFillSkipUpdates.set(true);
++            return original.call(mode, player, level, stack, hand, hit);
++        } finally {
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
++        }
+     }
+
+-    @Inject(method = "handleUseItem", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void beforeItemInteracted(ServerboundUseItemPacket packet, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.interactionUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(true);
++    @WrapOperation(method = "handleUseItem", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;"))
++    private InteractionResult carpet$useItem(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack, InteractionHand hand,
++            Operation<InteractionResult> original) {
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        try {
++            if (!CarpetSettings.interactionUpdates) CarpetSettings.impendingFillSkipUpdates.set(true);
++            return original.call(mode, player, level, stack, hand);
++        } finally {
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
++        }
+     }
+
+-    @Inject(method = "handleUseItem", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;",
+-            shift = At.Shift.AFTER
+-    ))
+-    private void afterItemInteracted(ServerboundUseItemPacket packet, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.interactionUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(false);
++    @WrapOperation(method = "handlePlayerAction", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V"))
++    private void carpet$breakBlock(ServerPlayerGameMode mode, BlockPos pos, ServerboundPlayerActionPacket.Action action, Direction face, int height, int sequence,
++            Operation<Void> original) {
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        try {
++            if (!CarpetSettings.interactionUpdates) CarpetSettings.impendingFillSkipUpdates.set(true);
++            original.call(mode, pos, action, face, height, sequence);
++        } finally {
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
++        }
+     }
+-    @Inject(method = "handlePlayerAction", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void beforeBlockBroken(ServerboundPlayerActionPacket packet, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.interactionUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(true);
+-    }
+-
+-    @Inject(method = "handlePlayerAction", at = @At(
+-            value = "INVOKE",
+-            target ="Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V",
+-            shift = At.Shift.AFTER
+-    ))
+-    private void afterBlockBroken(ServerboundPlayerActionPacket packet, CallbackInfo ci)
+-    {
+-        if (!CarpetSettings.interactionUpdates)
+-            CarpetSettings.impendingFillSkipUpdates.set(false);
+-    }
+-
+ }
+diff --git a/src/main/java/carpet/mixins/ServerPlayerGameMode_antiCheatMixin.java b/src/main/java/carpet/mixins/ServerPlayerGameMode_antiCheatMixin.java
+index 34e0967c0c63df6c1aaae1d271e48ff3d4e2090f..0632ebacc51ba742de73425bbf310495c9a89a75 100644
+--- a/src/main/java/carpet/mixins/ServerPlayerGameMode_antiCheatMixin.java
++++ b/src/main/java/carpet/mixins/ServerPlayerGameMode_antiCheatMixin.java
+@@ -34,7 +34,7 @@ public abstract class ServerPlayerGameMode_antiCheatMixin extends LivingEntity
+     {
+         double maxRange = blockInteractionRange() + d;
+         maxRange = maxRange * maxRange;
+-        if (CarpetSettings.antiCheatDisabled && maxRange < 1024 && getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) < 1024) cir.setReturnValue(true);
++        if (CarpetSettings.antiCheatDisabled && maxRange < 1024 && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level(), pos) && getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) < 1024) cir.setReturnValue(true);
+     }
+
+     @Inject(method = "isWithinEntityInteractionRange(Lnet/minecraft/world/phys/AABB;D)Z", at = @At("HEAD"), cancellable = true)
+@@ -42,6 +42,6 @@ public abstract class ServerPlayerGameMode_antiCheatMixin extends LivingEntity
+     {
+         double maxRange = entityInteractionRange() + d;
+         maxRange = maxRange * maxRange;
+-        if (CarpetSettings.antiCheatDisabled && maxRange < 1024 && aabb.distanceToSqr(getEyePosition()) < 1024) cir.setReturnValue(true);
++        if (CarpetSettings.antiCheatDisabled && maxRange < 1024 && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level(), aabb) && aabb.distanceToSqr(getEyePosition()) < 1024) cir.setReturnValue(true);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ServerPlayerGameMode_scarpetEventsMixin.java b/src/main/java/carpet/mixins/ServerPlayerGameMode_scarpetEventsMixin.java
+index ed06359e4129619c4b8a924be4a30b8c5daad1c9..d5de01a590800c5848e9c1cbb323d31bc2ae9f1e 100644
+--- a/src/main/java/carpet/mixins/ServerPlayerGameMode_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/ServerPlayerGameMode_scarpetEventsMixin.java
+@@ -13,7 +13,6 @@ import net.minecraft.world.InteractionResult;
+ import net.minecraft.world.item.ItemStack;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.block.Block;
+-import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.phys.BlockHitResult;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -21,7 +20,6 @@ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+
+ import static carpet.script.CarpetEventServer.Event.PLAYER_BREAK_BLOCK;
+ import static carpet.script.CarpetEventServer.Event.PLAYER_INTERACTS_WITH_BLOCK;
+@@ -31,27 +29,22 @@ import static carpet.script.CarpetEventServer.Event.PLAYER_INTERACTS_WITH_BLOCK;
+ @Mixin(ServerPlayerGameMode.class)
+ public class ServerPlayerGameMode_scarpetEventsMixin implements ServerPlayerInteractionManagerInterface
+ {
+-    @Shadow public ServerPlayer player;
+-
++    @Shadow @org.spongepowered.asm.mixin.Final protected ServerPlayer player;
+     @Shadow private boolean isDestroyingBlock;
+-
+     @Shadow private BlockPos destroyPos;
+-
+     @Shadow private int lastSentState;
++    @Shadow protected ServerLevel level;
+
+-    @Shadow public ServerLevel level;
+-
+-    @Inject(method = "destroyBlock", locals = LocalCapture.CAPTURE_FAILHARD, cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerLevel;removeBlock(Lnet/minecraft/core/BlockPos;Z)Z",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onBlockBroken(final BlockPos blockPos, final CallbackInfoReturnable<Boolean> cir, final BlockEntity blockEntity, final Block block, final BlockState blockState)
+-    {
+-        if(PLAYER_BREAK_BLOCK.onBlockBroken(player, blockPos, blockState)) {
+-            this.level.sendBlockUpdated(blockPos, blockState, blockState, 3);
+-            cir.setReturnValue(false);
+-            cir.cancel();
++    // Lophine - cancel before Paper opens its drop capture, after BlockBreakEvent.
++    @Inject(method = "destroyBlock", cancellable = true, at = @At(value = "INVOKE",
++            target = "Lorg/bukkit/block/Block;getState()Lorg/bukkit/block/BlockState;"))
++    private void onBlockBroken(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
++        if (PLAYER_BREAK_BLOCK.isNeeded()) {
++            BlockState state = level.getBlockState(pos);
++            if (PLAYER_BREAK_BLOCK.onBlockBroken(player, pos, state)) {
++                level.sendBlockUpdated(pos, state, state, Block.UPDATE_ALL);
++                cir.setReturnValue(false);
++            }
+         }
+     }
+
+@@ -66,23 +59,21 @@ public class ServerPlayerGameMode_scarpetEventsMixin implements ServerPlayerInte
+     }
+
+     @Override
+-    public BlockPos getCurrentBreakingBlock()
+-    {
+-        if (!isDestroyingBlock) return null;
+-        return destroyPos;
++    public BlockPos getCurrentBreakingBlock() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Scarpet native bridge requires the entity owner");
++        return this.isDestroyingBlock ? this.destroyPos : null;
+     }
+
+     @Override
+-    public int getCurrentBlockBreakingProgress()
+-    {
+-        if (!isDestroyingBlock) return -1;
+-        return lastSentState;
++    public int getCurrentBlockBreakingProgress() {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Scarpet native bridge requires the entity owner");
++        return this.isDestroyingBlock ? this.lastSentState : -1;
+     }
+
+     @Override
+-    public void setBlockBreakingProgress(int progress)
+-    {
+-        lastSentState = Mth.clamp(progress, -1, 10);
+-        level.destroyBlockProgress(-1*this.player.getId(), destroyPos, lastSentState);
++    public void setBlockBreakingProgress(int progress) {
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(this.player, "Scarpet native bridge requires the entity owner");
++        this.lastSentState = Mth.clamp(progress, -1, 10);
++        this.level.destroyBlockProgress(-this.player.getId(), this.destroyPos, this.lastSentState);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ServerStatus_motdMixin.java b/src/main/java/carpet/mixins/ServerStatus_motdMixin.java
+index 6f7f247d4d6d556212af5d9d165854368a705ecb..4e1a117bc6a056a0b347db0bbf19cf8f24234e56 100644
+--- a/src/main/java/carpet/mixins/ServerStatus_motdMixin.java
++++ b/src/main/java/carpet/mixins/ServerStatus_motdMixin.java
+@@ -1,26 +1,20 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
+ import carpet.CarpetSettings;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.network.protocol.status.ServerStatus;
++import com.destroystokyo.paper.event.server.PaperServerListPingEvent;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ServerStatus.class)
+-public class ServerStatus_motdMixin
+-{
+-    @Inject(method = "description", at = @At("HEAD"), cancellable = true)
+-    private void getDescriptionAlternative(CallbackInfoReturnable<Component> cir)
+-    {
+-        if (!CarpetSettings.customMOTD.equals("_"))
+-        {
+-            cir.setReturnValue(Component.literal(CarpetSettings.customMOTD));
+-            cir.cancel();
+-        }
++@Mixin(targets = "com.destroystokyo.paper.network.PaperServerListPingEventImpl", remap = false)
++public abstract class ServerStatus_motdMixin {
++    @Inject(method = "<init>", at = @At("RETURN"), require = 1)
++    private void carpet$defaultMotd(CallbackInfo ci) {
++        String configured = CarpetSettings.customMOTD;
++        if (configured != null && !configured.equals("_"))
++            ((PaperServerListPingEvent) (Object) this).motd(net.kyori.adventure.text.Component.text(configured));
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/SetBlockCommand_fillUpdatesMixin.java b/src/main/java/carpet/mixins/SetBlockCommand_fillUpdatesMixin.java
+index 996f524f6342a9d110e9fee33eae6195c57ed819..9aa0a892d2b1256fb62ac1f50332fa0e6d40ba18 100644
+--- a/src/main/java/carpet/mixins/SetBlockCommand_fillUpdatesMixin.java
++++ b/src/main/java/carpet/mixins/SetBlockCommand_fillUpdatesMixin.java
+@@ -16,7 +16,20 @@ import org.spongepowered.asm.mixin.injection.Redirect;
+ @Mixin(SetBlockCommand.class)
+ public class SetBlockCommand_fillUpdatesMixin
+ {
+-    @Redirect(method = "setBlock", at = @At(
++    // Folia performs placement on the owning region after the command scope has ended.
++    @Redirect(method = "lambda$setBlock$0", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/commands/arguments/blocks/BlockInput;place(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;I)Z"))
++    private static boolean carpet$place(net.minecraft.commands.arguments.blocks.BlockInput input, ServerLevel level, BlockPos pos, int flags) {
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        try {
++            if (!CarpetSettings.fillUpdates) CarpetSettings.impendingFillSkipUpdates.set(true);
++            return input.place(level, pos, flags);
++        } finally {
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
++        }
++    }
++
++    @Redirect(method = "lambda$setBlock$0", at = @At(
+             value = "INVOKE",
+             target =  "Lnet/minecraft/server/level/ServerLevel;updateNeighboursOnBlockSet(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"
+     ))
+diff --git a/src/main/java/carpet/mixins/StructureBlockEntity_fillUpdatesMixin.java b/src/main/java/carpet/mixins/StructureBlockEntity_fillUpdatesMixin.java
+index 49c9d72bb6c52305cf1c442e4ca6f94703ab4b00..8174ec1781a7b544cffe90171d33d042097ee26f 100644
+--- a/src/main/java/carpet/mixins/StructureBlockEntity_fillUpdatesMixin.java
++++ b/src/main/java/carpet/mixins/StructureBlockEntity_fillUpdatesMixin.java
+@@ -24,7 +24,8 @@ public abstract class StructureBlockEntity_fillUpdatesMixin
+     ))
+     private boolean onStructurePlacen(StructureTemplate structure, ServerLevelAccessor serverWorldAccess, BlockPos pos, BlockPos blockPos, StructurePlaceSettings placementData, RandomSource random, int i)
+     {
+-        if(!CarpetSettings.fillUpdates)
++        boolean previous = CarpetSettings.impendingFillSkipUpdates.get();
++        if (!CarpetSettings.fillUpdates)
+             CarpetSettings.impendingFillSkipUpdates.set(true);
+         try
+         {
+@@ -32,7 +33,7 @@ public abstract class StructureBlockEntity_fillUpdatesMixin
+         }
+         finally
+         {
+-            CarpetSettings.impendingFillSkipUpdates.set(false);
++            CarpetSettings.impendingFillSkipUpdates.set(previous);
+         }
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/SystemReport_addScarpetAppsMixin.java b/src/main/java/carpet/mixins/SystemReport_addScarpetAppsMixin.java
+index 75a218c94d487dc68ffab719acb63504d5a85877..e174cb521203a4fbd9d532b4272178d5a2423a94 100644
+--- a/src/main/java/carpet/mixins/SystemReport_addScarpetAppsMixin.java
++++ b/src/main/java/carpet/mixins/SystemReport_addScarpetAppsMixin.java
+@@ -13,6 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+ import carpet.CarpetServer;
++import java.util.List;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(SystemReport.class)
+@@ -22,9 +23,11 @@ public abstract class SystemReport_addScarpetAppsMixin
+
+     @Inject(method = "<init>", at = @At("RETURN"))
+     private void fillSystemDetails(CallbackInfo info) {
+-        if (CarpetServer.scriptServer == null || CarpetServer.scriptServer.modules.isEmpty()) return;
+-        setDetail("Loaded Scarpet Apps", () -> {
+-            return CarpetServer.scriptServer.modules.keySet().stream().collect(Collectors.joining("\n\t\t", "\n\t\t", ""));
+-        });
++        var scripts = CarpetServer.scriptServer;
++        if (scripts == null) return;
++        var names = List.copyOf(scripts.modules.keySet());
++        if (!names.isEmpty()) {
++            setDetail("Loaded Scarpet Apps", () -> names.stream().sorted().collect(Collectors.joining("\n\t\t", "\n\t\t", "")));
++        }
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/TicketStorage_scarpetMixin.java b/src/main/java/carpet/mixins/TicketStorage_scarpetMixin.java
+index 33e07f9c310c7b662693148ff56550696c018160..ae223aa9108edbc505bfec446d51957d5c6d78c8 100644
+--- a/src/main/java/carpet/mixins/TicketStorage_scarpetMixin.java
++++ b/src/main/java/carpet/mixins/TicketStorage_scarpetMixin.java
+@@ -6,7 +6,7 @@ import carpet.fakes.TicketsFetcherInterface;
+ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+ import net.minecraft.server.level.Ticket;
+ import net.minecraft.world.level.TicketStorage;
+-import org.spongepowered.asm.mixin.Final;
++import net.minecraft.server.level.ChunkMap;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+
+@@ -16,11 +16,17 @@ import java.util.List;
+ @Mixin(TicketStorage.class)
+ public class TicketStorage_scarpetMixin implements TicketsFetcherInterface
+ {
+-    @Shadow @Final private Long2ObjectOpenHashMap<List<Ticket>> tickets;
++    @Shadow private ChunkMap chunkMap;
+
+     @Override
+     public Long2ObjectOpenHashMap<List<Ticket>> getTicketsByPosition()
+     {
+-        return tickets;
++        // Lophine - Moonrise copies each ticket section under its own lock.
++        var tickets = this.chunkMap.level.moonrise$getChunkTaskScheduler().chunkHolderManager.getTicketsCopy();
++        var result = new Long2ObjectOpenHashMap<List<Ticket>>(tickets.size());
++        for (var entry : tickets.long2ObjectEntrySet()) {
++            result.put(entry.getLongKey(), List.copyOf(entry.getValue()));
++        }
++        return result;
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Villager_aiMixin.java b/src/main/java/carpet/mixins/Villager_aiMixin.java
+index 716ff906e35350318abe3d60ed434c9bd83e4fe5..e66ed39c3b0bde41092356f97a80f31c8905ecb5 100644
+--- a/src/main/java/carpet/mixins/Villager_aiMixin.java
++++ b/src/main/java/carpet/mixins/Villager_aiMixin.java
+@@ -53,6 +53,10 @@ public abstract class Villager_aiMixin extends AbstractVillager
+
+     @Shadow public abstract void eatAndDigestFood();
+
++    @org.spongepowered.asm.mixin.Unique private boolean carpet$tracking;
++    @org.spongepowered.asm.mixin.Unique private boolean carpet$visible;
++    @org.spongepowered.asm.mixin.Unique private net.minecraft.network.chat.Component carpet$name;
++
+     int totalFood;
+     boolean hasBed;
+     int displayAge;
+@@ -65,7 +69,22 @@ public abstract class Villager_aiMixin extends AbstractVillager
+     @Inject(method = "tick", at = @At("HEAD"))
+     private void ontick(CallbackInfo ci)
+     {
+-        if (MobAI.isTracking(this, MobAI.TrackingType.IRON_GOLEM_SPAWNING))
++        boolean golems = MobAI.isTracking(this, MobAI.TrackingType.IRON_GOLEM_SPAWNING);
++        if (!golems && !MobAI.isTracking(this, MobAI.TrackingType.BREEDING)) {
++            if (carpet$tracking) {
++                setCustomName(carpet$name);
++                setCustomNameVisible(carpet$visible);
++                carpet$name = null;
++                carpet$tracking = false;
++            }
++            return;
++        }
++        if (!carpet$tracking) {
++            carpet$name = getCustomName();
++            carpet$visible = isCustomNameVisible();
++            carpet$tracking = true;
++        }
++        if (golems)
+         {
+             long time;
+             Optional<Boolean> last_seen = this.brain.getMemory(MemoryModuleType.GOLEM_DETECTED_RECENTLY);
+@@ -98,7 +117,7 @@ public abstract class Villager_aiMixin extends AbstractVillager
+                     (recentlySeen?"rb ":"lb ")+time ));
+             this.setCustomNameVisible(true);
+         }
+-        else if (MobAI.isTracking(this, MobAI.TrackingType.BREEDING))
++        else
+         {
+             if (tickCount % 50 == 0 || tickCount < 20)
+             {
+@@ -140,11 +159,21 @@ public abstract class Villager_aiMixin extends AbstractVillager
+             }
+             else if (itemStack_1.getItem() == Items.ROTTEN_FLESH)
+             {
+-                while(countFoodPointsInInventory() >= 12) eatAndDigestFood();
++                int food = countFoodPointsInInventory();
++                while (food >= 12) {
++                    eatAndDigestFood();
++                    int remaining = countFoodPointsInInventory();
++                    if (remaining >= food) break;
++                    food = remaining;
++                }
+
+             }
+             else if (itemStack_1.is(ItemTags.BEDS))
+             {
++                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level(), blockPosition(), 64)) {
++                    cir.setReturnValue(InteractionResult.FAIL);
++                    return;
++                }
+                 List<PoiRecord> list_1 = ((ServerLevel) level()).getPoiManager().getInRange(
+                         type -> type.is(PoiTypes.HOME),
+                         blockPosition(),
+diff --git a/src/main/java/carpet/mixins/WoolCarpetBlock_placeMixin.java b/src/main/java/carpet/mixins/WoolCarpetBlock_placeMixin.java
+index 9fdd861ee726e2ddce80e8eb67ef49dc8acdf1fe..cb54570ea23df449042ba6e25c0c34cbd0f85c42 100644
+--- a/src/main/java/carpet/mixins/WoolCarpetBlock_placeMixin.java
++++ b/src/main/java/carpet/mixins/WoolCarpetBlock_placeMixin.java
+@@ -1,34 +1,42 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+
++import carpet.CarpetSettings;
+ import carpet.utils.WoolTool;
+-import net.minecraft.server.level.ServerLevel;
++import com.llamalad7.mixinextras.sugar.Local;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.world.item.context.BlockPlaceContext;
+-import net.minecraft.world.level.block.Block;
++import net.minecraft.world.InteractionResult;
++import net.minecraft.world.item.BlockItem;
++import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.item.context.UseOnContext;
+ import net.minecraft.world.level.block.WoolCarpetBlock;
+-import net.minecraft.world.level.block.state.BlockState;
++import org.bukkit.craftbukkit.block.CraftBlockState;
+ import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+-@ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(WoolCarpetBlock.class) // WoolCarpetBlock
+-public abstract class WoolCarpetBlock_placeMixin extends Block
+-{
++import java.util.List;
+
+-    public WoolCarpetBlock_placeMixin(Properties block$Settings_1)
+-    {
+-        super(block$Settings_1);
+-    }
++import static carpet.script.CarpetEventServer.Event.PLAYER_PLACES_BLOCK;
+
+-    @Override
+-    public BlockState getStateForPlacement(BlockPlaceContext context)
+-    {
+-        BlockState state = super.getStateForPlacement(context);
+-        if (context.getPlayer() != null && !context.getLevel().isClientSide())
+-        { // getColor()
+-            WoolTool.carpetPlacedAction(((WoolCarpetBlock)(Object)this).getColor(), (ServerPlayer) context.getPlayer(), context.getClickedPos(), (ServerLevel) context.getLevel());
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(ItemStack.class)
++public abstract class WoolCarpetBlock_placeMixin {
++    // Lophine - deliver both callbacks once, after Paper accepts the placement, including multi-block items.
++    @Inject(method = "useOn", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerLevel;notifyAndUpdatePhysics(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/block/state/BlockState;II)V"))
++    private void carpet$placed(UseOnContext context, CallbackInfoReturnable<InteractionResult> cir,
++                               @Local(ordinal = 0) List<CraftBlockState> captured, @Local CraftBlockState snapshot,
++                               @Local(ordinal = 1) ItemStack before) {
++        if (snapshot != captured.getFirst() || !(before.getItem() instanceof BlockItem item)
++                || !(context.getPlayer() instanceof ServerPlayer player)) return;
++        var pos = snapshot.getPosition();
++        if (item.getBlock() instanceof WoolCarpetBlock carpet && CarpetSettings.carpets) {
++            WoolTool.carpetPlacedAction(carpet.getColor(), player, pos, player.level());
++        }
++        if (PLAYER_PLACES_BLOCK.isNeeded()) {
++            PLAYER_PLACES_BLOCK.onBlockPlaced(player, pos, context.getHand(), before);
+         }
+-        return state;
+     }
+ }
+diff --git a/src/main/java/carpet/script/CarpetScriptServer.java b/src/main/java/carpet/script/CarpetScriptServer.java
+index a03b67790a61d6809f87134d36bd203a52fd350a..21ec820b266d0059dedb9402037c65159f07aa07 100644
+--- a/src/main/java/carpet/script/CarpetScriptServer.java
++++ b/src/main/java/carpet/script/CarpetScriptServer.java
+@@ -65,7 +65,7 @@ public class CarpetScriptServer extends ScriptServer
+     public Map<String, CarpetScriptHost> modules;
+     public Set<String> unloadableModules;
+     public long tickStart;
+-    public boolean stopAll;
++    public volatile boolean stopAll;
+     public int tickDepth;
+     private Set<String> holyMoly;
+     public CarpetEventServer events;
+@@ -120,7 +120,7 @@ public class CarpetScriptServer extends ScriptServer
+     private void init()
+     {
+         events = new CarpetEventServer(this);
+-        modules = new HashMap<>();
++        modules = new java.util.concurrent.ConcurrentHashMap<>();
+         unloadableModules = new HashSet<>();
+         tickStart = 0L;
+         stopAll = false;
+diff --git a/src/main/java/carpet/script/value/ScreenValue.java b/src/main/java/carpet/script/value/ScreenValue.java
+index bcc5d5377845f208a3b726480354d8a4e9d7f528..bf91d2525b43f4c991e16283d116abc2515fb05b 100644
+--- a/src/main/java/carpet/script/value/ScreenValue.java
++++ b/src/main/java/carpet/script/value/ScreenValue.java
+@@ -135,10 +135,6 @@ public class ScreenValue extends Value
+     {
+         this.name = name;
+         this.typestring = type.toLowerCase();
+-        if (callback != null)
+-        {
+-            throw new InternalExpressionException("Scarpet screen callbacks require the interpreter continuation runtime");
+-        }
+         this.callback = callback;
+         this.hostname = c.host.getName();
+         this.scriptServer = (CarpetScriptServer) c.host.scriptServer();
+@@ -182,13 +178,11 @@ public class ScreenValue extends Value
+
+     public void close()
+     {
+-        if (this.player.containerMenu != this.player.inventoryMenu)
++        if (this.screenHandler != null && this.player.containerMenu == this.screenHandler)
+         {
+-            //prevent recursion when closing screen in closing screen callback by doing this before triggering event
+             this.inventory = null;
+-            this.player.containerMenu = this.player.inventoryMenu;
+-            this.player.closeContainer();
+             this.screenHandler = null;
++            this.player.closeContainer();
+         }
+     }
+
+@@ -209,7 +203,33 @@ public class ScreenValue extends Value
+
+     private boolean callListener(ServerPlayer player, String action, Map<Value, Value> data)
+     {
+-        throw new UnsupportedOperationException("Scarpet screen callbacks require the interpreter continuation runtime");
++        // Lophine - menu decisions are synchronous on the viewer's owning region.
++        if (player != this.player || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)
++                || scriptServer == null || scriptServer.stopAll) return false;
++        Value playerValue = EntityValue.of(player);
++        Value actionValue = StringValue.of(action);
++        Value dataValue = MapValue.wrap(data);
++        List<Value> args = Arrays.asList(this, playerValue, actionValue, dataValue);
++        CarpetScriptHost appHost = scriptServer.getAppHostByName(this.hostname);
++        if (appHost == null)
++        {
++            if (!"close".equals(action)) this.close();
++            this.screenHandler = null;
++            return false;
++        }
++        PermissionSet runPermissionLevel = Vanilla.MinecraftServer_getRunPermissionLevel(player.level().getServer());
++        CommandSourceStack source = player.createCommandSourceStack().withPermission(runPermissionLevel);
++        CarpetScriptHost executingHost = appHost.retrieveForExecution(source, player);
++        try
++        {
++            Value cancelValue = executingHost.callUDF(source, callback, args);
++            return cancelValue.getString().equals("cancel");
++        }
++        catch (NullPointerException | InvalidCallbackException | IntegrityException error)
++        {
++            CarpetScriptServer.LOG.error("Got exception when running screen event call ", error);
++            return false;
++        }
+     }
+
+     private void addListenerCallback(AbstractContainerMenu screenHandler)
+@@ -247,6 +267,7 @@ public class ScreenValue extends Value
+             public void onClose(ServerPlayer player)
+             {
+                 Map<Value, Value> data = new HashMap<>();
++                ScreenValue.this.screenHandler = null;
+                 ScreenValue.this.callListener(player, "close", data);
+             }
+
+diff --git a/src/main/java/carpet/utils/MobAI.java b/src/main/java/carpet/utils/MobAI.java
+index 1b6771675cd03219f8107ac04139800c0e93d78b..4663c9e9bdc5759dbba022ba531cdd8091c0ba79 100644
+--- a/src/main/java/carpet/utils/MobAI.java
++++ b/src/main/java/carpet/utils/MobAI.java
+@@ -3,8 +3,6 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+
+ 
+ import carpet.CarpetServer;
+-import com.google.common.collect.Sets;
+-import java.util.HashMap;
+ import java.util.HashSet;
+ import java.util.Map;
+ import java.util.Set;
+@@ -25,7 +23,7 @@ import net.minecraft.world.phys.Vec3;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class MobAI
+ {
+-    private static Map<EntityType<?>, Set<TrackingType>> aiTrackers = new HashMap<>();
++    private static final Map<EntityType<?>, Set<TrackingType>> aiTrackers = new java.util.concurrent.ConcurrentHashMap<>();
+
+     public static void resetTrackers()
+     {
+@@ -45,20 +43,12 @@ public class MobAI
+     public static void clearTracking(final MinecraftServer server, EntityType<? extends Entity> etype)
+     {
+         aiTrackers.remove(etype);
+-        for(ServerLevel world : server.getAllLevels() )
+-        {
+-            for (Entity e: world.getEntities(etype, Entity::hasCustomName))
+-            {
+-                e.setCustomNameVisible(false);
+-                e.setCustomName(null);
+-            }
+-        }
++        // Each tracked villager restores its name on its own next tick.
+     }
+
+     public static void startTracking(EntityType<?> e, TrackingType type)
+     {
+-        aiTrackers.putIfAbsent(e,Sets.newHashSet());
+-        aiTrackers.get(e).add(type);
++        aiTrackers.computeIfAbsent(e, ignored -> java.util.concurrent.ConcurrentHashMap.newKeySet()).add(type);
+     }
+
+     public static Stream<String> availbleTypes(CommandSourceStack source)
