@@ -1,0 +1,1267 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Fri, 18 Dec 2026 18:30:00 +0800
+Subject: [PATCH] carpet-spawn-and-explosion-hooks
+
+Scope spawn tracking to Folia region ticks and preserve Paper's spawn budget.
+Keep the per-explosion ray cache, plugin events and entity knockback path.
+Fold the existing primer motion rules into the native TNT mixin.
+
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index 327e113bcdbe6a6058e335b2ee06a8f3bcdd5470..dd58ba6c8dffb58caee078d2a880ffc0fe11ba59 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -227,7 +227,7 @@ public class CarpetSettings
+     public static volatile int shulkerBoxStackSize = 1; // Referenced from Carpet extra
+
+     @Rule( desc = "Explosions won't destroy blocks", category = {CREATIVE, TNT} )
+-    public static boolean explosionNoBlockDamage = false;
++    public static volatile boolean explosionNoBlockDamage = false;
+
+     @Rule( desc = "Experience will drop from all experience barring blocks with any explosion type", category = {SURVIVAL, FEATURE})
+     public static boolean xpFromExplosions = false;
+@@ -236,7 +236,7 @@ public class CarpetSettings
+     public static volatile boolean tntPrimerMomentumRemoved = false;
+
+     @Rule( desc = "TNT causes less lag when exploding in the same spot and in liquids", category = TNT)
+-    public static boolean optimizedTNT = false;
++    public static volatile boolean optimizedTNT = false;
+
+     private static class CheckOptimizedTntEnabledValidator<T> extends Validator<T>
+     {
+@@ -253,7 +253,7 @@ public class CarpetSettings
+
+     @Rule( desc = "Sets the tnt random explosion range to a fixed value", category = TNT, options = "-1", strict = false,
+             validate = {CheckOptimizedTntEnabledValidator.class, TNTRandomRangeValidator.class}, extra = "Set to -1 for default behavior")
+-    public static double tntRandomRange = -1;
++    public static volatile double tntRandomRange = -1;
+
+     private static class TNTRandomRangeValidator extends Validator<Double> {
+         @Override
+@@ -284,7 +284,7 @@ public class CarpetSettings
+     }
+
+     @Rule( desc = "Merges stationary primed TNT entities", category = TNT )
+-    public static boolean mergeTNT = false;
++    public static volatile boolean mergeTNT = false;
+
+     @Rule(
+             desc = "Lag optimizations for redstone dust",
+@@ -836,7 +836,7 @@ public class CarpetSettings
+     public static volatile boolean placementRotationFix = false;
+
+     @Rule(desc = "Spawning requires much less CPU and Memory", category = OPTIMIZATION)
+-    public static boolean lagFreeSpawning = false;
++    public static volatile boolean lagFreeSpawning = false;
+
+     @Rule(
+             desc = "Increases for testing purposes number of blue skulls shot by the wither",
+diff --git a/src/main/java/carpet/commands/SpawnCommand.java b/src/main/java/carpet/commands/SpawnCommand.java
+index 97a28781cf179519534e67469e7ea8a92177d967..9486a087ffc58cc6984c35e8caa01909ba58558b 100644
+--- a/src/main/java/carpet/commands/SpawnCommand.java
++++ b/src/main/java/carpet/commands/SpawnCommand.java
+@@ -213,10 +213,7 @@ public class SpawnCommand
+
+     private static int resetSpawnRates(CommandSourceStack source)
+     {
+-        for (MobCategory s: SpawnReporter.spawn_tries.keySet())
+-        {
+-            SpawnReporter.spawn_tries.put(s,1);
+-        }
++        SpawnReporter.setRounds(null, 1); // Lophine - publish all round counts together
+         Messenger.m(source, "gi Spawn rates brought to 1 round per tick for all groups.");
+
+         return 1;
+@@ -225,7 +222,7 @@ public class SpawnCommand
+     private static int setSpawnRates(CommandSourceStack source, String mobtype, int rounds) throws CommandSyntaxException
+     {
+         MobCategory cat = getCategory(mobtype);
+-        SpawnReporter.spawn_tries.put(cat, rounds);
++        SpawnReporter.setRounds(cat, rounds); // Lophine - publish to region threads
+         Messenger.m(source, "gi "+mobtype+" mobs will now spawn "+rounds+" times per tick");
+         return 1;
+     }
+diff --git a/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java b/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java
+index a10c22e8f0eaa258e98cf1a4e247d195eb0b9c51..112b7325ad6553ed41bc29c39bffb0aa8c7aa27d 100644
+--- a/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java
++++ b/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java
+@@ -32,7 +32,6 @@ public class ExplosionLogHelper
+
+     private static long lastGametime = 0;
+     private static int explosionCountInCurrentGT = 0;
+-    private static boolean newTick;
+
+     public ExplosionLogHelper(double x, double y, double z, float power, boolean createFire, Explosion.BlockInteraction blockDestructionType, RegistryAccess regs) {
+         this.power = power;
+@@ -49,24 +48,28 @@ public class ExplosionLogHelper
+
+     public void onExplosionDone(long gametime)
+     {
+-        newTick = false;
+-        if (!(lastGametime == gametime)){
+-            explosionCountInCurrentGT = 0;
+-            lastGametime = gametime;
+-            newTick = true;
++        // Lophine - snapshot the sequence before sending messages to subscribers.
++        final boolean newTick;
++        final int sequence;
++        synchronized (ExplosionLogHelper.class) {
++            newTick = lastGametime != gametime;
++            if (newTick) {
++                explosionCountInCurrentGT = 0;
++                lastGametime = gametime;
++            }
++            sequence = ++explosionCountInCurrentGT;
+         }
+-        explosionCountInCurrentGT++;
+         LoggerRegistry.getLogger("explosions").log( (option) -> {
+             List<Component> messages = new ArrayList<>();
+             if(newTick) messages.add(c("wb tick : ", "d " + gametime));
+             if ("brief".equals(option))
+             {
+-                messages.add( c("d #" + explosionCountInCurrentGT,"gb ->",
++                messages.add( c("d #" + sequence,"gb ->",
+                         Messenger.dblt("l", pos.x, pos.y, pos.z), (affectBlocks)?"m  (affects blocks)":"m  (doesn't affect blocks)" ));
+             }
+             if ("full".equals(option))
+             {
+-                messages.add( c("d #" + explosionCountInCurrentGT,"gb ->", Messenger.dblt("l", pos.x, pos.y, pos.z) ));
++                messages.add( c("d #" + sequence,"gb ->", Messenger.dblt("l", pos.x, pos.y, pos.z) ));
+                 messages.add(c("w   affects blocks: ", "m " + this.affectBlocks));
+                 messages.add(c("w   creates fire: ", "m " + this.createFire));
+                 messages.add(c("w   power: ", "c " + this.power));
+diff --git a/src/main/java/carpet/logging/logHelpers/TNTLogHelper.java b/src/main/java/carpet/logging/logHelpers/TNTLogHelper.java
+index 20f6947958dfaa05de1373b2354d5e18aa571eb9..432337143126daf5359919cf180bf0db8c656a10 100644
+--- a/src/main/java/carpet/logging/logHelpers/TNTLogHelper.java
++++ b/src/main/java/carpet/logging/logHelpers/TNTLogHelper.java
+@@ -31,18 +31,24 @@ public class TNTLogHelper
+      */
+     public void onExploded(double x, double y, double z, long gametime)
+     {
+-        if (!(lastGametime == gametime)){
+-            tntCount = 0;
+-            lastGametime = gametime;
++        // Lophine - snapshot the sequence before sending messages to subscribers.
++        final boolean newTick;
++        final int sequence;
++        synchronized (TNTLogHelper.class) {
++            newTick = lastGametime != gametime;
++            if (newTick) {
++                tntCount = 0;
++                lastGametime = gametime;
++            }
++            sequence = ++tntCount;
+         }
+-        tntCount++;
+         LoggerRegistry.getLogger("tnt").log( (option) -> switch (option) {
+             case "brief" -> new Component[]{Messenger.c(
+                     "l P ", Messenger.dblt("l", primedX, primedY, primedZ),
+                     "w  ", Messenger.dblt("l", primedAngle.x, primedAngle.y, primedAngle.z),
+                     "r  E ", Messenger.dblt("r", x, y, z))};
+             case "full" -> new Component[]{Messenger.c(
+-                    "r #" + tntCount,
++                    "r #" + sequence,
+                     "m @" + gametime,
+                     "g : ",
+                     "l P ", Messenger.dblf("l", primedX, primedY, primedZ),
+diff --git a/src/main/java/carpet/mixins/Explosion_optimizedTntMixin.java b/src/main/java/carpet/mixins/Explosion_optimizedTntMixin.java
+index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629aff90ad8 100644
+--- a/src/main/java/carpet/mixins/Explosion_optimizedTntMixin.java
++++ b/src/main/java/carpet/mixins/Explosion_optimizedTntMixin.java
+@@ -1,24 +1,26 @@
+ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import com.llamalad7.mixinextras.sugar.Local;
++import ca.spottedleaf.moonrise.patches.collisions.ExplosionBlockCache;
++import org.spongepowered.asm.mixin.Unique;
++import java.util.ArrayList;
+
+-
+-import carpet.helpers.OptimizedExplosion;
+ import carpet.CarpetSettings;
+ import carpet.logging.LoggerRegistry;
+ import carpet.logging.logHelpers.ExplosionLogHelper;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.monster.breeze.Breeze;
+-import net.minecraft.world.level.BlockGetter;
+ import net.minecraft.world.level.ServerExplosion;
+-import net.minecraft.world.level.material.FluidState;
+ import org.jetbrains.annotations.Nullable;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+ import net.minecraft.core.BlockPos;
+@@ -26,13 +28,10 @@ import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.level.Explosion;
+ import net.minecraft.world.level.ExplosionDamageCalculator;
+-import net.minecraft.world.level.block.Blocks;
+-import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.phys.Vec3;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ import java.util.List;
+-import java.util.Optional;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(value = ServerExplosion.class)
+@@ -44,38 +43,44 @@ public abstract class Explosion_optimizedTntMixin
+
+     private ExplosionLogHelper eLogger;
+
+-    @Inject(method = "calculateExplodedPositions", at = @At("HEAD"),
+-            cancellable = true)
+-    private void calculateExplodedPositionsCM(final CallbackInfoReturnable<List<BlockPos>> cir)
++    // Lophine - reuse Paper's per-explosion cache, never share mutable rays across regions.
++    @Shadow @Final private float radius;
++    @Shadow public boolean wasCanceled;
++    @Unique private float carpet$fixedRange = -1.0F;
++    @Unique private boolean carpet$optimized;
++
++    @Inject(method = "calculateExplodedPositions", at = @At("HEAD"), cancellable = true)
++    private void calculateExplodedPositionsCM(CallbackInfoReturnable<List<BlockPos>> cir)
+     {
+-        if (CarpetSettings.optimizedTNT && !level.isClientSide() && !(getIndirectSourceEntity() instanceof Breeze))
+-        {
+-            cir.setReturnValue(OptimizedExplosion.doExplosionA((Explosion) (Object) this, eLogger));
+-        }
++        carpet$optimized = CarpetSettings.optimizedTNT && !(getIndirectSourceEntity() instanceof Breeze);
++        carpet$fixedRange = carpet$optimized ? (float) CarpetSettings.tntRandomRange : -1.0F;
++        if (CarpetSettings.explosionNoBlockDamage)
++            cir.setReturnValue(new ArrayList<>());
+     }
+
+-    @Inject(method = "interactWithBlocks", at = @At("HEAD"))
+-    private void interactWithBlocksCM(final List<BlockPos> list, final CallbackInfo ci)
++    @Inject(method = "calculateExplodedPositions", cancellable = true,
++            at = @At(value = "FIELD", target = "Lnet/minecraft/world/level/ServerExplosion;CACHED_RAYS:[D", ordinal = 0))
++    private void skipShieldedRays(CallbackInfoReturnable<List<BlockPos>> cir, @Local(ordinal = 0) ExplosionBlockCache origin)
+     {
+-        if (eLogger != null)
+-        {
+-            eLogger.setAffectBlocks( ! list.isEmpty());
+-            eLogger.onExplosionDone(this.level.getGameTime());
+-        }
+-        if (CarpetSettings.explosionNoBlockDamage)
+-        {
+-            list.clear();
+-        }
++        float maxRoll = carpet$fixedRange >= 0.0F ? carpet$fixedRange : 1.0F;
++        if (carpet$optimized && origin.resistance >= radius * (0.7F + maxRoll * 0.6F))
++            cir.setReturnValue(new ArrayList<>());
+     }
+
+-    //optional due to Overwrite in Lithium
+-    //should kill most checks if no block damage is requested
+-    @Redirect(method = "calculateExplodedPositions", require = 0, at = @At(value = "INVOKE",
+-            target ="Lnet/minecraft/world/level/ExplosionDamageCalculator;getBlockExplosionResistance(Lnet/minecraft/world/level/Explosion;Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/material/FluidState;)Ljava/util/Optional;"))
+-    private Optional<Float> noBlockCalcsWithNoBLockDamage(final ExplosionDamageCalculator instance, final Explosion explosion, final BlockGetter blockGetter, final BlockPos blockPos, final BlockState blockState, final FluidState fluidState)
++    @ModifyExpressionValue(method = "calculateExplodedPositions", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/RandomSource;nextFloat()F"))
++    private float useFixedRange(float roll)
+     {
+-        if (CarpetSettings.explosionNoBlockDamage) return Optional.of(Blocks.BEDROCK.getExplosionResistance());
+-        return instance.getBlockExplosionResistance(explosion, blockGetter, blockPos, blockState, fluidState);
++        return carpet$fixedRange >= 0.0F ? carpet$fixedRange : roll;
++    }
++
++    @Inject(method = "interactWithBlocks", at = @At("RETURN"))
++    private void interactWithBlocksCM(List<BlockPos> list, CallbackInfo ci)
++    {
++        if (eLogger != null && !wasCanceled)
++        {
++            eLogger.setAffectBlocks(!list.isEmpty());
++            eLogger.onExplosionDone(level.getGameTime());
++        }
+     }
+
+     @Inject(method = "<init>",
+@@ -88,13 +93,11 @@ public abstract class Explosion_optimizedTntMixin
+         }
+     }
+
+-    @Redirect(method = "hurtEntities",
+-            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pushFromExplosion(Lnet/minecraft/world/phys/Vec3;)V"))
+-    private void setVelocityAndUpdateLogging(Entity entity, Vec3 velocity)
++    @WrapOperation(method = "hurtEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pushFromExplosion(Lnet/minecraft/world/phys/Vec3;)V"))
++    private void setVelocityAndUpdateLogging(Entity entity, Vec3 knockback, Operation<Void> original)
+     {
+-        if (eLogger != null) {
+-            eLogger.onEntityImpacted(entity, velocity.subtract(entity.getDeltaMovement()));
+-        }
+-        entity.push(velocity);
++        if (eLogger != null)
++            eLogger.onEntityImpacted(entity, knockback);
++        original.call(entity, knockback);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Explosion_scarpetEventMixin.java b/src/main/java/carpet/mixins/Explosion_scarpetEventMixin.java
+index d15fe0d75d77b0ebfb81467cf44596cbc3a84580..170ae30c28e19facf61bffbc27d823ce8c119468 100644
+--- a/src/main/java/carpet/mixins/Explosion_scarpetEventMixin.java
++++ b/src/main/java/carpet/mixins/Explosion_scarpetEventMixin.java
+@@ -1,6 +1,10 @@
+ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import net.minecraft.core.BlockPos;
++import org.spongepowered.asm.mixin.Unique;
+
+ import net.minecraft.world.level.ServerExplosion;
+ import org.jetbrains.annotations.Nullable;
+@@ -9,7 +13,6 @@ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+
+ import java.util.ArrayList;
+ import java.util.List;
+@@ -19,7 +22,6 @@ import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.level.Explosion;
+ import net.minecraft.world.phys.Vec3;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+
+ import static carpet.script.CarpetEventServer.Event.EXPLOSION_OUTCOME;
+
+@@ -36,27 +38,40 @@ public abstract class Explosion_scarpetEventMixin
+
+     @Shadow /*@Nullable*/ public abstract /*@Nullable*/ LivingEntity getIndirectSourceEntity();
+
+-    private List<Entity> affectedEntities = new ArrayList<>();
++    // Lophine - publish the Bukkit-filtered list before destruction. Cancelled events return earlier.
++    @Unique private List<Entity> affectedEntities;
+
+     @Inject(method = "explode", at = @At("HEAD"))
+     private void explodeCM(CallbackInfoReturnable<Integer> cir)
+     {
+-        affectedEntities.clear();
++        affectedEntities = EXPLOSION_OUTCOME.isNeeded() ? new ArrayList<>() : null;
++    }
++
++    @WrapOperation(method = "hurtEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onExplosionHit(Lnet/minecraft/world/entity/Entity;)V"))
++    private void onEntityHit(Entity instance, Entity entity, Operation<Void> original)
++    {
++        if (affectedEntities != null)
++            affectedEntities.add(instance);
++        original.call(instance, entity);
++    }
++
++    @Inject(method = "interactWithBlocks", at = @At(value = "INVOKE", target = "Ljava/util/List;iterator()Ljava/util/Iterator;", ordinal = 1))
++    private void onExplosionDone(List<BlockPos> blocks, CallbackInfo ci)
++    {
++        carpet$publishOutcome(blocks);
+     }
+
+-    @Redirect(method = "hurtEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onExplosionHit(Lnet/minecraft/world/entity/Entity;)V"))
+-    private void onEntityHit(Entity instance, Entity entity)
++    @Inject(method = "explode", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/ServerExplosion;hurtEntities()V", shift = At.Shift.AFTER))
++    private void onEntityOnlyExplosion(CallbackInfoReturnable<Integer> cir)
+     {
+-        affectedEntities.add(instance);
+-        instance.onExplosionHit(entity);
++        if (blockInteraction == Explosion.BlockInteraction.KEEP)
++            carpet$publishOutcome(List.of());
+     }
+
+-    @Inject(method = "explode", locals = LocalCapture.CAPTURE_FAILHARD, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/ServerExplosion;hurtEntities()V", shift = At.Shift.AFTER))
+-    private void onExplosionDone(CallbackInfoReturnable<Integer> cir, List list)
++    @Unique
++    private void carpet$publishOutcome(List<BlockPos> blocks)
+     {
+-        if (EXPLOSION_OUTCOME.isNeeded() && !level.isClientSide())
+-        {
+-            EXPLOSION_OUTCOME.onExplosion((ServerLevel) level, source, this::getIndirectSourceEntity, center, radius, fire, list, affectedEntities, blockInteraction);
+-        }
++        if (affectedEntities != null)
++            EXPLOSION_OUTCOME.onExplosion(level, source, this::getIndirectSourceEntity, center, radius, fire, blocks, affectedEntities, blockInteraction);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/NaturalSpawnerMixin.java b/src/main/java/carpet/mixins/NaturalSpawnerMixin.java
+index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648e636b777 100644
+--- a/src/main/java/carpet/mixins/NaturalSpawnerMixin.java
++++ b/src/main/java/carpet/mixins/NaturalSpawnerMixin.java
+@@ -1,29 +1,25 @@
+ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import com.llamalad7.mixinextras.sugar.Local;
++import com.llamalad7.mixinextras.sugar.Share;
++import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
++import fun.bm.lophine.carpet.LagFreeSpawningHelper;
++import java.util.function.Consumer;
++import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+ import carpet.CarpetSettings;
+-import carpet.fakes.LevelInterface;
+ import carpet.utils.SpawnReporter;
+ import net.minecraft.world.entity.EntitySpawnReason;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+-import org.apache.commons.lang3.tuple.Pair;
+-import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+-import java.util.List;
+-import java.util.Map;
+ import net.minecraft.core.BlockPos;
+-import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.tags.BlockTags;
+-import net.minecraft.util.Mth;
+ import net.minecraft.world.DifficultyInstance;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityType;
+@@ -31,289 +27,82 @@ import net.minecraft.world.entity.Mob;
+ import net.minecraft.world.entity.MobCategory;
+ import net.minecraft.world.entity.SpawnGroupData;
+ import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.level.Level;
+ import net.minecraft.world.level.NaturalSpawner;
+ import net.minecraft.world.level.ServerLevelAccessor;
+-import net.minecraft.world.level.block.Block;
+-import net.minecraft.world.level.block.FenceGateBlock;
+-import net.minecraft.world.level.block.state.BlockState;
+ import net.minecraft.world.level.chunk.ChunkAccess;
+ import net.minecraft.world.level.chunk.LevelChunk;
+ import net.minecraft.world.phys.AABB;
+-import net.minecraft.world.phys.shapes.Shapes;
+-import net.minecraft.world.phys.shapes.VoxelShape;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(NaturalSpawner.class)
+ public class NaturalSpawnerMixin
+ {
+-    @Shadow @Final private static int MAGIC_NUMBER;
+-
+-    @Shadow @Final private static MobCategory[] SPAWNING_CATEGORIES;
++    // Lophine - only the Paper overload takes a spawn budget and a per-player tracker.
++    private static final String SPAWN = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;ILjava/util/function/Consumer;)V";
+
+-    @WrapOperation(method = "isValidSpawnPostitionForType",
+-                   at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerLevel;noCollision(Lnet/minecraft/world/phys/AABB;)Z"
+-    ))
+-    private static boolean doesNotCollide(ServerLevel world, AABB bb, Operation<Boolean> original)
++    @WrapOperation(method = "isValidSpawnPostitionForType", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;noCollision(Lnet/minecraft/world/phys/AABB;)Z"))
++    private static boolean doesNotCollide(ServerLevel level, AABB box, Operation<Boolean> original)
+     {
+-        //.doesNotCollide is VERY expensive. On the other side - most worlds are not made of trapdoors in
+-        // various configurations, but solid and 'passable' blocks, like air, water grass, etc.
+-        // checking if in the BB of the entity are only passable blocks is very cheap and covers most cases
+-        // in case something more complex happens - we default to full block collision check
+-        if (!CarpetSettings.lagFreeSpawning)
+-        {
+-            return original.call(world, bb);
+-        }
+-        int minX = Mth.floor(bb.minX);
+-        int minY = Mth.floor(bb.minY);
+-        int minZ = Mth.floor(bb.minZ);
+-        int maxY = Mth.ceil(bb.maxY)-1;
+-        BlockPos.MutableBlockPos blockpos = new BlockPos.MutableBlockPos();
+-        if (bb.getXsize() <= 1) // small mobs
+-        {
+-            for (int y=minY; y <= maxY; y++)
+-            {
+-                blockpos.set(minX,y,minZ);
+-                VoxelShape box = world.getBlockState(blockpos).getCollisionShape(world, blockpos);
+-                if (box != Shapes.empty())
+-                {
+-                    if (box == Shapes.block())
+-                    {
+-                        return false;
+-                    }
+-                    else
+-                    {
+-                        return original.call(world, bb);
+-                    }
+-                }
+-            }
+-            return true;
+-        }
+-        // this code is only applied for mobs larger than 1 block in footprint
+-        int maxX = Mth.ceil(bb.maxX)-1;
+-        int maxZ = Mth.ceil(bb.maxZ)-1;
+-        for (int y = minY; y <= maxY; y++)
+-            for (int x = minX; x <= maxX; x++)
+-                for (int z = minZ; z <= maxZ; z++)
+-                {
+-                    blockpos.set(x, y, z);
+-                    VoxelShape box = world.getBlockState(blockpos).getCollisionShape(world, blockpos);
+-                    if (box != Shapes.empty())
+-                    {
+-                        if (box == Shapes.block())
+-                        {
+-                            return false;
+-                        }
+-                        else
+-                        {
+-                            return original.call(world, bb);
+-                        }
+-                    }
+-                }
+-        int min_below = minY - 1;
+-        // we need to check blocks below for extended hitbox and in that case call
+-        // only applies to 'large mobs', slimes, spiders, magmacubes, ghasts, etc.
+-        for (int x = minX; x <= maxX; x++)
+-        {
+-            for (int z = minZ; z <= maxZ; z++)
+-            {
+-                blockpos.set(x, min_below, z);
+-                BlockState state = world.getBlockState(blockpos);
+-                Block block = state.getBlock();
+-                if (
+-                        state.is(BlockTags.FENCES) ||
+-                        state.is(BlockTags.WALLS) ||
+-                        ((block instanceof FenceGateBlock) && !state.getValue(FenceGateBlock.OPEN))
+-                )
+-                {
+-                    if (x == minX || x == maxX || z == minZ || z == maxZ) return original.call(world, bb);
+-                    return false;
+-                }
+-            }
+-        }
+-        return true;
++        return CarpetSettings.lagFreeSpawning ? LagFreeSpawningHelper.hasNoCollision(level, box) : original.call(level, box);
+     }
+
+-    @Redirect(method = "getMobForSpawn", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/EntityType;create(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/EntitySpawnReason;)Lnet/minecraft/world/entity/Entity;"
+-    ))
+-    private static Entity create(final EntityType<?> entityType, final Level world_1, final EntitySpawnReason entitySpawnReason)
++    @Inject(method = "getMobForSpawn", at = @At("HEAD"), cancellable = true)
++    private static void create(ServerLevel level, EntityType<?> type, CallbackInfoReturnable<Mob> cir)
+     {
+         if (CarpetSettings.lagFreeSpawning)
+-        {
+-            Map<EntityType<?>, Entity> precookedMobs = ((LevelInterface)world_1).getPrecookedMobs();
+-            if (precookedMobs.containsKey(entityType))
+-                //this mob has been <init>'s but not used yet
+-                return precookedMobs.get(entityType);
+-            Entity e = entityType.create(world_1, entitySpawnReason);
+-            precookedMobs.put(entityType, e);
+-            return e;
+-        }
+-        return entityType.create(world_1, entitySpawnReason);
++            cir.setReturnValue(LagFreeSpawningHelper.getOrCreateMob(level, type));
+     }
+
+-    @Redirect(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntityWithPassengers(Lnet/minecraft/world/entity/Entity;)V"
+-    ))
+-    private static void spawnEntity(ServerLevel world, Entity entity_1,
+-                                    MobCategory group, ServerLevel world2, ChunkAccess chunk, BlockPos pos, NaturalSpawner.SpawnPredicate checker, NaturalSpawner.AfterSpawnCallback runner)
++    @ModifyExpressionValue(method = SPAWN, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;distanceToSqr(DDD)D"))
++    private static double getSqDistanceTo(double distance, @Local(argsOnly = true) MobCategory category)
+     {
+-        if (CarpetSettings.lagFreeSpawning)
+-            // we used the mob - next time we will create a new one when needed
+-            ((LevelInterface) world).getPrecookedMobs().remove(entity_1.getType());
+-
+-        if (SpawnReporter.trackingSpawns() && SpawnReporter.local_spawns != null)
+-        {
+-            SpawnReporter.registerSpawn(
+-                    //world.method_27983(), // getDimensionType //dimension.getType(), // getDimensionType
+-                    (Mob) entity_1,
+-                    group, //entity_1.getType().getSpawnGroup(),
+-                    entity_1.blockPosition());
+-        }
+-        if (!SpawnReporter.mockSpawns)
+-            world.addFreshEntityWithPassengers(entity_1);
+-            //world.spawnEntity(entity_1);
++        return CarpetSettings.lagFreeSpawning ? LagFreeSpawningHelper.limitDistanceSq(category, distance) : distance;
+     }
+
+-    @Redirect(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/Mob;finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;"
+-    ))
+-    private static SpawnGroupData spawnEntity(Mob mobEntity, ServerLevelAccessor serverWorldAccess, DifficultyInstance difficulty, EntitySpawnReason spawnReason, SpawnGroupData entityData)
++    @WrapOperation(method = SPAWN, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Mob;finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;"))
++    private static SpawnGroupData finalizeMob(Mob mob, ServerLevelAccessor world, DifficultyInstance difficulty,
++            EntitySpawnReason reason, SpawnGroupData group, Operation<SpawnGroupData> original, @Share("mock") LocalBooleanRef mock)
+     {
+-        if (!SpawnReporter.mockSpawns) // WorldAccess
+-            return mobEntity.finalizeSpawn(serverWorldAccess, difficulty, spawnReason, entityData);
+-        return null;
++        // Evict before callbacks, including cancelled spawns and reentrant plugin calls.
++        LagFreeSpawningHelper.markSpawned((ServerLevel) world, mob.getType());
++        mock.set(SpawnReporter.mockSpawns);
++        return mock.get() ? null : original.call(mob, world, difficulty, reason, group);
+     }
+
+-    @Redirect(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/player/Player;distanceToSqr(DDD)D"
+-    ))
+-    private static double getSqDistanceTo(Player playerEntity, double double_1, double double_2, double double_3,
+-                                          MobCategory entityCategory, ServerLevel serverWorld, ChunkAccess chunk, BlockPos blockPos)
++    @WrapOperation(method = SPAWN, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntityWithPassengers(Lnet/minecraft/world/entity/Entity;Lorg/bukkit/event/entity/CreatureSpawnEvent$SpawnReason;)V"))
++    private static void spawnEntity(ServerLevel world, Entity entity, SpawnReason reason, Operation<Void> original,
++            @Local(argsOnly = true) MobCategory category, @Share("mock") LocalBooleanRef mock)
+     {
+-        double distanceTo = playerEntity.distanceToSqr(double_1, double_2, double_3);
+-        if (CarpetSettings.lagFreeSpawning && distanceTo > 16384.0D && entityCategory != MobCategory.CREATURE)
+-            return 0.0;
+-        return distanceTo;
++        if (!mock.get()) original.call(world, entity, reason);
++        if (SpawnReporter.trackingSpawns() && (mock.get() || (entity.valid && !entity.isRemoved())))
++            SpawnReporter.registerSpawn((Mob) entity, category, entity.blockPosition());
+     }
+
+-
+-
+-    ////
+-
+-    @Redirect(method = "spawnForChunk", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/level/NaturalSpawner;spawnCategoryForChunk(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V"
+-    ))
+-    // inject our repeat of spawns if more spawn ticks per tick are chosen.
+-    private static void spawnMultipleTimes(MobCategory category, ServerLevel world, LevelChunk chunk, NaturalSpawner.SpawnPredicate checker, NaturalSpawner.AfterSpawnCallback runner)
++    // Mock mobs can count toward the simulated cycle, but never toward Paper's per-player map.
++    @WrapOperation(method = SPAWN, at = @At(value = "INVOKE", target = "Ljava/util/function/Consumer;accept(Ljava/lang/Object;)V"))
++    private static void trackRealSpawn(Consumer<Entity> tracker, Object mob, Operation<Void> original,
++            @Share("mock") LocalBooleanRef mock)
+     {
+-        for (int i = 0; i < SpawnReporter.spawn_tries.get(category); i++)
+-        {
+-            NaturalSpawner.spawnCategoryForChunk(category, world, chunk, checker, runner);
+-        }
++        if (!mock.get()) original.call(tracker, mob);
+     }
+
+-    // shrug - why no inject, no idea. need to inject twice more. Will check with the names next week
+-/*
+-    @Redirect(method = "spawn", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/SpawnHelper$Info;isBelowCap(Lnet/minecraft/entity/SpawnGroup;)Z"
+-    ))
+-    // allows to change mobcaps and captures each category try per dimension before it fails due to full mobcaps.
+-    private static boolean changeMobcaps(
+-            SpawnHelper.Info info, SpawnGroup entityCategory,
+-            ServerWorld serverWorld, WorldChunk chunk, SpawnHelper.Info info_outer, boolean spawnAnimals, boolean spawnMonsters, boolean shouldSpawnAnimals
+-    )
++    @WrapOperation(method = "spawnForChunk", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/NaturalSpawner;spawnCategoryForChunk(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/LevelChunk;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;ILjava/util/function/Consumer;)V"))
++    private static void spawnMultipleTimes(MobCategory category, ServerLevel world, LevelChunk chunk,
++            NaturalSpawner.SpawnPredicate checker, NaturalSpawner.AfterSpawnCallback runner, int limit, Consumer<Entity> tracker,
++            Operation<Void> original, @Local(argsOnly = true) NaturalSpawner.SpawnState state)
+     {
+-        DimensionType dim = serverWorld.dimension.getType();
+-        int newCap = (int) ((double)entityCategory.getSpawnCap()*(Math.pow(2.0,(SpawnReporter.mobcap_exponent/4))));
+-        if (SpawnReporter.track_spawns > 0L)
+-        {
+-            int int_2 = SpawnReporter.chunkCounts.get(dim); // eligible chunks for spawning
+-            int int_3 = newCap * int_2 / CHUNK_AREA; //current spawning limits
+-            int mobCount = info.getCategoryToCount().getInt(entityCategory);
+-
+-            if (SpawnReporter.track_spawns > 0L && !SpawnReporter.first_chunk_marker.contains(entityCategory))
+-            {
+-                SpawnReporter.first_chunk_marker.add(entityCategory);
+-                //first chunk with spawn eligibility for that category
+-                Pair key = Pair.of(dim, entityCategory);
+-
+-
+-                int spawnTries = SpawnReporter.spawn_tries.get(entityCategory);
+-
+-                SpawnReporter.spawn_attempts.put(key,
+-                        SpawnReporter.spawn_attempts.get(key) + spawnTries);
+-
+-                SpawnReporter.spawn_cap_count.put(key,
+-                        SpawnReporter.spawn_cap_count.get(key) + mobCount);
+-            }
+-
+-            if (mobCount <= int_3 || SpawnReporter.mock_spawns)
+-            {
+-                //place 0 to indicate there were spawn attempts for a category
+-                //if (entityCategory != EntityCategory.CREATURE || world.getServer().getTicks() % 400 == 0)
+-                // this will only be called once every 400 ticks anyways
+-                SpawnReporter.local_spawns.putIfAbsent(entityCategory, 0L);
+-
+-                //else
+-                //full mobcaps - and key in local_spawns will be missing
+-            }
+-        }
+-        return SpawnReporter.mock_spawns || info.getCategoryToCount().getInt(entityCategory) < newCap;
+-    }
+-
+-*/
+-    //temporary mixin until naming gets fixed
+-
+-    @Inject(method = "spawnForChunk", at = @At("HEAD"))
+-    // allows to change mobcaps and captures each category try per dimension before it fails due to full mobcaps.
+-    private static void checkSpawns(ServerLevel world, LevelChunk chunk, NaturalSpawner.SpawnState info,
+-                                    List<MobCategory> list, CallbackInfo ci)
+-    {
+-        if (SpawnReporter.trackingSpawns())
+-        {
+-            for (MobCategory entityCategory: list)
+-            {
+-
+-                    ResourceKey<Level> dim = world.dimension(); // getDimensionType;
+-                    int newCap = entityCategory.getMaxInstancesPerChunk();  //(int) ((double)entityCategory.getCapacity()*(Math.pow(2.0,(SpawnReporter.mobcap_exponent/4))));
+-                    int int_2 = SpawnReporter.chunkCounts.get(dim); // eligible chunks for spawning
+-                    int int_3 = newCap * int_2 / MAGIC_NUMBER; //current spawning limits
+-                    int mobCount = info.getMobCategoryCounts().getInt(entityCategory);
+-
+-                    if (SpawnReporter.trackingSpawns() && !SpawnReporter.first_chunk_marker.contains(entityCategory))
+-                    {
+-                        SpawnReporter.first_chunk_marker.add(entityCategory);
+-                        //first chunk with spawn eligibility for that category
+-                        Pair<ResourceKey<Level>, MobCategory> key = Pair.of(dim, entityCategory);
+-
+-                        int spawnTries = SpawnReporter.spawn_tries.get(entityCategory);
+-
+-                        SpawnReporter.spawn_attempts.addTo(key, spawnTries);
+-
+-                        SpawnReporter.spawn_cap_count.addTo(key, mobCount);
+-                    }
+-
+-                    if (mobCount <= int_3 || SpawnReporter.mockSpawns) //TODO this will not float with player based mobcaps
+-                    {
+-                        //place 0 to indicate there were spawn attempts for a category
+-                        //if (entityCategory != EntityCategory.CREATURE || world.getServer().getTicks() % 400 == 0)
+-                        // this will only be called once every 400 ticks anyways
+-                        SpawnReporter.local_spawns.putIfAbsent(entityCategory, 0L);
+-
+-                        //else
+-                        //full mobcaps - and key in local_spawns will be missing
+-                    }
+-            }
++        int rounds = SpawnReporter.spawn_tries.getOrDefault(category, 1);
++        if (SpawnReporter.trackingSpawns()) SpawnReporter.attempted(category, state, rounds);
++        if (rounds == 1) {
++            original.call(category, world, chunk, checker, runner, limit, tracker);
++            return;
+         }
++        int[] remaining = {limit};
++        NaturalSpawner.AfterSpawnCallback counted = (mob, target) -> {
++            remaining[0]--;
++            runner.run(mob, target);
++        };
++        for (int i = 0; i < rounds && remaining[0] > 0; i++)
++            original.call(category, world, chunk, checker, counted, remaining[0], tracker);
+     }
+-
+ }
+diff --git a/src/main/java/carpet/mixins/PrimedTntMixin.java b/src/main/java/carpet/mixins/PrimedTntMixin.java
+index 09bbb812f88cfcdf4c363a0bf04aee9f57bd2827..df533a75fc60f51ca26c1f437170f77e7a4e6750 100644
+--- a/src/main/java/carpet/mixins/PrimedTntMixin.java
++++ b/src/main/java/carpet/mixins/PrimedTntMixin.java
+@@ -1,6 +1,9 @@
+ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import net.minecraft.server.level.ServerLevel;
+
+ import carpet.fakes.TntEntityInterface;
+ import carpet.CarpetSettings;
+@@ -15,7 +18,6 @@ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.item.PrimedTnt;
+-import net.minecraft.world.level.Explosion;
+ import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.Vec3;
+
+@@ -34,13 +36,16 @@ public abstract class PrimedTntMixin extends Entity implements TntEntityInterfac
+         super(entityType_1, world_1);
+     }
+
+-
+     @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/LivingEntity;)V",
+                 at = @At("RETURN"))
+     private void modifyTNTAngle(Level world, double x, double y, double z, LivingEntity entity, CallbackInfo ci)
+     {
+-        if (CarpetSettings.hardcodeTNTangle != -1.0D)
+-            setDeltaMovement(-Math.sin(CarpetSettings.hardcodeTNTangle) * 0.02, 0.2, -Math.cos(CarpetSettings.hardcodeTNTangle) * 0.02);
++        // Lophine - preserve constructor RNG and let momentum removal win.
++        double angle = CarpetSettings.hardcodeTNTangle;
++        if (CarpetSettings.tntPrimerMomentumRemoved)
++            setDeltaMovement(0.0D, 0.20000000298023224D, 0.0D);
++        else if (angle != -1.0D)
++            setDeltaMovement(-Math.sin(angle) * 0.02D, 0.2D, -Math.cos(angle) * 0.02D);
+     }
+
+     @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("RETURN"))
+@@ -61,47 +66,42 @@ public abstract class PrimedTntMixin extends Entity implements TntEntityInterfac
+         }
+     }
+
+-
+-    @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/LivingEntity;)V",
+-            at = @At(value = "RETURN"))
+-    private void initTNTLogger(Level world_1, double double_1, double double_2, double double_3,
+-                               LivingEntity livingEntity_1, CallbackInfo ci)
++    // Lophine - keep Paper's gamerule, prime event and damage calculator for every charge.
++    @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/PrimedTnt;explode()V"))
++    private void explodeMerged(PrimedTnt tnt, Operation<Void> original)
+     {
+-        if(CarpetSettings.tntPrimerMomentumRemoved)
+-            this.setDeltaMovement(new Vec3(0.0, 0.20000000298023224D, 0.0));
++        int charges = mergedTNT;
++        mergedTNT = 1;
++        for (int i = 0; i < charges && !tnt.isRemoved(); i++)
++            original.call(tnt);
+     }
+
+-    @Inject(method = "explode", at = @At(value = "HEAD"))
++    @Inject(method = "explode", at = @At(value = "INVOKE", target = "Lorg/bukkit/event/entity/ExplosionPrimeEvent;getRadius()F"))
+     private void onExplode(CallbackInfo ci)
+     {
+-        if (LoggerRegistry.__tnt && logHelper != null)
+-            logHelper.onExploded(getX(), getY(), getZ(), this.level().getGameTime());
+-
+-        if (mergedTNT > 1)
+-            for (int i = 0; i < mergedTNT - 1; i++)
+-                this.level().explode(this, this.getX(), this.getY() + (double)(this.getBbHeight() / 16.0F),
+-                        this.getZ(),
+-                        4.0F,
+-                        Level.ExplosionInteraction.TNT);
++        if (LoggerRegistry.__tnt && logHelper != null && logHelper.initialized)
++            logHelper.onExploded(getX(), getY(), getZ(), level().getGameTime());
+     }
+
+-    @Inject(method = "tick", at = @At(value = "INVOKE",
+-                                        target = "Lnet/minecraft/world/entity/item/PrimedTnt;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V",
+-                                        ordinal = 1))
++    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/item/PrimedTnt;setFuse(I)V"))
+     private void tryMergeTnt(CallbackInfo ci)
+     {
+         // Merge code for combining tnt into a single entity if they happen to exist in the same spot, same fuse, no motion CARPET-XCOM
+-        if(CarpetSettings.mergeTNT){
++        if (CarpetSettings.mergeTNT && level() instanceof ServerLevel world && TickThread.isTickThreadFor(world, getBoundingBox())) {
+             Vec3 velocity = getDeltaMovement();
+             if(!level().isClientSide() && mergeBool && velocity.x == 0 && velocity.y == 0 && velocity.z == 0){
+                 mergeBool = false;
++                PrimedTnt tnt = (PrimedTnt) (Object) this;
+                 for(Entity entity : level().getEntities(this, this.getBoundingBox())){
+-                    if(entity instanceof PrimedTnt && !entity.isRemoved()){
++                    if (entity instanceof PrimedTnt && TickThread.isTickThreadFor(entity) && !entity.isRemoved()) {
+                         PrimedTnt entityTNTPrimed = (PrimedTnt)entity;
+                         Vec3 tntVelocity = entityTNTPrimed.getDeltaMovement();
+                         if(tntVelocity.x == 0 && tntVelocity.y == 0 && tntVelocity.z == 0
+                                 && this.getX() == entityTNTPrimed.getX() && this.getZ() == entityTNTPrimed.getZ() && this.getY() == entityTNTPrimed.getY()
+-                                && getFuse() == entityTNTPrimed.getFuse()){
++                                && getFuse() == entityTNTPrimed.getFuse()
++                                && tnt.explosionPower == entityTNTPrimed.explosionPower
++                                && tnt.isIncendiary == entityTNTPrimed.isIncendiary
++                                && java.util.Objects.equals(tnt.owner, entityTNTPrimed.owner)) {
+                             mergedTNT += ((TntEntityInterface) entityTNTPrimed).getMergedTNT();
+                             entityTNTPrimed.discard(); // discard remove();
+                         }
+diff --git a/src/main/java/carpet/mixins/ServerChunkCacheMixin.java b/src/main/java/carpet/mixins/ServerChunkCacheMixin.java
+index d55464a3de3165a2a110881f045e8a9e0bb4f5bc..d77660892337fb077adfaf6992a776c924a8ed19 100644
+--- a/src/main/java/carpet/mixins/ServerChunkCacheMixin.java
++++ b/src/main/java/carpet/mixins/ServerChunkCacheMixin.java
+@@ -1,26 +1,19 @@
+ package carpet.mixins;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
++import net.minecraft.util.profiling.ProfilerFiller;
+
+ import carpet.utils.SpawnReporter;
+-import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+-import org.apache.commons.lang3.tuple.Pair;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+-import java.util.HashSet;
+-import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.level.DistanceManager;
+ import net.minecraft.server.level.ServerChunkCache;
+ import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.world.entity.MobCategory;
+-import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.storage.LevelData;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ @Mixin(ServerChunkCache.class)
+@@ -28,77 +21,29 @@ public abstract class ServerChunkCacheMixin
+ {
+     @Shadow @Final private ServerLevel level;
+
+-    @Shadow @Final private DistanceManager distanceManager;
+-
+-    @Redirect(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/DistanceManager;getNaturalSpawnChunkCount()I"
+-    ))
+-    //this runs once per world spawning cycle. Allows to grab mob counts and count spawn ticks
+-    private int setupTracking(DistanceManager chunkTicketManager)
++    // Lophine - one cycle per region. An exception must not leak state to another region.
++    @WrapMethod(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;)V")
++    private void trackRegion(ProfilerFiller profiler, Operation<Void> original)
+     {
+-        int j = chunkTicketManager.getNaturalSpawnChunkCount();
+-        ResourceKey<Level> dim = this.level.dimension(); // getDimensionType;
+-        //((WorldInterface)world).getPrecookedMobs().clear(); not needed because mobs are compared with predefined BBs
+-        SpawnReporter.chunkCounts.put(dim, j);
+-
+-        if (SpawnReporter.trackingSpawns())
+-        {
+-            //local spawns now need to be tracked globally cause each calll is just for chunk
+-            SpawnReporter.local_spawns = new Object2LongOpenHashMap<>();
+-            SpawnReporter.first_chunk_marker = new HashSet<>();
+-            for (MobCategory cat : SpawnReporter.cachedMobCategories())
+-            {
+-                Pair<ResourceKey<Level>, MobCategory> key = Pair.of(dim, cat);
+-                SpawnReporter.overall_spawn_ticks.addTo(key, SpawnReporter.spawn_tries.get(cat));
+-            }
++        if (!SpawnReporter.trackingSpawns()) {
++            original.call(profiler);
++            return;
++        }
++        boolean completed = false;
++        SpawnReporter.beginCycle();
++        try {
++            original.call(profiler);
++            completed = true;
++        } finally {
++            SpawnReporter.finishCycle(level, completed);
+         }
+-        return j;
+     }
+
+-
+-    @Inject(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At("RETURN"))
+-    private void onFinishSpawnWorldCycle(CallbackInfo ci)
++    @ModifyExpressionValue(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;)V",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/DistanceManager;getNaturalSpawnChunkCount()I"))
++    private int setupTracking(int count)
+     {
+-        LevelData levelData = this.level.getLevelData(); // levelProperies class
+-        boolean boolean_3 = levelData.getGameTime() % 400L == 0L;
+-        if (SpawnReporter.trackingSpawns() && SpawnReporter.local_spawns != null)
+-        {
+-            for (MobCategory cat: SpawnReporter.cachedMobCategories())
+-            {
+-                ResourceKey<Level> dim = level.dimension(); // getDimensionType;
+-                Pair<ResourceKey<Level>, MobCategory> key = Pair.of(dim, cat);
+-                int spawnTries = SpawnReporter.spawn_tries.get(cat);
+-                if (!SpawnReporter.local_spawns.containsKey(cat))
+-                {
+-                    if (!cat.isPersistent() || boolean_3) // isAnimal
+-                    {
+-                        // fill mobcaps for that category so spawn got cancelled
+-                        SpawnReporter.spawn_ticks_full.addTo(key, spawnTries);
+-                    }
+-
+-                }
+-                else if (SpawnReporter.local_spawns.getLong(cat) > 0)
+-                {
+-                    // tick spawned mobs for that type
+-                    SpawnReporter.spawn_ticks_succ.addTo(key, spawnTries);
+-                    SpawnReporter.spawn_ticks_spawns.addTo(key, SpawnReporter.local_spawns.getLong(cat));
+-                        // this will be off comparing to 1.13 as that would succeed if
+-                        // ANY tries in that round were successful.
+-                        // there will be much more difficult to mix in
+-                        // considering spawn tries to remove, as with warp
+-                        // there is little need for them anyways.
+-                }
+-                else // spawn no mobs despite trying
+-                {
+-                    //tick didn's spawn mobs of that type
+-                    SpawnReporter.spawn_ticks_fail.addTo(key, spawnTries);
+-                }
+-            }
+-        }
+-        SpawnReporter.local_spawns = null;
++        if (SpawnReporter.trackingSpawns()) SpawnReporter.recordChunks(count);
++        return count;
+     }
+-
+-
+-
+ }
+diff --git a/src/main/java/carpet/utils/SpawnReporter.java b/src/main/java/carpet/utils/SpawnReporter.java
+index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05cbd4f392 100644
+--- a/src/main/java/carpet/utils/SpawnReporter.java
++++ b/src/main/java/carpet/utils/SpawnReporter.java
+@@ -46,19 +46,20 @@ import static net.minecraft.world.entity.MobCategory.*;
+
+ import java.util.ArrayList;
+ import java.util.HashMap;
+-import java.util.HashSet;
++import java.util.EnumMap;
++import io.papermc.paper.threadedregions.RegionizedServer;
+ import java.util.List;
+
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class SpawnReporter
+ {
+     private static final MobCategory[] CACHED_MOBCATEGORY_VALUES = MobCategory.values();
+-    public static boolean mockSpawns = false;
++    public static volatile boolean mockSpawns = false;
+
+     public static final HashMap<ResourceKey<Level>, Integer> chunkCounts = new HashMap<>();
+
+     public static final HashMap<Pair<ResourceKey<Level>, MobCategory>, Object2LongOpenHashMap<EntityType<?>>> spawn_stats = new HashMap<>();
+-    public static double mobcap_exponent = 0.0D;
++    public static volatile double mobcap_exponent = 0.0D;
+     
+     public static final Object2LongOpenHashMap<Pair<ResourceKey<Level>, MobCategory>> spawn_attempts = new Object2LongOpenHashMap<>();
+     public static final Object2LongOpenHashMap<Pair<ResourceKey<Level>, MobCategory>> overall_spawn_ticks = new Object2LongOpenHashMap<>();
+@@ -68,29 +69,98 @@ public class SpawnReporter
+     public static final Object2LongOpenHashMap<Pair<ResourceKey<Level>, MobCategory>> spawn_ticks_spawns = new Object2LongOpenHashMap<>();
+     public static final Object2LongOpenHashMap<Pair<ResourceKey<Level>, MobCategory>> spawn_cap_count = new Object2LongOpenHashMap<>();
+     public static final HashMap<Pair<ResourceKey<Level>, MobCategory>, EvictingQueue<Pair<EntityType<?>, BlockPos>>> spawned_mobs = new HashMap<>();
+-    public static final HashMap<MobCategory, Integer> spawn_tries = new HashMap<>();
++    public static volatile HashMap<MobCategory, Integer> spawn_tries = new HashMap<>();
+
+-    private static int spawnTrackingStartTime = 0;
+-    private static BoundingBox trackedSpawningArea = null;
++    private static volatile long spawnTrackingStartTime = 0;
++    private static volatile BoundingBox trackedSpawningArea = null;
+     // in case game gets each thread for each world - these need to belong to workd.
+-    public static Object2LongOpenHashMap<MobCategory> local_spawns = null; // per world
+-    public static HashSet<MobCategory> first_chunk_marker = null;
++    // Lophine - accumulate on the region thread and merge once per tracked cycle.
++    private static volatile long generation;
++    private static final ThreadLocal<Cycle> currentCycle = new ThreadLocal<>();
+
+-    public static void registerSpawn(Mob mob, MobCategory cat, BlockPos pos)
++    private static final class Cycle {
++        final long session = generation;
++        int chunkCount;
++        final EnumMap<MobCategory, Integer> caps = new EnumMap<>(MobCategory.class);
++        final EnumMap<MobCategory, Integer> rounds = new EnumMap<>(MobCategory.class);
++        final EnumMap<MobCategory, List<Pair<EntityType<?>, BlockPos>>> spawns = new EnumMap<>(MobCategory.class);
++    }
++
++    public static void beginCycle()
+     {
+-        if (trackedSpawningArea != null && !trackedSpawningArea.isInside(pos))
+-        {
+-            return;
++        currentCycle.set(new Cycle());
++    }
++
++    public static void recordChunks(int count)
++    {
++        Cycle cycle = currentCycle.get();
++        if (cycle != null) cycle.chunkCount = count;
++    }
++
++    // Publish command edits without changing the field descriptor or locking the spawning loop.
++    public static synchronized void setRounds(MobCategory category, int rounds)
++    {
++        HashMap<MobCategory, Integer> rates = new HashMap<>(spawn_tries);
++        if (category == null) {
++            for (MobCategory cat : cachedMobCategories()) rates.put(cat, 1);
++        } else {
++            rates.put(category, rounds);
+         }
+-        Pair<ResourceKey<Level>, MobCategory> key = Pair.of(mob.level().dimension(), cat);
+-        spawn_stats.get(key).addTo(mob.getType(), 1);
+-        spawned_mobs.get(key).put(Pair.of(mob.getType(), pos));
+-        if (!local_spawns.containsKey(cat))
+-        {
+-            CarpetSettings.LOG.error("Rogue spawn detected for category "+cat.getName()+" for mob "+mob.getType().getDescription().getString()+". If you see this message let carpet peeps know about it on github issues.");
+-            local_spawns.put(cat, 0L);
++        spawn_tries = rates;
++    }
++
++    public static void attempted(MobCategory category, NaturalSpawner.SpawnState state, int rounds)
++    {
++        Cycle cycle = currentCycle.get();
++        if (cycle != null && !cycle.caps.containsKey(category)) {
++            cycle.caps.put(category, state.getMobCategoryCounts().getInt(category));
++            cycle.rounds.put(category, rounds);
++        }
++    }
++
++    public static void registerSpawn(Mob mob, MobCategory cat, BlockPos pos)
++    {
++        Cycle cycle = currentCycle.get();
++        BoundingBox area = trackedSpawningArea;
++        if (cycle != null && cycle.caps.containsKey(cat) && (area == null || area.isInside(pos)))
++            cycle.spawns.computeIfAbsent(cat, ignored -> new ArrayList<>()).add(Pair.of(mob.getType(), pos.immutable()));
++    }
++
++    public static void finishCycle(ServerLevel level, boolean completed)
++    {
++        Cycle cycle = currentCycle.get();
++        currentCycle.remove();
++        if (!completed || cycle == null) return;
++        ResourceKey<Level> dimension = level.dimension();
++        boolean persistent = level.getGameTime() % 400L == 0L;
++        synchronized (SpawnReporter.class) {
++            if (cycle.session != generation || !trackingSpawns()) return;
++            chunkCounts.put(dimension, cycle.chunkCount);
++            for (MobCategory cat : cachedMobCategories()) {
++                Pair<ResourceKey<Level>, MobCategory> key = Pair.of(dimension, cat);
++                int tries = cycle.rounds.getOrDefault(cat, spawn_tries.getOrDefault(cat, 1));
++                overall_spawn_ticks.addTo(key, tries);
++                if (!cycle.caps.containsKey(cat)) {
++                    if (!cat.isPersistent() || persistent) spawn_ticks_full.addTo(key, tries);
++                    continue;
++                }
++                spawn_attempts.addTo(key, tries);
++                spawn_cap_count.addTo(key, cycle.caps.get(cat));
++                List<Pair<EntityType<?>, BlockPos>> spawns = cycle.spawns.get(cat);
++                if (spawns == null) {
++                    spawn_ticks_fail.addTo(key, tries);
++                    continue;
++                }
++                spawn_ticks_succ.addTo(key, tries);
++                spawn_ticks_spawns.addTo(key, spawns.size());
++                var counts = spawn_stats.computeIfAbsent(key, ignored -> new Object2LongOpenHashMap<>());
++                var recent = spawned_mobs.computeIfAbsent(key, ignored -> new EvictingQueue<>());
++                for (var entry : spawns) {
++                    counts.addTo(entry.getLeft(), 1L);
++                    recent.put(entry);
++                }
++            }
+         }
+-        local_spawns.addTo(cat, 1);
+     }
+
+     public static final int MAGIC_NUMBER = (int)Math.pow(17.0D, 2.0D);
+@@ -107,8 +177,8 @@ public class SpawnReporter
+         if (multiline)
+             lst.add(Messenger.s(String.format("Mobcaps for %s:",name)));
+         NaturalSpawner.SpawnState lastSpawner = world.getChunkSource().getLastSpawnState();
+-        Object2IntMap<MobCategory> dimCounts = lastSpawner.getMobCategoryCounts();
+-        int chunkcount = chunkCounts.getOrDefault(dim, -1);
++        Object2IntMap<MobCategory> dimCounts = lastSpawner == null ? null : lastSpawner.getMobCategoryCounts();
++        int chunkcount = lastSpawner == null ? -1 : lastSpawner.getSpawnableChunkCount();
+         if (dimCounts == null || chunkcount < 0)
+         {
+             lst.add(Messenger.c("g   --UNAVAILABLE--"));
+@@ -124,10 +194,10 @@ public class SpawnReporter
+             String mobColor = Messenger.creatureTypeColor(category);
+             if (multiline)
+             {
+-                int rounds = spawn_tries.get(category);
++                int rounds = spawn_tries.getOrDefault(category, 1);
+                 lst.add(Messenger.c(String.format("w   %s: ", category.getName()),
+                         (cur < 0) ? "g -" : (color + " " + cur), "g  / ", mobColor + " " + max,
+-                        (rounds == 1) ? "w " : String.format("gi  (%d rounds/tick)", spawn_tries.get(category))
++                        (rounds == 1) ? "w " : String.format("gi  (%d rounds/tick)", spawn_tries.getOrDefault(category, 1))
+                 ));
+             }
+             else
+@@ -154,7 +224,7 @@ public class SpawnReporter
+         return lst;
+     }
+     
+-    public static List<Component> getRecentSpawns(Level world, MobCategory category)
++    public static synchronized List<Component> getRecentSpawns(Level world, MobCategory category)
+     {
+         List<Component> lst = new ArrayList<>();
+         if (!trackingSpawns())
+@@ -165,7 +235,7 @@ public class SpawnReporter
+         String categoryName = category.getName();
+         
+         lst.add(Messenger.s(String.format("Recent %s spawns:", categoryName)));
+-        for (Pair<EntityType<?>, BlockPos> pair : spawned_mobs.get(Pair.of(world.dimension(), category)).keySet())
++        for (Pair<EntityType<?>, BlockPos> pair : spawned_mobs.getOrDefault(Pair.of(world.dimension(), category), new EvictingQueue<>()).keySet())
+         {
+             lst.add( Messenger.c(
+                     "w  - ",
+@@ -269,13 +339,11 @@ public class SpawnReporter
+         mockSpawns = false;
+     }
+
+-    public static void resetSpawnStats(MinecraftServer server, boolean full)
++    public static synchronized void resetSpawnStats(MinecraftServer server, boolean full)
+     {
+-        if (full)
+-        {
+-            for (MobCategory category : cachedMobCategories())
+-                spawn_tries.put(category, 1);
+-        }
++        spawnTrackingStartTime = 0;
++        generation++;
++        if (full) setRounds(null, 1);
+         overall_spawn_ticks.clear();
+         spawn_attempts.clear();
+         spawn_ticks_full.clear();
+@@ -303,13 +371,13 @@ public class SpawnReporter
+         return spawnTrackingStartTime != 0L;
+     }
+
+-    public static void startTracking(MinecraftServer server, BoundingBox trackedArea) {
++    public static synchronized void startTracking(MinecraftServer server, BoundingBox trackedArea) {
+         resetSpawnStats(server, false);
+-        spawnTrackingStartTime = server.getTickCount();
++        spawnTrackingStartTime = Math.max(1L, RegionizedServer.getGlobalTickData().getCurrentTick());
+         trackedSpawningArea = trackedArea;
+     }
+
+-    public static void stopTracking(MinecraftServer server) {
++    public static synchronized void stopTracking(MinecraftServer server) {
+         resetSpawnStats(server, false);
+         SpawnReporter.spawnTrackingStartTime = 0;
+         trackedSpawningArea = null;
+@@ -321,7 +389,7 @@ public class SpawnReporter
+         return "("+Character.toUpperCase(world.identifier().getPath().charAt("THE_".length()))+")";
+     }
+     
+-    public static List<Component> makeTrackingReport(Level worldIn)
++    public static synchronized List<Component> makeTrackingReport(Level worldIn)
+     {
+         List<Component> report = new ArrayList<>();
+         if (!trackingSpawns())
+@@ -332,7 +400,7 @@ public class SpawnReporter
+                     "w ' to enable"));
+             return report;
+         }
+-        int duration = worldIn.getServer().getTickCount() - spawnTrackingStartTime;
++        long duration = Math.max(1L, RegionizedServer.getGlobalTickData().getCurrentTick() - spawnTrackingStartTime);
+         report.add(Messenger.c("bw --------------------"));
+         String simulated = mockSpawns ? "[SIMULATED] " : "";
+         String location = (trackedSpawningArea != null) ? String.format("[in (%d, %d, %d)x(%d, %d, %d)]",
+@@ -349,13 +417,16 @@ public class SpawnReporter
+                 {
+                     double hours = overall_spawn_ticks.getLong(key)/72000.0;
+                     long spawnAttemptsForCategory = spawn_attempts.getLong(key);
++                    // Lophine - full rounds skip the spawn attempt but count toward the outcome percentages.
++                    long fullRounds = spawn_ticks_full.getLong(key);
++                    long totalRounds = spawnAttemptsForCategory + fullRounds;
+                     report.add(Messenger.s(String.format(" > %s%s (%.1f min), %.1f m/t, %%{%.1fF %.1f- %.1f+}; %.2f s/att",
+                         category.getName().substring(0,3), getWorldCode(dim),
+                         60*hours,
+                         (1.0D * spawn_cap_count.getLong(key)) / spawnAttemptsForCategory,
+-                        (100.0D * spawn_ticks_full.getLong(key)) / spawnAttemptsForCategory,
+-                        (100.0D * spawn_ticks_fail.getLong(key)) / spawnAttemptsForCategory,
+-                        (100.0D * spawn_ticks_succ.getLong(key)) / spawnAttemptsForCategory,
++                        (100.0D * fullRounds) / totalRounds,
++                        (100.0D * spawn_ticks_fail.getLong(key)) / totalRounds,
++                        (100.0D * spawn_ticks_succ.getLong(key)) / totalRounds,
+                         (1.0D * spawn_ticks_spawns.getLong(key)) / (spawn_ticks_fail.getLong(key) + spawn_ticks_succ.getLong(key))
+                     )));
+                     for (Object2LongMap.Entry<EntityType<?>> entry: spawn_stats.get(key).object2LongEntrySet())
