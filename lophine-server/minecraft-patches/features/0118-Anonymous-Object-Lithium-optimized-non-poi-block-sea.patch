@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/ai/goal/MoveToBlockGoal.java b/net/minecraft/world/entity/ai/goal/MoveToBlockGoal.java
-index c6e9b155c2341c13d569f28f54f0c1d2d7313676..927635518c51375315390877d582b32fc38748df 100644
+index c6e9b155c2341c13d569f28f54f0c1d2d7313676..992d4735c41944ad9d622524888b345f0b198e58 100644
 --- a/net/minecraft/world/entity/ai/goal/MoveToBlockGoal.java
 +++ b/net/minecraft/world/entity/ai/goal/MoveToBlockGoal.java
 @@ -5,7 +5,7 @@ import net.minecraft.core.BlockPos;
@@ -20,7 +20,7 @@ index c6e9b155c2341c13d569f28f54f0c1d2d7313676..927635518c51375315390877d582b32f
      private static final int GIVE_UP_TICKS = 1200;
      private static final int STAY_TICKS = 1200;
      private static final int INTERVAL_TICKS = 200;
-@@ -133,4 +133,167 @@ public abstract class MoveToBlockGoal extends Goal {
+@@ -133,4 +133,168 @@ public abstract class MoveToBlockGoal extends Goal {
      }
  
      protected abstract boolean isValidTarget(LevelReader level, BlockPos pos);
@@ -85,8 +85,9 @@ index c6e9b155c2341c13d569f28f54f0c1d2d7313676..927635518c51375315390877d582b32f
 +                        if (this.mob.isWithinHome(currentPos) && checker.checkPosition(currentPos)) {
 +                            // ChunkAccess is always loaded at this point
 +                            net.minecraft.world.level.chunk.ChunkAccess chunkAccess = checker.getCachedChunkAccess(currentPos);
-+                            if (lithium$isValidTarget.test(chunkAccess, currentPos)){
-+                                this.blockPos = currentPos;
++                            if (lithium$isValidTarget.test(chunkAccess, currentPos)) {
++                                // Lophine - Lithium: target predicates may move the scratch position.
++                                this.blockPos = currentPos.setWithOffset(center, dX, layer, dZ);
 +                                return true;
 +                            }
 +                        }

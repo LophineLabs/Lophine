@@ -1,5 +1,7 @@
 package me.earthme.luminol.api.config.enums;
 
+import org.jetbrains.annotations.Nullable;
+
 public enum EnumConfigCategory {
     OPTIMIZATIONS("optimizations"),   // optimize performance feature
     FIXES("fixes"),                   // fix not vanilla or other bugs caused by folia/paper
@@ -16,7 +18,7 @@ public enum EnumConfigCategory {
         this.baseKeyName = baseKeyName;
     }
 
-    public String getBaseKeyName() {
+    public @Nullable String getBaseKeyName() {
         return this.baseKeyName;
     }
 }

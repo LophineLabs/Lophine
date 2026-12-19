@@ -348,6 +348,7 @@ public class EntityValue extends Value {
         try {
             Entity owned = getEntity();
             if (what.equals("trace")) return carpet.script.external.ScarpetTrace.live(owned, arg);
+            if (what.equals("aim_target")) return carpet.script.external.ScarpetTrace.aim(owned, arg);
             return carpet.script.external.ScarpetRetiredActors.access(owned, () -> featureAccessors.get(what).apply(owned, arg));
         } catch (NullPointerException npe) {
             throw new InternalExpressionException("Cannot fetch '" + what + "' with these arguments");
@@ -654,6 +655,7 @@ public class EntityValue extends Value {
             return new StringValue(Direction.orderedByNearest(e)[index].getSerializedName());
         });
 
+        put("aim_target", carpet.script.external.ScarpetTrace::aim);
         put("trace", (e, a) ->
         {
             float reach = 4.5f;

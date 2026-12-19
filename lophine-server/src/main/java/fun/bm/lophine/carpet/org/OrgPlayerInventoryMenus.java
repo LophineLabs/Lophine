@@ -107,9 +107,13 @@ public final class OrgPlayerInventoryMenus {
         String option = GeneralCompatConfig.playerCommandOpenPlayerInventoryOption;
         boolean operator = Commands.LEVEL_GAMEMASTERS.check(source.permissions());
         var list = source.getServer().getPlayerList();
-        // This is the exact upstream PlayerList predicate (including its whitelist enable semantics).
-        boolean protectedTarget = option.equals("non_whitelist") && !operator && (list.isWhiteListed(target) || list.isOp(target));
+        boolean protectedTarget = option.equals("non_whitelist") && !operator && protectedTarget(list, target);
         return optionAllowed(option, fake, online, operator, protectedTarget);
+    }
+
+    static boolean protectedTarget(net.minecraft.server.players.PlayerList list, net.minecraft.server.players.NameAndId target) {
+        // With enforcement off, the upstream whitelist predicate admits everyone. This is not a login event.
+        return !list.isUsingWhitelist() || list.isOp(target) || list.getWhiteList().isWhiteListed(target);
     }
 
     public static boolean canUsePlayerExtensions(CommandSourceStack source) {

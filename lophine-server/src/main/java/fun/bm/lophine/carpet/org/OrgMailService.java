@@ -408,14 +408,8 @@ public final class OrgMailService {
                 var preview = new OrgItemShadowGroups.Preview();
                 var temporary = preview.copies(slots);
                 var ordinary = new ArrayList<ItemStack>();
-                var parcelItems = new ArrayList<ItemStack>();
-                for (ItemStack stack : temporary) {
-                    ordinary.add(stack.copy());
-                    while (stack.getCount() > stack.getMaxStackSize())
-                        parcelItems.add(stack.split(stack.getMaxStackSize()));
-                    if (!stack.isEmpty()) parcelItems.add(stack.copy());
-                }
-                CompoundTag after = withItems(before, merge(parcelItems), server.registryAccess().createSerializationContext(NbtOps.INSTANCE));
+                for (ItemStack stack : temporary) ordinary.add(stack.copy());
+                CompoundTag after = withItems(before, merge(ordinary), server.registryAccess().createSerializationContext(NbtOps.INSTANCE));
                 after.remove("_lophine_draft");
                 after.remove("_lophine_draft_owner");
                 after.remove("draft_slots");
@@ -440,22 +434,10 @@ public final class OrgMailService {
     }
 
     static List<ItemStack> merge(List<ItemStack> items) {
+        var collector = new OrgItemStackCollector();
+        items.forEach(collector::collect);
         List<ItemStack> result = new ArrayList<>();
-        for (ItemStack original : items) {
-            if (original.isEmpty()) continue;
-            ItemStack stack = original.copy();
-            for (ItemStack previous : result) {
-                if (ItemStack.isSameItemSameComponents(previous, stack)) {
-                    int count = Math.min(previous.getMaxStackSize() - previous.getCount(), stack.getCount());
-                    if (count > 0) {
-                        previous.grow(count);
-                        stack.shrink(count);
-                    }
-                    if (stack.isEmpty()) break;
-                }
-            }
-            if (!stack.isEmpty()) result.add(stack);
-        }
+        collector.drain(result::add);
         return result;
     }
 

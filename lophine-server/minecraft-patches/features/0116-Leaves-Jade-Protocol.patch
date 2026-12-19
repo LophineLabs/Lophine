@@ -8,6 +8,18 @@ Co-authored by: violetc <58360096+s-yh-china@users.noreply.github.com>
 As a part of : Leaves (https://github.com/LeavesMC/Leaves)
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
+diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
+index 3b5dabf1ad44f4cdcf95182bb3e2246f79930e5f..b9ae94a08ee1b3d1b4de8061dfb6f291f868a04c 100644
+--- a/net/minecraft/commands/Commands.java
++++ b/net/minecraft/commands/Commands.java
+@@ -375,6 +375,7 @@ public class Commands {
+                     .redirect(flattenedAliasTarget));
+         }
+         // Paper end - Brigadier Command API
++        org.leavesmc.leaves.protocol.jade.JadeProtocol.registerCommand(this.dispatcher); // Lophine - Jade server commands
+         this.dispatcher.setConsumer(ExecutionCommandSource.resultConsumer());
+     }
+ 
 diff --git a/net/minecraft/world/entity/animal/armadillo/Armadillo.java b/net/minecraft/world/entity/animal/armadillo/Armadillo.java
 index 41fd33b6d70eacd987862915b10e9b559867f44d..ccfd8993a64d279be9f4339a03cda717d1a5987e 100644
 --- a/net/minecraft/world/entity/animal/armadillo/Armadillo.java

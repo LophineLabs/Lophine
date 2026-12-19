@@ -195,6 +195,7 @@ public final class CarpetProtocalDataBase {
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRefresh", GeneralCompatConfig.commandRefresh));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandRemoveEntity", GeneralCompatConfig.commandRemoveEntity));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandSleep", GeneralCompatConfig.commandSleep));
+        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandPossession", GeneralCompatConfig.commandPossession));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "commandSpeedTest", GeneralCompatConfig.commandSpeedTest));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "creativeHitRemoveEntity", GeneralCompatConfig.creativeHitRemoveEntity));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "creativeInstantTame", GeneralCompatConfig.creativeInstantTame));
@@ -395,7 +396,7 @@ public final class CarpetProtocalDataBase {
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "applyToolEffectsImmediately", GeneralCompatConfig.applyToolEffectsImmediately));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "forceRestock", GeneralCompatConfig.forceRestock));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "autoSyncPlayerStatus", GeneralCompatConfig.autoSyncPlayerStatus));
-        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "recordPlayerCommand", GeneralCompatConfig.recordPlayerCommand));
+        registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "recordServerCommand", GeneralCompatConfig.recordServerCommand));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "protectionEnchantmentCompatible", GeneralCompatConfig.protectionEnchantmentCompatible));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "damageEnchantmentCompatible", GeneralCompatConfig.damageEnchantmentCompatible));
         registerRule(CarpetServerProtocol.CarpetRule.of("carpet", "maxLinesPerPage", GeneralCompatConfig.maxLinesPerPage));

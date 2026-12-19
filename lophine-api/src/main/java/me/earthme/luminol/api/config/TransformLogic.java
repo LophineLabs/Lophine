@@ -1,5 +1,7 @@
 package me.earthme.luminol.api.config;
 
+import org.jetbrains.annotations.NotNull;
+
 public interface TransformLogic {
-    Object transform(Object obj);
+    @NotNull Object transform(@NotNull Object obj);
 }

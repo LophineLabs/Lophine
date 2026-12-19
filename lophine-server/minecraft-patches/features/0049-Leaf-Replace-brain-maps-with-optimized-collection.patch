@@ -7,28 +7,181 @@ Co-authored by: HaHaWTH <102713261+HaHaWTH@users.noreply.github.com>
 As part of: Leaf (https://github.com/Winds-Studio/Leaf/blob/7f3e240bbe0970683c40279a7a65f0fde47503b6/leaf-server/minecraft-patches/features/0070-Replace-brain-maps-with-optimized-collection.patch)
 Licensed under: MIT (https://github.com/Winds-Studio/Leaf/blob/7f3e240bbe0970683c40279a7a65f0fde47503b6/licenses/MIT.txt)
 
+diff --git a/net/minecraft/world/entity/ai/ActivityData.java b/net/minecraft/world/entity/ai/ActivityData.java
+index c8185e32f7e4b2b4df959a571a7c4c80f5983986..d62b21dd0b4973a151dca081dc3a5b63192b4f2f 100644
+--- a/net/minecraft/world/entity/ai/ActivityData.java
++++ b/net/minecraft/world/entity/ai/ActivityData.java
+@@ -2,7 +2,6 @@ package net.minecraft.world.entity.ai;
+ 
+ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.ImmutableSet;
+-import com.google.common.collect.Sets;
+ import com.google.common.collect.ImmutableList.Builder;
+ import com.mojang.datafixers.util.Pair;
+ import java.util.Set;
+@@ -40,7 +39,7 @@ public record ActivityData<E extends LivingEntity>(
+     public static <E extends LivingEntity> ActivityData<E> create(
+         final Activity activity, final ImmutableList<? extends Pair<Integer, ? extends BehaviorControl<? super E>>> behaviorPriorityPairs
+     ) {
+-        return create(activity, behaviorPriorityPairs, ImmutableSet.of(), Sets.newHashSet());
++        return create(activity, behaviorPriorityPairs, ImmutableSet.of(), new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>());
+     }
+ 
+     public static <E extends LivingEntity> ActivityData<E> create(
+@@ -57,7 +56,7 @@ public record ActivityData<E extends LivingEntity>(
+         final ImmutableList<? extends Pair<Integer, ? extends BehaviorControl<? super E>>> behaviorPriorityPairs,
+         final Set<Pair<MemoryModuleType<?>, MemoryStatus>> conditions
+     ) {
+-        return create(activity, behaviorPriorityPairs, conditions, Sets.newHashSet());
++        return create(activity, behaviorPriorityPairs, conditions, new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>());
+     }
+ 
+     public static <E extends LivingEntity> ActivityData<E> create(
 diff --git a/net/minecraft/world/entity/ai/Brain.java b/net/minecraft/world/entity/ai/Brain.java
-index 27894e2935e2afee8190708def4be3b00f922f64..71a11238835b1090c283d03cc30e09b8a65a9762 100644
+index 27894e2935e2afee8190708def4be3b00f922f64..829459eb4730fd47eb9a43cbf94c703a2c72d55c 100644
 --- a/net/minecraft/world/entity/ai/Brain.java
 +++ b/net/minecraft/world/entity/ai/Brain.java
-@@ -37,14 +37,14 @@ import org.jspecify.annotations.Nullable;
+@@ -15,7 +15,6 @@ import java.util.Map;
+ import java.util.Objects;
+ import java.util.Optional;
+ import java.util.Set;
+-import java.util.Map.Entry;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.util.RandomSource;
+ import net.minecraft.util.VisibleForDebug;
+@@ -37,14 +36,18 @@ import org.jspecify.annotations.Nullable;
  
  public class Brain<E extends LivingEntity> {
      private static final int SCHEDULE_UPDATE_DELAY = 20;
 -    private final Map<MemoryModuleType<?>, MemorySlot<?>> memories = Maps.newHashMap();
 -    private final Map<SensorType<? extends Sensor<? super E>>, Sensor<? super E>> sensors = Maps.newLinkedHashMap();
-+    private final Map<MemoryModuleType<?>, MemorySlot<?>> memories = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(); // Leaf - Replace brain maps with optimized collection
-+    private final Map<SensorType<? extends Sensor<? super E>>, Sensor<? super E>> sensors = new it.unimi.dsi.fastutil.objects.Object2ObjectLinkedOpenHashMap<>(); // Leaf - Replace brain maps with optimized collection
-     private final Map<Integer, Map<Activity, Set<BehaviorControl<? super E>>>> availableBehaviorsByPriority = Maps.newTreeMap();
+-    private final Map<Integer, Map<Activity, Set<BehaviorControl<? super E>>>> availableBehaviorsByPriority = Maps.newTreeMap();
++    // Leaf start - Replace brain maps with optimized collections
++    private final Map<MemoryModuleType<?>, MemorySlot<?>> memories = new it.unimi.dsi.fastutil.objects.Reference2ReferenceOpenHashMap<>();
++    private final Map<SensorType<? extends Sensor<? super E>>, Sensor<? super E>> sensors = new it.unimi.dsi.fastutil.objects.Reference2ReferenceArrayMap<>();
++    private final Map<Integer, Map<Activity, Set<BehaviorControl<? super E>>>> availableBehaviorsByPriority = new it.unimi.dsi.fastutil.objects.Object2ObjectRBTreeMap<>();
      private @Nullable EnvironmentAttribute<Activity> schedule;
 -    private final Map<Activity, Set<Pair<MemoryModuleType<?>, MemoryStatus>>> activityRequirements = Maps.newHashMap();
 -    private final Map<Activity, Set<MemoryModuleType<?>>> activityMemoriesToEraseWhenStopped = Maps.newHashMap();
 -    private Set<Activity> coreActivities = Sets.newHashSet();
 -    private final Set<Activity> activeActivities = Sets.newHashSet();
-+    private final Map<Activity, Set<Pair<MemoryModuleType<?>, MemoryStatus>>> activityRequirements = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(); // Leaf - Replace brain maps with optimized collection
-+    private final Map<Activity, Set<MemoryModuleType<?>>> activityMemoriesToEraseWhenStopped = new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(); // Leaf - Replace brain maps with optimized collection
-+    private Set<Activity> coreActivities = new it.unimi.dsi.fastutil.objects.ObjectOpenHashSet<>(); // Leaf - Replace brain maps with optimized collection
-+    private final Set<Activity> activeActivities = new it.unimi.dsi.fastutil.objects.ObjectOpenHashSet<>(); // Leaf - Replace brain maps with optimized collection
++    private final Map<Activity, Set<Pair<MemoryModuleType<?>, MemoryStatus>>> activityRequirements = new it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap<>();
++    private final Map<Activity, Set<MemoryModuleType<?>>> activityMemoriesToEraseWhenStopped = new it.unimi.dsi.fastutil.objects.Object2ObjectArrayMap<>();
++    private Set<Activity> coreActivities = Set.of();
++    private final Set<Activity> activeActivities = new it.unimi.dsi.fastutil.objects.ObjectOpenHashSet<>();
++    private @Nullable List<BehaviorGroup<E>> behaviorGroups;
++    private @Nullable ObjectArrayList<BehaviorControl<? super E>> tickBuffer;
++    // Leaf end - Replace brain maps with optimized collections
      private Activity defaultActivity = Activity.IDLE;
      private long lastScheduleUpdate = -9999L;
  
+@@ -267,19 +270,36 @@ public class Brain<E extends LivingEntity> {
+     @VisibleForDebug
+     public List<BehaviorControl<? super E>> getRunningBehaviors() {
+         List<BehaviorControl<? super E>> runningBehaviours = new ObjectArrayList<>();
++        this.collectRunningBehaviors(runningBehaviours);
++        return runningBehaviours;
++    }
+ 
+-        for (Map<Activity, Set<BehaviorControl<? super E>>> behavioursByActivities : this.availableBehaviorsByPriority.values()) {
+-            for (Set<BehaviorControl<? super E>> behaviors : behavioursByActivities.values()) {
+-                for (BehaviorControl<? super E> behavior : behaviors) {
+-                    if (behavior.getStatus() == Behavior.Status.RUNNING) {
+-                        runningBehaviours.add(behavior);
+-                    }
+-                }
++    // Leaf start - cache the ordered groups, not a live behavior status or a fixed-width activity mask.
++    private record BehaviorGroup<T extends LivingEntity>(Activity activity, List<BehaviorControl<? super T>> behaviors) {}
++
++    private List<BehaviorGroup<E>> orderedBehaviors() {
++        if (this.behaviorGroups != null) return this.behaviorGroups;
++        if (this.availableBehaviorsByPriority.isEmpty()) return List.of();
++        var groups = new ObjectArrayList<BehaviorGroup<E>>();
++        for (var byActivity : this.availableBehaviorsByPriority.values()) {
++            for (var entry : byActivity.entrySet()) {
++                groups.add(new BehaviorGroup<E>(entry.getKey(), List.copyOf(entry.getValue())));
+             }
+         }
++        return this.behaviorGroups = groups;
++    }
+ 
+-        return runningBehaviours;
++    private void collectRunningBehaviors(List<BehaviorControl<? super E>> result) {
++        var groups = this.orderedBehaviors();
++        for (int i = 0; i < groups.size(); i++) {
++            var behaviors = groups.get(i).behaviors();
++            for (int j = 0; j < behaviors.size(); j++) {
++                var behavior = behaviors.get(j);
++                if (behavior.getStatus() == Behavior.Status.RUNNING) result.add(behavior);
++            }
++        }
+     }
++    // Leaf end - cache the ordered groups
+ 
+     public void useDefaultActivity() {
+         this.setActiveActivity(this.defaultActivity);
+@@ -354,6 +374,7 @@ public class Brain<E extends LivingEntity> {
+         final Set<Pair<MemoryModuleType<?>, MemoryStatus>> conditions,
+         final Set<MemoryModuleType<?>> memoriesToEraseWhenStopped
+     ) {
++        this.behaviorGroups = null; // Leaf - an existing priority can gain a new behavior
+         this.activityRequirements.put(activity, conditions);
+         if (!memoriesToEraseWhenStopped.isEmpty()) {
+             this.activityMemoriesToEraseWhenStopped.put(activity, memoriesToEraseWhenStopped);
+@@ -376,6 +397,7 @@ public class Brain<E extends LivingEntity> {
+     @VisibleForTesting
+     public void removeAllBehaviors() {
+         this.availableBehaviorsByPriority.clear();
++        this.behaviorGroups = null; // Leaf - invalidate cached behavior groups
+     }
+ 
+     public boolean isActive(final Activity activity) {
+@@ -418,26 +440,35 @@ public class Brain<E extends LivingEntity> {
+     private void startEachNonRunningBehavior(final ServerLevel level, final E body) {
+         long time = level.getGameTime();
+ 
+-        for (Map<Activity, Set<BehaviorControl<? super E>>> behavioursByActivities : this.availableBehaviorsByPriority.values()) {
+-            for (Entry<Activity, Set<BehaviorControl<? super E>>> behavioursForActivity : behavioursByActivities.entrySet()) {
+-                Activity activity = behavioursForActivity.getKey();
+-                if (this.activeActivities.contains(activity)) {
+-                    for (BehaviorControl<? super E> behavior : behavioursForActivity.getValue()) {
+-                        if (behavior.getStatus() == Behavior.Status.STOPPED) {
+-                            behavior.tryStart(level, body, time);
+-                        }
+-                    }
+-                }
++        // Leaf start - preserve activity changes made by earlier behaviors in this tick.
++        var groups = this.orderedBehaviors();
++        for (int i = 0; i < groups.size(); i++) {
++            var group = groups.get(i);
++            if (!this.activeActivities.contains(group.activity())) continue;
++            var behaviors = group.behaviors();
++            for (int j = 0; j < behaviors.size(); j++) {
++                var behavior = behaviors.get(j);
++                if (behavior.getStatus() == Behavior.Status.STOPPED) behavior.tryStart(level, body, time);
+             }
+         }
++        // Leaf end - cache the ordered groups
+     }
+ 
+     private void tickEachRunningBehavior(final ServerLevel level, final E body) {
+         long timestamp = level.getGameTime();
+-
+-        for (BehaviorControl<? super E> behavior : this.getRunningBehaviors()) {
+-            behavior.tickOrStop(level, body, timestamp);
++        // Leaf start - reuse the per-brain snapshot. A reentrant tick needs an independent buffer.
++        if (this.availableBehaviorsByPriority.isEmpty()) return;
++        var running = this.tickBuffer;
++        if (running == null) running = new ObjectArrayList<>();
++        this.tickBuffer = null;
++        try {
++            this.collectRunningBehaviors(running);
++            for (int i = 0; i < running.size(); i++) running.get(i).tickOrStop(level, body, timestamp);
++        } finally {
++            running.clear();
++            this.tickBuffer = running;
+         }
++        // Leaf end - reuse the per-brain snapshot
+     }
+ 
+     private boolean activityRequirementsAreMet(final Activity activity) {

@@ -21,7 +21,7 @@ public abstract class WorldValue<T> {
      * @param <T> the value type
      * @return a new builder
      */
-    public static <T> WorldValueBuilder<T> builder() {
+    public static <T> @NotNull WorldValueBuilder<T> builder() {
         return WorldValues.builder();
     }
 
@@ -30,7 +30,7 @@ public abstract class WorldValue<T> {
      *
      * @return the world value, or {@link #global()}
      */
-    public abstract T get();
+    public abstract @Nullable T get();
 
     /**
      * Resolves this value for {@code world}. A null world uses the current region world.
@@ -38,14 +38,14 @@ public abstract class WorldValue<T> {
      * @param world the Bukkit world, or {@code null} for the current region
      * @return the world value, or {@link #global()}
      */
-    public abstract T get(@Nullable World world);
+    public abstract @Nullable T get(@Nullable World world);
 
     /**
      * The live global default copied into each world's snapshot.
      *
      * @return the global value
      */
-    public abstract T global();
+    public abstract @Nullable T global();
 
     /**
      * Snapshot index assigned when this value was built.

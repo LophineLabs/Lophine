@@ -42,7 +42,7 @@ public interface LuminolConfigsInstance {
      * @param value the value to set
      * @return true if the key exists and value was set, false otherwise
      */
-    boolean setConfig(String key, Object value);
+    boolean setConfig(@NotNull String key, @NotNull Object value);
 
     /**
      * Remove a configuration entry by its key.
@@ -50,7 +50,7 @@ public interface LuminolConfigsInstance {
      *
      * @param key the configuration key to remove
      */
-    void removeConfig(String key);
+    void removeConfig(@NotNull String key);
 
     /**
      * Saves all pending configuration changes to disk
@@ -62,7 +62,7 @@ public interface LuminolConfigsInstance {
      *
      * @param key the configuration key to reset
      */
-    void resetConfig(String key);
+    void resetConfig(@NotNull String key);
 
     /**
      * Gets the default value of a configuration as string
@@ -70,7 +70,7 @@ public interface LuminolConfigsInstance {
      * @param key the configuration key
      * @return the default value as string
      */
-    Object getDefaultConfig(String key);
+    @Nullable Object getDefaultConfig(@NotNull String key);
 
     /**
      * Gets the current value of a configuration as string
@@ -78,7 +78,7 @@ public interface LuminolConfigsInstance {
      * @param key the configuration key
      * @return the current value as string
      */
-    String getConfig(String key);
+    @NotNull String getConfig(@NotNull String key);
 
     /**
      * Gets the original (untransformed) value of a configuration
@@ -87,7 +87,7 @@ public interface LuminolConfigsInstance {
      * @param <T> the expected type of the value
      * @return the original configuration value
      */
-    <T> T getConfigOrigin(String key);
+    <T> @Nullable T getConfigOrigin(@NotNull String key);
 
     /**
      * Whether this instance keeps a per-level copy of world-config keys.
@@ -103,7 +103,7 @@ public interface LuminolConfigsInstance {
      * @param key the configuration key (dot-separated path)
      * @return {@code true} when the key has a per-level copy
      */
-    boolean isWorldConfig(String key);
+    boolean isWorldConfig(@NotNull String key);
 
     /**
      * Gets available suggestions for a configuration key
@@ -111,7 +111,7 @@ public interface LuminolConfigsInstance {
      * @param key the configuration key
      * @return array of suggestion strings, or null if no suggestions available
      */
-    String[] getConfigSuggestions(String key);
+    String @Nullable [] getConfigSuggestions(@NotNull String key);
 
     /**
      * Completes a partial configuration path by finding matching keys
@@ -119,7 +119,7 @@ public interface LuminolConfigsInstance {
      * @param partialPath the partial path to complete
      * @return list of possible completions
      */
-    List<String> completeConfigPath(String partialPath);
+    @NotNull List<String> completeConfigPath(@NotNull String partialPath);
 
     /**
      * Gets all configuration paths that start with the given prefix
@@ -127,7 +127,7 @@ public interface LuminolConfigsInstance {
      * @param currentPath the prefix to search for
      * @return list of matching configuration paths
      */
-    List<String> getAllConfigPaths(String currentPath);
+    @NotNull List<String> getAllConfigPaths(@NotNull String currentPath);
 
     /**
      * Gets configuration data pairs for specified keys with optional features
@@ -136,7 +136,7 @@ public interface LuminolConfigsInstance {
      * @param features data features need to return
      * @return map of configuration data
      */
-    Map<String, Map<EnumConfigData, Object>> getData(Collection<String> list, Collection<EnumConfigData> features);
+    @NotNull Map<String, Map<EnumConfigData, Object>> getData(@NotNull Collection<String> list, @NotNull Collection<EnumConfigData> features);
 
     /**
      * Reads a value without consuming staged entries. Used while validators inspect
@@ -146,7 +146,7 @@ public interface LuminolConfigsInstance {
      * @return the staged, file, or default value, or {@code null} if none exist
      */
     @Nullable
-    Object peekConfigValue(String key);
+    Object peekConfigValue(@NotNull String key);
 
     /**
      * Restores module fields to captured defaults before reading a new file.

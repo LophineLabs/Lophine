@@ -15,7 +15,7 @@ public interface ThreadedRegionizer {
      *
      * @return Temporary copied collection of all tick regions
      */
-    Collection<ThreadedRegion> getAllRegions();
+    @NotNull Collection<ThreadedRegion> getAllRegions();
 
     /**
      * Get the tick region at the given chunk coordinates

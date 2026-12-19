@@ -18,6 +18,7 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents an action where a bot uses an item to an entity.
@@ -38,9 +39,9 @@ public interface UseItemToAction extends TimerBotAction<UseItemToAction> {
      * @param timeout the equivalent right-click hold duration timeout
      * @return this action instance
      */
-    UseItemToAction setUseTickTimeout(int timeout);
+    @NotNull UseItemToAction setUseTickTimeout(int timeout);
 
-    static UseItemToAction create() {
+    static @NotNull UseItemToAction create() {
         return Bukkit.getBotManager().newAction(UseItemToAction.class);
     }
 }

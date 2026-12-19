@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-// Wire format from Carpet Org Addition 69264014, copyright (c) 2024 fcsailboat.
+// Wire format from Carpet Org Addition 1c66fe69, copyright (c) 2024 fcsailboat.
 package fun.bm.lophine.carpet.org;
 
 import carpet.script.external.ScarpetNativeWork;
@@ -7,6 +7,7 @@ import com.google.gson.JsonParser;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -30,6 +31,7 @@ public final class OrgFinderByNameProtocol {
             String field = switch (type) {
                 case "item", "trade_item", "offline_player_item" -> "items";
                 case "block" -> "blocks";
+                case "trade_enchanted_book" -> "enchantments";
                 default -> null;
             };
             if (field == null) return null;
@@ -59,7 +61,7 @@ public final class OrgFinderByNameProtocol {
             if (player.hasDisconnected()) return null;
             var source = player.createCommandSourceStack();
             String permission = switch (request.type()) {
-                case "trade_item" -> "finder.trade";
+                case "trade_item", "trade_enchanted_book" -> "finder.trade";
                 case "offline_player_item" -> "finder.item.from.offline_player";
                 default -> "finder." + request.type();
             };
@@ -71,7 +73,14 @@ public final class OrgFinderByNameProtocol {
                 var label = Component.literal(request.name());
                 var bounds = request.type().equals("offline_player_item") ? null
                         : OrgFinderBounds.radius(player.level(), player.blockPosition(), request.range());
-                if (request.type().equals("block")) {
+                if (request.type().equals("trade_enchanted_book")) {
+                    var registry = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+                    var enchantments = request.ids().stream().map(registry::get).flatMap(java.util.Optional::stream)
+                            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                    if (enchantments.isEmpty()) return null;
+                    Component title = enchantments.size() == 1 ? enchantments.iterator().next().value().description() : label;
+                    OrgFinderService.startBooks(source, player, bounds, enchantments, title);
+                } else if (request.type().equals("block")) {
                     var blocks = request.ids().stream().map(BuiltInRegistries.BLOCK::getOptional).flatMap(java.util.Optional::stream).collect(java.util.stream.Collectors.toUnmodifiableSet());
                     if (!blocks.isEmpty()) OrgFinderService.start(source, player, bounds, OrgFinderService.Kind.BLOCK,
                             block -> blocks.contains(block.getState().getBlock()), null, null, state -> blocks.contains(state.getBlock()), label, "");

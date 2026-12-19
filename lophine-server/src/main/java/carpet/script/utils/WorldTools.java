@@ -124,7 +124,8 @@ public class WorldTools {
         if (worldChunk != null) {
             List<ServerPlayer> players = world.getChunkSource().chunkMap.getPlayers(chunkPos, false);
             if (!players.isEmpty()) {
-                ClientboundLevelChunkWithLightPacket packet = new ClientboundLevelChunkWithLightPacket(worldChunk, world.getLightEngine(), null, null); // false seems to update neighbours as well.
+                // A shared resend must retain Paper's anti-xray filtering for every recipient.
+                var packet = new ClientboundLevelChunkWithLightPacket(worldChunk, world.getLightEngine(), null, null, true);
                 players.forEach(p -> p.connection.send(packet));
             }
         }

@@ -21,13 +21,13 @@ index 3a594416e711fc6fdbf0ac7c3484a9830324d4d8..f6b0505f3c53196967dcf264c5e929e3
              } else {
                  this.followingPlayer = null;
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 84109460c012d23fb27bfbbd3fbe786c13052f71..934bc8a8ee2846f33e5f4ec217cd78d3a0c47652 100644
+index 9086bdb14a9b522a55a708f1edcd3212155f152b..4fcdc81b671883cc334c98c0b53d3f358fe0a8fa 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -289,8 +289,8 @@ public abstract class Player extends Avatar implements ContainerUser {
-         if (this.cullTask != null) this.cullTask.requestCullSignal(); // Luminol - Ray tracing entity tracker
-         // Luminol end
- 
+@@ -252,8 +252,8 @@ public abstract class Player extends Avatar implements ContainerUser {
+     @Override
+     public void tick() {
+         this.cullTask = dev.tr7zw.entityculling.CullTask.tick(this, this.cullTask); // Lophine - per-viewer ray tracing
 -        this.noPhysics = this.isSpectator();
 -        if (this.isSpectator() || this.isPassenger()) {
 +        this.noPhysics = this.isCreativeFlyOrSpectator(); // Leaves - creative no clip
@@ -35,7 +35,7 @@ index 84109460c012d23fb27bfbbd3fbe786c13052f71..934bc8a8ee2846f33e5f4ec217cd78d3
              this.setOnGround(false);
          }
  
-@@ -417,7 +417,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -380,7 +380,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          if (this.canPlayerFitWithinBlocksAndEntitiesWhen(Pose.SWIMMING)) {
              Pose desiredPose = this.getDesiredPose();
              Pose actualPose;
@@ -44,7 +44,7 @@ index 84109460c012d23fb27bfbbd3fbe786c13052f71..934bc8a8ee2846f33e5f4ec217cd78d3
                  actualPose = desiredPose;
              } else if (this.canPlayerFitWithinBlocksAndEntitiesWhen(Pose.CROUCHING)) {
                  actualPose = Pose.CROUCHING;
-@@ -546,7 +546,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -509,7 +509,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          this.checkInventoryMaps(); // Paper - Rework map holder tracking - inventory and equipment have been ticked, maps that were not ticked have left the inventory
          this.yHeadRot = this.getYRot();
          this.setSpeed((float)this.getAttributeValue(Attributes.MOVEMENT_SPEED));
@@ -53,7 +53,7 @@ index 84109460c012d23fb27bfbbd3fbe786c13052f71..934bc8a8ee2846f33e5f4ec217cd78d3
              AABB pickupArea;
              if (this.isPassenger() && !this.getVehicle().isRemoved()) {
                  pickupArea = this.getBoundingBox().minmax(this.getVehicle().getBoundingBox()).inflate(1.0, 0.0, 1.0);
-@@ -1905,6 +1905,26 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1868,6 +1868,26 @@ public abstract class Player extends Avatar implements ContainerUser {
          return this.gameMode() == GameType.SPECTATOR;
      }
  
@@ -109,7 +109,7 @@ index 1f17f966882320b3a2ced50b3f73925cd0dfa14c..5a75df997c9026bcc740823d7039c8e4
  
              org.bukkit.event.block.BlockCanBuildEvent event = new org.bukkit.event.block.BlockCanBuildEvent(org.bukkit.craftbukkit.block.CraftBlock.at(context.getLevel(), pos), player, stateForPlacement.asBlockData(), defaultReturn, org.bukkit.craftbukkit.CraftEquipmentSlot.getHand(context.getHand())); // Paper - Expose hand in BlockCanBuildEvent
 diff --git a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
-index 09766f1fc3361bcd0a52d4a6058526f9808bc86f..b31d994eaf52f6a91a715237191af316e4583150 100644
+index cbca894705a826ea34286f81036cc6a54eeaefdf..e7384cfe8aa3f2d1bf297124afcecabbc413766f 100644
 --- a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
 @@ -153,7 +153,7 @@ public class ShulkerBoxBlockEntity extends RandomizableContainerBlockEntity impl

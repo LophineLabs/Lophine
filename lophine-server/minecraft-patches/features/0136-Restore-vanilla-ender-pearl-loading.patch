@@ -5,7 +5,7 @@ Subject: [PATCH] Restore vanilla ender pearl loading
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 8d2bc16b23a413feae78f1fd32d428c40b1d7228..fb1243bb602800b04e2c132def954efb74fbadbb 100644
+index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d47094cfd5de 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -281,7 +281,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -43,7 +43,7 @@ index 8d2bc16b23a413feae78f1fd32d428c40b1d7228..fb1243bb602800b04e2c132def954efb
                  }
              }
          }
-@@ -1181,6 +1182,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1192,6 +1193,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                          );
                  }
              }
@@ -51,7 +51,26 @@ index 8d2bc16b23a413feae78f1fd32d428c40b1d7228..fb1243bb602800b04e2c132def954efb
          }
      }
  
-@@ -2554,7 +2556,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1467,6 +1469,18 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+         this.gameEvent(GameEvent.ENTITY_DIE); // moved from the top of this method
+         // Paper end
+ 
++        // Lophine - an off-region pearl cannot inspect the owner's mutable death or world state.
++        if (!this.wonGame && !this.enderPearls.isEmpty() && this.level().getGameRules().get(GameRules.ENDER_PEARLS_VANISH_ON_DEATH)) {
++            final java.util.UUID ownerId = this.getUUID();
++            for (final ThrownEnderpearl pearl : this.enderPearls) {
++                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(pearl)) {
++                    pearl.getBukkitEntity().taskScheduler.schedule((Entity current) -> {
++                        if (current instanceof ThrownEnderpearl live) live.discardForOwnerDeath(ownerId);
++                    }, null, 1L);
++                }
++            }
++        }
++
+         // SPIGOT-943 - only call if they have an inventory open
+         if (this.containerMenu != this.inventoryMenu) {
+             this.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.DEATH); // Paper - Inventory close reason
+@@ -2573,7 +2587,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
          // would otherwise remain true after respawn / End return and make them permanently invulnerable.
          return (super.isInvulnerableTo(level, source) || this.isChangingDimension() && !this.isFakePlayer() && !source.is(DamageTypes.ENDER_PEARL) || !this.connection.hasClientLoaded())
@@ -60,7 +79,7 @@ index 8d2bc16b23a413feae78f1fd32d428c40b1d7228..fb1243bb602800b04e2c132def954efb
          // Paper end - disable player cramming
      }
  
-@@ -3775,11 +3777,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3806,11 +3820,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void registerEnderPearl(final ThrownEnderpearl enderPearl) {
@@ -75,7 +94,7 @@ index 8d2bc16b23a413feae78f1fd32d428c40b1d7228..fb1243bb602800b04e2c132def954efb
  
      public Set<ThrownEnderpearl> getEnderPearls() {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 3a3d2fa20db7620028e915954db6f7659c77e9fe..0db5e45ee51399e5b7683a2b41c3cc9e64c7e85e 100644
+index 3a3d2fa20db7620028e915954db6f7659c77e9fe..4b18071ea2154fd39f498f9dd30ffb7778d5d3c2 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -802,11 +802,13 @@ public abstract class PlayerList {
@@ -89,7 +108,7 @@ index 3a3d2fa20db7620028e915954db6f7659c77e9fe..0db5e45ee51399e5b7683a2b41c3cc9e
 -            // Paper end - Allow using old ender pearl behavior
 +            // Lophine start - restore vanilla ender pearl loading on Folia
 +            enderpearl.getBukkitEntity().taskScheduler.scheduleOrExecute((Entity pearl) -> {
-+                if (!pearl.isRemoved()) {
++                if (!pearl.isRemoved() && !pearl.level().paperConfig().misc.legacyEnderPearlBehavior) {
 +                    pearl.setRemoved(Entity.RemovalReason.UNLOADED_WITH_PLAYER, org.bukkit.event.entity.EntityRemoveEvent.Cause.PLAYER_QUIT); // CraftBukkit - add Bukkit remove cause
 +                }
 +            });
@@ -111,7 +130,7 @@ index 0eb04134eb60ef85f720a162d3f0af0c96890954..3188378550a571320d37ffff8c852e5e
          this.applyGravity();
          if (carpet.script.external.ScarpetExplosionContinuations.pending(this)) return;
 diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
-index 030e71a5eab114700e58fa23cda33fbb5063193d..14047c198dd6e856c3fd80d67bf355af4b5fd123 100644
+index 030e71a5eab114700e58fa23cda33fbb5063193d..85ccdcb3cb5280c2e22a45da0719447fc3b6e337 100644
 --- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 +++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 @@ -31,7 +31,11 @@ import net.minecraft.world.phys.Vec3;
@@ -164,14 +183,14 @@ index 030e71a5eab114700e58fa23cda33fbb5063193d..14047c198dd6e856c3fd80d67bf355af
 +            serverPlayer.registerEnderPearl(this);
 +        }
 +        // Lophine end - restore vanilla ender pearl loading on Folia
-     }
- 
++    }
++
 +    // Lophine start - restore vanilla ender pearl loading on Folia
 +    public net.minecraft.nbt.@Nullable CompoundTag getLastSavedEnderPearlTag() {
 +        net.minecraft.nbt.CompoundTag tag = this.lastSavedEnderPearlTag;
 +        return tag == null ? null : tag.copy();
-+    }
-+
+     }
+ 
 +    public void updateLastSavedEnderPearlTag() {
 +        if (this.owner == null || this.isRemoved() || !(this.level() instanceof ServerLevel serverLevel) || serverLevel.paperConfig().misc.legacyEnderPearlBehavior) {
 +            this.lastSavedEnderPearlTag = null;
@@ -212,7 +231,38 @@ index 030e71a5eab114700e58fa23cda33fbb5063193d..14047c198dd6e856c3fd80d67bf355af
      private static @Nullable Entity findOwnerIncludingDeadPlayer(final ServerLevel serverLevel, final UUID uuid) {
          Entity owner = serverLevel.getEntityInAnyDimension(uuid);
          return owner != null ? owner : serverLevel.getServer().getPlayerList().getPlayer(uuid);
-@@ -291,6 +350,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+@@ -265,6 +324,20 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+         }
+     }
+ 
++    // Lophine - preserve pearls during player teleportation and logout.
++    private static boolean shouldDiscardForOwner(final ServerPlayer owner) {
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) return false;
++        if (owner.isDeadOrDying()) return true;
++        final Entity.RemovalReason reason = owner.getRemovalReason();
++        return reason != null && reason.shouldDestroy();
++    }
++
++    public void discardForOwnerDeath(final java.util.UUID ownerId) {
++        if (!this.isRemoved() && this.owner != null && ownerId.equals(this.owner.getUUID())) {
++            this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DESPAWN);
++        }
++    }
++
+     @Override
+     public void tick() {
+         if (this.level() instanceof ServerLevel serverLevel) {
+@@ -272,8 +345,7 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+             int previousChunkZ = SectionPos.blockToSectionCoord(this.position().z());
+             Entity owner = this.owner != null ? findOwnerIncludingDeadPlayer(serverLevel, this.owner.getUUID()) : null;
+             if (owner instanceof ServerPlayer serverPlayer
+-                && !owner.isAlive()
+-                && (serverPlayer.isDeadOrDying() || serverPlayer.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION) // Folia - region threading - owner is temporarily removed while teleporting
++                && shouldDiscardForOwner(serverPlayer)
+                 && !serverPlayer.wonGame
+                 && serverPlayer.level().getGameRules().get(GameRules.ENDER_PEARLS_VANISH_ON_DEATH)) {
+                 this.discard(org.bukkit.event.entity.EntityRemoveEvent.Cause.DESPAWN); // CraftBukkit - add Bukkit remove cause
+@@ -291,6 +363,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
                      && owner instanceof ServerPlayer serverPlayer) {
                      this.ticketTimer = serverPlayer.registerAndUpdateEnderPearlTicket(this);
                  }
@@ -222,7 +272,7 @@ index 030e71a5eab114700e58fa23cda33fbb5063193d..14047c198dd6e856c3fd80d67bf355af
              }
          } else {
              super.tick();
-@@ -338,6 +400,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+@@ -338,6 +413,9 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
      public void onRemoval(final Entity.RemovalReason reason) {
          if (reason != Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
              this.deregisterFromCurrentOwner();

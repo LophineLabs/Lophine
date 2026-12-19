@@ -27,6 +27,8 @@ import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.players.NameAndId;
@@ -64,6 +66,11 @@ public class CarpetPlayerCommand {
                         .then(literal("hotbar").requires(CarpetPlayerCommand::canUseNative)
                                 .then(argument("slot", IntegerArgumentType.integer(1, 9))
                                         .executes(c -> manipulate(c, ap -> ap.setSlot(IntegerArgumentType.getInteger(c, "slot"))))))
+                        .then(literal("respawn").requires(CarpetPlayerCommand::canUseNative).executes(context -> clientCommand(context, true)))
+                        .then(literal("wakeUp").requires(CarpetPlayerCommand::canUseNative).executes(context -> clientCommand(context, false)))
+                        .then(literal("attach").requires(source -> canUseNative(source)
+                                && fun.bm.lophine.carpet.tis.TisPossessionCommand.enabled(source))
+                                .executes(fun.bm.lophine.carpet.tis.TisPossessionCommand::attach))
                         .then(literal("kill").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::kill))
                         .then(literal("shadow").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::shadow))
                         .then(literal("mount").requires(CarpetPlayerCommand::canUseNative).executes(manipulation(ap -> ap.mount(true)))
@@ -200,6 +207,44 @@ public class CarpetPlayerCommand {
 
     private static Command<CommandSourceStack> manipulation(Consumer<CarpetPlayerActionPack> action) {
         return context -> manipulate(context, action);
+    }
+
+    private static int clientCommand(CommandContext<CommandSourceStack> context, boolean respawn) {
+        CommandSourceStack source = context.getSource();
+        ServerPlayer player = getPlayer(context);
+        if (!canManipulate(source, player)) return 0;
+        if (player.isFakePlayer()) {
+            feedback(source, respawn ? "Only real players can respawn" : "Player needs a connected, loaded client to wake up", true);
+            return 0;
+        }
+        if (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player))
+            return runClientCommand(source, player, respawn);
+        var completion = CarpetAsyncCommandResults.defer(source);
+        fun.bm.lophine.carpet.tis.TisCommandContinuations.owned(player, () -> runClientCommand(source, player, respawn))
+                .whenComplete((result, failure) -> {
+                    boolean success = failure == null && result == 1;
+                    completion.complete(success, success ? 1 : 0);
+                });
+        return 1;
+    }
+
+    private static int runClientCommand(CommandSourceStack source, ServerPlayer player, boolean respawn) {
+        if (player.hasDisconnected() || player.connection.player != player) return 0;
+        if (respawn) {
+            if (player.getHealth() > 0 && !player.wonGame) {
+                feedback(source, "Player is not waiting to respawn", true);
+                return 0;
+            }
+            player.carpetActionPack.stopAll();
+            player.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN));
+        } else {
+            if (!player.connection.hasClientLoaded() || !player.isSleeping()) {
+                feedback(source, "Player needs a connected, loaded client and must be sleeping", true);
+                return 0;
+            }
+            player.connection.handlePlayerCommand(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
+        }
+        return 1;
     }
 
     private static int kill(CommandContext<CommandSourceStack> context) {

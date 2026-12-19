@@ -39,6 +39,7 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
     private long modCount;
     private int occupiedSlots;
     private int fullSlots;
+    private int overfullSlots;
 
     LithiumDoubleStackList parent; //only used for double chests
 
@@ -55,14 +56,13 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
 
         this.occupiedSlots = 0;
         this.fullSlots = 0;
+        this.overfullSlots = 0;
         int size = this.size();
         for (int i = 0; i < size; i++) {
             ItemStack stack = this.get(i);
             if (!stack.isEmpty()) {
                 this.occupiedSlots++;
-                if (fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack) <= stack.getCount()) {
-                    this.fullSlots++;
-                }
+                this.updateFullSlots(stack, 0, stack.getCount());
                 stack.lithium$subscribe(this, i);
             }
         }
@@ -92,14 +92,13 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
         //fix occupied/full slot counters
         this.occupiedSlots = 0;
         this.fullSlots = 0;
+        this.overfullSlots = 0;
         int size = this.size();
         for (int i = 0; i < size; i++) {
             ItemStack stack = this.get(i);
             if (!stack.isEmpty()) {
                 this.occupiedSlots++;
-                if (fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack) <= stack.getCount()) {
-                    this.fullSlots++;
-                }
+                this.updateFullSlots(stack, 0, stack.getCount());
                 stack.lithium$unsubscribe(this);
             }
         }
@@ -152,8 +151,8 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
             }
 
             this.occupiedSlots += (previous.isEmpty() ? 1 : 0) - (element.isEmpty() ? 1 : 0);
-            this.fullSlots += (element.getCount() >= fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(element) ? 1 : 0)
-                    - (previous.getCount() >= fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(previous) ? 1 : 0);
+            if (!previous.isEmpty()) this.updateFullSlots(previous, previous.getCount(), 0);
+            if (!element.isEmpty()) this.updateFullSlots(element, 0, element.getCount());
             this.changed();
         }
 
@@ -216,7 +215,6 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
      * @return the signal strength for this inventory
      */
     int calculateSignalStrength(int inventorySize) {
-        int i = 0;
         float f = 0.0F;
 
         inventorySize = Math.min(inventorySize, this.size());
@@ -224,12 +222,10 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
             ItemStack itemStack = this.get(j);
             if (!itemStack.isEmpty()) {
                 f += org.leavesmc.leaves.util.ItemOverstackUtils.getItemStackSignalStrength(this.maxCountPerStack, itemStack);
-                ++i;
             }
         }
 
-        f /= (float) inventorySize;
-        return Mth.floor(f * 14.0F) + (i > 0 ? 1 : 0);
+        return inventorySize == 0 ? 0 : Mth.lerpDiscrete(f / inventorySize, 0, 15);
     }
 
     public void setReducedSignalStrengthOverride() {
@@ -241,16 +237,12 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
     }
 
 
-    /**
-     * @param masterStackList the stacklist of the inventory that comparators read from (double inventory for double chests)
-     * @param inventory       the blockentity / inventory that this stacklist is inside
-     */
-    public void runComparatorUpdatePatternOnFailedExtract(LithiumStackList masterStackList, Container inventory) {
-        if (inventory instanceof BlockEntity) {
+    public void runComparatorUpdatePatternOnFailedExtract(Container inventory) {
+        if (inventory instanceof BlockEntity blockEntity) {
             if (this.cachedComparatorUpdatePattern == null || this.carpetOrgHasShadows()) {
-                this.cachedComparatorUpdatePattern = HopperHelper.determineComparatorUpdatePattern(inventory, masterStackList);
+                this.cachedComparatorUpdatePattern = HopperHelper.determineComparatorUpdatePattern(inventory, this, 0, this.size());
             }
-            this.cachedComparatorUpdatePattern.apply((BlockEntity) inventory, masterStackList);
+            this.cachedComparatorUpdatePattern.apply(blockEntity, this);
         }
     }
 
@@ -267,15 +259,39 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
         return this.occupiedSlots;
     }
 
-    public int getFullSlots() {
-        if (this.carpetOrgHasShadows()) {
-            int full = 0;
-            for (ItemStack stack : this)
-                if (!stack.isEmpty() && stack.getCount() >= fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack))
-                    full++;
-            return full;
+    private void updateFullSlots(ItemStack stack, int oldCount, int newCount) {
+        int limit = fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack);
+        this.fullSlots += (newCount >= limit ? 1 : 0) - (oldCount >= limit ? 1 : 0);
+        this.overfullSlots += (newCount > limit ? 1 : 0) - (oldCount > limit ? 1 : 0);
+    }
+
+    // Lithium 5355457 - vanilla uses >= for insertion but == for the extracting hopper.
+    public boolean isFull() {
+        return this.carpetOrgHasShadows() ? this.checkShadowFull(false) : this.fullSlots == this.size();
+    }
+
+    public boolean isFullExact() {
+        return this.carpetOrgHasShadows() ? this.checkShadowFull(true)
+                : this.fullSlots == this.size() && this.overfullSlots == 0;
+    }
+
+    private boolean checkShadowFull(boolean exact) {
+        for (ItemStack stack : this) {
+            if (stack.isEmpty()) return false;
+            int limit = fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack);
+            if (exact ? stack.getCount() != limit : stack.getCount() < limit) return false;
         }
-        return this.fullSlots;
+        return true;
+    }
+
+    /** Physical revision for the owner-only extraction loop, after it has excluded all item shadows. */
+    public long extractionRevision() {
+        return this.modCount;
+    }
+
+    /** Undo only the matched remove/restore notifications, never a concurrent inventory edit. */
+    public void rollbackFailedExtract(long before, int slot) {
+        if (this.modCount == before + 2) this.modCount = before;
     }
 
     public boolean carpetOrgHasShadows() {
@@ -322,9 +338,8 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
         if (newCount <= 0) {
             stack.lithium$unsubscribeWithData(this, index);
         }
-        int maxCount = fun.bm.lophine.carpet.org.OrgGameplayHelper.vanillaMaxStackSize(stack);
         this.occupiedSlots -= newCount <= 0 ? 1 : 0;
-        this.fullSlots += (newCount >= maxCount ? 1 : 0) - (count >= maxCount ? 1 : 0);
+        this.updateFullSlots(stack, count, newCount);
 
         this.changed();
     }

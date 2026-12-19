@@ -17,7 +17,7 @@ public class PortalLocateEvent extends Event {
     private final Location original;
     private final Location destination;
 
-    public PortalLocateEvent(Location original, Location destination) {
+    public PortalLocateEvent(@NotNull Location original, @NotNull Location destination) {
         Validate.notNull(original, "original couldn't be null!");
         Validate.notNull(destination, "destination couldn't be null!");
 
@@ -30,7 +30,7 @@ public class PortalLocateEvent extends Event {
      *
      * @return the destination position
      */
-    public Location getDestination() {
+    public @NotNull Location getDestination() {
         return this.destination;
     }
 
@@ -39,7 +39,7 @@ public class PortalLocateEvent extends Event {
      *
      * @return the original portal position
      */
-    public Location getOriginal() {
+    public @NotNull Location getOriginal() {
         return this.original;
     }
 

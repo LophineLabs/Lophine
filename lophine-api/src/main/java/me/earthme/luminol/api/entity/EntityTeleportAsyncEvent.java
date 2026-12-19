@@ -22,7 +22,7 @@ public class EntityTeleportAsyncEvent extends Event {
     private final PlayerTeleportEvent.TeleportCause teleportCause;
     private final Location destination;
 
-    public EntityTeleportAsyncEvent(Entity entity, PlayerTeleportEvent.TeleportCause teleportCause, Location destination) {
+    public EntityTeleportAsyncEvent(@NotNull Entity entity, @NotNull PlayerTeleportEvent.TeleportCause teleportCause, @NotNull Location destination) {
         Validate.notNull(entity, "entity cannot be a null value!");
         Validate.notNull(teleportCause, "teleportCause cannot be a null value!");
         Validate.notNull(destination, "destination cannot be a null value!");
