@@ -18,6 +18,7 @@
 package org.leavesmc.leaves.entity.bot.action;
 
 import org.bukkit.Bukkit;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * Represents an action where a bot uses an item, fully simulating the effect of a player right-clicking.
@@ -38,9 +39,9 @@ public interface UseItemAutoAction extends TimerBotAction<UseItemAutoAction> {
      * @param timeout the equivalent right-click hold duration timeout
      * @return this action instance
      */
-    UseItemAutoAction setUseTickTimeout(int timeout);
+    @NotNull UseItemAutoAction setUseTickTimeout(int timeout);
 
-    static UseItemAutoAction create() {
+    static @NotNull UseItemAutoAction create() {
         return Bukkit.getBotManager().newAction(UseItemAutoAction.class);
     }
 }

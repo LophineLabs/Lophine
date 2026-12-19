@@ -1,6 +1,7 @@
 package me.earthme.luminol.api;
 
 import org.bukkit.World;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * A mirror of folia's tick region data
@@ -11,7 +12,7 @@ public interface TickRegionData {
      *
      * @return the world
      */
-    World getWorld();
+    @NotNull World getWorld();
 
     /**
      * Get the current tick count
@@ -25,5 +26,5 @@ public interface TickRegionData {
      *
      * @return the region stats
      */
-    RegionStats getRegionStats();
+    @NotNull RegionStats getRegionStats();
 }

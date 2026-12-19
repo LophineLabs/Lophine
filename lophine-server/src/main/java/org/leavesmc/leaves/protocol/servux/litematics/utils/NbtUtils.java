@@ -20,9 +20,14 @@ package org.leavesmc.leaves.protocol.servux.litematics.utils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.DoubleTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -32,6 +37,15 @@ import org.jetbrains.annotations.Nullable;
 public class NbtUtils {
 
     public static BlockState readBlockState(HolderGetter<Block> blocks, CompoundTag tag) {
+        return readBlockState(blocks, (Tag) tag);
+    }
+
+    public static BlockState readBlockState(HolderGetter<Block> blocks, Tag value) {
+        if (value instanceof StringTag name) {
+            var id = ResourceKey.create(Registries.BLOCK, Identifier.parse(name.value()));
+            return blocks.getOrThrow(id).value().defaultBlockState();
+        }
+        if (!(value instanceof CompoundTag tag)) throw new IllegalArgumentException("Invalid block state palette entry");
         if (tag.contains("Name")) {
             // Litematica keeps its legacy palette schema independently of the vanilla NBT schema.
             CompoundTag nativeTag = tag.copy();

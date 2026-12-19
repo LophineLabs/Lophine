@@ -107,9 +107,9 @@ public class LeavesProtocolManager {
                     Constructor<?> constructor = clazz.getDeclaredConstructor();
                     constructor.setAccessible(true);
                     protocol = (LeavesProtocol) constructor.newInstance();
-                } catch (Throwable throwable) {
-                    LOGGER.error("Failed to load class {}. {}", clazz.getName(), throwable);
-                    return;
+                } catch (ReflectiveOperationException | LinkageError exception) {
+                    LOGGER.error("Failed to initialize protocol {}", clazz.getName(), exception);
+                    continue;
                 }
 
                 for (final Method method : clazz.getDeclaredMethods()) {
@@ -339,8 +339,12 @@ public class LeavesProtocolManager {
         }
     }
 
-    public static void handlePlayerJoin(ServerPlayer player) {
+    public static void sendPlayChannels(ServerPlayer player) {
         sendKnownId(player, ProtocolHandler.Stage.GAME);
+    }
+
+    public static void handlePlayerJoin(ServerPlayer player) {
+        sendPlayChannels(player);
         for (var join : PLAYER_JOIN) {
             try {
                 join.invoke(player);

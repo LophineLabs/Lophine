@@ -4,7 +4,10 @@
 | --- | --- |
 | `commandLog`、`defaultLoggers` | `/log` 命令树、列表按钮、订阅/取消反馈、管理员反馈与审计日志门控及新玩家默认订阅按 Carpet `f358000` 对照；UUID 持久订阅是 TIS 扩展。已接入 tps、mobcaps、counter、packets、tnt、projectiles、fallingBlocks、raid、xcounter、entityIdCounter、lightQueue、movement、lifetime、microTiming、explosions、pathfinding |
 | `opPlayerNoCheat`、`commandRemoveEntity`、`commandSleep` | 阻止玩家来源使用上游指定的作弊命令与模式切换数据包；清洁移除实体；服务端睡眠命令保持上游 s/ms/us 参数树 |
-| `applyToolEffectsImmediately`、`recordPlayerCommand` | 挖掘前完成真实装备属性更新；记录实际执行的玩家命令 |
+| `commandScriptACE` | 控制加载脚本、执行 `/script run` 的权限及脚本中 `run()` 的命令等级。支持 0–4，默认 `ops` 对应 2，修改后按当前规则生效 |
+| `commandPossession` | TIS 实验功能，默认 `ops`。用 `/possession attach <name>` 控制在线 Carpet 假人，`/possession detach` 返回。别名 `/player <name> attach` 还要求 `commandPlayer`。真身仍会受到伤害，命令、聊天与权限归登录账号。不能附身到权限更高的假人 |
+| `applyToolEffectsImmediately`、`recordServerCommand` | 挖掘前更新真实装备属性。命令日志支持 `false`、`only_player`、`all`。旧 `recordPlayerCommand=true` 迁移为 `all`，已有新值优先 |
+| `commandFinder` | `/finder` 默认水平半径 128，保留显式半径 0–512。`/finderbyname` 支持按多个附魔查找交易，按村民、附魔、等级合并交易栏位 |
 | `autoSyncPlayerStatus` | 每 30 刻玩家信息与上游完整周边方块范围同步；真实 FULL 票据取得连续矩形区域所有权后捕获方块状态，不以只同步当前区域代替 |
 | `fakePlayerAutoRestock`、`fakePlayerShulkerBoxItemHandling`  | 按上游逐个接入使用、完成食用、工具损坏与图腾消费的补货；主副手、库存和潜影盒搬移沿用 Org 库存语义，动作目标区域使用 Folia 所有权票据；尚无实际世界运行验证 |
 | `fakePlayerKeepInventory`、`fakePlayerKeepInventoryCondition` | 实际 Bot 死亡路径默认保存库存与经验，避免 dropAll；死亡存档恢复满血。保留死亡与移除事件的取消、保存选项 |
@@ -200,7 +203,7 @@
 | `fastRedstoneDust` | 规则启用时，红石粉更新会统一走 Alternate Current 快速更新后端 |
 | `lagFreeSpawning` | 自然生成会使用轻量碰撞检查与预构造实体路径 |
 | `defaultLoggers` | 按 Carpet 默认订阅语义为玩家启用 HUD logger，当前支持 `tps`、`mobcaps`、`counter` |
-| `commandPlayer`  | `/player` 假人只写入 `carpet/fake_players.dat` 和玩家存档，不再写入 Leaves 的 `fakeplayerdata` / `resume_fakeplayer`；重启按 Carpet 名单唤醒，`/player kill` 会从名单移除 |
+| `commandPlayer`  | 真实玩家可以用 `/player <name> wakeUp` 醒来，或在等待重生时用 `/player <name> respawn` 重生。`/player` 假人只写入 `carpet/fake_players.dat` 和玩家存档，不再写入 Leaves 的 `fakeplayerdata` / `resume_fakeplayer`；重启按 Carpet 名单唤醒，`/player kill` 会从名单移除 |
 | `hopperCounters`  | 转发到 Lophine 的羊毛漏斗计数器 |
 | `yeetUpdateSuppressionCrash`  | 转发到同一套 Lophine 崩溃修复逻辑 |
 | `dustTrapdoorReintroduced`  | 转发到 `lophine.experiment.redstone.redstone-ignore-upwards-update` |
@@ -292,6 +295,12 @@
 | `fakePlayerDefaultSurvivalMode` | 新创建的假人可以被强制设为生存模式，而不是沿用服务器默认游戏模式 |
 | `fakePlayerInteractLikeClient` | 假人与盔甲架交互时会先按真实客户端方式回退，再进入普通实体交互 |
 | `fakePlayerAutoReplenishmentFormShulkerBox` | 假人自动补货现在可以从背包里的潜影盒中抽取匹配物品 |
+
+### Scarpet 菜单与瞄准
+
+- `current_screen(player)` 获取当前菜单。用 `screen_callback(screen, callback)` 注册回调，同一应用可以传入 `null` 清除回调。关闭菜单或切换窗口后，旧句柄不能继续操作新窗口。
+- `screen_action(screen, action, data)` 接受槽位点击、`button`、`select_recipe`、`select_trade`、`rename`、`beacon_effects` 等操作。可在参数映射中提供 `state_id`。检查返回值的 `status`，可取 `processed`、`cancelled` 或 `rejected`。被拒绝时可从 `reason` 获取原因。
+- `query(player, 'aim_target', target)` 对已定位的方块或实体计算瞄准点，默认距离为 4.5 格。可另传距离及偏好的坐标三元组。结果含 `point`、`hit`、`visible` 和 `blockers`。目标不在同一世界或无法有效追踪时返回 `null`，不会为瞄准请求生成新区块。
 
 ### Leaves 扩展承接
 

@@ -36,7 +36,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
@@ -48,7 +47,9 @@ import org.leavesmc.leaves.protocol.core.ProtocolUtils;
 import org.slf4j.Logger;
 
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 
 // Powered by Servux(https://github.com/sakura-ryoko/servux)
@@ -71,6 +72,12 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PayloadReceiver(payload = StructuresPayload.class)
     public static void onPacketReceive(ServerPlayer player, StructuresPayload payload) {
+        if (!TickThread.isTickThreadFor(player)) {
+            player.getBukkitEntity().taskScheduler.schedule(current -> {
+                if (current == player && !player.hasDisconnected()) onPacketReceive(player, payload);
+            }, null, 1L);
+            return;
+        }
         switch (payload.packetType()) {
             case PACKET_C2S_STRUCTURES_REGISTER -> {
                 if (payload.nbt().getIntOr("version", -1) >= PROTOCOL_VERSION && ServuxProtocolConfig.structureProtocol) {
@@ -84,7 +91,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLoggedOut(@NotNull ServerPlayer player) {
-        players.remove(player.getId());
+        if (!players.remove(player.getId(), player)) return;
         timeouts.remove(player.getUUID());
         playerDimensions.remove(player.getUUID());
     }
@@ -102,8 +109,8 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
                 tickPlayer(player, tickCounter);
             } else {
                 player.getBukkitEntity().taskScheduler.schedule(entity -> {
-                    if (entity instanceof ServerPlayer serverPlayer && !serverPlayer.hasDisconnected() && players.containsKey(serverPlayer.getId())) {
-                        tickPlayer(serverPlayer, tickCounter);
+                    if (entity == player && !player.hasDisconnected() && players.get(player.getId()) == player) {
+                        tickPlayer(player, tickCounter);
                     }
                 }, null, 1L);
             }
@@ -121,7 +128,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     }
 
     public static void onStartedWatchingChunk(ServerPlayer player, LevelChunk chunk) {
-        if (players.containsKey(player.getId())) {
+        if (players.get(player.getId()) == player) {
             addChunkTimeoutIfHasReferences(player.getUUID(), chunk, System.currentTimeMillis() / 50);
         }
     }
@@ -129,28 +136,12 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     private static void addChunkTimeoutIfHasReferences(final UUID uuid, LevelChunk chunk, final long tickCounter) {
         final ChunkPos pos = chunk.getPos();
 
-        if (chunkHasStructureReferences(pos.x(), pos.z(), chunk.getLevel())) { // Leaves - Paper 26.1: ChunkPos record accessors
-            final Map<ChunkPos, Timeout> map = timeouts.computeIfAbsent(uuid, (u) -> new ConcurrentHashMap<>());
-            map.computeIfAbsent(pos, (p) -> new Timeout(tickCounter - ServuxProtocolConfig.structureTimeout));
+        // Do not read a remote chunk's mutable reference sets on the viewer's region.
+        if (!TickThread.isTickThreadFor(chunk.getLevel(), pos.x(), pos.z())
+                || chunk.getAllReferences().values().stream().anyMatch(set -> !set.isEmpty())) {
+            timeouts.computeIfAbsent(uuid, ignored -> new ConcurrentHashMap<>())
+                    .computeIfAbsent(pos, ignored -> new Timeout(tickCounter - ServuxProtocolConfig.structureTimeout));
         }
-    }
-
-    private static boolean chunkHasStructureReferences(int chunkX, int chunkZ, @NotNull Level world) {
-        if (!world.hasChunk(chunkX, chunkZ)) {
-            return false;
-        }
-
-        ChunkAccess chunk = world.getChunk(chunkX, chunkZ, ChunkStatus.STRUCTURE_STARTS, false);
-
-        if (chunk != null) {
-            for (Map.Entry<Structure, LongSet> entry : chunk.getAllReferences().entrySet()) {
-                if (!entry.getValue().isEmpty()) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
     }
 
     public static void onPlayerSubscribed(@NotNull ServerPlayer player) {
@@ -160,7 +151,6 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
             LOGGER.warn("{} re-register servux:structures", player.getScoreboardName());
         }
 
-        MinecraftServer server = MinecraftServer.getServer();
         sendMetaData(player);
         initialSyncStructures(player, player.moonrise$getViewDistanceHolder().getViewDistances().sendViewDistance() + 2, System.currentTimeMillis() / 50);
     }
@@ -177,13 +167,45 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     }
 
     public static void initialSyncStructures(ServerPlayer player, int chunkRadius, long tickCounter) {
-        UUID uuid = player.getUUID();
         ChunkPos center = player.getLastSectionPos().chunk();
-        Map<Structure, LongSet> references = getStructureReferences(player.level(), center, chunkRadius);
+        var chunks = new ArrayList<ChunkPos>();
+        for (int x = center.x() - chunkRadius; x <= center.x() + chunkRadius; ++x) {
+            for (int z = center.z() - chunkRadius; z <= center.z() + chunkRadius; ++z) {
+                chunks.add(new ChunkPos(x, z));
+            }
+        }
+        timeouts.put(player.getUUID(), new ConcurrentHashMap<>());
+        scan(player, chunks, tickCounter);
+    }
 
-        timeouts.remove(uuid);
+    private static void scan(ServerPlayer player, Collection<ChunkPos> chunks, long tickCounter) {
+        ServerLevel world = player.level();
+        deliver(player, world, ServuxStructureScan.references(world, chunks), references -> {
+            if (!references.isEmpty()) sendStructures(player, references, tickCounter);
+        });
+    }
 
-        sendStructures(player, references, tickCounter);
+    private static <T> void deliver(ServerPlayer player, ServerLevel world, CompletableFuture<T> work, Consumer<T> send) {
+        // The timeout map changes with every registration or dimension switch.
+        UUID id = player.getUUID();
+        var subscription = timeouts.get(id);
+        if (subscription == null) return;
+        work.whenComplete((value, failure) -> {
+            if (failure != null) {
+                if (world.getServer().isRunning()) LOGGER.debug("Servux structure scan ended for {}", id, failure);
+                return;
+            }
+            Runnable apply = () -> {
+                if (players.get(player.getId()) == player && timeouts.get(id) == subscription
+                        && player.level() == world && !player.hasDisconnected() && ServuxProtocolConfig.structureProtocol) {
+                    send.accept(value);
+                }
+            };
+            if (TickThread.isTickThreadFor(player)) apply.run();
+            else player.getBukkitEntity().taskScheduler.schedule(current -> {
+                if (current == player) apply.run();
+            }, null, 1L);
+        });
     }
 
     public static Map<Structure, LongSet> getStructureReferences(ServerLevel world, ChunkPos center, int chunkRadius) {
@@ -199,53 +221,37 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
     }
 
     public static void getReferencesFromChunk(int chunkX, int chunkZ, Level world, Map<Structure, LongSet> references) {
-        if (!world.hasChunk(chunkX, chunkZ)) {
-            return;
-        }
-
-        ChunkAccess chunk = world.getChunk(chunkX, chunkZ, ChunkStatus.STRUCTURE_STARTS, false);
-
-        if (chunk != null) {
-            for (Map.Entry<Structure, LongSet> entry : chunk.getAllReferences().entrySet()) {
-                Structure feature = entry.getKey();
-                LongSet startChunks = entry.getValue();
-
-                // TODO add an option && feature != StructureFeature.MINESHAFT (?)
-                if (!startChunks.isEmpty()) {
-                    references.merge(feature, startChunks, (oldSet, entrySet) -> {
-                        LongOpenHashSet newSet = new LongOpenHashSet(oldSet);
-                        newSet.addAll(entrySet);
-                        return newSet;
-                    });
-                }
-            }
-        }
+        if (!TickThread.isTickThreadFor(world, chunkX, chunkZ)) return;
+        ChunkAccess chunk = world.getChunkIfLoadedImmediately(chunkX, chunkZ);
+        if (chunk == null) return;
+        chunk.getAllReferences().forEach((structure, starts) -> {
+            if (!starts.isEmpty()) references.computeIfAbsent(structure, ignored -> new LongOpenHashSet()).addAll(starts);
+        });
     }
 
     public static void sendStructures(ServerPlayer player, Map<Structure, LongSet> references, long tickCounter) {
         ServerLevel world = player.level();
-        Map<ChunkPos, StructureStart> starts = getStructureStarts(world, references);
-
-        if (!starts.isEmpty()) {
+        deliver(player, world, ServuxStructureScan.structures(world, references), structures -> {
+            if (structures.isEmpty()) return;
             addOrRefreshTimeouts(player.getUUID(), references, tickCounter);
-
-            ListTag structureList = getStructureList(starts, world);
-
-            if (players.containsKey(player.getId())) {
-                CompoundTag test = new CompoundTag();
-                test.put("Structures", structureList.copy());
-                sendPacket(player, new StructuresPayload(StructuresPayloadType.PACKET_S2C_STRUCTURE_DATA_START, test));
-            }
-        }
+            CompoundTag data = new CompoundTag();
+            data.put("Structures", structures);
+            sendPacket(player, new StructuresPayload(StructuresPayloadType.PACKET_S2C_STRUCTURE_DATA_START, data));
+        });
     }
 
+    // Compatibility helpers for local callers. The wire path above preserves multiple starts per chunk.
     public static ListTag getStructureList(Map<ChunkPos, StructureStart> structures, ServerLevel world) {
         ListTag list = new ListTag();
         StructurePieceSerializationContext ctx = StructurePieceSerializationContext.fromLevel(world);
 
         for (Map.Entry<ChunkPos, StructureStart> entry : structures.entrySet()) {
             ChunkPos pos = entry.getKey();
-            list.add(entry.getValue().createTag(ctx, pos));
+            if (!TickThread.isTickThreadFor(world, pos.x(), pos.z()) || !entry.getValue().isValid()) continue;
+            CompoundTag tag = entry.getValue().createTag(ctx, pos);
+            tag.putBoolean("ExpandBox", entry.getValue().getStructure().terrainAdaptation()
+                    != net.minecraft.world.level.levelgen.structure.TerrainAdjustment.NONE);
+            list.add(tag);
         }
 
         return list;
@@ -262,11 +268,8 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
             while (iter.hasNext()) {
                 ChunkPos pos = ChunkPos.unpack(iter.nextLong()); // Leaves - Paper 26.1: ChunkPos constructor replaced with unpack
 
-                if (!world.hasChunk(pos.x(), pos.z())) { // Leaves - Paper 26.1: ChunkPos record accessors
-                    continue;
-                }
-
-                ChunkAccess chunk = world.getChunk(pos.x(), pos.z(), ChunkStatus.STRUCTURE_STARTS, false); // Leaves - Paper 26.1: ChunkPos record accessors
+                if (!TickThread.isTickThreadFor(world, pos.x(), pos.z())) continue;
+                ChunkAccess chunk = world.getChunkIfLoadedImmediately(pos.x(), pos.z());
                 StructureStart start = null;
                 if (chunk != null) {
                     start = chunk.getStartForStructure(structure);
@@ -302,15 +305,14 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
         }
 
         if (!positionsToUpdate.isEmpty()) {
-            ServerLevel world = player.level();
             ChunkPos center = player.getLastSectionPos().chunk();
-            Map<Structure, LongSet> references = new HashMap<>();
+            List<ChunkPos> chunks = new ArrayList<>();
 
             for (ChunkPos pos : positionsToUpdate) {
                 if (isOutOfRange(pos, center)) {
                     map.remove(pos);
                 } else {
-                    getReferencesFromChunk(pos.x(), pos.z(), world, references); // Leaves - Paper 26.1: ChunkPos record accessors
+                    chunks.add(pos);
 
                     Timeout timeout = map.get(pos);
 
@@ -320,9 +322,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
                 }
             }
 
-            if (!references.isEmpty()) {
-                sendStructures(player, references, tickCounter);
-            }
+            if (!chunks.isEmpty()) scan(player, chunks, tickCounter);
         }
     }
 

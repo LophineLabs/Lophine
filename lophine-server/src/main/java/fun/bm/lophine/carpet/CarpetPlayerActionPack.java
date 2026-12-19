@@ -2,6 +2,9 @@
 // Adapted from Fabric Carpet revision f358000b175ddbcf1dd0bc59641c715fb0545664.
 package fun.bm.lophine.carpet;
 
+import carpet.script.CarpetEventServer.Event;
+import carpet.script.external.ScarpetRuntime;
+import carpet.script.external.ScarpetNativeEvents;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
 import net.minecraft.core.BlockPos;
@@ -50,6 +53,7 @@ public class CarpetPlayerActionPack {
     private float forward;
     private float strafing;
     private long movementGeneration;
+    private long mountGeneration;
 
     public long getMovementGeneration() {
         return movementGeneration;
@@ -230,20 +234,27 @@ public class CarpetPlayerActionPack {
         return this;
     }
 
+    public boolean isContinuousUseActive() {
+        Action use = actions.get(ActionType.USE);
+        return use != null && !use.done && !use.cancelled && use.isContinuous;
+    }
+
     public CarpetPlayerActionPack setSneaking(boolean doSneak) {
+        if (player.isShiftKeyDown() != doSneak)
+            (doSneak ? Event.PLAYER_STARTS_SNEAKING : Event.PLAYER_STOPS_SNEAKING).onPlayerEvent(player);
         movementGeneration++;
         sneaking = doSneak;
         player.setShiftKeyDown(doSneak);
-        if (sprinting && sneaking)
-            setSprinting(false);
+        if (doSneak && player.isSprinting()) setSprinting(false);
         return this;
     }
 
     public CarpetPlayerActionPack setSprinting(boolean doSprint) {
+        if (player.isSprinting() != doSprint)
+            (doSprint ? Event.PLAYER_STARTS_SPRINTING : Event.PLAYER_STOPS_SPRINTING).onPlayerEvent(player);
         sprinting = doSprint;
         player.setSprinting(doSprint);
-        if (sneaking && sprinting)
-            setSneaking(false);
+        if (doSprint && player.isShiftKeyDown()) setSneaking(false);
         return this;
     }
 
@@ -305,18 +316,22 @@ public class CarpetPlayerActionPack {
 
 
     public CarpetPlayerActionPack stopAll() {
-        for (ActionType type : actions.keySet()) {
-            actions.get(type).cancel();
-            type.stop(player, actions.get(type));
-        }
+        var stopped = new EnumMap<>(actions);
         actions.clear();
+        mountGeneration++;
         pendingMount = false;
         completedAttempts.clear();
         if (!completion.hasPending()) targetArea.close();
-        return stopMovement();
+        stopMovement();
+        stopped.forEach((type, action) -> {
+            action.cancel();
+            type.stop(player, action);
+        });
+        return this;
     }
 
     public CarpetPlayerActionPack mount(boolean onlyRideables) {
+        mountGeneration++;
         pendingMount = true;
         mountOnlyRideables = onlyRideables;
         if (prepareTargets()) {
@@ -354,20 +369,36 @@ public class CarpetPlayerActionPack {
             }
         }
         if (closest == null) return this;
-        if (closest instanceof AbstractHorse && onlyRideables)
-            ((AbstractHorse) closest).mobInteract(player, InteractionHand.MAIN_HAND);
-        else
-            player.startRiding(closest, true, true);
+        if (Event.PLAYER_INTERACTS_WITH_ENTITY.isNeeded()) {
+            Entity target = closest;
+            long generation = mountGeneration;
+            if (ScarpetRuntime.defer(player, new Object(),
+                    () -> Event.PLAYER_INTERACTS_WITH_ENTITY.onEntityHandAction(player, target, InteractionHand.MAIN_HAND),
+                    () -> generation == mountGeneration && player.getVehicle() == currentVehicle
+                            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target) && !target.isRemoved()
+                            && target.level() == player.level() && player.getBoundingBox().inflate(3.0, 1.0, 3.0).intersects(target.getBoundingBox()),
+                    () -> mountTarget(target, onlyRideables), () -> {})) return this;
+        }
+        mountTarget(closest, onlyRideables);
         return this;
     }
 
+    private void mountTarget(Entity target, boolean onlyRideables) {
+        if (target instanceof AbstractHorse horse && onlyRideables)
+            horse.mobInteract(player, InteractionHand.MAIN_HAND);
+        else
+            player.startRiding(target, true, true);
+    }
+
     public CarpetPlayerActionPack dismount() {
+        mountGeneration++;
         pendingMount = false;
         player.stopRiding();
         return this;
     }
 
     public void onUpdate() {
+        if (fun.bm.lophine.carpet.tis.TisPossession.paused(player)) return;
         try (var carpetMicroPhase = fun.bm.lophine.carpet.tis.TisMicroTiming.active() ? fun.bm.lophine.carpet.tis.TisMicroTiming.phase(player.level(), "async_task", "action_pack/" + player.getScoreboardName()) : fun.bm.lophine.carpet.tis.TisMicroTiming.noop()) {
             ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(player, "Carpet player actions must own their player");
             if (completion.paused() || carpet.script.external.ScarpetPlayerInventoryGate.paused(player)) {
@@ -387,9 +418,11 @@ public class CarpetPlayerActionPack {
                     pendingMount = true;
                 }
             }
-            for (Map.Entry<ActionType, Action> e : actions.entrySet()) {
+            Map<ActionType, Action> pendingActions = actions.isEmpty() ? Map.of() : new EnumMap<>(actions);
+            for (Map.Entry<ActionType, Action> e : pendingActions.entrySet()) {
                 ActionType type = e.getKey();
                 Action action = e.getValue();
+                if (actions.get(type) != action) continue;
                 if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player) || player.isRemoved()) {
                     targetArea.close();
                     return;
@@ -415,8 +448,7 @@ public class CarpetPlayerActionPack {
                         && !actionAttempts.getOrDefault(ActionType.USE, true)) {
                     // according to MinecraftClient.handleInputEvents
                     Action using = actions.get(ActionType.USE);
-                    if (using != null) // this is always true - we know use worked, but just in case
-                    {
+                    if (using != null && using == pendingActions.get(ActionType.USE)) {
                         // This attack grants one retry, even if that retry itself becomes deferred.
                         completedAttempts.remove(ActionType.ATTACK);
                         actionAttempts.remove(ActionType.ATTACK);
@@ -431,6 +463,9 @@ public class CarpetPlayerActionPack {
                 }
             }
             prepareTargets(); // release completed once scopes, retain active and deferred actions
+            if (player.isPassenger() && (forward != 0 || strafing != 0 || sneaking || player.isJumping() && actions.containsKey(ActionType.JUMP))) {
+                Event.PLAYER_RIDES.onMountControls(player, strafing, forward, player.isJumping(), sneaking);
+            }
             float vel = sneaking ? 0.3F : 1.0F;
             // The != 0.0F checks are needed given else real players can't control minecarts, however it works with fakes and else they don't stop immediately
             if (forward != 0.0F || player instanceof CarpetFakePlayer) {
@@ -449,18 +484,27 @@ public class CarpetPlayerActionPack {
     }
 
     private void dropItemFromSlot(int slot, boolean dropAll) {
-        Inventory inv = player.getInventory(); // getInventory;
-        if (!inv.getItem(slot).isEmpty())
-            player.drop(inv.removeItem(slot,
-                    dropAll ? inv.getItem(slot).getCount() : 1
-            ), false, Prediction.SERVER_ONLY); // scatter, keep owner
+        Inventory inventory = player.getInventory();
+        if (slot < 0 || slot >= inventory.getContainerSize() || inventory.getItem(slot).isEmpty()) return;
+        Event event = dropAll ? Event.PLAYER_DROPS_STACK : Event.PLAYER_DROPS_ITEM;
+        if (event.isNeeded()) {
+            ItemStack before = inventory.getItem(slot).copy();
+            if (ScarpetRuntime.defer(player, new Object(), () -> event.onPlayerEvent(player),
+                    () -> !player.isSpectator() && player.getInventory() == inventory && ItemStack.matches(before, inventory.getItem(slot)),
+                    () -> dropFromSlot(inventory, slot, dropAll), () -> player.containerMenu.sendAllDataToRemote())) return;
+        }
+        dropFromSlot(inventory, slot, dropAll);
+    }
+
+    private void dropFromSlot(Inventory inventory, int slot, boolean dropAll) {
+        player.drop(inventory.removeItem(slot, dropAll ? inventory.getItem(slot).getCount() : 1), false, Prediction.SERVER_ONLY);
     }
 
     public void drop(int selectedSlot, boolean dropAll) {
         Inventory inv = player.getInventory(); // getInventory;
         if (selectedSlot == -2) // all
         {
-            for (int i = inv.getContainerSize(); i >= 0; i--)
+            for (int i = inv.getContainerSize() - 1; i >= 0; i--)
                 dropItemFromSlot(i, dropAll);
         } else // one slot
         {
@@ -471,6 +515,7 @@ public class CarpetPlayerActionPack {
     }
 
     public void setSlot(int slot) {
+        Event.PLAYER_SWITCHES_SLOT.onSlotSwitch(player, player.getInventory().getSelectedSlot(), slot - 1);
         player.getInventory().setSelectedSlot(slot - 1);
         player.connection.send(new ClientboundSetHeldSlotPacket(slot - 1));
     }
@@ -542,20 +587,14 @@ public class CarpetPlayerActionPack {
         }).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(result -> result));
     }
 
-    private static java.util.concurrent.CompletableFuture<InteractionResult> carpetInteractAt(Entity entity, ServerPlayer player, InteractionHand hand, Vec3 hit) {
-        return carpetInteraction(player, () -> entity.interact(player, hand, hit)).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(result -> {
-            if (!fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig.fakePlayerInteractLikeClient
-                    || !(entity instanceof net.minecraft.world.entity.decoration.ArmorStand stand))
-                return java.util.concurrent.CompletableFuture.completedFuture(result);
-            return TisCommandContinuations.owned(entity, () -> stand.isMarker())
-                    .thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(marker -> marker ? java.util.concurrent.CompletableFuture.completedFuture(result) : owned(player, () ->
-                            java.util.concurrent.CompletableFuture.completedFuture(!player.getItemInHand(hand).is(net.minecraft.world.item.Items.NAME_TAG) && !player.isSpectator() ? InteractionResult.PASS : result))));
-        }));
-    }
-
     private static java.util.concurrent.CompletableFuture<InteractionResult> carpetInteractOn(ServerPlayer player, Entity entity, InteractionHand hand, Vec3 hit) {
+        // Carpet 26e6479: Player.interactOn already calls Entity.interact. Keep the AMS armor stand exception.
+        if (fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig.fakePlayerInteractLikeClient
+                && entity instanceof net.minecraft.world.entity.decoration.ArmorStand stand && !stand.isMarker()
+                && !player.getItemInHand(hand).is(net.minecraft.world.item.Items.NAME_TAG) && !player.isSpectator())
+            return java.util.concurrent.CompletableFuture.completedFuture(InteractionResult.PASS);
         return carpetInteraction(player, () -> player.interactOn(entity, hand, hit)).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(result -> {
-            if (!fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig.fakePlayerInteractLikeClient)
+            if (result == InteractionResult.FAIL || !fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig.fakePlayerInteractLikeClient)
                 return java.util.concurrent.CompletableFuture.completedFuture(result);
             return owned(player, () -> {
                 if (player.isSecondaryUseActive())
@@ -645,16 +684,21 @@ public class CarpetPlayerActionPack {
             BlockHitResult blockHit = (BlockHitResult) hit;
             BlockPos pos = blockHit.getBlockPos();
             if (pos.getY() < world.getMaxY() - (blockHit.getDirection() == Direction.UP ? 1 : 0) && world.mayInteract(player, pos)) {
-                return actual(player.gameMode.useItemOn(player, world, player.getItemInHand(hand), hand, blockHit))
-                        .thenCompose(result -> owned(player, () -> {
-                            if (action.cancelled) return completed(false);
-                            if (result instanceof InteractionResult.Success success) {
-                                if (success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY)
-                                    player.swing(hand, SwingAnimation.DEFAULT, true);
-                                return used(player);
-                            }
-                            return useAir(player, action, world, hit, index);
-                        }));
+                if (Event.PLAYER_RIGHT_CLICKS_BLOCK.isNeeded()) {
+                    ItemStack held = player.getItemInHand(hand).copy();
+                    BlockState state = world.getBlockState(pos);
+                    return ScarpetRuntime.captureEvent(() -> Event.PLAYER_RIGHT_CLICKS_BLOCK.onBlockHit(player, hand, blockHit))
+                            .thenCompose(ScarpetRuntime.captureNativeFunction(cancelled -> owned(player, () -> {
+                                if (action.cancelled) return completed(false);
+                                if (cancelled || player.level() != world || player.isSpectator() || !ItemStack.matches(held, player.getItemInHand(hand))) return completed(true);
+                                player.carpetActionPack.targetArea.requireCaptured(player, world);
+                                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, pos)
+                                        || world.getBlockStateIfLoaded(pos) != state || !player.isWithinBlockInteractionRange(pos, 1.0)
+                                        || !world.mayInteract(player, pos)) return completed(true);
+                                return useBlock(player, action, world, blockHit, index);
+                            })));
+                }
+                return useBlock(player, action, world, blockHit, index);
             }
         } else if (hit.getType() == HitResult.Type.ENTITY) {
             player.resetLastActionTime();
@@ -666,25 +710,49 @@ public class CarpetPlayerActionPack {
             boolean emptyFrame = handItem.isEmpty() && entity instanceof ItemFrame frame && frame.getItem().isEmpty();
             boolean feedingHorse = entity instanceof AbstractHorse horse && horse.isAlive() && horse.isFood(handItem) && !(horse instanceof SkeletonHorse);
             Vec3 relative = entityHit.getLocation().subtract(entity.getX(), entity.getY(), entity.getZ());
-            return carpetInteractAt(entity, player, hand, relative).thenCompose(result -> owned(player, () -> {
+            return carpetInteractOn(player, entity, hand, relative).thenCompose(result -> owned(player, () -> {
                 if (action.cancelled) return completed(false);
-                if (result.consumesAction()) return used(player);
-                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity))
-                    throw new CarpetPlayerTargetArea.Pending();
-                return carpetInteractOn(player, entity, hand, relative).thenCompose(on -> owned(player, () -> {
-                    if (action.cancelled) return completed(false);
-                    if (on.consumesAction() && !emptyFrame || feedingHorse) return used(player);
-                    return useAir(player, action, world, hit, index);
-                }));
+                if (result == InteractionResult.FAIL) return completed(true);
+                if (result.consumesAction() && !emptyFrame || feedingHorse) return used(player);
+                return useAir(player, action, world, hit, index);
             }));
         }
         return useAir(player, action, world, hit, index);
+    }
+
+    private static java.util.concurrent.CompletableFuture<Boolean> useBlock(ServerPlayer player, Action action, ServerLevel world, BlockHitResult hit, int index) {
+        InteractionHand hand = InteractionHand.values()[index];
+        return actual(player.gameMode.useItemOn(player, world, player.getItemInHand(hand), hand, hit))
+                .thenCompose(result -> owned(player, () -> {
+                    if (action.cancelled) return completed(false);
+                    if (result instanceof InteractionResult.Success success) {
+                        if (success.swingSource() == InteractionResult.SwingSource.SERVER_ONLY)
+                            player.swing(hand, SwingAnimation.DEFAULT, true);
+                        return used(player);
+                    }
+                    return useAir(player, action, world, hit, index);
+                }));
     }
 
     private static java.util.concurrent.CompletableFuture<Boolean> useAir(ServerPlayer player, Action action, ServerLevel world, HitResult hit, int index) {
         if (action.cancelled) return completed(false);
         player.carpetActionPack.targetArea.requireCaptured(player, world);
         InteractionHand hand = InteractionHand.values()[index];
+        if (Event.PLAYER_USES_ITEM.isNeeded()) {
+            ItemStack held = player.getItemInHand(hand).copy();
+            return ScarpetRuntime.captureEvent(() -> Event.PLAYER_USES_ITEM.onItemAction(player, hand, held))
+                    .thenCompose(ScarpetRuntime.captureNativeFunction(cancelled -> owned(player, () -> {
+                        if (action.cancelled) return completed(false);
+                        if (cancelled || player.level() != world || player.isSpectator() || !ItemStack.matches(held, player.getItemInHand(hand))) return completed(true);
+                        player.carpetActionPack.targetArea.requireCaptured(player, world);
+                        return useAirAfterEvent(player, action, world, hit, index, hand);
+                    })));
+        }
+        return useAirAfterEvent(player, action, world, hit, index, hand);
+    }
+
+    private static java.util.concurrent.CompletableFuture<Boolean> useAirAfterEvent(ServerPlayer player, Action action, ServerLevel world,
+                                                                                 HitResult hit, int index, InteractionHand hand) {
         return actual(player.gameMode.useItem(player, world, player.getItemInHand(hand), hand)).thenCompose(result -> owned(player, () -> {
             if (action.cancelled) return completed(false);
             return result.consumesAction() ? used(player) : useHand(player, action, world, hit, index + 1);
@@ -717,7 +785,7 @@ public class CarpetPlayerActionPack {
             void inactiveTick(ServerPlayer player, Action action) {
                 CarpetPlayerActionPack ap = player.carpetActionPack;
                 ap.itemUseCooldown = 0;
-                player.releaseUsingItem();
+                if (player.isUsingItem()) ScarpetNativeEvents.releaseItem(player);
             }
         },
         ATTACK(true) {
@@ -749,6 +817,40 @@ public class CarpetPlayerActionPack {
                             }
                             return completed(value);
                         }));
+                    }
+                    if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK && Event.PLAYER_CLICKS_BLOCK.isNeeded()) {
+                        CarpetPlayerActionPack pack = player.carpetActionPack;
+                        BlockPos pos = block.getBlockPos();
+                        boolean creative = player.gameMode.isCreative();
+                        ServerLevel world = player.level();
+                        if (pack.blockHitDelay <= 0 && (creative || !pos.equals(pack.currentBlock))
+                                && !player.blockActionRestricted(world, pos, player.gameMode.getGameModeForPlayer())) {
+                            if (!creative && pack.currentBlock != null) {
+                                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, pack.currentBlock)
+                                        || world.getBlockState(pack.currentBlock).isAir()) {
+                                    pack.currentBlock = null;
+                                    return completed(false);
+                                }
+                                player.gameMode.handleBlockBreakAction(pack.currentBlock, ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK,
+                                        block.getDirection(), world.getMaxY(), -1);
+                                pack.currentBlock = null;
+                            }
+                            BlockState before = world.getBlockState(pos);
+                            return ScarpetRuntime.captureEvent(() -> Event.PLAYER_CLICKS_BLOCK.onBlockAction(player, pos, block.getDirection()))
+                                    .thenCompose(ScarpetRuntime.captureNativeFunction(cancelled -> owned(player, () -> {
+                                        if (action.cancelled || player.level() != world || player.isSpectator()) return completed(false);
+                                        if (cancelled) {
+                                            pack.currentBlock = null;
+                                            pack.curBlockDamageMP = 0;
+                                            return completed(false);
+                                        }
+                                        pack.targetArea.requireCaptured(player, world);
+                                        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, pos)
+                                                || world.getBlockStateIfLoaded(pos) != before || !player.isWithinBlockInteractionRange(pos, 1.0))
+                                            return completed(false);
+                                        return carpet.script.external.ScarpetNativeWork.observeNative(player, () -> executeBlock(player, action, hit));
+                                    })));
+                        }
                     }
                     return carpet.script.external.ScarpetNativeWork.observeNative(player, () -> executeBlock(player, action, hit));
                 });
@@ -831,7 +933,7 @@ public class CarpetPlayerActionPack {
             public boolean execute(ServerPlayer player, Action action) {
                 if (action.limit == 1) {
                     if (player.onGround()) player.jumpFromGround();
-                    else if (!player.onClimbable()) player.tryToStartFallFlying();
+                    else if (!player.onClimbable()) ScarpetNativeEvents.startFallFlying(player);
                 } else {
                     player.setJumping(true);
                 }
@@ -881,8 +983,34 @@ public class CarpetPlayerActionPack {
 
         public abstract boolean execute(ServerPlayer player, Action action);
 
+        private Event inventoryEvent() {
+            return switch (this) {
+                case DROP_ITEM -> Event.PLAYER_DROPS_ITEM;
+                case DROP_STACK -> Event.PLAYER_DROPS_STACK;
+                case SWAP_HANDS -> Event.PLAYER_SWAPS_HANDS;
+                default -> null;
+            };
+        }
+
+        boolean needsNativeAttempt() {
+            if (this == USE || this == ATTACK) return true;
+            Event event = inventoryEvent();
+            return event != null && event.isNeeded();
+        }
+
         java.util.concurrent.CompletableFuture<Boolean> executeAsync(ServerPlayer player, Action action) {
-            return completed(execute(player, action));
+            Event event = inventoryEvent();
+            if (event == null || !event.isNeeded()) return completed(execute(player, action));
+            ItemStack main = player.getMainHandItem().copy();
+            ItemStack off = player.getOffhandItem().copy();
+            int slot = player.getInventory().getSelectedSlot();
+            return ScarpetRuntime.captureEvent(() -> event.onPlayerEvent(player))
+                    .thenCompose(ScarpetRuntime.captureNativeFunction(cancelled -> owned(player, () -> {
+                        if (cancelled || action.cancelled || player.isSpectator() || player.getInventory().getSelectedSlot() != slot
+                                || !ItemStack.matches(main, player.getMainHandItem()) || !ItemStack.matches(off, player.getOffhandItem()))
+                            return completed(false);
+                        return completed(execute(player, action));
+                    })));
         }
 
         void inactiveTick(ServerPlayer player, Action action) {
@@ -988,7 +1116,7 @@ public class CarpetPlayerActionPack {
             if (operation.isDone() && !operation.isCompletedExceptionally()) {
                 Boolean value = operation.getNow(false);
                 try {
-                    completeNative(pack, type);
+                    if (pack.actions.get(type) == this && !cancelled) completeNative(pack, type);
                     accepted.finish();
                     return value;
                 } catch (Throwable failure) {
@@ -1002,7 +1130,7 @@ public class CarpetPlayerActionPack {
                 pending = null;
                 if (failure == null) {
                     completeNative(pack, type);
-                    if (!retry) pack.completedAttempts.put(type, value);
+                    if (!retry && (type == ActionType.USE || type == ActionType.ATTACK)) pack.completedAttempts.put(type, value);
                 } else if (rootFailure(failure) instanceof CarpetPlayerTargetArea.Pending) {
                     next = 1; // preserve count and completed extra passes; retry only the unfinished pass
                 } else {
@@ -1078,7 +1206,7 @@ public class CarpetPlayerActionPack {
                     }
                 }
 
-                if (type == ActionType.USE || type == ActionType.ATTACK) {
+                if (type.needsNativeAttempt()) {
                     if (actionPack.player.isSpectator()) {
                         count++;
                         next = interval;
@@ -1092,11 +1220,15 @@ public class CarpetPlayerActionPack {
                 }
                 if (!type.preventSpectator || !actionPack.player.isSpectator()) {
                     for (int i = 1; i < perTick; ++i) {
+                        if (actionPack.actions.get(type) != this) return cancel;
                         type.execute(actionPack.player, this);
+                        if (actionPack.actions.get(type) != this) return cancel;
                         type.inactiveTick(actionPack.player, this);
                     }
+                    if (actionPack.actions.get(type) != this) return cancel;
                     cancel = type.execute(actionPack.player, this);
                 }
+                if (actionPack.actions.get(type) != this) return cancel;
                 count++;
                 if (count == limit) {
                     type.stop(actionPack.player, null);
@@ -1121,6 +1253,7 @@ public class CarpetPlayerActionPack {
             if (!type.preventSpectator || !actionPack.player.isSpectator()) {
                 type.execute(actionPack.player, this);
             }
+            if (actionPack.actions.get(type) != this) return;
             count++;
             if (count == limit) {
                 type.stop(actionPack.player, null);

@@ -230,6 +230,9 @@ public class GeneralCompatConfig {
     @ConfigInfo(name = "mobcapsDisplayIgnoreMisc", section = "tis")
     public static volatile boolean mobcapsDisplayIgnoreMisc = false;
 
+    @ConfigInfo(name = "commandPossession", section = "tis")
+    public static volatile String commandPossession = "ops";
+
     @ConfigInfo(name = "commandSpeedTest", section = "tis")
     public static volatile String commandSpeedTest = "false";
 
@@ -395,8 +398,13 @@ public class GeneralCompatConfig {
     @ConfigInfo(name = "autoSyncPlayerStatus", section = "org")
     public static volatile boolean autoSyncPlayerStatus = false;
 
-    @ConfigInfo(name = "recordPlayerCommand", section = "org")
-    public static volatile boolean recordPlayerCommand = false;
+    @ConfigInfo(name = "recordServerCommand", section = "org")
+    public static volatile String recordServerCommand = "false";
+
+    public static boolean shouldRecordServerCommand(boolean player) {
+        String mode = recordServerCommand;
+        return "all".equals(mode) || player && "only_player".equals(mode);
+    }
 
     @ConfigInfo(name = "fakePlayerAutoRestock", section = "org")
     public static volatile boolean fakePlayerAutoRestock = false;
@@ -1759,17 +1767,12 @@ public class GeneralCompatConfig {
         appliedUltra = ultraSecretSetting;
     }
 
-    private static String appliedScriptACE;
     private static String appliedScriptsAppStore;
 
     @NeedRun(when = EnumRunnableType.ON_LOADED)
     public void refreshScarpetConfig() {
         net.minecraft.server.MinecraftServer server = net.minecraft.server.MinecraftServer.getServer();
         if (server == null || !server.isReady()) return;
-        if (!java.util.Objects.equals(appliedScriptACE, commandScriptACE)) {
-            appliedScriptACE = commandScriptACE;
-            carpet.script.external.ScarpetRuntime.of(server).updateRunPermission(null);
-        }
         if (!java.util.Objects.equals(appliedScriptsAppStore, scriptsAppStore)) {
             appliedScriptsAppStore = scriptsAppStore;
             String value = scriptsAppStore;

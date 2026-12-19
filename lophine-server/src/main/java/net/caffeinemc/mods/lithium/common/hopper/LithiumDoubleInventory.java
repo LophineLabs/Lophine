@@ -48,6 +48,13 @@ public class LithiumDoubleInventory extends CompoundContainer implements Lithium
      * @return The only non-removed LithiumDoubleInventory instance for the double inventory. Null if not compatible
      */
     public static LithiumDoubleInventory getLithiumInventory(CompoundContainer doubleInventory) {
+        if (doubleInventory instanceof LithiumDoubleInventory optimized) {
+            return optimized;
+        }
+        // Lithium c0bef66 - a custom compound container may override slot access.
+        if (doubleInventory.getClass() != CompoundContainer.class) {
+            return null;
+        }
         Container vanillaFirst = doubleInventory.container1;
         Container vanillaSecond = doubleInventory.container2;
         if (vanillaFirst != vanillaSecond && vanillaFirst instanceof LithiumInventory first && vanillaSecond instanceof LithiumInventory second) {

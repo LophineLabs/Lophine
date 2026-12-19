@@ -63,7 +63,7 @@ public interface Bot extends Player {
      * @param index index of actions
      * @return Action of that index
      */
-    BotAction<?> getAction(int index);
+    @NotNull BotAction<?> getAction(int index);
 
     /**
      * Get action size

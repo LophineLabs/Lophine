@@ -17,6 +17,7 @@
 
 package org.leavesmc.leaves.bot.agent.actions;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.papermc.paper.command.brigadier.CommandSourceStack;
 import io.papermc.paper.command.brigadier.argument.ArgumentTypes;
@@ -24,11 +25,13 @@ import io.papermc.paper.command.brigadier.argument.resolvers.FinePositionResolve
 import io.papermc.paper.command.brigadier.argument.resolvers.selector.PlayerSelectorArgumentResolver;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 import org.bukkit.command.CommandSender;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.bukkit.entity.Entity;
 import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.leavesmc.leaves.bot.ServerBot;
 import org.leavesmc.leaves.command.CommandContext;
 import org.leavesmc.leaves.entity.bot.actions.CraftBotAction;
@@ -36,10 +39,44 @@ import org.leavesmc.leaves.entity.bot.actions.CraftLookAction;
 
 public class ServerLookAction extends AbstractBotAction<ServerLookAction> {
 
-    private static final Vector ZERO_VECTOR = new Vector(0, 0, 0);
+    private Vector pos = new Vector();
+    private @Nullable Target target;
 
-    private Vector pos = ZERO_VECTOR;
-    private ServerPlayer target = null;
+    // A late sample belongs to this selection only. The target's region never touches the bot.
+    private static final class Target {
+        final ServerPlayer player;
+        volatile @Nullable Vec3 position;
+        volatile boolean retired;
+        volatile boolean pending;
+
+        Target(ServerPlayer player) {
+            this.player = player;
+        }
+
+        void sample() {
+            if (retired || pending) return;
+            if (TickThread.isTickThreadFor(player)) {
+                capture(player);
+                return;
+            }
+            pending = true;
+            if (!player.getBukkitEntity().taskScheduler.schedule(this::capture, ignored -> retire(), 1L)) retire();
+        }
+
+        private void capture(net.minecraft.world.entity.Entity current) {
+            if (current != player || player.isRemoved() || player.hasDisconnected()) {
+                retire();
+                return;
+            }
+            position = player.position();
+            pending = false;
+        }
+
+        private void retire() {
+            retired = true;
+            pending = false;
+        }
+    }
 
     public ServerLookAction() {
         super("look");
@@ -72,14 +109,12 @@ public class ServerLookAction extends AbstractBotAction<ServerLookAction> {
     @NotNull
     public CompoundTag save(@NotNull CompoundTag nbt) {
         super.save(nbt);
-        if (target != null) {
-            this.pos.setX(this.target.getX());
-            this.pos.setY(this.target.getY());
-            this.pos.setZ(this.target.getZ());
-        }
-        nbt.putDouble("x", this.pos.getX());
-        nbt.putDouble("y", this.pos.getY());
-        nbt.putDouble("z", this.pos.getZ());
+        Target target = this.target;
+        Vec3 point = target == null ? null : target.position;
+        if (target != null && !target.retired && TickThread.isTickThreadFor(target.player)) point = target.player.position();
+        nbt.putDouble("x", point == null ? this.pos.getX() : point.x);
+        nbt.putDouble("y", point == null ? this.pos.getY() : point.y);
+        nbt.putDouble("z", point == null ? this.pos.getZ() : point.z);
         return nbt;
     }
 
@@ -101,21 +136,40 @@ public class ServerLookAction extends AbstractBotAction<ServerLookAction> {
         return this.pos;
     }
 
-    public void setTarget(ServerPlayer player) {
-        this.target = player;
+    public void setTarget(@Nullable ServerPlayer player) {
+        this.target = player == null ? null : new Target(player);
     }
 
-    public ServerPlayer getTarget() {
-        return target;
+    public @Nullable ServerPlayer getTarget() {
+        Target target = this.target;
+        return target == null || target.retired ? null : target.player;
+    }
+
+    @Override
+    public void tryTick(ServerBot bot) {
+        Target target = this.target;
+        if (target != null && !this.isCancelled() && this.getDoNumberRemaining() != 0 && this.getTickToNext() <= 0) {
+            target.sample();
+            // Wait for the first remote position before firing a plugin event or consuming an action.
+            if (target.position == null && !target.retired) return;
+        }
+        super.tryTick(bot);
     }
 
     @Override
     public boolean doTick(@NotNull ServerBot bot) {
-        if (target != null) {
-            bot.faceLocation(target.getBukkitEntity().getLocation());
-        } else {
-            bot.look(pos.subtract(bot.getLocation().toVector()), false);
+        Target target = this.target;
+        Vec3 point = target == null ? null : target.position;
+        if (target != null && !target.retired) {
+            if (TickThread.isTickThreadFor(target.player)) point = target.player.position();
+            else if (point == null) {
+                target.sample();
+                return false;
+            }
         }
+        // Vector.subtract mutates its receiver. Never change a configured position on each tick.
+        Vector aim = point == null ? pos.clone() : new Vector(point.x, point.y, point.z);
+        bot.look(aim.subtract(bot.getLocation().toVector()), false);
         return true;
     }
 

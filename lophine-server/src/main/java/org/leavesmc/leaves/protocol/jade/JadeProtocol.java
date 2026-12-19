@@ -19,6 +19,12 @@ package org.leavesmc.leaves.protocol.jade;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import com.mojang.logging.LogUtils;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import fun.bm.lophine.config.modules.function.protocol.JadeProtocolConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -90,6 +96,51 @@ public class JadeProtocol implements LeavesProtocol {
     @Contract("_ -> new")
     public static @NotNull Identifier mc_id(String path) {
         return Identifier.withDefaultNamespace(path);
+    }
+
+    public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("jade")
+                .requires(source -> JadeProtocolConfig.enabled && Commands.LEVEL_GAMEMASTERS.check(source.permissions()))
+                .then(overlayCommand("show", true))
+                .then(overlayCommand("hide", false))
+                .then(Commands.literal("max_position_deviation")
+                        .executes(context -> {
+                            context.getSource().sendSuccess(() -> Component.literal("jade:max_position_deviation = " + JadeProtocolConfig.positionDeviation()), false);
+                            return 1;
+                        })
+                        .then(Commands.argument("value", IntegerArgumentType.integer(0, JadeProtocolConfig.MAX_POSITION_DEVIATION_LIMIT))
+                                .executes(context -> {
+                                    int value = IntegerArgumentType.getInteger(context, "value");
+                                    try {
+                                        if (!JadeProtocolConfig.setPositionDeviation(value)) {
+                                            throw new SimpleCommandExceptionType(Component.literal("Jade configuration is unavailable")).create();
+                                        }
+                                    } catch (ReflectiveOperationException failure) {
+                                        LOGGER.error("Could not save Jade max_position_deviation", failure);
+                                        throw new SimpleCommandExceptionType(Component.literal("Could not save Jade configuration")).create();
+                                    }
+                                    context.getSource().sendSuccess(() -> Component.literal("jade:max_position_deviation = " + value), true);
+                                    return 1;
+                                }))));
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> overlayCommand(String name, boolean show) {
+        return Commands.literal(name).then(Commands.argument("targets", EntityArgument.players())
+                .executes(context -> {
+                    int sent = 0;
+                    for (ServerPlayer target : EntityArgument.getPlayers(context, "targets")) {
+                        if (!isConnected(target)) continue;
+                        ProtocolUtils.sendBytebufPacket(target, id("show_overlay"), buffer -> buffer.writeBoolean(show));
+                        sent++;
+                    }
+                    return sent;
+                }));
+    }
+
+    private static boolean isConnected(ServerPlayer player) {
+        synchronized (enabledPlayers) {
+            return enabledPlayers.contains(player);
+        }
     }
 
     @ProtocolHandler.Init
@@ -173,15 +224,17 @@ public class JadeProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PayloadReceiver(payload = RequestEntityPayload.class)
     public static void requestEntityData(ServerPlayer player, RequestEntityPayload payload) {
+        ServerLevel level = player.level();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
+            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player)) return;
             EntityAccessor accessor = payload.data().unpack(player);
             if (accessor == null) {
                 return;
             }
 
             Entity entity = accessor.getEntity();
-            double maxDistance = Mth.square(player.entityInteractionRange() + 21);
-            if (entity == null || player.distanceToSqr(entity) > maxDistance) {
+            double maxDistance = Mth.square(player.entityInteractionRange() + JadeProtocolConfig.positionDeviation());
+            if (entity == null || !TickThread.isTickThreadFor(entity) || player.distanceToSqr(entity) > maxDistance) {
                 return;
             }
 
@@ -203,7 +256,7 @@ public class JadeProtocol implements LeavesProtocol {
             }
             tag.putInt("EntityId", entity.getId());
 
-            ProtocolUtils.sendPayloadPacket(player, new ReceiveDataPayload(tag));
+            ReceiveDataPayload.send(player, tag);
         }, null, 1L);
     }
 
@@ -211,18 +264,16 @@ public class JadeProtocol implements LeavesProtocol {
     public static void requestBlockData(ServerPlayer player, RequestBlockPayload payload) {
         ServerLevel level = player.level();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
+            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player)) return;
+            BlockPos pos = payload.data().hit().getBlockPos();
+            double maxDistance = Mth.square(player.blockInteractionRange() + JadeProtocolConfig.positionDeviation());
+            if (pos.distSqr(player.blockPosition()) > maxDistance || !TickThread.isTickThreadFor(level, pos) || !level.isLoaded(pos)) {
+                return;
+            }
             BlockAccessor accessor = payload.data().unpack(player);
-            if (accessor == null) {
-                return;
-            }
-
-            BlockPos pos = accessor.getPosition();
+            if (accessor == null) return;
             Block block = accessor.getBlock();
-            BlockEntity blockEntity = TickThread.isTickThreadFor(level, pos) ? accessor.getBlockEntity() : null;
-            double maxDistance = Mth.square(player.blockInteractionRange() + 21);
-            if (pos.distSqr(player.blockPosition()) > maxDistance || !accessor.getLevel().isLoaded(pos)) {
-                return;
-            }
+            BlockEntity blockEntity = accessor.getBlockEntity();
 
             List<ServerDataProvider<BlockAccessor>> providers;
             if (blockEntity != null) {
@@ -249,7 +300,7 @@ public class JadeProtocol implements LeavesProtocol {
             NbtUtils.writeBlockPosToTag(pos, tag);
             tag.putString("BlockId", BuiltInRegistries.BLOCK.getKey(block).toString());
 
-            ProtocolUtils.sendPayloadPacket(player, new ReceiveDataPayload(tag));
+            ReceiveDataPayload.send(player, tag);
         }, null, 1L);
     }
 

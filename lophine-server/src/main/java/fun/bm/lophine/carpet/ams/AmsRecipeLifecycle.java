@@ -20,7 +20,8 @@ public final class AmsRecipeLifecycle {
     public static CompletableFuture<Void> changed(MinecraftServer server) {
         if (server == null || !server.isRunning()) return CompletableFuture.completedFuture(null);
         return AmsNativeCommandEffects.nativeReceipt(server, () -> AmsNativeCommandEffects.then(
-                AmsNativeCommandEffects.global(server, () -> server.reloadResources(List.copyOf(server.getPackRepository().getSelectedIds()))).thenCompose(value -> value),
+                AmsNativeCommandEffects.global(server, () -> server.reloadResources(List.copyOf(server.getPackRepository().getSelectedIds()),
+                        io.papermc.paper.event.server.ServerResourcesReloadedEvent.Cause.PLUGIN)).thenCompose(value -> value),
                 ignored -> AmsNativeCommandEffects.then(AmsNativeCommandEffects.global(server, () -> new Grants(recipes(server), List.copyOf(server.getPlayerList().getPlayers()))), grants -> nextRecipe(server, grants.recipes().iterator(), grants.players()))));
     }
 

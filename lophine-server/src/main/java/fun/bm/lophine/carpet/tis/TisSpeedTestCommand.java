@@ -71,6 +71,11 @@ public final class TisSpeedTestCommand {
     }
 
     private static boolean check(CommandSourceStack source, ServerPlayer player, S2CPacket packet) {
+        if (TisPossession.busy(player)) {
+            tell(source, Component.translatableWithFallback("carpettisaddition.command.speedtest.command.possession_unavailable",
+                    "Detach before starting a speed test"), false);
+            return false;
+        }
         if (!GeneralCompatConfig.tiscmNetworkProtocol) {
             tell(source, "TISCM network protocol is disabled", false);
             return false;
@@ -112,7 +117,12 @@ public final class TisSpeedTestCommand {
     }
 
     private static boolean claim(Session session) {
-        if (SESSIONS.putIfAbsent(session.id, session) == null) return true;
+        if (SESSIONS.putIfAbsent(session.id, session) == null) {
+            // The account can reserve a possession between check() and insertion.
+            if (!TisPossession.busy(session.player)) return true;
+            session.abort("possession");
+            return false;
+        }
         tell(session.source, "A speed test is already running", false);
         return false;
     }
@@ -125,6 +135,11 @@ public final class TisSpeedTestCommand {
         }
         session.abort("command");
         return 1;
+    }
+
+    static void preparingPossession(ServerPlayer player) {
+        Session session = SESSIONS.get(player.getUUID());
+        if (session != null && session.player == player) session.abort("possession");
     }
 
     public static void disconnected(ServerPlayer player) {
@@ -166,10 +181,14 @@ public final class TisSpeedTestCommand {
     }
 
     private static void tell(CommandSourceStack source, String message, boolean actionBar) {
+        tell(source, Component.literal(message), actionBar);
+    }
+
+    private static void tell(CommandSourceStack source, Component message, boolean actionBar) {
         ServerPlayer recipient = source.getPlayer();
-        if (recipient == null) source.sendSuccess(() -> Component.literal(message), false);
+        if (recipient == null) source.sendSuccess(() -> TisTranslations.translateText(message, TisTranslations.serverLanguage()), false);
         else recipient.getBukkitEntity().taskScheduler.schedule(entity -> ((ServerPlayer) entity)
-                .sendSystemMessage(Component.literal(message), actionBar), null, 1L);
+                .sendSystemMessage(message, actionBar), null, 1L);
     }
 
     private record PendingPing(long sentAt, CompletableFuture<Long> result) {

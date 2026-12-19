@@ -43,6 +43,45 @@ import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 public class CarpetScriptHost extends ScriptHost {
+    // Only owned or callback-bearing handles need tracking. Operations on each menu run
+    // on its player's region, so never hold this monitor while scheduling an owner.
+    private final Set<ScreenValue> screens = Collections.newSetFromMap(new IdentityHashMap<>());
+
+    public boolean trackScreen(ScreenValue screen) {
+        synchronized (screens) {
+            if (isTerminating()) return false;
+            screens.add(screen);
+            return true;
+        }
+    }
+
+    public void untrackScreen(ScreenValue screen) {
+        synchronized (screens) {
+            screens.remove(screen);
+        }
+    }
+
+    public void clearScreenCallbacks(ScreenValue screen) {
+        List<ScreenValue> previous;
+        synchronized (screens) {
+            previous = screens.stream().filter(other -> other != screen && other.equals(screen)).toList();
+        }
+        previous.forEach(ScreenValue::removeCallback);
+    }
+
+    public boolean ownsScreenCallbacks(CarpetScriptHost app) {
+        return !isTerminating() && app == (parent == null ? this : parent);
+    }
+
+    public void closeScreens() {
+        List<ScreenValue> pending;
+        synchronized (screens) {
+            pending = List.copyOf(screens);
+            screens.clear();
+        }
+        pending.forEach(ScreenValue::onHostClosed);
+    }
+
     public CommandSourceStack responsibleSource;
 
     private Tag globalState;
@@ -747,12 +786,13 @@ public class CarpetScriptHost extends ScriptHost {
     public void onClose() {
         try (var closingContext = carpet.script.external.ScarpetRuntime.closingContext(); var closingHost = carpet.script.external.ScarpetRuntime.closingHost(this)) {
             super.onClose();
-            FunctionValue closing = getFunction("__on_close");
-            if (closing != null && (parent != null || !isPerUser()))
-            // either global instance of a global task, or
-            // user host in player scoped app
-            {
-                callNow(closing, Collections.emptyList());
+            try {
+                FunctionValue closing = getFunction("__on_close");
+                if (closing != null && (parent != null || !isPerUser())) {
+                    callNow(closing, Collections.emptyList());
+                }
+            } finally {
+                closeScreens();
             }
             if (user == null) {
 

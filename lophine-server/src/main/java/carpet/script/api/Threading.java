@@ -2,7 +2,9 @@ package carpet.script.api;
 
 import carpet.script.CarpetContext;
 import carpet.script.Expression;
+import carpet.script.exception.ExpressionException;
 import carpet.script.exception.InternalExpressionException;
+import carpet.script.external.ScarpetRuntime;
 import carpet.script.value.ThreadValue;
 import carpet.script.value.Value;
 import net.minecraft.server.MinecraftServer;
@@ -25,18 +27,21 @@ public class Threading {
         expression.addLazyFunctionWithDelegation("task_dock", 1, false, true, (c, t, expr, tok, lv) -> {
             CarpetContext cc = (CarpetContext) c;
             MinecraftServer server = cc.server();
-            if (server.isSameThread() || carpet.script.external.ScarpetRuntime.of(server).isInterpreterThread()) {
+            if (server.isSameThread() || ScarpetRuntime.of(server).isInterpreterThread()) {
                 return lv.get(0); // pass through for on thread tasks
             }
             long epoch = c.host.executionEpoch();
-            Value value = carpet.script.external.ScarpetRuntime.await(carpet.script.external.ScarpetRuntime.of(server).submit(() -> {
-                try (var captured = carpet.script.external.ScarpetRuntime.enterCapturedContext(c, epoch)) {
-                    return lv.get(0).evalValue(c, t);
+            // Folia docks onto the interpreter. Resolve the lazy value and attach its original token there.
+            Value value = ScarpetRuntime.await(ScarpetRuntime.of(server).submit(() -> {
+                try (var captured = ScarpetRuntime.enterCapturedContext(c, epoch)) {
+                    return lv.getFirst().evalValue(c, t);
+                } catch (InternalExpressionException error) {
+                    throw error.promote(c, expr, tok);
+                } catch (ArithmeticException error) {
+                    throw new ExpressionException(c, expr, tok, "Your math is wrong, " + error.getMessage());
                 }
             }));
             return (ct, tt) -> value;
-            // pass through placeholder
-            // implmenetation should dock the task on the main thread.
         });
     }
 }

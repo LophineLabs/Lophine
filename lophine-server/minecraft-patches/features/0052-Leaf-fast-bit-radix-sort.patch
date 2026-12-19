@@ -68,3 +68,61 @@ index 3578ece216827fd5d8c1206c689fc608e97b50df..9fbe439663edf57e018369a44ed7576d
          Brain<?> brain = body.getBrain();
          brain.setMemory(MemoryModuleType.NEAREST_LIVING_ENTITIES, livingEntities);
          brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_LIVING_ENTITIES, new NearestVisibleLivingEntities(level, body, livingEntities));
+diff --git a/net/minecraft/world/entity/ai/sensing/PlayerSensor.java b/net/minecraft/world/entity/ai/sensing/PlayerSensor.java
+index 2fb0347495586a6d197066d46a8a1e831386d1bc..0f7a254e92aeeb79410abbb9ba8ee9ae33c1b515 100644
+--- a/net/minecraft/world/entity/ai/sensing/PlayerSensor.java
++++ b/net/minecraft/world/entity/ai/sensing/PlayerSensor.java
+@@ -1,10 +1,8 @@
+ package net.minecraft.world.entity.ai.sensing;
+ 
+ import com.google.common.collect.ImmutableSet;
+-import java.util.Comparator;
+ import java.util.List;
+ import java.util.Set;
+-import java.util.stream.Collectors;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.entity.EntitySelector;
+ import net.minecraft.world.entity.LivingEntity;
+@@ -26,18 +24,32 @@ public class PlayerSensor extends Sensor<LivingEntity> {
+ 
+     @Override
+     protected void doTick(final ServerLevel level, final LivingEntity body) {
+-        List<Player> players = level.getLocalPlayers() // Folia - region threading
+-            .stream()
+-            .filter(EntitySelector.NO_SPECTATORS)
+-            .filter(player -> body.closerThan(player, this.getFollowDistance(body)))
+-            .sorted(Comparator.comparingDouble(body::distanceToSqr))
+-            .collect(Collectors.toList());
++        // Leaf start - fast bit radix sort. Keep Folia's local players and per-region scratch.
++        var players = new it.unimi.dsi.fastutil.objects.ObjectArrayList<Player>();
++        double distance = this.getFollowDistance(body);
++        double distanceSquared = distance * distance;
++        var position = body.position();
++        for (Player player : level.getLocalPlayers()) {
++            if (EntitySelector.NO_SPECTATORS.test(player) && player.distanceToSqr(position.x(), position.y(), position.z()) < distanceSquared) {
++                players.add(player);
++            }
++        }
++        level.getCurrentWorldData().radixBitSorter.sortPlayers(players.elements(), players.size(), position);
++        // Leaf end - fast bit radix sort
+         Brain<?> brain = body.getBrain();
+         brain.setMemory(MemoryModuleType.NEAREST_PLAYERS, players);
+-        List<Player> visiblePlayers = players.stream().filter(livingEntity -> isEntityTargetable(level, body, livingEntity)).collect(Collectors.toList());
+-        brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_PLAYER, visiblePlayers.isEmpty() ? null : visiblePlayers.get(0));
+-        List<Player> visibleAttackablePlayers = visiblePlayers.stream().filter(livingEntity -> isEntityAttackable(level, body, livingEntity)).toList();
+-        brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS, visibleAttackablePlayers);
++        // Leaf start - preserve the order of the targetability and attackability checks
++        var visiblePlayers = new java.util.ArrayList<Player>(players.size());
++        for (Player player : players) {
++            if (isEntityTargetable(level, body, player)) visiblePlayers.add(player);
++        }
++        brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_PLAYER, visiblePlayers.isEmpty() ? null : visiblePlayers.getFirst());
++        var visibleAttackablePlayers = new java.util.ArrayList<Player>(visiblePlayers.size());
++        for (Player player : visiblePlayers) {
++            if (isEntityAttackable(level, body, player)) visibleAttackablePlayers.add(player);
++        }
++        brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYERS, List.copyOf(visibleAttackablePlayers));
++        // Leaf end - preserve the order of the targetability and attackability checks
+         brain.setMemory(MemoryModuleType.NEAREST_VISIBLE_ATTACKABLE_PLAYER, visibleAttackablePlayers.isEmpty() ? null : visibleAttackablePlayers.get(0));
+     }
+ 

@@ -4,15 +4,18 @@ package fun.bm.lophine.carpet.tis;
 import carpet.script.external.ScarpetExplosionActors;
 import carpet.script.external.ScarpetNativeWork;
 import carpet.script.external.ScarpetRuntime;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fun.bm.lophine.carpet.CarpetAsyncCommandResults;
 import fun.bm.lophine.carpet.CarpetRegionLease;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.function.Supplier;
 
 /**
@@ -144,7 +147,13 @@ public final class TisCommandContinuations {
                 if (value.failure() == null) {
                     if (message != null) TisManipulateCommand.feedback(source, message + ": " + value.count());
                     after.run();
-                } else TisManipulateCommand.feedback(source, "Operation failed: " + value.failure().getMessage());
+                } else {
+                    Throwable cause = value.failure();
+                    while (cause instanceof CompletionException && cause.getCause() != null) cause = cause.getCause();
+                    if (cause instanceof CommandSyntaxException syntax && syntax.getRawMessage() instanceof Component messageText) {
+                        source.sendFailure(messageText);
+                    } else TisManipulateCommand.feedback(source, "Operation failed: " + value.failure().getMessage());
+                }
                 return value;
             }));
             var committed = delivered.whenComplete(ScarpetRuntime.captureNativeConsumer((value, failure) -> {

@@ -316,7 +316,7 @@ index 7c68f4d9b076a31679ce28e6abcdfc3f7bde7282..d6f98327d6ea471a2a54c8bfd7261179
      }
  }
 diff --git a/net/minecraft/advancements/predicates/entity/PlayerPredicate.java b/net/minecraft/advancements/predicates/entity/PlayerPredicate.java
-index 670ed3b4d82243da61636a0a6c06b84cc6d990e3..9f51c5ebda747d3c7fde98e1a946aac4a657cba9 100644
+index 670ed3b4d82243da61636a0a6c06b84cc6d990e3..68aa3dddc4391d39d0d0aecf2608827d395deca3 100644
 --- a/net/minecraft/advancements/predicates/entity/PlayerPredicate.java
 +++ b/net/minecraft/advancements/predicates/entity/PlayerPredicate.java
 @@ -123,17 +123,48 @@ public record PlayerPredicate(
@@ -351,8 +351,8 @@ index 670ed3b4d82243da61636a0a6c06b84cc6d990e3..9f51c5ebda747d3c7fde98e1a946aac4
 +                    return false;
 +                }
 +                if (!this.lookingAt.get().matches(player, lookingAtEntity)) {
-+                    return false;
-+                }
+                     return false;
+                 }
 +                // A large entity's eye position need not be inside the entity search area.
 +                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(
 +                    player.level(),
@@ -364,12 +364,50 @@ index 670ed3b4d82243da61636a0a6c06b84cc6d990e3..9f51c5ebda747d3c7fde98e1a946aac4
 +                    return false;
 +                }
 +                if (!player.hasLineOfSight(lookingAtEntity)) {
-                     return false;
-                 }
++                    return false;
++                }
 +                // Anonymous end - Keep criterion evaluation on the owning region
              }
  
              return !this.input.isPresent() || this.input.get().matches(player.getLastClientInput());
+@@ -146,14 +177,16 @@ public record PlayerPredicate(
+ 
+         @Override
+         public boolean test(final AdvancementProgress progress) {
+-            for (Entry<String> e : this.criterions.object2BooleanEntrySet()) {
+-                CriterionProgress criterion = progress.getCriterion(e.getKey());
+-                if (criterion == null || criterion.isDone() != e.getBooleanValue()) {
+-                    return false;
++            synchronized (progress) { // Anonymous - Read all criteria from one advancement state
++                for (Entry<String> e : this.criterions.object2BooleanEntrySet()) {
++                    CriterionProgress criterion = progress.getCriterion(e.getKey());
++                    if (criterion == null || criterion.isDone() != e.getBooleanValue()) {
++                        return false;
++                    }
+                 }
+-            }
+ 
+-            return true;
++                return true;
++            }
+         }
+     }
+ 
+diff --git a/net/minecraft/advancements/predicates/entity/TargetedEntityPredicate.java b/net/minecraft/advancements/predicates/entity/TargetedEntityPredicate.java
+index 374be20ff44f30f385655463607bac316584ecc5..964631ecfcfaedbbf8ddcb7355ad4a0e0743989f 100644
+--- a/net/minecraft/advancements/predicates/entity/TargetedEntityPredicate.java
++++ b/net/minecraft/advancements/predicates/entity/TargetedEntityPredicate.java
+@@ -13,6 +13,9 @@ public record TargetedEntityPredicate(EntityPredicate targetedEntity) implements
+ 
+     @Override
+     public boolean matches(final Entity entity, final ServerLevel level, final @Nullable Vec3 position) {
+-        return this.targetedEntity.matches(level, position, entity instanceof Mob mob ? mob.getTarget() : null);
++        // Anonymous - A missing or off-region target cannot satisfy a targeted-entity predicate
++        Entity target = entity instanceof Mob mob ? mob.getTarget() : null;
++        return target != null && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)
++            && this.targetedEntity.matches(level, position, target);
+     }
+ }
 diff --git a/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java b/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java
 index 7fde33955457f8056288d2bf9d6f1d0384587da5..2fe5da0c5b78ed438c7bfb60751ec1e2ca98d63f 100644
 --- a/net/minecraft/advancements/triggers/AnyBlockInteractionTrigger.java
@@ -841,8 +879,35 @@ index ac78104731bac6162d867ed6cdf86bf9db8999b5..b7dc4be8d4b9e256f313586fa65ba7f7
          double xd = player.getX() - feature.getX();
          double zd = player.getZ() - feature.getZ();
          double sqrDist = xd * xd + zd * zd;
+diff --git a/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java b/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java
+index 0897a2c1538f0cb572848c6ef7d0edfb172e2dea..974eaaded8a7506cb2f4f091784d65462aa73cc4 100644
+--- a/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java
++++ b/net/minecraft/commands/arguments/selector/options/EntitySelectorOptions.java
+@@ -424,14 +424,16 @@ public class EntitySelectorOptions {
+                         reader.expect('}');
+                         reader.skipWhitespace();
+                         expected.put(name, p -> {
+-                            for (Entry<String, Predicate<CriterionProgress>> entry : progress.entrySet()) {
+-                                CriterionProgress criterionx = p.getCriterion(entry.getKey());
+-                                if (criterionx == null || !entry.getValue().test(criterionx)) {
+-                                    return false;
++                            synchronized (p) { // Anonymous - Read all criteria from one advancement state
++                                for (Entry<String, Predicate<CriterionProgress>> entry : progress.entrySet()) {
++                                    CriterionProgress criterionx = p.getCriterion(entry.getKey());
++                                    if (criterionx == null || !entry.getValue().test(criterionx)) {
++                                        return false;
++                                    }
+                                 }
+-                            }
+ 
+-                            return true;
++                                return true;
++                            }
+                         });
+                     } else {
+                         boolean value = reader.readBoolean();
 diff --git a/net/minecraft/server/PlayerAdvancements.java b/net/minecraft/server/PlayerAdvancements.java
-index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5d08dc2f8 100644
+index edaae14d36d24566e43e40d321848bb4e5df794f..9e905159fff57706fdbcfb58149d7317ac4930b9 100644
 --- a/net/minecraft/server/PlayerAdvancements.java
 +++ b/net/minecraft/server/PlayerAdvancements.java
 @@ -52,15 +52,16 @@ public class PlayerAdvancements {
@@ -1005,7 +1070,19 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
          }
  
          return result;
-@@ -269,56 +305,74 @@ public class PlayerAdvancements {
+@@ -270,7 +306,10 @@ public class PlayerAdvancements {
+ 
+     // Lophine - Carpet TIS - do not alter the dirty set or fire advancement completion events.
+     public void tisResend(final ServerPlayer viewer) {
+-        var packet = this.tisSnapshot();
++        final ClientboundUpdateAdvancementsPacket packet;
++        synchronized (this.stateLock) {
++            packet = this.tisSnapshot();
++        }
+         viewer.connection.send(packet);
+     }
+ 
+@@ -288,56 +327,74 @@ public class PlayerAdvancements {
      }
  
      public void flushDirty(final ServerPlayer player, final boolean showAdvancements) {
@@ -1113,7 +1190,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
      }
  
      private void startProgress(final AdvancementHolder holder, final AdvancementProgress progress) {
-@@ -343,11 +397,20 @@ public class PlayerAdvancements {
+@@ -362,11 +419,20 @@ public class PlayerAdvancements {
      }
  
      private <T extends CriterionTriggerInstance> Map<PlayerAdvancements.TriggerInstanceKey, T> getOrCreateTriggerMapForType(final CriterionTrigger<T> type) {
@@ -1136,7 +1213,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
      }
  
      public <T extends CriterionTriggerInstance> @Nullable Map<PlayerAdvancements.TriggerInstanceKey, T> getTriggerMapForType(final CriterionTrigger<T> type) {
-@@ -355,13 +418,12 @@ public class PlayerAdvancements {
+@@ -374,13 +440,12 @@ public class PlayerAdvancements {
      }
  
      private <T extends CriterionTriggerInstance> void removeListener(final CriterionTrigger<T> type, final PlayerAdvancements.TriggerInstanceKey criterion) {
@@ -1156,7 +1233,7 @@ index c4702f8241c5796f011abb2160a3cc9448ba559a..98793c2fac25e6eaa25c7d3152bfbec5
  
      private record Data(Map<Identifier, AdvancementProgress> map) {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 0db5e45ee51399e5b7683a2b41c3cc9e64c7e85e..a434a0274497e6c64badee18a307f4988a285936 100644
+index 4b18071ea2154fd39f498f9dd30ffb7778d5d3c2..2c3ae6d8c2214f87980c434578f97a64a78b1288 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -1752,8 +1752,12 @@ public abstract class PlayerList {

@@ -83,8 +83,8 @@ public class OcclusionCullingInstance {
                     for (int z = minZ; z <= maxZ; z++) {
                         int cachedValue = getCacheValue(x, y, z);
 
-                        if (cachedValue == 1) {
-                            // non-occluding
+                        if (cachedValue < 0 || cachedValue == 1) {
+                            // A partly out-of-cache hitbox is not proof of occlusion.
                             return true;
                         }
 
@@ -416,8 +416,9 @@ public class OcclusionCullingInstance {
                 int chunkX = currentX >> 4;
                 int chunkZ = currentZ >> 4;
 
-                if (!provider.prepareChunk(chunkX, chunkZ)) { // Chunk not ready
-                    return false;
+                if (!provider.prepareChunk(chunkX, chunkZ)) {
+                    // This ray crossed an unloaded chunk or another Folia region. Keep tracking.
+                    return true;
                 }
 
                 if (provider.isOpaqueFullCube(currentX, currentY, currentZ)) {

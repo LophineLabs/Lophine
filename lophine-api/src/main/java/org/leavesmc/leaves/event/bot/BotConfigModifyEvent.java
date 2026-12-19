@@ -21,6 +21,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.leavesmc.leaves.entity.bot.Bot;
 
 public class BotConfigModifyEvent extends BotEvent implements Cancellable {
@@ -32,14 +33,14 @@ public class BotConfigModifyEvent extends BotEvent implements Cancellable {
     private final CommandSender sender;
     private boolean cancel;
 
-    public BotConfigModifyEvent(@NotNull Bot who, String configName, String[] configValue, CommandSender sender) {
+    public BotConfigModifyEvent(@NotNull Bot who, @NotNull String configName, String @NotNull [] configValue, @Nullable CommandSender sender) {
         super(who);
         this.configName = configName;
         this.configValue = configValue;
         this.sender = sender;
     }
 
-    public static HandlerList getHandlerList() {
+    public static @NotNull HandlerList getHandlerList() {
         return handlers;
     }
 

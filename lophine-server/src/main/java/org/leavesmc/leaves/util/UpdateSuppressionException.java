@@ -48,12 +48,17 @@ public class UpdateSuppressionException extends RuntimeException {
             @Nullable ServerPlayer player,
             @NotNull Throwable throwable
     ) {
-        super("Update Suppression");
+        super("Update Suppression", throwable, true, false);
         this.pos = pos;
         this.level = level;
         this.source = source;
         this.player = player;
         this.throwable = throwable;
+    }
+
+    @Override
+    public StackTraceElement[] getStackTrace() {
+        return this.throwable.getStackTrace();
     }
 
     public void providePlayer(@NotNull ServerPlayer player) {

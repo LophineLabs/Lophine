@@ -36,6 +36,9 @@ public class LithiumDoubleStackList extends LithiumStackList {
     final LithiumDoubleInventory doubleInventory;
 
     private long signalStrengthChangeCount;
+    private long patternChangeCount;
+    private ComparatorUpdatePattern firstPattern;
+    private ComparatorUpdatePattern secondPattern;
 
     public LithiumDoubleStackList(LithiumDoubleInventory doubleInventory, LithiumStackList first, LithiumStackList second, int maxCountPerStack) {
         super(maxCountPerStack);
@@ -128,18 +131,36 @@ public class LithiumDoubleStackList extends LithiumStackList {
         this.second.clearSignalStrengthOverride();
     }
 
-    /**
-     * @param masterStackList the stacklist of the inventory that comparators read from (double inventory for double chests)
-     * @param inventory       the blockentity / inventory that this stacklist is inside
-     */
-    public void runComparatorUpdatePatternOnFailedExtract(LithiumStackList masterStackList, Container inventory) {
-        if (inventory instanceof CompoundContainer compoundContainer) {
-            this.first.runComparatorUpdatePatternOnFailedExtract(
-                    this, compoundContainer.container1
-            );
-            this.second.runComparatorUpdatePatternOnFailedExtract(
-                    this, compoundContainer.container2
-            );
+    @Override
+    public void runComparatorUpdatePatternOnFailedExtract(Container inventory) {
+        if (!(inventory instanceof CompoundContainer compound)) return;
+
+        // Each half emits its own updates, but the comparator observes both halves.
+        long revision = this.getModCount();
+        if (this.firstPattern == null || this.patternChangeCount != revision || this.carpetOrgHasShadows()) {
+            this.firstPattern = HopperHelper.determineComparatorUpdatePattern(compound.container1, this, 0, this.first.size());
+            this.secondPattern = HopperHelper.determineComparatorUpdatePattern(compound.container2, this, this.first.size(), this.size());
+            this.patternChangeCount = revision;
+        }
+        if (compound.container1 instanceof net.minecraft.world.level.block.entity.BlockEntity firstEntity) {
+            this.firstPattern.apply(firstEntity, this);
+        }
+        if (compound.container2 instanceof net.minecraft.world.level.block.entity.BlockEntity secondEntity) {
+            this.secondPattern.apply(secondEntity, this);
+        }
+    }
+
+    @Override
+    public long extractionRevision() {
+        return this.first.extractionRevision() + this.second.extractionRevision();
+    }
+
+    @Override
+    public void rollbackFailedExtract(long before, int slot) {
+        if (slot < this.first.size()) {
+            this.first.rollbackFailedExtract(before - this.second.extractionRevision(), slot);
+        } else {
+            this.second.rollbackFailedExtract(before - this.first.extractionRevision(), slot - this.first.size());
         }
     }
 
@@ -176,7 +197,13 @@ public class LithiumDoubleStackList extends LithiumStackList {
 
     @Override
     public boolean maybeSendsComparatorUpdatesOnFailedExtract() {
-        return this.first.maybeSendsComparatorUpdatesOnFailedExtract() || this.second.maybeSendsComparatorUpdatesOnFailedExtract();
+        return this.firstPattern != ComparatorUpdatePattern.NO_UPDATE || this.secondPattern != ComparatorUpdatePattern.NO_UPDATE
+                || this.patternChangeCount != this.getModCount();
+    }
+
+    @Override
+    public boolean carpetOrgHasShadows() {
+        return this.first.carpetOrgHasShadows() || this.second.carpetOrgHasShadows();
     }
 
     @Override
@@ -185,8 +212,13 @@ public class LithiumDoubleStackList extends LithiumStackList {
     }
 
     @Override
-    public int getFullSlots() {
-        return this.first.getFullSlots() + this.second.getFullSlots();
+    public boolean isFull() {
+        return this.first.isFull() && this.second.isFull();
+    }
+
+    @Override
+    public boolean isFullExact() {
+        return this.first.isFullExact() && this.second.isFullExact();
     }
 
     @Override

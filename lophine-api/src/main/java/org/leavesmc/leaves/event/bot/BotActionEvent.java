@@ -27,7 +27,7 @@ public abstract class BotActionEvent extends BotEvent {
     private final String actionName;
     private final UUID actionUUID;
 
-    public BotActionEvent(@NotNull Bot who, String actionName, UUID actionUUID) {
+    public BotActionEvent(@NotNull Bot who, @NotNull String actionName, @NotNull UUID actionUUID) {
         super(who);
         this.actionName = actionName;
         this.actionUUID = actionUUID;
@@ -38,7 +38,7 @@ public abstract class BotActionEvent extends BotEvent {
         return actionName;
     }
 
-    public UUID getActionUUID() {
+    public @NotNull UUID getActionUUID() {
         return actionUUID;
     }
 }

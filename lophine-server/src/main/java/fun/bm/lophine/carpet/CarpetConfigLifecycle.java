@@ -40,7 +40,6 @@ public final class CarpetConfigLifecycle {
         }
         ScarpetRuntime.of(server).submit(() -> {
             // Source validators run on a file load even when a rule's final value is unchanged.
-            Carpet.applyRuleSideEffects(source, "commandScriptACE", values.get("commandScriptACE"));
             Carpet.applyRuleSideEffects(source, "scriptsAppStore", values.get("scriptsAppStore"));
             values.forEach((name, value) -> {
                 if (!Objects.equals(previous.get(name), value)) Carpet.ruleChanged(source, name, value);
