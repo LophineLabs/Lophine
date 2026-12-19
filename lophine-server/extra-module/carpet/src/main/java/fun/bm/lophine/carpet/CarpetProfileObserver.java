@@ -36,18 +36,24 @@ public final class CarpetProfileObserver {
     }
 
     static final class Work {
-        final Key key;
-        final int id;
-        final String name;
-        final long start;
+        private Key key;
+        private int id;
+        private String name;
+        private long start;
         private Span span;
-        private boolean finished;
+        private boolean finished = true;
+        private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension;
 
-        Work(Key key, int id, String name, long start) {
+        // Owners reuse one slot. A window snapshot only sees a complete publication.
+        synchronized void enter(Key key, int id, String name, long start) {
+            if (!finished && finish(active, start)) TIMERS.get().clear();
             this.key = key;
             this.id = id;
             this.name = name;
             this.start = start;
+            this.finished = false;
+            Session session = active;
+            if (session != null) begin(session);
         }
 
         synchronized Span begin(Session session) {
@@ -59,12 +65,16 @@ public final class CarpetProfileObserver {
             return span;
         }
 
-        synchronized void finish(Session session, long now) {
+        synchronized boolean finish(Session session, long now) {
+            if (finished) return false;
             // The window can start after this owner publishes its work but before the
             // global actor observes it. Attach before removal so that tail is retained.
             if (session != null) begin(session);
             finished = true;
-            if (span != null) span.finish(now);
+            if (span == null) return false;
+            span.finish(now);
+            span = null;
+            return true;
         }
     }
 
@@ -200,6 +210,7 @@ public final class CarpetProfileObserver {
             // themselves to this same window without taking the lifecycle monitor.
             active = session;
             // These snapshots were taken by their owners. Do not inspect foreign world data here.
+            WORK.keySet().removeIf(owner -> !owner.isAlive());
             for (Work work : WORK.values()) work.begin(session);
             return session;
         }
@@ -221,6 +232,7 @@ public final class CarpetProfileObserver {
             for (Work work : WORK.values()) work.finish(null, System.nanoTime());
             WORK.clear();
             CURRENT_WORK.remove();
+            TIMERS.remove();
         }
     }
 
@@ -231,29 +243,44 @@ public final class CarpetProfileObserver {
     }
 
     private static Key timerRegion() {
-        Key key = currentRegion();
-        if (key != null) return key;
+        // Most timers are nested in a work scope. Reuse its immutable key for this owner.
         Work work = CURRENT_WORK.get();
-        return work == null ? null : work.key;
+        return work == null || work.finished ? currentRegion() : work.key;
+    }
+
+    private static Work ownerSlot() {
+        Thread owner = Thread.currentThread();
+        Work work = CURRENT_WORK.get();
+        if (work == null || WORK.get(owner) != work) {
+            work = new Work();
+            WORK.put(owner, work);
+            CURRENT_WORK.set(work);
+        }
+        return work;
     }
 
     /**
-     * Root lifecycle is retained even while sampling is off, to include boundary-crossing ticks.
+     * Keep the in-progress root visible even outside a window. A stable region on
+     * the same worker doesn't allocate a key or modify the worker map on each tick.
      */
     public static void startWork(int id) {
-        Key key = currentRegion();
-        if (key != null) startWork(key, id, timerName(id), System.nanoTime());
+        var region = TickRegionScheduler.getCurrentRegion();
+        var data = TickRegionScheduler.getCurrentRegionizedWorldData();
+        if (region == null || data == null) return;
+        Work work = ownerSlot();
+        var dimension = data.world.dimension();
+        Key key = work.key;
+        if (key == null || key.regionId != region.id || work.dimension != dimension) {
+            key = new Key(dimension.identifier().toString(), region.id);
+            work.dimension = dimension;
+        }
+        work.enter(key, id, timerName(id), System.nanoTime());
     }
 
     static void startWork(Key key, int id, String name, long now) {
-        Thread owner = Thread.currentThread();
-        Work previous = WORK.remove(owner);
-        if (previous != null) previous.finish(active, now);
-        Work work = new Work(key, id, name, now);
-        WORK.put(owner, work);
-        CURRENT_WORK.set(work);
-        Session session = active;
-        if (session != null) work.begin(session);
+        Work work = ownerSlot();
+        work.dimension = null;
+        work.enter(key, id, name, now);
     }
 
     public static void stopWork(int id) {
@@ -261,16 +288,10 @@ public final class CarpetProfileObserver {
     }
 
     static void stopWork(int id, long now) {
-        Thread owner = Thread.currentThread();
-        Work work = WORK.get(owner);
-        if (work == null) {
-            CURRENT_WORK.remove();
-            return;
-        }
-        if (work.id != id) return;
-        work.finish(active, now);
-        WORK.remove(owner, work);
-        CURRENT_WORK.remove();
+        Work work = CURRENT_WORK.get();
+        if (work == null || work.finished || work.id != id) return;
+        if (work.finish(active, now)) TIMERS.get().clear();
+        CarpetPerf.completedWork(id, work.start, now);
     }
 
     private static String timerName(int id) {
@@ -307,7 +328,17 @@ public final class CarpetProfileObserver {
         return id;
     }
 
+    public static void startDynamicTimer(int id, Supplier<String> name) {
+        Session session = active;
+        if (session == null) return;
+        Key key = timerRegion();
+        if (key == null) return;
+        Span span = session.begin(key, id, id < 0 ? name.get() : timerName(id), System.nanoTime(), parent(session, key));
+        if (span != null) TIMERS.get().addLast(span);
+    }
+
     public static void stopTimer(int id) {
+        if (active == null) return;
         // Old closed spans are cheap to prune on the next callback, without a thread ownership handoff.
         ArrayDeque<Span> stack = TIMERS.get();
         if (stack.isEmpty()) return;

@@ -1,0 +1,324 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 23:05:08 +0800
+Subject: [PATCH] carpet-player-scoped-events
+
+Admit player-scoped hosts on the live player owner, both on login and when a script is loaded after login. Send disconnect reasons before retirement without repeating protocol or logger callbacks.
+
+diff --git a/src/main/java/carpet/mixins/PlayerList_coreMixin.java b/src/main/java/carpet/mixins/PlayerList_coreMixin.java
+index 7496c5c55b0136c81dc65251634252d1db643e33..2e3da27591dd6d0e6536c6631dcff895e164da3e 100644
+--- a/src/main/java/carpet/mixins/PlayerList_coreMixin.java
++++ b/src/main/java/carpet/mixins/PlayerList_coreMixin.java
+@@ -24,8 +24,7 @@ public abstract class PlayerList_coreMixin {
+     private void carpet$joined(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
+         ServerNetworkHandler.onPlayerJoin(player);
+         LoggerRegistry.playerConnected(player);
+-        // Scarpet and extension callbacks need a separate Folia-aware executor.
+-        // They access global script state and live entity state in the same callback.
++        // PlayerList_scarpetEventsMixin handles script admission separately on the player owner.
+     }
+ 
+     @Inject(method = "remove(Lnet/minecraft/server/level/ServerPlayer;Lnet/kyori/adventure/text/Component;)Lnet/kyori/adventure/text/Component;", at = @At("HEAD"))
+diff --git a/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java b/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java
+index ea8f6453d7899069507277743eb5907d6602402c..2b02d6853318782543bef8bd295884c3fe3bc617 100644
+--- a/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java
+@@ -1,12 +1,15 @@
+ package carpet.mixins;
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.fakes.ServerPlayerInterface;
+ import carpet.script.CarpetScriptServer;
+ import carpet.script.external.Vanilla;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import io.papermc.paper.threadedregions.RegionizedServer;
++import net.minecraft.network.Connection;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.network.CommonListenerCookie;
+ import net.minecraft.server.players.PlayerList;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -21,6 +24,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ public abstract class PlayerList_scarpetEventsMixin {
+     @Shadow @Final private MinecraftServer server;
+ 
++    // The protocol and logger stay in PlayerList_coreMixin. Only deliver the script
++    // lifecycle to a successfully registered session on its owning region.
++    @Inject(method = "placeNewPlayer", at = @At("TAIL"))
++    private void carpet$scriptJoin(Connection connection, ServerPlayer player, CommonListenerCookie cookie, CallbackInfo ci) {
++        CarpetScriptServer scripts = Vanilla.MinecraftServer_getScriptServer(this.server);
++        if (scripts == null || scripts.stopAll || !TickThread.isTickThreadFor(player) || player.isRemoved()
++                || player.hasDisconnected() || this.server.getPlayerList().getPlayer(player.getUUID()) != player) return;
++        try {
++            scripts.onPlayerJoin(player);
++        } catch (RuntimeException failure) {
++            CarpetScriptServer.LOG.error("Scarpet player join failed for {}", player.getUUID(), failure);
++        }
++    }
++
+     // Lophine - Folia reuses ServerPlayer on respawn and transfer. Only retire an ended session.
+     @Inject(method = "remove(Lnet/minecraft/server/level/ServerPlayer;Lnet/kyori/adventure/text/Component;)Lnet/kyori/adventure/text/Component;",
+             at = @At("RETURN"))
+diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java
+index 46434d664ba25a759e3f540ee496d74e8e531a7a..d2f63ef09857ed87ae94588764e7dfc2c1f9274c 100644
+--- a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java
+@@ -2,6 +2,8 @@ package carpet.mixins;
+ 
+ import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.script.CarpetEventServer.Event;
++import carpet.script.CarpetScriptServer;
++import carpet.script.external.Vanilla;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+@@ -12,6 +14,7 @@ import net.minecraft.commands.CommandSourceStack;
+ import net.minecraft.commands.Commands;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.core.Direction;
++import net.minecraft.network.DisconnectionDetails;
+ import net.minecraft.network.chat.PlayerChatMessage;
+ import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+@@ -24,6 +27,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
+ import net.minecraft.util.FutureChain;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
++import net.minecraft.world.entity.player.ChatVisiblity;
+ import net.minecraft.world.entity.player.Input;
+ import net.minecraft.world.entity.player.Inventory;
+ import net.minecraft.world.inventory.RecipeBookMenu;
+@@ -47,6 +51,21 @@ public abstract class ServerGamePacketListenerImpl_scarpetEventsMixin {
+     @Shadow public abstract boolean hasClientLoaded();
+     @Shadow private void detectChatRateSpam(String message) { throw new AssertionError(); }
+ 
++    // A configuration switch skips this call. Use the actual disconnect reason
++    // while the old player is still registered, before the PlayerList retirement hook.
++    @Inject(method = "onDisconnect", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/network/ServerGamePacketListenerImpl;removePlayerFromWorld(Lnet/kyori/adventure/text/Component;)V"))
++    private void carpet$scriptLeave(DisconnectionDetails details, CallbackInfo ci) {
++        if (!Event.PLAYER_DISCONNECTS.isNeeded() || !TickThread.isTickThreadFor(this.player)) return;
++        CarpetScriptServer scripts = Vanilla.MinecraftServer_getScriptServer(this.player.level().getServer());
++        if (scripts == null || scripts.stopAll) return;
++        try {
++            scripts.onPlayerLoggedOut(this.player, details.reason());
++        } catch (RuntimeException failure) {
++            CarpetScriptServer.LOG.error("Scarpet player disconnect failed for {}", this.player.getUUID(), failure);
++        }
++    }
++
+     // Lophine - these calls run after PacketUtils and Paper's input/toggle admission.
+     @WrapOperation(method = "handlePlayerInput", at = @At(value = "INVOKE",
+             target = "Lnet/minecraft/server/level/ServerPlayer;setShiftKeyDown(Z)V"))
+@@ -226,7 +245,8 @@ public abstract class ServerGamePacketListenerImpl_scarpetEventsMixin {
+         if (!sender.getBukkitEntity().taskScheduler.schedule((ServerPlayer current) -> {
+             try {
+                 decision.complete(current != sender || current.connection != (Object) this || current.isRemoved()
+-                        || current.hasDisconnected() || Event.PLAYER_MESSAGE.onPlayerMessage(current, text));
++                        || current.hasDisconnected() || (current.getChatVisibility() == ChatVisiblity.FULL
++                        && !current.getBukkitEntity().isConversing() && Event.PLAYER_MESSAGE.onPlayerMessage(current, text)));
+             } catch (Throwable failure) {
+                 decision.completeExceptionally(failure);
+             }
+diff --git a/src/main/java/carpet/script/CarpetEventServer.java b/src/main/java/carpet/script/CarpetEventServer.java
+index eb0a00d5193d24e04ad51dbff59d9891ac49a2b7..33c77e61fef7842988540f9c367bf7674608546f 100644
+--- a/src/main/java/carpet/script/CarpetEventServer.java
++++ b/src/main/java/carpet/script/CarpetEventServer.java
+@@ -81,7 +81,7 @@ public class CarpetEventServer
+     public final List<ScheduledCall> scheduledCalls = Collections.synchronizedList(new LinkedList<>());
+     public final CarpetScriptServer scriptServer;
+     private static final List<Value> NOARGS = Collections.emptyList();
+-    public final Map<String, Event> customEvents = new HashMap<>();
++    public final Map<String, Event> customEvents = new java.util.concurrent.ConcurrentHashMap<>();
+     public GlocalFlag handleEvents = new GlocalFlag(true);
+ 
+     public enum CallbackResult
+@@ -372,7 +372,11 @@ public class CarpetEventServer
+ 
+         public void sortByPriority(CarpetScriptServer scriptServer)
+         {
+-            callList.sort(Comparator.comparingDouble(c -> -scriptServer.getAppHostByName(c.host).eventPriority));
++            callList.sort(Comparator.comparingDouble(c -> {
++                CarpetScriptHost host = scriptServer.getAppHostByName(c.host);
++                // Registration can overlap a host's startup or retirement on another owner.
++                return host == null ? 0.0 : -host.eventPriority;
++            }));
+         }
+     }
+ 
+@@ -1133,7 +1137,7 @@ public class CarpetEventServer
+             {
+                 return event;
+             }
+-            return new Event(name, server);
++            return server.events.customEvents.computeIfAbsent(name, Event::new);
+         }
+ 
+         public static void removeAllHostEvents(CarpetScriptHost host)
+@@ -1154,12 +1158,11 @@ public class CarpetEventServer
+         }
+ 
+         // custom event constructor
+-        private Event(String name, CarpetScriptServer server)
++        private Event(String name)
+         {
+             this.name = name;
+             this.handler = new CallbackList(1, false, false);
+             this.isPublic = true;
+-            server.events.customEvents.put(name, this);
+         }
+ 
+         //handle_event('event', function...)
+diff --git a/src/main/java/carpet/script/CarpetScriptServer.java b/src/main/java/carpet/script/CarpetScriptServer.java
+index e0c8aa97d41992ef81ad5a2c78636a8a40804eb9..dcf2da23969d8f76d003b9c9a793620cc7222245 100644
+--- a/src/main/java/carpet/script/CarpetScriptServer.java
++++ b/src/main/java/carpet/script/CarpetScriptServer.java
+@@ -42,7 +42,6 @@ import java.nio.file.StandardCopyOption;
+ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.HashMap;
+-import java.util.HashSet;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+@@ -121,7 +120,7 @@ public class CarpetScriptServer extends ScriptServer
+     {
+         events = new CarpetEventServer(this);
+         modules = new java.util.concurrent.ConcurrentHashMap<>();
+-        unloadableModules = new HashSet<>();
++        unloadableModules = java.util.concurrent.ConcurrentHashMap.newKeySet();
+         tickStart = 0L;
+         stopAll = false;
+         holyMoly = server.getCommands().getDispatcher().getRoot().getChildren().stream().map(CommandNode::getName).collect(Collectors.toSet());
+@@ -316,10 +315,18 @@ public class CarpetScriptServer extends ScriptServer
+ 
+         if (newHost.isPerUser())
+         {
+-            // that will provide player hosts right at the startup
++            // Lophine - a global script load can encounter players in many regions.
++            // Recheck the app generation and the session when each owner actually runs.
+             for (ServerPlayer player : source.getServer().getPlayerList().getPlayers())
+             {
+-                newHost.retrieveForExecution(player.createCommandSourceStack(), player);
++                player.getBukkitEntity().taskScheduler.scheduleOrExecute((ServerPlayer current) -> {
++                    if (current == player && !current.isRemoved() && !current.hasDisconnected()
++                            && !stopAll && !newHost.isTerminating() && modules.get(finalName) == newHost
++                            && server.getPlayerList().getPlayer(current.getUUID()) == current)
++                    {
++                        newHost.retrieveForExecution(current.createCommandSourceStack(), current);
++                    }
++                });
+             }
+         }
+         else
+@@ -431,10 +438,10 @@ public class CarpetScriptServer extends ScriptServer
+ 
+     public void onPlayerJoin(ServerPlayer player)
+     {
+-        PLAYER_CONNECTS.onPlayerEvent(player);
++        // Create the player's own callbacks before dispatching the first connection.
+         modules.values().forEach(h ->
+         {
+-            if (h.isPerUser())
++            if (h.isPerUser() && !h.isTerminating())
+             {
+                 try
+                 {
+@@ -445,6 +452,7 @@ public class CarpetScriptServer extends ScriptServer
+                 }
+             }
+         });
++        if (PLAYER_CONNECTS.isNeeded()) PLAYER_CONNECTS.onPlayerEvent(player);
+     }
+ 
+     @Override
+diff --git a/src/main/java/carpet/script/ScriptHost.java b/src/main/java/carpet/script/ScriptHost.java
+index 9874c626e3593a5b48eb4d2eda9d825099b89ba0..672c9acba9269d404bad6aca1c86ac0679b6ee01 100644
+--- a/src/main/java/carpet/script/ScriptHost.java
++++ b/src/main/java/carpet/script/ScriptHost.java
+@@ -7,15 +7,12 @@ import carpet.script.exception.IntegrityException;
+ import carpet.script.exception.InternalExpressionException;
+ import carpet.script.value.FunctionValue;
+ import carpet.script.value.Value;
+-import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+-import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+ import org.slf4j.Logger;
+ import org.slf4j.LoggerFactory;
+ 
+ import org.jspecify.annotations.Nullable;
+ import java.nio.file.Path;
+ import java.util.HashMap;
+-import java.util.HashSet;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+@@ -32,10 +29,10 @@ import java.util.stream.Stream;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public abstract class ScriptHost
+ {
+-    private static final Map<Long, Random> randomizers = new Long2ObjectOpenHashMap<>();
++    private static final Map<Long, Random> randomizers = new ConcurrentHashMap<>();
+ 
+     public static Thread mainThread = null;
+-    private final Map<Value, ThreadPoolExecutor> executorServices = new HashMap<>();
++    private final Map<Value, ThreadPoolExecutor> executorServices = new ConcurrentHashMap<>();
+     private final Map<Value, Object> locks = new ConcurrentHashMap<>();
+     private final ScriptServer scriptServer;
+     protected volatile boolean inTermination = false;
+@@ -55,7 +52,7 @@ public abstract class ScriptHost
+     public Expression.LoadOverride loadOverrides;
+     public Expression.@Nullable ExpressionNode root;
+ 
+-    private final Set<String> deprecations = new HashSet<>();
++    private final Set<String> deprecations = ConcurrentHashMap.newKeySet();
+ 
+     public Random getRandom(long aLong)
+     {
+@@ -84,11 +81,13 @@ public abstract class ScriptHost
+     public static class ModuleData
+     {
+         Module parent;
+-        public final Map<String, FunctionValue> globalFunctions = new Object2ObjectOpenHashMap<>();
+-        public final Map<String, LazyValue> globalVariables = new Object2ObjectOpenHashMap<>();
+-        public final Map<String, ModuleData> functionImports = new Object2ObjectOpenHashMap<>(); // imported functions string to module
+-        public final Map<String, ModuleData> globalsImports = new Object2ObjectOpenHashMap<>(); // imported global variables string to module
+-        public final Map<String, ModuleData> futureImports = new Object2ObjectOpenHashMap<>(); // imports not known before used
++        // Lophine - two owners can dispatch against the same global app. Keep table
++        // updates safe. Multi-step script operations still require synchronize().
++        public final Map<String, FunctionValue> globalFunctions = new ConcurrentHashMap<>();
++        public final Map<String, LazyValue> globalVariables = new ConcurrentHashMap<>();
++        public final Map<String, ModuleData> functionImports = new ConcurrentHashMap<>(); // imported functions string to module
++        public final Map<String, ModuleData> globalsImports = new ConcurrentHashMap<>(); // imported global variables string to module
++        public final Map<String, ModuleData> futureImports = new ConcurrentHashMap<>(); // imports not known before used
+ 
+         public ModuleData(Module parent, ModuleData other)
+         {
+@@ -126,9 +125,11 @@ public abstract class ScriptHost
+         }
+     }
+ 
+-    protected final Map<String, ScriptHost> userHosts = new Object2ObjectOpenHashMap<>();
+-    private final Map<Module, ModuleData> moduleData = new HashMap<>(); // marking imports
+-    private final Map<String, Module> modules = new HashMap<>();
++    // Lophine - different players can initialize their hosts on different region owners.
++    protected final Map<String, ScriptHost> userHosts = new ConcurrentHashMap<>();
++    // The command host uses a null module key. Preserve that contract when importing concurrently.
++    private final Map<Module, ModuleData> moduleData = java.util.Collections.synchronizedMap(new HashMap<>());
++    private final Map<String, Module> modules = java.util.Collections.synchronizedMap(new HashMap<>());
+ 
+     protected ScriptHost parent;
+     protected boolean perUser;
+@@ -594,11 +595,7 @@ public abstract class ScriptHost
+ 
+     public boolean issueDeprecation(String feature)
+     {
+-        if (deprecations.contains(feature))
+-        {
+-            return false;
+-        }
+-        deprecations.add(feature);
++        if (!deprecations.add(feature)) return false;
+         DEPRECATION_LOG.warn("App '" + getVisualName() + "' uses '" + feature + "', which is deprecated for removal. Check the docs for a replacement");
+         return true;
+     }

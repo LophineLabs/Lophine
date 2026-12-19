@@ -1,0 +1,96 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 23:13:12 +0800
+Subject: [PATCH] carpet-owner-local-clone
+
+Register the native command before Paper assigns permissions. Revalidate both loaded boxes on their common Folia owner, preserve the original block and tick operations, and carry fillUpdates through console scheduling.
+
+diff --git a/src/main/java/carpet/mixins/CloneCommands_fillUpdatesMixin.java b/src/main/java/carpet/mixins/CloneCommands_fillUpdatesMixin.java
+index 1e19ad118913296db7c03fc639d1bba5baf197ea..f05a3ec9a25ef52146bdbd725371785e43203dcd 100644
+--- a/src/main/java/carpet/mixins/CloneCommands_fillUpdatesMixin.java
++++ b/src/main/java/carpet/mixins/CloneCommands_fillUpdatesMixin.java
+@@ -1,27 +1,53 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.CarpetSettings;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import com.mojang.brigadier.Command;
++import com.mojang.brigadier.exceptions.CommandSyntaxException;
++import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
++import fun.bm.lophine.carpet.command.CarpetClone;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.commands.CommandSourceStack;
+ import net.minecraft.core.BlockPos;
++import net.minecraft.network.chat.Component;
+ import net.minecraft.server.commands.CloneCommands;
+ import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.Blocks;
+ import net.minecraft.world.level.block.state.BlockState;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.ModifyArg;
+ import org.spongepowered.asm.mixin.injection.Redirect;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(CloneCommands.class)
+-public abstract class CloneCommands_fillUpdatesMixin
+-{
+-    @Redirect(method = "clone", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerLevel;updateNeighboursOnBlockSet(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"
+-    ))
+-    private static void conditionalUpdating(ServerLevel serverWorld, BlockPos blockPos_1, BlockState block_1)
+-    {
+-        if (CarpetSettings.fillUpdates) serverWorld.updateNeighboursOnBlockSet(blockPos_1, block_1);
++@Mixin(value = CloneCommands.class, remap = false)
++public abstract class CloneCommands_fillUpdatesMixin {
++    // Lophine - intercept the executors before the vanilla parser looks up live blocks.
++    @ModifyArg(method = {"modeSuffix", "wrapWithCloneMode"}, require = 2, allow = 2, at = @At(value = "INVOKE",
++            target = "Lcom/mojang/brigadier/builder/ArgumentBuilder;executes(Lcom/mojang/brigadier/Command;)Lcom/mojang/brigadier/builder/ArgumentBuilder;"))
++    private static Command<CommandSourceStack> carpet$clone(Command<CommandSourceStack> original) {
++        return context -> CarpetClone.execute(context, original);
++    }
++
++    @ModifyArg(method = "wrapWithCloneMode", require = 3, allow = 3, at = @At(value = "INVOKE",
++            target = "Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;executes(Lcom/mojang/brigadier/Command;)Lcom/mojang/brigadier/builder/ArgumentBuilder;"))
++    private static Command<CommandSourceStack> carpet$cloneMode(Command<CommandSourceStack> original) {
++        return context -> CarpetClone.execute(context, original);
++    }
++
++    // A moving piston has no ordinary block entity factory. Cloning it would lose
++    // in-flight inventory. Reject during the read phase before clearing either box.
++    @ModifyExpressionValue(method = "clone", require = 4, allow = 4, at = {
++            @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/state/pattern/BlockInWorld;getState()Lnet/minecraft/world/level/block/state/BlockState;"),
++            @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;")})
++    private static BlockState carpet$stationary(BlockState state) throws CommandSyntaxException {
++        if (state.is(Blocks.MOVING_PISTON)) throw new SimpleCommandExceptionType(Component.translatable("commands.clone.failed")).create();
++        return state;
++    }
++
++    @Redirect(method = "clone", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerLevel;updateNeighboursOnBlockSet(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"))
++    private static void conditionalUpdating(ServerLevel level, BlockPos pos, BlockState state) {
++        if (!CarpetSettings.impendingFillSkipUpdates.get()) level.updateNeighboursOnBlockSet(pos, state);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+index 4d86fbf69418c4eb2c26614b017a204f092faa55..5d334c3b017d1afe84eaef7a616c15ad1557a307 100644
+--- a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
++++ b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+@@ -33,6 +33,13 @@ public abstract class Commands_customCommandsMixin {
+         LophineCarpetLifecycle.gameStarted();
+     }
+ 
++    // Lophine - install supported vanilla commands before Paper binds permissions and aliases.
++    @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/commands/DamageCommand;register(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/CommandBuildContext;)V"))
++    private void carpet$regionCommands(Commands.CommandSelection selection, CommandBuildContext context, boolean modern, CallbackInfo ci) {
++        net.minecraft.server.commands.CloneCommands.register(this.dispatcher, context);
++    }
++
+     @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("RETURN"))
+     private void lophine$registerCommands(Commands.CommandSelection selection, CommandBuildContext context,
+                                           boolean modern, CallbackInfo ci) {

@@ -1,0 +1,241 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 22:42:21 +0800
+Subject: [PATCH] carpet-region-redstone
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Use the current Folia region’s Paper wire queue when vanilla dust acceleration is enabled. Preserve explicit redstone modes, the experimental evaluator and Bukkit strength changes.
+
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index dd58ba6c8dffb58caee078d2a880ffc0fe11ba59..1f6d92e98b3d55d0e2fb5c522043411c6c3b344b 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -295,7 +295,7 @@ public class CarpetSettings
+             },
+             category = {EXPERIMENTAL, OPTIMIZATION}
+     )
+-    public static boolean fastRedstoneDust = false;
++    public static volatile boolean fastRedstoneDust = false;
+ 
+     @Rule(desc = "Only husks spawn in desert temples", category = FEATURE)
+     public static boolean huskSpawningInTemples = false;
+diff --git a/src/main/java/carpet/mixins/DefaultRedstoneWireEvaluator_redstoneMixin.java b/src/main/java/carpet/mixins/DefaultRedstoneWireEvaluator_redstoneMixin.java
+index 53f5d0ce199e70d32b681ea6b738dd768711925f..41340a043cae4d926a6bd1dc1e8abdb79c9ad754 100644
+--- a/src/main/java/carpet/mixins/DefaultRedstoneWireEvaluator_redstoneMixin.java
++++ b/src/main/java/carpet/mixins/DefaultRedstoneWireEvaluator_redstoneMixin.java
+@@ -10,14 +10,16 @@ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(DefaultRedstoneWireEvaluator.class)
++@Mixin(value = DefaultRedstoneWireEvaluator.class, remap = false)
+ public abstract class DefaultRedstoneWireEvaluator_redstoneMixin implements DefaultRedstoneWireEvaluatorInferface
+ {
+-    @Shadow protected abstract int calculateTargetStrength(final Level level, final BlockPos blockPos);
++    @Shadow public abstract int calculateTargetStrength(final Level level, final BlockPos blockPos);
+ 
+     @Override
+     public int calculateTargetStrengthCM(final Level level, final BlockPos pos)
+     {
++        // Lophine - calculation toggles the owning region's signal flag.
++        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread(level, pos, "Carpet wire calculation requires the block owner");
+         return calculateTargetStrength(level, pos);
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/RedstoneWireBlock_fastMixin.java b/src/main/java/carpet/mixins/RedstoneWireBlock_fastMixin.java
+index 59c096a69c7e0c78c7432a5767fd4378caf79605..a56bae3c98953333be522975d56debd7f5e2434f 100644
+--- a/src/main/java/carpet/mixins/RedstoneWireBlock_fastMixin.java
++++ b/src/main/java/carpet/mixins/RedstoneWireBlock_fastMixin.java
+@@ -1,153 +1,60 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.CarpetSettings;
+-import carpet.fakes.DefaultRedstoneWireEvaluatorInferface;
+ import carpet.fakes.RedstoneWireBlockInterface;
+-import carpet.helpers.RedstoneWireTurbo;
+-import com.google.common.collect.Sets;
+-import net.minecraft.world.level.redstone.DefaultRedstoneWireEvaluator;
+-import net.minecraft.world.level.redstone.Orientation;
+-import net.minecraft.world.level.redstone.RedstoneWireEvaluator;
+-import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.gen.Accessor;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+-
+-import java.util.Set;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.configuration.WorldConfiguration.Misc.RedstoneImplementation;
++import io.papermc.paper.threadedregions.RegionizedWorldData;
++import io.papermc.paper.threadedregions.TickRegionScheduler;
+ import net.minecraft.core.BlockPos;
+-import net.minecraft.core.Direction;
+ import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.block.Block;
+ import net.minecraft.world.level.block.RedstoneWireBlock;
+-import net.minecraft.world.level.block.state.BlockBehaviour;
+ import net.minecraft.world.level.block.state.BlockState;
+-
+-import org.jspecify.annotations.Nullable;
+-
+-import static net.minecraft.world.level.block.RedstoneWireBlock.POWER;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.Unique;
++import org.spongepowered.asm.mixin.injection.At;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(RedstoneWireBlock.class)
++@Mixin(value = RedstoneWireBlock.class, remap = false)
+ public abstract class RedstoneWireBlock_fastMixin implements RedstoneWireBlockInterface {
+-
+-    @Shadow
+-    private void updatePowerStrength(Level world_1, BlockPos blockPos_1, BlockState blockState_1, @Nullable final Orientation orientation, boolean sup) { }
+-
+-    @Override
+-    @Accessor("shouldSignal")
+-    public abstract void setWiresGivePower(boolean wiresGivePower);
+-
+-    @Override
+-    @Accessor("shouldSignal")
+-    public abstract boolean getWiresGivePower();
+-
+-    private RedstoneWireEvaluator legacy = new DefaultRedstoneWireEvaluator((RedstoneWireBlock)(Object) this);
+-
+-    // =
+-
+-    private RedstoneWireTurbo wireTurbo = null;
+-
+-    @Inject(method = "<init>", at = @At("RETURN"))
+-    private void onRedstoneWireBlockCTOR(BlockBehaviour.Properties settings, CallbackInfo ci) {
+-        //noinspection ConstantConditions
+-        wireTurbo = new RedstoneWireTurbo((RedstoneWireBlock) (Object) this);
+-    }
+-
+-    // =
+-
+-    public void fastUpdate(Level world, BlockPos pos, BlockState state, Orientation o, boolean sup) {
+-        // [CM] fastRedstoneDust -- update based on carpet rule
+-        if (CarpetSettings.fastRedstoneDust) {
+-            BlockPos source = null; // todo this probably removes all improvements from the original method
+-            // so needs to be evaluated if its worth keeping
+-            wireTurbo.updateSurroundingRedstone(world, pos, state, source);
+-            return;
++    @Shadow private static boolean useExperimentalEvaluator(Level level) { throw new AssertionError(); }
++    @Shadow public abstract BlockState calculateCurrentChanges(Level level, BlockPos pos, BlockState state);
++
++    // Lophine - Paper already carries the Theosib breadth-first implementation. Its
++    // getTurbo(level) selects the current region's queues and honors BlockRedstoneEvent.
++    // Change only this branch, never the world configuration or an explicit alternative.
++    @ModifyExpressionValue(method = "updateSurroundingRedstone", at = @At(value = "FIELD",
++            target = "Lio/papermc/paper/configuration/WorldConfiguration$Misc;redstoneImplementation:Lio/papermc/paper/configuration/WorldConfiguration$Misc$RedstoneImplementation;"))
++    private RedstoneImplementation carpet$wireMode(RedstoneImplementation configured, Level level) {
++        if (configured == RedstoneImplementation.VANILLA && CarpetSettings.fastRedstoneDust && !useExperimentalEvaluator(level)) {
++            return RedstoneImplementation.EIGENCRAFT;
+         }
+-        updatePowerStrength(world, pos, state, o, sup);
++        return configured;
+     }
+ 
+-    /**
+-     * @author theosib, soykaf, gnembon
+-     */
+-    @Inject(method = "updatePowerStrength", at = @At("HEAD"), cancellable = true)
+-    private void updateLogicAlternative(Level world, BlockPos pos, BlockState state, Orientation orientation, boolean sup, CallbackInfo cir) {
+-        if (CarpetSettings.fastRedstoneDust) {
+-            updateLogicPublic(world, pos, state);
+-            cir.cancel();
+-        }
++    @Unique
++    private static RegionizedWorldData carpet$wireOwner() {
++        RegionizedWorldData owner = TickRegionScheduler.getCurrentRegionizedWorldData();
++        if (owner == null) throw new IllegalStateException("Carpet wire updates require a ticking region");
++        return owner;
+     }
+ 
+     @Override
+-    public BlockState updateLogicPublic(Level world_1, BlockPos blockPos_1, BlockState blockState_1) {
+-        int i = ((DefaultRedstoneWireEvaluatorInferface)legacy).calculateTargetStrengthCM(world_1, blockPos_1);
+-        BlockState blockState = blockState_1;
+-        if (blockState_1.getValue(POWER) != i) {
+-            blockState_1 = blockState_1.setValue(POWER, i);
+-            if (world_1.getBlockState(blockPos_1) == blockState) {
+-                // [Space Walker] suppress shape updates and emit those manually to
+-                // bypass the new neighbor update stack.
+-                if (world_1.setBlock(blockPos_1, blockState_1, Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_CLIENTS))
+-                    wireTurbo.updateNeighborShapes(world_1, blockPos_1, blockState_1);
+-            }
+-
+-            if (!CarpetSettings.fastRedstoneDust) {
+-                Set<BlockPos> set = Sets.newHashSet();
+-                set.add(blockPos_1);
+-                Direction[] var6 = Direction.values();
+-                int var7 = var6.length;
+-
+-                for (int var8 = 0; var8 < var7; ++var8) {
+-                    Direction direction = var6[var8];
+-                    set.add(blockPos_1.relative(direction));
+-                }
+-
+-                for (BlockPos blockPos : set) {
+-                    world_1.updateNeighborsAt(blockPos, blockState_1.getBlock());
+-                }
+-            }
+-        }
+-        return blockState_1;
+-    }
+-
+-    // =
+-
+-
+-    @Redirect(method = "onPlace", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/RedstoneWireBlock;updatePowerStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/redstone/Orientation;Z)V"))
+-    private void redirectOnBlockAddedUpdate(RedstoneWireBlock self, Level world_1, BlockPos blockPos_1, BlockState blockState_1, Orientation o, boolean sup) {
+-        fastUpdate(world_1, blockPos_1, blockState_1, o, sup);
++    public void setWiresGivePower(boolean signal) {
++        carpet$wireOwner().shouldSignal = signal;
+     }
+ 
+-    @Redirect(method = "affectNeighborsAfterRemoval", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/RedstoneWireBlock;updatePowerStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/redstone/Orientation;Z)V"))
+-    private void redirectOnStateReplacedUpdate(RedstoneWireBlock self, Level world_1, BlockPos blockPos_1, BlockState blockState_1, Orientation o, boolean sup) {
+-        fastUpdate(world_1, blockPos_1, blockState_1, o, sup);
++    @Override
++    public boolean getWiresGivePower() {
++        return carpet$wireOwner().shouldSignal;
+     }
+ 
+-    @Redirect(method = "neighborChanged", at = @At(value = "INVOKE", target =
+-            "Lnet/minecraft/world/level/block/RedstoneWireBlock;updatePowerStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/redstone/Orientation;Z)V"
+-            //"Lnet/minecraft/world/level/block/RedstoneWireBlock;updatePowerStrength(Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/redstone/Orientation;)V"
+-    ))
+-    //private void red(final RedStoneWireBlock instance, final Level level,
+-    //                 final BlockPos blockPos, final BlockState blockState, final Orientation orientation)
+-    private void redirectNeighborUpdateUpdate(
+-            RedstoneWireBlock self,
+-            Level world_1,
+-            BlockPos blockPos_1,
+-            BlockState blockState_1,
+-            Orientation o,
+-            boolean sup,
+-            BlockState blockState_2,
+-            Level world_2,
+-            BlockPos blockPos_2,
+-            Block block_1,
+-            Orientation o2,
+-            boolean b
+-            )
+-    {
+-        fastUpdate(world_1, blockPos_1, blockState_1, o, sup);
++    @Override
++    public BlockState updateLogicPublic(Level level, BlockPos pos, BlockState state) {
++        TickThread.ensureTickThread(level, pos, "Carpet wire updates require the block owner");
++        return this.calculateCurrentChanges(level, pos, state);
+     }
+ }

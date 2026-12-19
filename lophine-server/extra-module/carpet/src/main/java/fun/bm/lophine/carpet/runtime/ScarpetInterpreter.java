@@ -42,6 +42,12 @@ public final class ScarpetInterpreter {
         this.scripts = scripts;
     }
 
+    public boolean hasActiveWork() {
+        synchronized (admission) {
+            return !guests.isEmpty() || !actors.isEmpty() || ordinaryFrozen || stopping;
+        }
+    }
+
     private void validate(Context context) {
         synchronized (admission) {
             if (stopping) throw new IllegalStateException("Scarpet interpreter is stopping");

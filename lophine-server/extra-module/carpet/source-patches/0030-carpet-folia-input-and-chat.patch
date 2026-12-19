@@ -1,0 +1,508 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 22:30:22 +0800
+Subject: [PATCH] carpet-folia-input-and-chat
+
+Use the player owner for chat decisions without blocking the chat chain. Preserve packet acknowledgements, inventory corrections, plugin vetoes and the signed command path.
+
+diff --git a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java
+index 03c514becbf4d1104864ee9f070c8fefa8fd9dc4..46434d664ba25a759e3f540ee496d74e8e531a7a 100644
+--- a/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/ServerGamePacketListenerImpl_scarpetEventsMixin.java
+@@ -1,295 +1,242 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+-import net.minecraft.world.entity.player.Input;
+-import net.minecraft.world.item.crafting.RecipeManager;
+-import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+-
+-import static carpet.script.CarpetEventServer.Event.PLAYER_CLICKS_BLOCK;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_DEPLOYS_ELYTRA;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_DROPS_ITEM;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_DROPS_STACK;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_ESCAPES_SLEEP;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_RELEASED_ITEM;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_RIDES;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_JUMPS;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_RIGHT_CLICKS_BLOCK;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_CHOOSES_RECIPE;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_STARTS_SNEAKING;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_STARTS_SPRINTING;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_STOPS_SNEAKING;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_STOPS_SPRINTING;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_SWAPS_HANDS;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_SWINGS_HAND;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_SWITCHES_SLOT;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_COMMAND;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_USES_ITEM;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_WAKES_UP;
+-
+-import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
+-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+-import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import carpet.script.CarpetEventServer.Event;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import com.llamalad7.mixinextras.sugar.Local;
++import com.mojang.brigadier.ParseResults;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.commands.CommandSourceStack;
++import net.minecraft.commands.Commands;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.Direction;
++import net.minecraft.network.chat.PlayerChatMessage;
++import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
+ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+ import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket;
+ import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+-import net.minecraft.network.protocol.game.ServerboundPunchPacket;
+-import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+-import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.server.level.ServerPlayerGameMode;
+ import net.minecraft.server.network.ServerGamePacketListenerImpl;
++import net.minecraft.util.FutureChain;
+ import net.minecraft.world.InteractionHand;
++import net.minecraft.world.InteractionResult;
++import net.minecraft.world.entity.player.Input;
++import net.minecraft.world.entity.player.Inventory;
++import net.minecraft.world.inventory.RecipeBookMenu;
+ import net.minecraft.world.item.ItemStack;
++import net.minecraft.world.item.crafting.RecipeHolder;
++import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.BlockHitResult;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++import java.util.concurrent.CompletableFuture;
++import java.util.function.Consumer;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ServerGamePacketListenerImpl.class)
+-public class ServerGamePacketListenerImpl_scarpetEventsMixin
+-{
++@Mixin(value = ServerGamePacketListenerImpl.class, remap = false)
++public abstract class ServerGamePacketListenerImpl_scarpetEventsMixin {
+     @Shadow public ServerPlayer player;
+-
+-
+-
+-    @Inject(method = "handlePlayerInput", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;setLastClientInput(Lnet/minecraft/world/entity/player/Input;)V"
+-    ))
+-    private void checkMovement(ServerboundPlayerInputPacket packet, CallbackInfo ci)
+-    {
++    @Shadow public abstract boolean hasClientLoaded();
++    @Shadow private void detectChatRateSpam(String message) { throw new AssertionError(); }
++
++    // Lophine - these calls run after PacketUtils and Paper's input/toggle admission.
++    @WrapOperation(method = "handlePlayerInput", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;setShiftKeyDown(Z)V"))
++    private void carpet$sneak(ServerPlayer player, boolean down, Operation<Void> original) {
++        boolean changed = down != player.isShiftKeyDown();
++        original.call(player, down);
++        Event event = down ? Event.PLAYER_STARTS_SNEAKING : Event.PLAYER_STOPS_SNEAKING;
++        if (changed && event.isNeeded()) event.onPlayerEvent(player);
++    }
++
++    @Inject(method = "handlePlayerInput", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;setLastClientInput(Lnet/minecraft/world/entity/player/Input;)V"))
++    private void carpet$ride(ServerboundPlayerInputPacket packet, CallbackInfo ci) {
++        if (!Event.PLAYER_RIDES.isNeeded() || !this.hasClientLoaded() || !this.player.isPassenger()) return;
+         Input input = packet.input();
+-        
+-        // sneak events
+-        boolean wasDown = player.isShiftKeyDown();
+-        boolean isDown = input.shift();
+-        if (wasDown != isDown)
+-        {
+-            if (isDown)
+-            {
+-                PLAYER_STARTS_SNEAKING.onPlayerEvent(player);
+-            }
+-            else
+-            {
+-                PLAYER_STOPS_SNEAKING.onPlayerEvent(player);
+-            }
+-        }
+-
+-        // ride event, which should check for mount?
+-        if (PLAYER_RIDES.isNeeded() && (input.jump() || input.shift() || input.forward() || input.backward() || input.left() || input.right()))
+-        {
+-            PLAYER_RIDES.onMountControls(player, input.left() == input.right() ? 0 : (input.left() ? -1 : 1 ), input.forward() == input.backward() ? 0 : (input.forward() ? 1 : -1), input.jump(), input.shift());
++        if (input.jump() || input.shift() || input.forward() || input.backward() || input.left() || input.right()) {
++            Event.PLAYER_RIDES.onMountControls(this.player, input.left() == input.right() ? 0 : input.left() ? -1 : 1,
++                    input.forward() == input.backward() ? 0 : input.forward() ? 1 : -1, input.jump(), input.shift());
+         }
+     }
+ 
+-    @Inject(method = "handlePlayerAction", cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;drop(Z)V", // dropSelectedItem
+-            ordinal = 0,
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onQItem(ServerboundPlayerActionPacket playerActionC2SPacket_1, CallbackInfo ci)
+-    {
+-        if(PLAYER_DROPS_ITEM.onPlayerEvent(player)) {
+-            ci.cancel();
++    @WrapOperation(method = "handlePlayerAction", require = 2, allow = 2, at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;drop(Z)Z"))
++    private boolean carpet$drop(ServerPlayer player, boolean stack, Operation<Boolean> original) {
++        Event event = stack ? Event.PLAYER_DROPS_STACK : Event.PLAYER_DROPS_ITEM;
++        if (event.isNeeded() && event.onPlayerEvent(player)) {
++            player.containerMenu.forceHeldSlot(InteractionHand.MAIN_HAND);
++            return false;
+         }
++        return original.call(player, stack);
+     }
+ 
+-    @Inject(method = "handlePlayerAction", cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;getItemInHand(Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/item/ItemStack;",
+-            ordinal = 1, // not very robust, see spear
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onHandSwap(ServerboundPlayerActionPacket playerActionC2SPacket_1, CallbackInfo ci)
+-    {
+-        if(PLAYER_SWAPS_HANDS.onPlayerEvent(player)) ci.cancel();
+-    }
+-
+-    @Inject(method = "handlePlayerAction", cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;drop(Z)V", // dropSelectedItem
+-            ordinal = 1,
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onCtrlQItem(ServerboundPlayerActionPacket playerActionC2SPacket_1, CallbackInfo ci)
+-    {
+-        if(PLAYER_DROPS_STACK.onPlayerEvent(player)) {
+-            ci.cancel();
++    @ModifyExpressionValue(method = "handlePlayerAction", at = @At(value = "INVOKE",
++            target = "Lorg/bukkit/event/player/PlayerSwapHandItemsEvent;isCancelled()Z"))
++    private boolean carpet$swap(boolean cancelled) {
++        if (cancelled || !Event.PLAYER_SWAPS_HANDS.isNeeded() || !Event.PLAYER_SWAPS_HANDS.onPlayerEvent(this.player)) {
++            return cancelled;
+         }
++        this.player.inventoryMenu.sendAllDataToRemote();
++        return true;
++    }
++
++    @Inject(method = "handlePlayerPositionChange", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;jumpFromGround()V"))
++    private void carpet$jump(CallbackInfo ci) {
++        if (Event.PLAYER_JUMPS.isNeeded()) Event.PLAYER_JUMPS.onPlayerEvent(this.player);
++    }
++
++    // Skip just the action. Paper still clears its capture, acknowledges the sequence
++    // and sends block-entity data. The interactionUpdates wrapper also unwinds normally.
++    @WrapOperation(method = "handlePlayerAction", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V"))
++    private void carpet$mine(ServerPlayerGameMode mode, BlockPos pos, ServerboundPlayerActionPacket.Action action,
++                             Direction face, int maxY, int sequence, Operation<Void> original) {
++        if (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK && Event.PLAYER_CLICKS_BLOCK.isNeeded()
++                && Event.PLAYER_CLICKS_BLOCK.onBlockAction(this.player, pos, face)) {
++            this.player.connection.send(new ClientboundBlockUpdatePacket(this.player.level(), pos));
++            this.player.containerMenu.forceHeldSlot(InteractionHand.MAIN_HAND);
++            return;
++        }
++        original.call(mode, pos, action, face, maxY, sequence);
+     }
+ 
+-
+-    @Inject(method = "handlePlayerPositionChange", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;jumpFromGround()V"
+-    ))
+-    private void onJump(double requestedX, double requestedY, double requestedZ, float requestedYRot, float requestedXRot, boolean isOnGround, boolean horizontalCollision, CallbackInfo ci)
+-    {
+-        PLAYER_JUMPS.onPlayerEvent(player);
+-    }
+-
+-    @Inject(method = "handlePlayerAction", cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;handleBlockBreakAction(Lnet/minecraft/core/BlockPos;Lnet/minecraft/network/protocol/game/ServerboundPlayerActionPacket$Action;Lnet/minecraft/core/Direction;II)V",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onClicked(ServerboundPlayerActionPacket packet, CallbackInfo ci)
+-    {
+-        if (packet.getAction() == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK)
+-            if(PLAYER_CLICKS_BLOCK.onBlockAction(player, packet.getPos(), packet.getDirection())) {
+-                ci.cancel();
+-            }
+-    }
+-
+-    @Redirect(method = "handlePlayerAction", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;releaseUsingItem()V"
+-    ))
+-    private void onStopUsing(ServerPlayer serverPlayerEntity)
+-    {
+-        if (PLAYER_RELEASED_ITEM.isNeeded())
+-        {
+-            InteractionHand hand = serverPlayerEntity.getUsedItemHand();
+-            ItemStack stack = serverPlayerEntity.getUseItem().copy();
+-            serverPlayerEntity.releaseUsingItem();
+-            PLAYER_RELEASED_ITEM.onItemAction(player, hand, stack);
++    @WrapOperation(method = "handlePlayerAction", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;releaseUsingItem()V"))
++    private void carpet$release(ServerPlayer player, Operation<Void> original) {
++        if (!Event.PLAYER_RELEASED_ITEM.isNeeded() || !player.isUsingItem()) {
++            original.call(player);
++            return;
+         }
+-        else
+-        {
+-            serverPlayerEntity.releaseUsingItem();
++        InteractionHand hand = player.getUsedItemHand();
++        ItemStack stack = player.getUseItem().copy();
++        original.call(player);
++        Event.PLAYER_RELEASED_ITEM.onItemAction(player, hand, stack);
++    }
++
++    @WrapOperation(method = "handleUseItemOn", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"))
++    private InteractionResult carpet$useOn(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack,
++                                            InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
++        if (Event.PLAYER_RIGHT_CLICKS_BLOCK.isNeeded() && Event.PLAYER_RIGHT_CLICKS_BLOCK.onBlockHit(player, hand, hit)) {
++            player.containerMenu.sendAllDataToRemote();
++            // The enclosing packet handler still corrects the clicked and adjacent blocks.
++            return InteractionResult.FAIL;
+         }
++        return original.call(mode, player, level, stack, hand, hit);
+     }
+ 
+-    @Inject(method = "handleUseItemOn", cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItemOn(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/BlockHitResult;)Lnet/minecraft/world/InteractionResult;"
+-    ))
+-    private void onBlockInteracted(ServerboundUseItemOnPacket playerInteractBlockC2SPacket_1, CallbackInfo ci)
+-    {
+-        if (PLAYER_RIGHT_CLICKS_BLOCK.isNeeded())
+-        {
+-            InteractionHand hand = playerInteractBlockC2SPacket_1.hand();
+-            BlockHitResult hitRes = playerInteractBlockC2SPacket_1.hitResult();
+-            if(PLAYER_RIGHT_CLICKS_BLOCK.onBlockHit(player, hand, hitRes)) {
+-                ci.cancel();
+-            }
++    @WrapOperation(method = "handleUseItem", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayerGameMode;useItem(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResult;"))
++    private InteractionResult carpet$use(ServerPlayerGameMode mode, ServerPlayer player, Level level, ItemStack stack,
++                                          InteractionHand hand, Operation<InteractionResult> original) {
++        if (Event.PLAYER_USES_ITEM.isNeeded() && Event.PLAYER_USES_ITEM.onItemAction(player, hand, stack.copy())) {
++            player.containerMenu.forceHeldSlotAndArmor(hand);
++            player.getBukkitEntity().updateScaledHealth();
++            return InteractionResult.FAIL;
+         }
+-    }
+-
+-    @Inject(method = "handleUseItem", cancellable = true, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;resetLastActionTime()V"
+-    ))
+-    private void onItemClicked(ServerboundUseItemPacket playerInteractItemC2SPacket_1, CallbackInfo ci)
+-    {
+-        if (PLAYER_USES_ITEM.isNeeded())
+-        {
+-            InteractionHand hand = playerInteractItemC2SPacket_1.hand();
+-            if(PLAYER_USES_ITEM.onItemAction(player, hand, player.getItemInHand(hand).copy())) {
+-                ci.cancel();
+-            }
++        return original.call(mode, player, level, stack, hand);
++    }
++
++    @WrapOperation(method = "handlePlayerCommand", require = 2, allow = 2, at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;setSprinting(Z)V"))
++    private void carpet$sprint(ServerPlayer player, boolean sprinting, Operation<Void> original) {
++        boolean changed = player.isSprinting() != sprinting;
++        original.call(player, sprinting);
++        Event event = sprinting ? Event.PLAYER_STARTS_SPRINTING : Event.PLAYER_STOPS_SPRINTING;
++        if (changed && event.isNeeded()) event.onPlayerEvent(player);
++    }
++
++    @ModifyExpressionValue(method = "handlePlayerCommand", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;isSleeping()Z"))
++    private boolean carpet$wake(boolean sleeping) {
++        Event event = sleeping ? Event.PLAYER_WAKES_UP : Event.PLAYER_ESCAPES_SLEEP;
++        if (event.isNeeded()) event.onPlayerEvent(this.player);
++        return sleeping;
++    }
++
++    @ModifyExpressionValue(method = "handlePlayerCommand", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;tryToStartFallFlying()Z"))
++    private boolean carpet$glide(boolean started) {
++        if (started && Event.PLAYER_DEPLOYS_ELYTRA.isNeeded() && this.player.isFallFlying()) Event.PLAYER_DEPLOYS_ELYTRA.onPlayerEvent(this.player);
++        return started;
++    }
++
++    // Observe the final recipe and count after both recipe book events, before placement.
++    @WrapOperation(method = "handlePlaceRecipe", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/world/inventory/RecipeBookMenu;handlePlacement(ZZLnet/minecraft/world/item/crafting/RecipeHolder;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/entity/player/Inventory;)Lnet/minecraft/world/inventory/RecipeBookMenu$PostPlaceAction;"))
++    private RecipeBookMenu.PostPlaceAction carpet$recipe(RecipeBookMenu menu, boolean all, boolean allowDrop,
++            RecipeHolder<?> recipe, ServerLevel level, Inventory inventory, Operation<RecipeBookMenu.PostPlaceAction> original) {
++        if (Event.PLAYER_CHOOSES_RECIPE.isNeeded()
++                && Event.PLAYER_CHOOSES_RECIPE.onRecipeSelected(this.player, recipe.id().identifier(), all)) {
++            menu.sendAllDataToRemote();
++            return RecipeBookMenu.PostPlaceAction.NOTHING;
+         }
++        return original.call(menu, all, allowDrop, recipe, level, inventory);
+     }
+ 
+-    @Inject(method = "handlePlayerCommand", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;setSprinting(Z)V",
+-            ordinal = 0
+-    ))
+-    private void onStartSprinting(ServerboundPlayerCommandPacket clientCommandC2SPacket_1, CallbackInfo ci)
+-    {
+-        PLAYER_STARTS_SPRINTING.onPlayerEvent(player);
+-    }
+-
+-    @Inject(method = "handlePlayerCommand", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;setSprinting(Z)V",
+-            ordinal = 1
+-    ))
+-    private void onStopSprinting(ServerboundPlayerCommandPacket clientCommandC2SPacket_1, CallbackInfo ci)
+-    {
+-        PLAYER_STOPS_SPRINTING.onPlayerEvent(player);
+-    }
+-
+-    @Inject(method = "handlePlayerCommand", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;isSleeping()Z",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onWakeUp(ServerboundPlayerCommandPacket clientCommandC2SPacket_1, CallbackInfo ci)
+-    {
+-        //weird one - doesn't seem to work, maybe MP
+-        if (player.isSleeping())
+-            PLAYER_WAKES_UP.onPlayerEvent(player);
+-        else
+-            PLAYER_ESCAPES_SLEEP.onPlayerEvent(player);
+-
+-    }
+-
+-    @Inject(method = "handlePlayerCommand", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;tryToStartFallFlying()Z",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void onElytraEngage(ServerboundPlayerCommandPacket clientCommandC2SPacket_1, CallbackInfo ci)
+-    {
+-        PLAYER_DEPLOYS_ELYTRA.onPlayerEvent(player);
+-    }
+-
+-    @Inject(method = "handleContainerButtonClick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;resetLastActionTime()V"))
+-    private void onItemBeingPickedFromInventory(ServerboundContainerButtonClickPacket packet, CallbackInfo ci)
+-    {
+-        // crafts not int the crafting window
+-        //CarpetSettings.LOG.error("Player clicks button "+packet.getButtonId());
+-    }
+-    @Inject(method = "handlePlaceRecipe", cancellable = true, at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;resetLastActionTime()V"))
+-    private void onRecipeSelectedInRecipeManager(ServerboundPlaceRecipePacket packet, CallbackInfo ci)
+-    {
+-        if (PLAYER_CHOOSES_RECIPE.isNeeded())
+-        {
+-            RecipeManager.ServerDisplayInfo displayInfo = player.level().getServer().getRecipeManager().getRecipeFromDisplay(packet.recipe());
+-            if (displayInfo == null) {
+-                return;
+-            }
+-            if(PLAYER_CHOOSES_RECIPE.onRecipeSelected(player, displayInfo.parent().id().identifier(), packet.useMaxItems())) ci.cancel();
++    @Inject(method = "handleSetCarriedItem", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/world/entity/player/Inventory;setSelectedSlot(I)V"))
++    private void carpet$slot(ServerboundSetCarriedItemPacket packet, CallbackInfo ci) {
++        if (Event.PLAYER_SWITCHES_SLOT.isNeeded()) {
++            Event.PLAYER_SWITCHES_SLOT.onSlotSwitch(this.player, this.player.getInventory().getSelectedSlot(), packet.getSlot());
+         }
+     }
+ 
+-    @Inject(method = "handleSetCarriedItem", at = @At("HEAD"))
+-    private void onUpdatedSelectedSLot(ServerboundSetCarriedItemPacket packet, CallbackInfo ci)
+-    {
+-        if (PLAYER_SWITCHES_SLOT.isNeeded() && player.level().getServer() != null && player.level().getServer().isSameThread())
+-        {
+-            PLAYER_SWITCHES_SLOT.onSlotSwitch(player, player.getInventory().getSelectedSlot(), packet.getSlot());
++    @Inject(method = "handlePunch", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
++    private void carpet$swing(CallbackInfo ci) {
++        if (Event.PLAYER_SWINGS_HAND.isNeeded() && !this.player.isSwinging()) {
++            Event.PLAYER_SWINGS_HAND.onHandAction(this.player, InteractionHand.MAIN_HAND);
+         }
+     }
+ 
+-    @Inject(method = "handlePunch", at = @At(
+-            value = "INVOKE", target =
+-            "Lnet/minecraft/server/level/ServerPlayer;resetLastActionTime()V",
+-            shift = At.Shift.BEFORE)
+-    )
+-    private void onSwing(ServerboundPunchPacket packet, CallbackInfo ci)
+-    {
+-        if (PLAYER_SWINGS_HAND.isNeeded() && !player.isSwinging())
+-        {
+-            PLAYER_SWINGS_HAND.onHandAction(player, InteractionHand.MAIN_HAND);
++    // Keep signature accounting and Bukkit preprocessing intact. Both commands are
++    // already on the player scheduler here, unlike incoming chat packets.
++    @WrapOperation(method = {"performUnsignedChatCommand", "performSignedChatCommand"}, require = 2, allow = 2,
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/commands/Commands;performCommand(Lcom/mojang/brigadier/ParseResults;Ljava/lang/String;)V"))
++    private void carpet$command(Commands commands, ParseResults<CommandSourceStack> parsed, String command, Operation<Void> original) {
++        if (Event.PLAYER_COMMAND.isNeeded() && TickThread.isTickThreadFor(this.player)
++                && Event.PLAYER_COMMAND.onPlayerMessage(this.player, command)) return;
++        original.call(commands, parsed, command);
++    }
++
++    // Lophine - fold the owner decision into the existing chat link after signature
++    // decoding. The chat executor retains its normal ordering, decoration and spam checks.
++    @WrapOperation(method = "lambda$handleChat$0", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/util/FutureChain;append(Ljava/util/concurrent/CompletableFuture;Ljava/util/function/Consumer;)V"))
++    private void carpet$chat(FutureChain chain, CompletableFuture<Void> prepared, Consumer<Void> broadcast,
++                             Operation<Void> original, @Local PlayerChatMessage message) {
++        if (!Event.PLAYER_MESSAGE.isNeeded() || message.signedContent().isEmpty()) {
++            original.call(chain, prepared, broadcast);
++            return;
+         }
+-    }
+-
+-    @Inject(method = "lambda$handleChatCommand$0", // lambda of handleChatCommand(ServerboundChatCommandPacket)
+-            at = @At(value = "HEAD")
+-    )
+-    private void onChatCommandMessage(ServerboundChatCommandPacket serverboundChatCommandPacket, CallbackInfo ci) {
+-        if (PLAYER_COMMAND.isNeeded())
+-        {
+-            PLAYER_COMMAND.onPlayerMessage(player, serverboundChatCommandPacket.command());
++        ServerPlayer sender = this.player;
++        String text = message.signedContent();
++        CompletableFuture<Boolean> decision = new CompletableFuture<>();
++        if (!sender.getBukkitEntity().taskScheduler.schedule((ServerPlayer current) -> {
++            try {
++                decision.complete(current != sender || current.connection != (Object) this || current.isRemoved()
++                        || current.hasDisconnected() || Event.PLAYER_MESSAGE.onPlayerMessage(current, text));
++            } catch (Throwable failure) {
++                decision.completeExceptionally(failure);
++            }
++        }, retired -> decision.complete(true), 1L)) {
++            decision.complete(true);
+         }
++        Consumer<Boolean> deliver = cancelled -> {
++            if (cancelled) this.detectChatRateSpam(text);
++            else broadcast.accept(null);
++        };
++        original.call(chain, prepared.thenCombine(decision, (ready, cancelled) -> cancelled), deliver);
+     }
+ }

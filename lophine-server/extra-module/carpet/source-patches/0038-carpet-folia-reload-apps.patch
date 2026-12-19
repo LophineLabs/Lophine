@@ -1,0 +1,532 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 23:29:51 +0800
+Subject: [PATCH] carpet-folia-reload-apps
+
+Preserve the restart boundary for data packs. Parse app sources before retirement, serialize registry updates, and wait for player-owned cleanup and startup receipts before reporting the outcome.
+
+diff --git a/src/main/java/carpet/CarpetServer.java b/src/main/java/carpet/CarpetServer.java
+index cf532fd6962a6a5840ddb64f1355a612b0bd7183..8f5afcf79f97538dd0b8b3afd4120e09235d30df 100644
+--- a/src/main/java/carpet/CarpetServer.java
++++ b/src/main/java/carpet/CarpetServer.java
+@@ -256,8 +256,8 @@ public class CarpetServer // static for now - easier to handle all around the co
+ 
+     public static void onReload(MinecraftServer server)
+     {
++        // The asynchronous app reload notifies extensions only after the new hosts are installed.
+         scriptServer.reload(server);
+-        extensions.forEach(e -> e.onReload(server));
+     }
+ }
+ 
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index 410bd7d6fe0d479bf60768df0895161b4019ae6f..f8b231d087d3c6a854732606c145eb424e2a0d56 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -58,7 +58,7 @@ public class CarpetSettings
+     public static final Logger LOG = LoggerFactory.getLogger("carpet");
+     public static final ThreadLocal<Boolean> skipGenerationChecks = ThreadLocal.withInitial(() -> false);
+     public static final ThreadLocal<Boolean> impendingFillSkipUpdates = ThreadLocal.withInitial(() -> false);
+-    public static PermissionSet runPermissionLevel = LevelBasedPermissionSet.GAMEMASTER;
++    public static volatile PermissionSet runPermissionLevel = LevelBasedPermissionSet.GAMEMASTER;
+     public static Block structureBlockIgnoredBlock = Blocks.STRUCTURE_VOID;
+     private static class LanguageValidator extends Validator<String> {
+         @Override public String validate(CommandSourceStack source, CarpetRule<String> currentRule, String newValue, String string) {
+@@ -502,7 +502,7 @@ public class CarpetSettings
+             extra = "An in-game scripting API for Scarpet programming language",
+             category = {COMMAND, SCARPET}
+     )
+-    public static String commandScript = "true";
++    public static volatile String commandScript = "true";
+ 
+     private static class ModulePermissionLevel extends Validator<String> {
+         @Override public String validate(CommandSourceStack source, CarpetRule<String> currentRule, String newValue, String string) {
+@@ -538,7 +538,7 @@ public class CarpetSettings
+             options = {"ops", "0", "1", "2", "3", "4"},
+             validate = {Validators.CommandLevel.class, ModulePermissionLevel.class}
+     )
+-    public static String commandScriptACE = "ops";
++    public static volatile String commandScriptACE = "ops";
+ 
+     @Rule(
+             desc = "Scarpet script from world files will autoload on server/world start ",
+diff --git a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+index cae447616f0a6e1320df72aa9d7bb0da653b4ceb..f6306831f57377f490e15e2e8c9c6e8d74c0ede7 100644
+--- a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
++++ b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+@@ -38,7 +38,10 @@ public abstract class Commands_customCommandsMixin {
+             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/commands/DamageCommand;register(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/CommandBuildContext;)V"))
+     private void carpet$regionCommands(Commands.CommandSelection selection, CommandBuildContext context, boolean modern, CallbackInfo ci) {
+         net.minecraft.server.commands.CloneCommands.register(this.dispatcher, context);
+-        if (selection == Commands.CommandSelection.DEDICATED) net.minecraft.server.commands.PerfCommand.register(this.dispatcher);
++        if (selection == Commands.CommandSelection.DEDICATED) {
++            net.minecraft.server.commands.PerfCommand.register(this.dispatcher);
++            net.minecraft.server.commands.ReloadCommand.register(this.dispatcher);
++        }
+     }
+ 
+     @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("RETURN"))
+diff --git a/src/main/java/carpet/mixins/ReloadCommand_reloadAppsMixin.java b/src/main/java/carpet/mixins/ReloadCommand_reloadAppsMixin.java
+index 92008a5a5c79a043cebdf6a6d3e1a196632720d1..4adcf0ff4ef6ecd02b79b8d52e09e1cb9c5eaa6a 100644
+--- a/src/main/java/carpet/mixins/ReloadCommand_reloadAppsMixin.java
++++ b/src/main/java/carpet/mixins/ReloadCommand_reloadAppsMixin.java
+@@ -1,25 +1,65 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import carpet.CarpetServer;
+-import com.mojang.brigadier.context.CommandContext;
++import carpet.CarpetSettings;
++import carpet.script.FoliaAppReload;
++import carpet.script.external.Vanilla;
++import com.mojang.brigadier.Command;
++import fun.bm.lophine.carpet.command.CarpetCommandFeedback;
++import fun.bm.lophine.utils.ServerI18nUtil;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.commands.CommandSourceStack;
++import net.minecraft.network.chat.Component;
+ import net.minecraft.server.commands.ReloadCommand;
++import net.minecraft.server.packs.repository.PackRepository;
++import net.minecraft.server.permissions.Permissions;
++import net.minecraft.world.level.storage.WorldData;
+ import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++import org.spongepowered.asm.mixin.injection.ModifyArg;
++
++import java.util.Collection;
++import java.util.function.Predicate;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ReloadCommand.class)
+-public class ReloadCommand_reloadAppsMixin {
+-    //lambda$register$0(Lcom/mojang/brigadier/context/CommandContext;)I
+-    // internal of register.
+-    @Inject(method = "lambda$register$0", at = @At("TAIL"), remap = false)
+-    private static void onReload(CommandContext<CommandSourceStack> context, CallbackInfoReturnable<Integer> cir)
+-    {
+-        // can't fetch here the reference to the server
+-        CarpetServer.onReload(context.getSource().getServer());
++@Mixin(value = ReloadCommand.class, remap = false)
++public abstract class ReloadCommand_reloadAppsMixin {
++    @Shadow private static Collection<String> discoverNewPacks(PackRepository packs, WorldData data, Collection<String> selected) {
++        throw new AssertionError();
++    }
++
++    // A reload re-evaluates app code, so the command must respect the configured
++    // Scarpet execution boundary as well as the native permission and Bukkit node.
++    @ModifyArg(method = "register", at = @At(value = "INVOKE",
++            target = "Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;requires(Ljava/util/function/Predicate;)Lcom/mojang/brigadier/builder/ArgumentBuilder;"))
++    private static Predicate<CommandSourceStack> carpet$canReload(Predicate<CommandSourceStack> original) {
++        return source -> source.hasPermission(Permissions.COMMANDS_GAMEMASTER, "minecraft.command.reload")
++                && Vanilla.ServerPlayer_canScriptGeneral(source) && Vanilla.ServerPlayer_canScriptACE(source);
++    }
++
++    // Lophine's data pack selection is applied on restart. Do not call the legacy
++    // synchronous reload, replace registries from a region, or reload Bukkit plugins.
++    @ModifyArg(method = "register", at = @At(value = "INVOKE",
++            target = "Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;executes(Lcom/mojang/brigadier/Command;)Lcom/mojang/brigadier/builder/ArgumentBuilder;"))
++    private static Command<CommandSourceStack> carpet$reload(Command<CommandSourceStack> original) {
++        return context -> {
++            CommandSourceStack source = context.getSource();
++            var server = source.getServer();
++            var scripts = Vanilla.MinecraftServer_getScriptServer(server);
++            if (scripts == null || server.hasStopped()) return 0;
++            FoliaAppReload.start(scripts, () -> {
++                var packs = server.getPackRepository();
++                server.saveDatapacks(discoverNewPacks(packs, server.getWorldData(), packs.getSelectedIds()));
++            }).whenComplete((done, failure) -> {
++                if (failure != null) {
++                    CarpetSettings.LOG.warn("Scarpet reload failed", failure);
++                    CarpetCommandFeedback.send(source, Component.translatable("commands.reload.failure"), true);
++                    return;
++                }
++                CarpetCommandFeedback.send(source, Component.literal("Scarpet apps reloaded. "
++                        + ServerI18nUtil.getLocalizedText("vanilla.command.datapack.restart")), false);
++            });
++            return 0;
++        };
+     }
+ }
+diff --git a/src/main/java/carpet/script/CarpetScriptHost.java b/src/main/java/carpet/script/CarpetScriptHost.java
+index 8b7ef741098f92632d57a5181bfb76d66d8770a9..8883f540243a4a90dbef5a36c10c98bbfadffff8 100644
+--- a/src/main/java/carpet/script/CarpetScriptHost.java
++++ b/src/main/java/carpet/script/CarpetScriptHost.java
+@@ -956,13 +956,15 @@ public class CarpetScriptHost extends ScriptHost
+         // either global instance of a global task, or
+         // user host in player scoped app
+         {
+-            callNow(closing, Collections.emptyList());
++            var reload = scriptServer().pendingReload;
++            if (reload == null || !reload.closeOnOwner(this, closing)) callNow(closing, Collections.emptyList());
+         }
+         if (user == null)
+         {
+ 
+             String markerName = Auxiliary.MARKER_STRING + "_" + ((getName() == null) ? "" : getName());
+-            for (ServerLevel world : scriptServer().server.getAllLevels())
++            // The reload coordinator collects all apps' old markers in one owner-safe pass.
++            if (scriptServer().pendingReload == null) for (ServerLevel world : scriptServer().server.getAllLevels())
+             {
+                 for (Entity e : world.getEntities(EntityTypes.ARMOR_STAND, (as) -> as.entityTags().contains(markerName)))
+                 {
+diff --git a/src/main/java/carpet/script/CarpetScriptServer.java b/src/main/java/carpet/script/CarpetScriptServer.java
+index dcf2da23969d8f76d003b9c9a793620cc7222245..2b9b2e093b773c3db1429ce18700677546fbb203 100644
+--- a/src/main/java/carpet/script/CarpetScriptServer.java
++++ b/src/main/java/carpet/script/CarpetScriptServer.java
+@@ -41,7 +41,6 @@ import java.nio.file.Path;
+ import java.nio.file.StandardCopyOption;
+ import java.util.ArrayList;
+ import java.util.Collections;
+-import java.util.HashMap;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+@@ -65,6 +64,7 @@ public class CarpetScriptServer extends ScriptServer
+     public Set<String> unloadableModules;
+     public long tickStart;
+     public volatile boolean stopAll;
++    volatile @Nullable FoliaAppReload pendingReload;
+     public int tickDepth;
+     private Set<String> holyMoly;
+     public CarpetEventServer events;
+@@ -116,7 +116,7 @@ public class CarpetScriptServer extends ScriptServer
+         init();
+     }
+ 
+-    private void init()
++    void init()
+     {
+         events = new CarpetEventServer(this);
+         modules = new java.util.concurrent.ConcurrentHashMap<>();
+@@ -238,6 +238,8 @@ public class CarpetScriptServer extends ScriptServer
+     public int addScriptHost(CommandSourceStack source, String name, @Nullable Predicate<CommandSourceStack> commandValidator,
+                                  boolean perPlayer, boolean autoload, boolean isRuleApp, AppStoreManager.StoreNode installer, Expression.LoadOverride override)
+     {
++        if (pendingReload != null && (!io.papermc.paper.threadedregions.RegionizedServer.isGlobalTickThread()
++                || pendingReload.source(name) == null)) return 0;
+         Runnable token = Carpet.startProfilerSection("Scarpet load");
+         if (commandValidator == null)
+         {
+@@ -255,7 +257,7 @@ public class CarpetScriptServer extends ScriptServer
+             removeScriptHost(source, name, false, isRuleApp);
+             reload = true;
+         }
+-        Module module = isRuleApp ? getRuleModule(name) : getModule(name, false);
++        Module module = this.pendingReload != null ? this.pendingReload.source(name) : isRuleApp ? getRuleModule(name) : getModule(name, false);
+         if (module == null)
+         {
+             Carpet.Messenger_message(source, "r Failed to add " + name + " app: App not found");
+@@ -299,7 +301,7 @@ public class CarpetScriptServer extends ScriptServer
+         }
+         else if (isCommandAdded)
+         {
+-            Vanilla.MinecraftServer_notifyPlayersCommandsChanged(server);
++            if (this.pendingReload == null) Vanilla.MinecraftServer_notifyPlayersCommandsChanged(server);
+             if (!isRuleApp)
+             {
+                 Carpet.Messenger_message(source, "gi " + name + " app " + action + " with /" + name + " command");
+@@ -319,6 +321,10 @@ public class CarpetScriptServer extends ScriptServer
+             // Recheck the app generation and the session when each owner actually runs.
+             for (ServerPlayer player : source.getServer().getPlayerList().getPlayers())
+             {
++                if (this.pendingReload != null) {
++                    this.pendingReload.startOnOwner(newHost, player);
++                    continue;
++                }
+                 player.getBukkitEntity().taskScheduler.scheduleOrExecute((ServerPlayer current) -> {
+                     if (current == player && !current.isRemoved() && !current.hasDisconnected()
+                             && !stopAll && !newHost.isTerminating() && modules.get(finalName) == newHost
+@@ -373,7 +379,7 @@ public class CarpetScriptServer extends ScriptServer
+         {
+             unloadableModules.remove(name);
+         }
+-        Vanilla.MinecraftServer_notifyPlayersCommandsChanged(server);
++        if (pendingReload == null) Vanilla.MinecraftServer_notifyPlayersCommandsChanged(server);
+         if (notifySource)
+         {
+             Carpet.Messenger_message(source, "gi Removed " + name + " app");
+@@ -410,6 +416,7 @@ public class CarpetScriptServer extends ScriptServer
+ 
+     public void tick()
+     {
++        if (pendingReload != null) return;
+         Runnable token;
+         token = Carpet.startProfilerSection("Scarpet schedule");
+         events.handleEvents.getWhileDisabled(() -> {
+@@ -469,23 +476,12 @@ public class CarpetScriptServer extends ScriptServer
+         }
+     }
+ 
+-    private record TransferData(boolean perUser, Predicate<CommandSourceStack> commandValidator,
+-                                boolean isRuleApp, Expression.LoadOverride override)
+-    {
+-        private TransferData(CarpetScriptHost host)
+-        {
+-            this(host.perUser, host.commandValidator, host.isRuleApp, host.loadOverrides);
+-        }
+-    }
+-
+     public void reload(MinecraftServer server)
+     {
+-        Map<String, TransferData> apps = new HashMap<>();
+-        modules.forEach((s, h) -> apps.put(s, new TransferData(h)));
+-        apps.keySet().forEach(s -> removeScriptHost(server.createCommandSourceStack(), s, false, false));
+-        CarpetEventServer.Event.clearAllBuiltinEvents();
+-        init();
+-        apps.forEach((s, data) -> addScriptHost(server.createCommandSourceStack(), s, data.commandValidator, data.perUser, false, data.isRuleApp, null, data.override));
++        if (server != this.server) throw new IllegalArgumentException("Wrong script server");
++        FoliaAppReload.start(this, () -> {}).whenComplete((unused, failure) -> {
++            if (failure != null) LOG.error("Could not reload Scarpet", failure);
++        });
+     }
+ 
+     public void reAddCommands()
+diff --git a/src/main/java/carpet/script/Expression.java b/src/main/java/carpet/script/Expression.java
+index 21e0d03589aa2db2dae4eea3d3c095d91f0226a7..cdb3809afa36025f88503cb8aa2e521d7bdd509f 100644
+--- a/src/main/java/carpet/script/Expression.java
++++ b/src/main/java/carpet/script/Expression.java
+@@ -1530,6 +1530,11 @@ public class Expression
+         return nodeStack.pop();
+     }
+ 
++    // Lophine - preflight source text without executing app code.
++    void validateForReload(Context context) {
++        getAST(context, false, false, null);
++    }
++
+     private Pair<ExpressionNode, LazyValue> getAST(Context context, boolean optimize, boolean functional, @Nullable Consumer<String> logger)
+     {
+         Tokenizer tokenizer = new Tokenizer(context, this, expression, allowComments, allowNewlineSubstitutions);
+diff --git a/src/main/java/carpet/script/FoliaAppReload.java b/src/main/java/carpet/script/FoliaAppReload.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bb9f8465e463ca29ae044bedfe7170ee0c32c09
+--- /dev/null
++++ b/src/main/java/carpet/script/FoliaAppReload.java
+@@ -0,0 +1,193 @@
++package carpet.script;
++
++import carpet.CarpetServer;
++import carpet.script.api.Auxiliary;
++import carpet.script.external.Vanilla;
++import carpet.script.value.FunctionValue;
++import fun.bm.lophine.carpet.CarpetResourceReloadCoordinator;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.core.BlockPos;
++import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.entity.decoration.ArmorStand;
++
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++import java.util.concurrent.CompletableFuture;
++import java.util.function.Consumer;
++
++/** Lophine - prepare before retiring apps and await actual owner callbacks between registry changes. */
++@ExtendModule(module = "carpet", part = "scarpet")
++public final class FoliaAppReload {
++    private final CarpetScriptServer scripts;
++    private final Map<String, CarpetScriptHost> hosts;
++    private final Map<String, Module> sources = new HashMap<>();
++    private final List<CompletableFuture<Void>> owners = new ArrayList<>();
++    private boolean installing;
++
++    private FoliaAppReload(CarpetScriptServer scripts) {
++        this.scripts = scripts;
++        this.hosts = Map.copyOf(scripts.modules);
++    }
++
++    public static CompletableFuture<Void> start(CarpetScriptServer scripts, Runnable packSelection) {
++        var server = scripts.server;
++        return CarpetResourceReloadCoordinator.serial(server, () -> {
++            var reload = new FoliaAppReload(scripts);
++            reload.prepare();
++            return CarpetResourceReloadCoordinator.exclusive(server, () -> {
++                reload.retire(packSelection);
++                return CompletableFuture.allOf(reload.owners.toArray(CompletableFuture[]::new));
++            }).thenCompose(work -> work.handle((done, error) -> error))
++                    .thenCompose(error -> CarpetResourceReloadCoordinator.exclusive(server, () -> reload.install(error)))
++                    .thenCompose(ready -> ready)
++                    .whenCompleteAsync((done, failure) -> {
++                        if (scripts.pendingReload == reload) {
++                            scripts.pendingReload = null;
++                            Vanilla.MinecraftServer_notifyPlayersCommandsChanged(server);
++                        }
++                        if (failure == null) CarpetServer.extensions.forEach(extension -> extension.onReload(server));
++                    }, CarpetResourceReloadCoordinator.GLOBAL);
++        });
++    }
++
++    private void prepare() {
++        if (scripts.stopAll || scripts.pendingReload != null) throw new IllegalStateException("Scarpet is paused or reloading");
++        var command = scripts.server.createCommandSourceStack();
++        hosts.forEach((name, host) -> {
++            Module module = host.isRuleApp ? scripts.getRuleModule(name) : scripts.getModule(name, false);
++            if (module == null) throw new IllegalStateException("Missing app " + name);
++            // Parse once without evaluating declarations or modifying live callbacks.
++            var expression = new CarpetExpression(module, module.code(), command, BlockPos.ZERO).getExpr();
++            expression.asATextSource();
++            expression.validateForReload(new CarpetContext(host, command, BlockPos.ZERO));
++            sources.put(name, module);
++        });
++    }
++
++    private static boolean busy(ScriptHost host) {
++        return host.isTerminating() || host.taskCount() != 0 || host.userHosts.values().stream().anyMatch(FoliaAppReload::busy);
++    }
++
++    private void retire(Runnable packSelection) {
++        if (!hosts.equals(scripts.modules) || scripts.stopAll || scripts.interpreter().hasActiveWork()
++                || busy(scripts.globalHost) || hosts.values().stream().anyMatch(FoliaAppReload::busy)) {
++            throw new IllegalStateException("Scarpet apps changed or still have running tasks");
++        }
++        packSelection.run();
++        scripts.pendingReload = this;
++        for (var entry : hosts.entrySet()) {
++            var host = entry.getValue();
++            String name = entry.getKey();
++            scripts.modules.remove(name, host);
++            scripts.events.removeAllHostEvents(host);
++            if (host.hasCommand) Vanilla.CommandDispatcher_unregisterCommand(scripts.server.getCommands().getDispatcher(), name);
++            try {
++                host.onClose();
++            } catch (RuntimeException failure) {
++                owners.add(CompletableFuture.failedFuture(failure));
++            }
++        }
++        scripts.events.scheduledCalls.clear();
++        // Only copy stable entity references here. The tag test and removal are owner-only.
++        if (!hosts.isEmpty()) {
++            Set<String> tags = new java.util.HashSet<>();
++            for (String name : hosts.keySet()) tags.add(Auxiliary.MARKER_STRING + "_" + name);
++            for (var level : scripts.server.getAllLevels()) {
++                for (Entity entity : level.getAllEntities()) {
++                    if (entity instanceof ArmorStand) onOwner(entity, current -> {
++                        if (current instanceof ArmorStand && current.entityTags().stream().anyMatch(tags::contains)) current.discard();
++                    });
++                }
++            }
++        }
++    }
++
++    boolean closeOnOwner(CarpetScriptHost child, FunctionValue closing) {
++        if (child.user == null) return false;
++        ServerPlayer target = scripts.server.getPlayerList().getPlayerByName(child.user);
++        if (target == null) return false;
++        onOwner(target, current -> {
++            if (current == target && !target.hasDisconnected()
++                    && scripts.server.getPlayerList().getPlayerByName(child.user) == target) {
++                child.callNow(closing, List.of());
++            }
++        });
++        return true;
++    }
++
++    void startOnOwner(CarpetScriptHost host, ServerPlayer player) {
++        onOwner(player, current -> {
++            if (current == player && !player.hasDisconnected() && !host.isTerminating()
++                    && scripts.modules.get(host.getName()) == host
++                    && scripts.server.getPlayerList().getPlayer(player.getUUID()) == player) {
++                host.retrieveForExecution(player.createCommandSourceStack(), player);
++            }
++        });
++    }
++
++    private void onOwner(Entity entity, Consumer<Entity> action) {
++        var result = new CompletableFuture<Void>();
++        owners.add(result);
++        try {
++            var endpoint = entity.getBukkitEntityRaw();
++            if (endpoint == null || !endpoint.taskScheduler.schedule((Entity current) -> {
++                try {
++                    if (!current.isRemoved() && scripts.pendingReload == this) action.accept(current);
++                    result.complete(null);
++                } catch (Throwable failure) {
++                    result.completeExceptionally(failure);
++                }
++            }, retired -> result.complete(null), 1L)) result.complete(null);
++        } catch (RuntimeException failure) {
++            result.completeExceptionally(failure);
++        }
++    }
++
++    @org.jspecify.annotations.Nullable Module source(String name) {
++        return installing ? sources.get(name) : null;
++    }
++
++    private CompletableFuture<Void> install(Throwable closeFailure) {
++        // This phase has its own receipts. Do not release the serial queue or signal
++        // success until every live player has installed their new child callbacks.
++        owners.clear();
++        List<String> failed = new ArrayList<>();
++        CarpetEventServer.Event.clearAllBuiltinEvents();
++        scripts.init();
++        installing = true;
++        hosts.forEach((name, previous) -> {
++            if (closeFailure != null) sources.put(name, previous.main);
++            if (!load(name, previous)) {
++                failed.add(name);
++                // The new source may pass parsing but fail on initialization.
++                // Restore the previous app's code and report the failed reload.
++                // An app may have registered functions before its initializer failed.
++                scripts.events.removeAllHostEvents(previous);
++                sources.put(name, previous.main);
++                if (!load(name, previous)) {
++                    scripts.events.removeAllHostEvents(previous);
++                    CarpetScriptServer.LOG.error("Could not restore previous source for {}", name);
++                }
++            }
++        });
++        installing = false;
++        return CompletableFuture.allOf(owners.toArray(CompletableFuture[]::new)).thenRun(() -> {
++            if (closeFailure != null) throw new IllegalStateException("Error closing Scarpet apps", closeFailure);
++            if (!failed.isEmpty()) throw new IllegalStateException("Could not reload " + failed);
++        });
++    }
++
++    private boolean load(String name, CarpetScriptHost previous) {
++        try {
++            return scripts.addScriptHost(scripts.server.createCommandSourceStack(), name, previous.commandValidator,
++                    previous.isPerUser(), false, previous.isRuleApp, null, previous.loadOverrides) != 0;
++        } catch (RuntimeException failure) {
++            CarpetScriptServer.LOG.error("Failed to initialize {}", name, failure);
++            return false;
++        }
++    }
++}
+diff --git a/src/main/java/carpet/script/ScriptCommand.java b/src/main/java/carpet/script/ScriptCommand.java
+index 3ebb67d8ac1af59bf7abe31d172d5b627ad5c725..ff304f2abcfb0ae828f7573d2e2239571e255614 100644
+--- a/src/main/java/carpet/script/ScriptCommand.java
++++ b/src/main/java/carpet/script/ScriptCommand.java
+@@ -154,6 +154,12 @@ public class ScriptCommand
+         return Vanilla.MinecraftServer_getScriptServer(context.getSource().getServer());
+     }
+ 
++    // Lophine - do not let a second command edit the registry between reload phases.
++    private static boolean admit(CommandSourceStack source) {
++        var scripts = carpet.CarpetServer.scriptServer;
++        return (scripts == null || scripts.pendingReload == null) && Vanilla.ServerPlayer_canScriptGeneral(source);
++    }
++
+     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext commandBuildContext)
+     {
+         LiteralArgumentBuilder<CommandSourceStack> b = literal("globals").
+@@ -391,10 +397,10 @@ public class ScriptCommand
+                         );
+ 
+         dispatcher.register(literal("script").
+-                requires(Vanilla::ServerPlayer_canScriptGeneral).
++                requires(ScriptCommand::admit).
+                 then(b).then(u).then(o).then(l).then(s).then(c).then(h).then(i).then(e).then(t).then(a).then(f).then(q).then(d).then(r));
+         dispatcher.register(literal("script").
+-                requires(Vanilla::ServerPlayer_canScriptGeneral).
++                requires(ScriptCommand::admit).
+                 then(literal("in").
+                         then(argument("app", StringArgumentType.word()).
+                                 suggests((cc, bb) -> suggest(ss(cc).modules.keySet(), bb)).

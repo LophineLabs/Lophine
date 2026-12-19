@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 22:21:29 +0800
+Subject: [PATCH] carpet-moonrise-entity-events
+
+Report each successful Moonrise admission once and distinguish fresh spawns from stored entities and Folia transfers.
+
+diff --git a/src/main/java/carpet/fakes/EntityInterface.java b/src/main/java/carpet/fakes/EntityInterface.java
+index e18344d4c146e7cb77b2e50c2ce8012de4286ad2..389688182c2095401c2c148516c7cce890095479 100644
+--- a/src/main/java/carpet/fakes/EntityInterface.java
++++ b/src/main/java/carpet/fakes/EntityInterface.java
+@@ -17,6 +17,9 @@ public interface EntityInterface
+     // Lophine - hot paths must not allocate an empty event map for every damaged entity.
+     @org.jspecify.annotations.Nullable EntityEventsGroup carpet$eventsIfPresent();
+ 
++    // Lophine - returns true only for the first admission of this logical entity.
++    boolean carpet$markAdded();
++
+     boolean isPermanentVehicle();
+ 
+     void setPermanentVehicle(boolean permanent);
+diff --git a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
+index eb386d243b38dac97ceba7f23e7cc1a3b93bb7b4..0981c1083510d0751010268108974b21470019cb 100644
+--- a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
+@@ -26,6 +26,20 @@ public abstract class Entity_scarpetEventsMixin implements EntityInterface
+ 
+     @Shadow @Nullable public PortalProcessor portalProcess;
+     @Unique private boolean permanentVehicle;
++    @Unique private boolean carpet$admitted;
++
++    @Override
++    public boolean carpet$markAdded() {
++        boolean first = !this.carpet$admitted;
++        this.carpet$admitted = true;
++        return first;
++    }
++
++    // Non-player region transfers replace the Java object. Preserve the logical admission.
++    @Inject(method = "restoreFrom", at = @At("HEAD"))
++    private void carpet$transferred(Entity oldEntity, CallbackInfo ci) {
++        if (oldEntity.getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION) this.carpet$admitted = true;
++    }
+ 
+     @Unique private @Nullable EntityEventsGroup events;
+ 
+diff --git a/src/main/java/carpet/mixins/PersistentEntitySectionManager_scarpetMixin.java b/src/main/java/carpet/mixins/PersistentEntitySectionManager_scarpetMixin.java
+index 25722184bd762920e2c6570c5fd76cc2b0f3fe37..5fdd012d3be3ceefcb3e5a0b7a7a807be8ccfdf5 100644
+--- a/src/main/java/carpet/mixins/PersistentEntitySectionManager_scarpetMixin.java
++++ b/src/main/java/carpet/mixins/PersistentEntitySectionManager_scarpetMixin.java
+@@ -1,54 +1,32 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.EntityLookup;
++import carpet.fakes.EntityInterface;
+ import carpet.script.CarpetEventServer;
+-import carpet.script.CarpetScriptServer;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.level.entity.EntityAccess;
+-import net.minecraft.world.level.entity.PersistentEntitySectionManager;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
++// Lophine - Moonrise handles both chunk loads and new entities. Its success path has
++// installed the level callback, finished visibility updates and released the section guard.
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(PersistentEntitySectionManager.class)
+-public class PersistentEntitySectionManager_scarpetMixin
+-{
+-    @Inject(method = "addEntity(Lnet/minecraft/world/level/entity/EntityAccess;Z)Z", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/level/entity/Visibility;isTicking()Z"
+-    ))
+-    private void handleAddedEntity(EntityAccess entityLike, boolean existing, CallbackInfoReturnable<Boolean> cir)
+-    {
+-        Entity entity = (Entity)entityLike;
+-        CarpetEventServer.Event event = CarpetEventServer.Event.ENTITY_HANDLER.get(entity.getType());
+-        if (event != null)
+-        {
+-            if (event.isNeeded())
+-            {
+-                event.onEntityAction(entity, !existing);
+-            }
++@Mixin(value = EntityLookup.class, remap = false)
++public abstract class PersistentEntitySectionManager_scarpetMixin {
++    @Inject(method = "addEntity(Lnet/minecraft/world/entity/Entity;ZZ)Z", at = @At("TAIL"))
++    private void carpet$added(Entity entity, boolean fromDisk, boolean event, CallbackInfoReturnable<Boolean> cir) {
++        if (!cir.getReturnValueZ() || !(entity.level() instanceof ServerLevel) || entity.isRemoved()
++                || !TickThread.isTickThreadFor(entity)) return;
++        boolean created = ((EntityInterface) entity).carpet$markAdded() && !fromDisk;
++        var handler = CarpetEventServer.Event.ENTITY_HANDLER.get(entity.getType());
++        if (handler != null && handler.isNeeded()) handler.onEntityAction(entity, created);
++        var load = CarpetEventServer.Event.ENTITY_LOAD.get(entity.getType());
++        if (load != null && load.isNeeded() && !entity.isRemoved() && TickThread.isTickThreadFor(entity)) {
++            load.onEntityAction(entity, true);
+         }
+-        else
+-        {
+-            CarpetScriptServer.LOG.error("Failed to handle entity type " + entity.getType().getDescriptionId());
+-        }
+-
+-        event = CarpetEventServer.Event.ENTITY_LOAD.get(entity.getType());
+-        if (event != null)
+-        {
+-            if (event.isNeeded())
+-            {
+-                event.onEntityAction(entity, true);
+-            }
+-        }
+-        else
+-        {
+-            CarpetScriptServer.LOG.error("Failed to handle entity type " + entity.getType().getDescriptionId());
+-        }
+-
+     }
+-
+ }

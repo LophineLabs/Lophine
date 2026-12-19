@@ -1,5 +1,7 @@
 # Carpet 模块迁移当前状态
 
+> See the [26.3 follow-up to 915d8506](HANDOFF-915d8506.md) for the current registration list, operator limits and verification results. The checkpoint below records an earlier state.
+
 更新：2026-12-05。全部工作位于 <WORKSPACE>；Lophine分支exp/new-module-framework-test，HEAD56122fd416f3a6d293b6aea1bf7f822fdc95ffdf。本目录整理为Suisuroru/Lophine的阶段检查点；测试期间未操作主服。历史记录中的未提交要求描述当时状态，本次发布已获用户授权。
 
 ## 对应交接文档哪一步

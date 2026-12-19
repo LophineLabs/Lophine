@@ -1,0 +1,180 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 22:36:35 +0800
+Subject: [PATCH] carpet-folia-profile-windows
+
+Feed Carpet requests from Folia global and region work. Observe the existing paired timers for entity ticks, spawning, Moonrise unloads, autosave and network activity without mutating native profiler state.
+
+diff --git a/src/main/java/carpet/mixins/MinecraftServer_tickspeedMixin.java b/src/main/java/carpet/mixins/MinecraftServer_tickspeedMixin.java
+index 1e95c6d1635b78b9f878b15500b18bfb5a215492..761c5d1068fb8f5c2c0763a4395c8536aac306d5 100644
+--- a/src/main/java/carpet/mixins/MinecraftServer_tickspeedMixin.java
++++ b/src/main/java/carpet/mixins/MinecraftServer_tickspeedMixin.java
+@@ -1,91 +1,61 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import carpet.fakes.MinecraftServerInterface;
+-import carpet.utils.CarpetProfiler;
+-import net.minecraft.server.MinecraftServer;
+-import net.minecraft.server.TickTask;
+-import net.minecraft.util.thread.ReentrantBlockableEventLoop;
++import ca.spottedleaf.leafprofiler.LProfilerRegistry;
++import ca.spottedleaf.leafprofiler.RegionizedProfiler;
++import fun.bm.lophine.carpet.CarpetProfileObserver;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+-@ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(value = MinecraftServer.class, priority = Integer.MAX_VALUE - 10)
+-public abstract class MinecraftServer_tickspeedMixin extends ReentrantBlockableEventLoop<TickTask> implements MinecraftServerInterface
+-{
+-
++import java.util.function.Supplier;
+ 
+-    CarpetProfiler.ProfilerToken currentSection;
+-
+-    public MinecraftServer_tickspeedMixin(String name, boolean propagatesCrashes) {
+-        super(name, propagatesCrashes);
++// Lophine - the vanilla main loop is unreachable. Folia already brackets region work,
++// including block entities, spawning, Moonrise unloads, autosaves and packet processing.
++// The no-op handle is shared. Do not put a token, stack or counter on the handle itself.
++@ExtendModule(module = "carpet", part = "carpet")
++@Mixin(value = RegionizedProfiler.Handle.class, remap = false)
++public abstract class MinecraftServer_tickspeedMixin {
++    @Inject(method = "startTick", at = @At("HEAD"))
++    private void carpet$startTick(CallbackInfo ci) {
++        CarpetProfileObserver.startWork(LProfilerRegistry.TICK);
+     }
+ 
+-    // Replaced the above cancelled while statement with this one
+-    // could possibly just inject that mspt selection at the beginning of the loop, but then adding all mspt's to
+-    // replace 50L will be a hassle
+-    @Inject(method = "runServer", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
+-            target = "Lnet/minecraft/util/profiling/Profiler;get()Lnet/minecraft/util/profiling/ProfilerFiller;"))
+-    private void modifiedRunLoop(CallbackInfo ci)
+-    {
+-        if (CarpetProfiler.tick_health_requested != 0L)
+-        {
+-            CarpetProfiler.start_tick_profiling();
+-        }
++    @Inject(method = "stopTick", at = @At("HEAD"))
++    private void carpet$stopTick(CallbackInfo ci) {
++        CarpetProfileObserver.stopWork(LProfilerRegistry.TICK);
+     }
+ 
+-
+-    @Inject(method = "autoSave", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/MinecraftServer;saveEverything(ZZZ)Z", // save
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void startAutosave(final CallbackInfo ci)
+-    {
+-        currentSection = CarpetProfiler.start_section(null, "Autosave", CarpetProfiler.TYPE.GENERAL);
++    @Inject(method = "startInBetweenTick", at = @At("HEAD"))
++    private void carpet$startTasks(CallbackInfo ci) {
++        CarpetProfileObserver.startWork(LProfilerRegistry.IN_BETWEEN_TICK);
+     }
+ 
+-    @Inject(method = "autoSave", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/MinecraftServer;saveEverything(ZZZ)Z",
+-            shift = At.Shift.AFTER
+-    ))
+-    private void finishAutosave(final CallbackInfo ci)
+-    {
+-        CarpetProfiler.end_current_section(currentSection);
++    @Inject(method = "stopInBetweenTick", at = @At("HEAD"))
++    private void carpet$stopTasks(CallbackInfo ci) {
++        CarpetProfileObserver.stopWork(LProfilerRegistry.IN_BETWEEN_TICK);
+     }
+ 
+-    @Inject(method = "tickConnection", at = @At("HEAD"))
+-    private void startNetwork(final CallbackInfo ci)
+-    {
+-        currentSection = CarpetProfiler.start_section(null, "Network", CarpetProfiler.TYPE.GENERAL);
++    @Inject(method = "startTimer", at = @At("HEAD"))
++    private void carpet$startTimer(int id, CallbackInfo ci) {
++        CarpetProfileObserver.startTimer(id);
+     }
+ 
+-    @Inject(method = "tickConnection", at = @At("RETURN"))
+-    private void finishNetwork(final CallbackInfo ci)
+-    {
+-        CarpetProfiler.end_current_section(currentSection);
++    @Inject(method = "stopTimer", at = @At("HEAD"))
++    private void carpet$stopTimer(int id, CallbackInfo ci) {
++        CarpetProfileObserver.stopTimer(id);
+     }
+ 
+-    @Inject(method = "waitUntilNextTick", at = @At("HEAD"))
+-    private void startAsync(CallbackInfo ci)
+-    {
+-        currentSection = CarpetProfiler.start_section(null, "Async Tasks", CarpetProfiler.TYPE.GENERAL);
++    @Inject(method = "getOrCreateTimerAndStart", at = @At("RETURN"))
++    private void carpet$dynamicTimer(Supplier<String> name, CallbackInfoReturnable<Integer> cir) {
++        // Match the id returned to Folia, including its -1 sentinel. Never change its registry.
++        CarpetProfileObserver.startDynamicTimer(cir.getReturnValueI(), name);
+     }
+-    @Inject(method = "waitUntilNextTick", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/MinecraftServer;managedBlock(Ljava/util/function/BooleanSupplier;)V",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void stopAsync(CallbackInfo ci)
+-    {
+-        if (CarpetProfiler.tick_health_requested != 0L)
+-        {
+-            CarpetProfiler.end_current_section(currentSection);
+-            CarpetProfiler.end_tick_profiling((MinecraftServer) (Object)this);
+-        }
++
++    @Inject(method = "addCounter", at = @At("HEAD"))
++    private void carpet$counter(int id, long amount, CallbackInfo ci) {
++        CarpetProfileObserver.addCounter(id, amount);
+     }
+ }
+diff --git a/src/main/java/carpet/utils/CarpetProfiler.java b/src/main/java/carpet/utils/CarpetProfiler.java
+index d919f698c7a639fe1032c86331649223966ff078..1e9d728b46e02f6a74575c25bcedd1c76d4ae3a5 100644
+--- a/src/main/java/carpet/utils/CarpetProfiler.java
++++ b/src/main/java/carpet/utils/CarpetProfiler.java
+@@ -85,31 +85,15 @@ public class CarpetProfiler
+         }
+     }
+ 
++    // Lophine - leave vanilla's single-thread timing maps idle on Folia.
+     public static void prepare_tick_report(CommandSourceStack source, int ticks)
+     {
+-        //maybe add so it only spams the sending player, but honestly - all may want to see it
+-        SECTION_STATS.clear(); // everything then defaults to 0
+-        ENTITY_COUNT.clear();
+-        ENTITY_TIMES.clear();
+-        test_type = TYPE.GENERAL;
+-
+-        tick_health_elapsed = ticks;
+-        tick_health_requested = ticks;
+-        current_tick_start = 0L;
+-        currentRequester = source;
++        fun.bm.lophine.carpet.CarpetProfileService.request(source, ticks, false);
+     }
+ 
+     public static void prepare_entity_report(CommandSourceStack source, int ticks)
+     {
+-        //maybe add so it only spams the sending player, but honestly - all may want to see it
+-        SECTION_STATS.clear();
+-        ENTITY_COUNT.clear();
+-        ENTITY_TIMES.clear();
+-        test_type = TYPE.ENTITY;
+-        tick_health_elapsed = ticks;
+-        tick_health_requested = ticks;
+-        current_tick_start = 0L;
+-        currentRequester = source;
++        fun.bm.lophine.carpet.CarpetProfileService.request(source, ticks, true);
+     }
+ 
+     public static ProfilerToken start_section(Level world, String name, TYPE type)

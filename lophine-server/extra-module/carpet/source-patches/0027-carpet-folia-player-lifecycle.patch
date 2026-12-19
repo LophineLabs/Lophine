@@ -1,0 +1,556 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 22:19:12 +0800
+Subject: [PATCH] carpet-folia-player-lifecycle
+
+Dispatch deaths after Paper accepts them and respawns on the destination owner. Keep references across in-place transfers, retire them on disconnect, and snapshot callback lists for concurrent region dispatch.
+
+diff --git a/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java b/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java
+index 817809069c5c288e9aca35e9098c5dadf6178a80..ea8f6453d7899069507277743eb5907d6602402c 100644
+--- a/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/PlayerList_scarpetEventsMixin.java
+@@ -1,15 +1,13 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.fakes.ServerPlayerInterface;
++import carpet.script.CarpetScriptServer;
+ import carpet.script.external.Vanilla;
+-import net.minecraft.network.chat.ChatType;
+-import net.minecraft.network.chat.PlayerChatMessage;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import io.papermc.paper.threadedregions.RegionizedServer;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.server.players.PlayerList;
+-import net.minecraft.world.entity.Entity;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+@@ -18,44 +16,29 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+-import static carpet.script.CarpetEventServer.Event.PLAYER_MESSAGE;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_RESPAWNS;
+-
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(PlayerList.class)
+-public class PlayerList_scarpetEventsMixin
+-{
++@Mixin(value = PlayerList.class, remap = false)
++public abstract class PlayerList_scarpetEventsMixin {
+     @Shadow @Final private MinecraftServer server;
+ 
+-    @Inject(method = "respawn", at = @At("HEAD"))
+-    private void onResp(ServerPlayer serverPlayer, boolean olive, Entity.RemovalReason removalReason, CallbackInfoReturnable<ServerPlayer> cir)
+-    {
+-        PLAYER_RESPAWNS.onPlayerEvent(serverPlayer);
+-    }
+-
+-    @Inject(method = "broadcastChatMessage(Lnet/minecraft/network/chat/PlayerChatMessage;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/ChatType$Bound;)V",
+-            at = @At("HEAD"),
+-            cancellable = true)
+-    private void cancellableChatMessageEvent(PlayerChatMessage message, ServerPlayer player, ChatType.Bound params, CallbackInfo ci) {
+-        // having this earlier breaks signatures
+-        if (PLAYER_MESSAGE.isNeeded())
+-        {
+-            if (PLAYER_MESSAGE.onPlayerMessage(player, message.signedContent())) ci.cancel();
+-        }
++    // Lophine - Folia reuses ServerPlayer on respawn and transfer. Only retire an ended session.
++    @Inject(method = "remove(Lnet/minecraft/server/level/ServerPlayer;Lnet/kyori/adventure/text/Component;)Lnet/kyori/adventure/text/Component;",
++            at = @At("RETURN"))
++    private void carpet$retire(ServerPlayer player, net.kyori.adventure.text.Component message,
++                               CallbackInfoReturnable<net.kyori.adventure.text.Component> cir) {
++        ((ServerPlayerInterface) player).invalidateEntityObjectReference();
+     }
+ 
+-    @Inject(method = "respawn", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/server/level/ServerPlayer;initInventoryMenu()V"
+-    ))
+-    private void invalidatePreviousInstance(ServerPlayer player, boolean alive, Entity.RemovalReason removalReason, CallbackInfoReturnable<ServerPlayer> cir)
+-    {
+-        ((ServerPlayerInterface)player).invalidateEntityObjectReference();
++    @Inject(method = "dropOnlinePlayer", at = @At("TAIL"))
++    private void carpet$retireFailedRemoval(ServerPlayer player, CallbackInfo ci) {
++        ((ServerPlayerInterface) player).invalidateEntityObjectReference();
+     }
+ 
++    // On Folia only the global owner may install missing app commands in a new dispatcher.
+     @Inject(method = "reloadResources", at = @At("HEAD"))
+-    private void reloadCommands(CallbackInfo ci)
+-    {
+-        Vanilla.MinecraftServer_getScriptServer(server).reAddCommands();
++    private void carpet$restoreCommands(CallbackInfo ci) {
++        if (!RegionizedServer.isGlobalTickThread()) return;
++        CarpetScriptServer scripts = Vanilla.MinecraftServer_getScriptServer(this.server);
++        if (scripts != null && !scripts.stopAll) scripts.reAddCommands();
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java b/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java
+index b55d474d1afcfa508684fa1061434ffa2c811201..0a578b36e058d16453a8fc575ac2b58d87923bd8 100644
+--- a/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java
++++ b/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java
+@@ -1,127 +1,92 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.fakes.EntityInterface;
+-import carpet.fakes.ServerPlayerInterface;
+ import carpet.script.EntityEventsGroup;
+-import com.mojang.authlib.GameProfile;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.resources.ResourceKey;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
++import net.minecraft.stats.ServerStatsCounter;
+ import net.minecraft.stats.Stat;
+-import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.level.Level;
+-import net.minecraft.world.level.portal.TeleportTransition;
+ import net.minecraft.world.phys.Vec3;
++import org.bukkit.event.player.PlayerRespawnEvent;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.Redirect;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
++import java.util.function.Consumer;
++
+ import static carpet.script.CarpetEventServer.Event.PLAYER_CHANGES_DIMENSION;
+ import static carpet.script.CarpetEventServer.Event.PLAYER_DIES;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_FINISHED_USING_ITEM;
++import static carpet.script.CarpetEventServer.Event.PLAYER_RESPAWNS;
+ import static carpet.script.CarpetEventServer.Event.STATISTICS;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ServerPlayer.class)
+-public abstract class ServerPlayer_scarpetEventMixin extends Player implements ServerPlayerInterface
+-{
+-    // to denote if the player reference is valid
+-
+-    @Unique
+-    private boolean isInvalidReference = false;
+-
+-    public ServerPlayer_scarpetEventMixin(Level level, GameProfile gameProfile) {
+-        super(level, gameProfile);
+-    }
+-
+-    //@Shadow protected abstract void completeUsingItem();
+-
+-    @Shadow public boolean wonGame;
+-
+-    @Redirect(method = "completeUsingItem", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/player/Player;completeUsingItem()V"
+-    ))
+-    private void finishedUsingItem(Player playerEntity)
+-    {
+-        if (PLAYER_FINISHED_USING_ITEM.isNeeded())
+-        {
+-            InteractionHand hand = getUsedItemHand();
+-            if(!PLAYER_FINISHED_USING_ITEM.onItemAction((ServerPlayer) (Object)this, hand, getUseItem())) {
+-                // do vanilla
+-                super.completeUsingItem();
+-            }
+-        }
+-        else
+-        {
+-            // do vanilla
+-            super.completeUsingItem();
++@Mixin(value = ServerPlayer.class, remap = false)
++public abstract class ServerPlayer_scarpetEventMixin {
++    // Lophine - the action pack owns ServerPlayerInterface. Folia transfers the same object.
++    @Unique private Vec3 carpet$departure;
++    @Unique private boolean carpet$deathRespawn;
++
++    @WrapOperation(method = "awardStat(Lnet/minecraft/stats/Stat;I)V", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/stats/ServerStatsCounter;increment(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/stats/Stat;I)V"))
++    private void carpet$statistic(ServerStatsCounter stats, Player player, Stat<?> stat, int count, Operation<Void> original) {
++        if (!STATISTICS.isNeeded() || !TickThread.isTickThreadFor(player)) {
++            original.call(stats, player, stat, count);
++            return;
+         }
++        int before = stats.getValue(stat);
++        original.call(stats, player, stat, count);
++        int delta = stats.getValue(stat) - before;
++        if (delta != 0) STATISTICS.onPlayerStatistic((ServerPlayer) player, stat, delta);
+     }
+ 
+-    @Inject(method = "awardStat", at = @At("HEAD"))
+-    private void grabStat(Stat<?> stat, int amount, CallbackInfo ci)
+-    {
+-        STATISTICS.onPlayerStatistic((ServerPlayer) (Object)this, stat, amount);
++    // Paper only emits the game event after accepting PlayerDeathEvent.
++    @Inject(method = "die", at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/server/level/ServerPlayer;gameEvent(Lnet/minecraft/core/Holder;)V"))
++    private void carpet$death(DamageSource source, CallbackInfo ci) {
++        ServerPlayer player = (ServerPlayer) (Object) this;
++        if (!TickThread.isTickThreadFor(player)) return;
++        ((EntityInterface) this).getEventContainer().onEvent(EntityEventsGroup.Event.ON_DEATH, source.getMsgId());
++        if (PLAYER_DIES.isNeeded()) PLAYER_DIES.onPlayerEvent(player);
+     }
+ 
+-    @Inject(method = "die", at = @At("HEAD"))
+-    private void onDeathEvent(DamageSource source, CallbackInfo ci)
+-    {
+-        ((EntityInterface)this).getEventContainer().onEvent(EntityEventsGroup.Event.ON_DEATH, source.getMsgId());
+-        if (PLAYER_DIES.isNeeded())
+-        {
+-            PLAYER_DIES.onPlayerEvent((ServerPlayer) (Object)this);
+-        }
++    @Inject(method = "respawn(Ljava/util/function/Consumer;Lorg/bukkit/event/player/PlayerRespawnEvent$RespawnReason;Z)V",
++            at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerLevel;removePlayerImmediately(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/Entity$RemovalReason;)V"))
++    private void carpet$beforeRespawn(Consumer<ServerPlayer> callback, PlayerRespawnEvent.RespawnReason reason, boolean alive, CallbackInfo ci) {
++        this.carpet$departure = ((ServerPlayer) (Object) this).position();
++        this.carpet$deathRespawn = !alive;
+     }
+ 
+-    private Vec3 previousLocation;
+-    private ResourceKey<Level> previousDimension;
+-
+-    @Inject(method = "teleport", at = @At("HEAD"))
+-    private void logPreviousCoordinates(TeleportTransition serverWorld, CallbackInfoReturnable<Entity> cir)
+-    {
+-        previousLocation = position();
+-        previousDimension = level().dimension();  //dimension type
++    // Both portals and regular async teleports reach this method after admission.
++    @Inject(method = "transformForAsyncTeleport(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;Ljava/lang/Float;Ljava/lang/Float;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/server/level/ServerPlayer;",
++            at = @At("HEAD"))
++    private void carpet$beforeTransfer(CallbackInfoReturnable<ServerPlayer> cir) {
++        this.carpet$departure = ((ServerPlayer) (Object) this).position();
++        this.carpet$deathRespawn = false;
+     }
+ 
+-    @Inject(method = "teleport", at = @At("RETURN"))
+-    private void atChangeDimension(TeleportTransition destinationP, CallbackInfoReturnable<Entity> cir)
+-    {
+-        if (PLAYER_CHANGES_DIMENSION.isNeeded())
+-        {
+-            ServerPlayer player = (ServerPlayer) (Object)this;
+-            TeleportTransition destinationTransition = destinationP;
+-            ServerLevel destination = destinationTransition.newLevel();
+-            Vec3 to = null;
+-            if (!wonGame || previousDimension != Level.END || destination.dimension() != Level.OVERWORLD)
+-            {
+-                to = position();
+-            }
+-            PLAYER_CHANGES_DIMENSION.onDimensionChange(player, previousLocation, to, previousDimension, destination.dimension());
++    @Inject(method = "placeSingleSync", at = @At("TAIL"))
++    private void carpet$placed(ServerLevel origin, ServerLevel destination, Entity.EntityTreeNode node, long flags, CallbackInfo ci) {
++        Vec3 from = this.carpet$departure;
++        boolean death = this.carpet$deathRespawn;
++        this.carpet$departure = null;
++        this.carpet$deathRespawn = false;
++        ServerPlayer player = (ServerPlayer) (Object) this;
++        if (from == null || !TickThread.isTickThreadFor(player) || player.level() != destination || player.isRemoved()
++                || destination.getEntity(player.getUUID()) != player || player.hasDisconnected()) return;
++        if ((flags & ServerPlayer.TELEPORT_FLAGS_PLAYER_RESPAWN) != 0L && death) {
++            if (PLAYER_RESPAWNS.isNeeded()) PLAYER_RESPAWNS.onPlayerEvent(player);
++        } else if (origin.dimension() != destination.dimension() && PLAYER_CHANGES_DIMENSION.isNeeded()) {
++            PLAYER_CHANGES_DIMENSION.onDimensionChange(player, from, player.position(), origin.dimension(), destination.dimension());
+         }
+-    };
+-
+-    @Override
+-    public void invalidateEntityObjectReference()
+-    {
+-        isInvalidReference = true;
+-    }
+-
+-    @Override
+-    public boolean isInvalidEntityObject()
+-    {
+-        return isInvalidReference;
+     }
+ }
+diff --git a/src/main/java/carpet/script/CarpetEventServer.java b/src/main/java/carpet/script/CarpetEventServer.java
+index 86700d298166645b8e58c613e77b6bdbd044fb51..4580ee9950c76486fb944318c65d512d661dceaa 100644
+--- a/src/main/java/carpet/script/CarpetEventServer.java
++++ b/src/main/java/carpet/script/CarpetEventServer.java
+@@ -27,6 +27,7 @@ import java.util.Comparator;
+ import java.util.HashMap;
+ import java.util.Iterator;
+ import java.util.LinkedList;
++import java.util.concurrent.CopyOnWriteArrayList;
+ import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+@@ -77,7 +78,7 @@ import org.jspecify.annotations.Nullable;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class CarpetEventServer
+ {
+-    public final List<ScheduledCall> scheduledCalls = new LinkedList<>();
++    public final List<ScheduledCall> scheduledCalls = Collections.synchronizedList(new LinkedList<>());
+     public final CarpetScriptServer scriptServer;
+     private static final List<Value> NOARGS = Collections.emptyList();
+     public final Map<String, Event> customEvents = new HashMap<>();
+@@ -190,20 +191,15 @@ public class CarpetEventServer
+     public static class CallbackList
+     {
+ 
+-        private List<Callback> callList;
+-        private final List<Callback> removedCalls;
+-        private boolean inCall;
+-        private boolean inSignal;
++        // Lophine - registration is rare. Dispatch a stable snapshot without holding a lock
++        // over guest code or sharing reentrancy/removal state between region threads.
++        private final List<Callback> callList = new CopyOnWriteArrayList<>();
+         public final int reqArgs;
+         final boolean isSystem;
+         final boolean perPlayerDistribution;
+ 
+         public CallbackList(int reqArgs, boolean isSystem, boolean isGlobalOnly)
+         {
+-            this.callList = new ArrayList<>();
+-            this.removedCalls = new ArrayList<>();
+-            this.inCall = false;
+-            this.inSignal = false;
+             this.reqArgs = reqArgs;
+             this.isSystem = isSystem;
+             perPlayerDistribution = isSystem && !isGlobalOnly;
+@@ -216,20 +212,13 @@ public class CarpetEventServer
+ 
+         private void removeCallsIf(Predicate<Callback> when)
+         {
+-            if (!inCall && !inSignal)
+-            {
+-                callList.removeIf(when);
+-                return;
+-            }
+-            // we are ok with list growing in the meantime and parallel access, we are only scanning.
+-            for (int i = 0; i < callList.size(); i++)
+-            {
+-                Callback call = callList.get(i);
+-                if (when.test(call))
+-                {
+-                    removedCalls.add(call);
+-                }
+-            }
++            callList.removeIf(when);
++        }
++
++        private synchronized void register(Callback call)
++        {
++            removeEventCall(call.host, call.optionalTarget, call.function.getString());
++            callList.add(call);
+         }
+ 
+         /**
+@@ -255,53 +244,33 @@ public class CarpetEventServer
+                 return false;
+             }
+             CarpetScriptServer scriptServer = Vanilla.MinecraftServer_getScriptServer(source.getServer());
+-            if (scriptServer.stopAll)
++            if (scriptServer == null || scriptServer.stopAll)
+             {
+                 return false;
+             }
+             Boolean isCancelled = scriptServer.events.handleEvents.runIfEnabled(() -> {
+                 Runnable profilerToken = Carpet.startProfilerSection("Scarpet events");
+-                List<Value> argv = argumentSupplier.get(); // empty for onTickDone
+-                String nameCheck = perPlayerDistribution ? source.getTextName() : null;
+-                assert argv.size() == reqArgs;
+-                boolean cancelled = false;
+                 try
+                 {
+-                    // we are ok with list growing in the meantime
+-                    // which might happen during inCall or inSignal
+-                    inCall = true;
+-                    for (int i = 0; i < callList.size(); i++)
++                    List<Value> argv = argumentSupplier.get();
++                    String nameCheck = perPlayerDistribution ? source.getTextName() : null;
++                    assert argv.size() == reqArgs;
++                    for (Callback call : callList)
+                     {
+-                        Callback call = callList.get(i);
+-                        // supressing calls where target player hosts simply don't match
+-                        // handling global hosts with player targets is left to when the host is resolved (few calls deeper).
+                         if (nameCheck != null && call.optionalTarget != null && !nameCheck.equals(call.optionalTarget))
+                         {
+                             continue;
+                         }
+                         CallbackResult result = call.execute(source, argv);
+-                        if (result == CallbackResult.CANCEL)
+-                        {
+-                            cancelled = true;
+-                            break;
+-                        }
+-                        if (result == CallbackResult.FAIL)
+-                        {
+-                            removedCalls.add(call);
+-                        }
++                        if (result == CallbackResult.CANCEL) return true;
++                        if (result == CallbackResult.FAIL) callList.remove(call);
+                     }
++                    return false;
+                 }
+                 finally
+                 {
+-                    inCall = false;
+-                }
+-                for (Callback call : removedCalls)
+-                {
+-                    callList.remove(call);
++                    profilerToken.run();
+                 }
+-                removedCalls.clear();
+-                profilerToken.run();
+-                return cancelled;
+             });
+             return isCancelled != null && isCancelled;
+         }
+@@ -313,21 +282,9 @@ public class CarpetEventServer
+                 return 0;
+             }
+             int successes = 0;
+-            try
+-            {
+-                inSignal = true;
+-                for (int i = 0; i < callList.size(); i++)
+-                {
+-                    // skipping tracking of fails, its explicit call
+-                    if (callList.get(i).signal(sender, recipient, callArg) == CallbackResult.SUCCESS)
+-                    {
+-                        successes++;
+-                    }
+-                }
+-            }
+-            finally
++            for (Callback call : callList)
+             {
+-                inSignal = false;
++                if (call.signal(sender, recipient, callArg) == CallbackResult.SUCCESS) successes++;
+             }
+             return successes;
+         }
+@@ -365,8 +322,7 @@ public class CarpetEventServer
+             //all clear
+             //remove duplicates
+ 
+-            removeEventCall(hostName, target, udf.getString());
+-            callList.add(new Callback(hostName, target, udf, null, scriptServer));
++            register(new Callback(hostName, target, udf, null, scriptServer));
+             return true;
+         }
+ 
+@@ -377,8 +333,7 @@ public class CarpetEventServer
+                 return false;
+             }
+             //removing duplicates
+-            removeEventCall(host.getName(), host.user, function.getString());
+-            callList.add(new Callback(host.getName(), host.user, function, args, (CarpetScriptServer) host.scriptServer()));
++            register(new Callback(host.getName(), host.user, function, args, (CarpetScriptServer) host.scriptServer()));
+             return true;
+         }
+ 
+@@ -412,11 +367,6 @@ public class CarpetEventServer
+ 
+         public void clearEverything()
+         {
+-            // when some moron puts /reload in an event call.
+-            if (inSignal || inCall)
+-            {
+-                callList = new ArrayList<>();
+-            }
+             callList.clear();
+         }
+ 
+@@ -1380,16 +1330,19 @@ public class CarpetEventServer
+         {
+             return;
+         }
+-        Iterator<ScheduledCall> eventIterator = scheduledCalls.iterator();
+         List<ScheduledCall> currentCalls = new ArrayList<>();
+-        while (eventIterator.hasNext())
++        // Lophine - take due calls atomically and release the queue before executing scripts.
++        synchronized (scheduledCalls)
+         {
+-            ScheduledCall call = eventIterator.next();
+-            call.dueTime--;
+-            if (call.dueTime <= 0)
++            Iterator<ScheduledCall> eventIterator = scheduledCalls.iterator();
++            while (eventIterator.hasNext())
+             {
+-                currentCalls.add(call);
+-                eventIterator.remove();
++                ScheduledCall call = eventIterator.next();
++                if (--call.dueTime <= 0)
++                {
++                    currentCalls.add(call);
++                    eventIterator.remove();
++                }
+             }
+         }
+         for (ScheduledCall call : currentCalls)
+diff --git a/src/main/java/carpet/script/CarpetScriptServer.java b/src/main/java/carpet/script/CarpetScriptServer.java
+index 21ec820b266d0059dedb9402037c65159f07aa07..e0c8aa97d41992ef81ad5a2c78636a8a40804eb9 100644
+--- a/src/main/java/carpet/script/CarpetScriptServer.java
++++ b/src/main/java/carpet/script/CarpetScriptServer.java
+@@ -482,8 +482,11 @@ public class CarpetScriptServer extends ScriptServer
+ 
+     public void reAddCommands()
+     {
+-        modules.values().forEach(host -> host.addAppCommands(s -> {
+-        }));
++        // Lophine - resource-only refreshes may reuse a populated dispatcher.
++        var root = server.getCommands().getDispatcher().getRoot();
++        modules.values().forEach(host -> {
++            if (root.getChild(host.getName()) == null) host.addAppCommands(s -> {});
++        });
+     }
+ 
+     private static boolean bootstrapDone = false;
+diff --git a/src/main/java/carpet/script/value/EntityValue.java b/src/main/java/carpet/script/value/EntityValue.java
+index 289b6d543b3ff628a49e7c8dbf37c0ca93af4f7b..40ed72f45f467c12469dd9885ff3fc3510ee5fea 100644
+--- a/src/main/java/carpet/script/value/EntityValue.java
++++ b/src/main/java/carpet/script/value/EntityValue.java
+@@ -108,7 +108,7 @@ import static carpet.script.value.NBTSerializableValue.nameFromRegistryId;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public class EntityValue extends Value
+ {
+-    private Entity entity;
++    private volatile Entity entity; // Lophine - a player value may follow a reconnect
+ 
+     public EntityValue(Entity e)
+     {
+@@ -143,15 +143,20 @@ public class EntityValue extends Value
+ 
+     public Entity getEntity()
+     {
+-        if (entity instanceof ServerPlayer serverPlayer && Vanilla.ServerPlayer_isInvalidEntityObject(serverPlayer))
++        Entity current = entity;
++        if (current instanceof ServerPlayer retired && Vanilla.ServerPlayer_isInvalidEntityObject(retired))
+         {
+-            ServerPlayer newPlayer = entity.level().getServer().getPlayerList().getPlayer(entity.getUUID());
+-            if (newPlayer != null)
++            // Lophine - never return an old session while its UUID is offline or in transfer.
++            ServerPlayer replacement = MinecraftServer.getServer().getPlayerList().getPlayer(retired.getUUID());
++            if (replacement == null || replacement == retired || Vanilla.ServerPlayer_isInvalidEntityObject(replacement)
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(replacement)
++                    || replacement.isRemoved() || replacement.hasDisconnected())
+             {
+-                entity = newPlayer;
++                throw new InternalExpressionException("Player reference has no live session on this region");
+             }
++            entity = current = replacement;
+         }
+-        return entity;
++        return current;
+     }
+ 
+     public static ServerPlayer getPlayerByValue(MinecraftServer server, Value value)

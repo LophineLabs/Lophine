@@ -1,0 +1,194 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 23:09:48 +0800
+Subject: [PATCH] carpet-moonrise-relight
+
+Restore Scarpet relight for resident chunks. Submit work to the dimension-aware Starlight backend, retain the chunk while lighting and return publication to the owner.
+
+diff --git a/src/main/java/carpet/fakes/ServerLightingProviderInterface.java b/src/main/java/carpet/fakes/ServerLightingProviderInterface.java
+index fe9819d7ac5b571b6004ba35b425053f9b7ebe0e..72f414ef6fa8ec286e0dc75332f1c23a04074d08 100644
+--- a/src/main/java/carpet/fakes/ServerLightingProviderInterface.java
++++ b/src/main/java/carpet/fakes/ServerLightingProviderInterface.java
+@@ -9,6 +9,11 @@ import net.minecraft.world.level.chunk.ChunkAccess;
+ @ExtendModule(module = "carpet", part = "carpet")
+ public interface ServerLightingProviderInterface
+ {
++    // Lophine - independent from the obsolete vanilla light-storage reset contract.
++    interface Relight {
++        CompletableFuture<Boolean> carpet$relight(ChunkPos pos);
++    }
++
+     void invokeUpdateChunkStatus(ChunkPos pos);
+ 
+     void removeLightData(ChunkAccess chunk);
+diff --git a/src/main/java/carpet/mixins/ThreadedLevelLightEngine_scarpetChunkCreationMixin.java b/src/main/java/carpet/mixins/ThreadedLevelLightEngine_scarpetChunkCreationMixin.java
+index 3c49004b8a8835a41ad57b3b98da19b1ecbf739e..2c92f3a1b9c00e54c78a7ccf4eaf89fbfbc39cf0 100644
+--- a/src/main/java/carpet/mixins/ThreadedLevelLightEngine_scarpetChunkCreationMixin.java
++++ b/src/main/java/carpet/mixins/ThreadedLevelLightEngine_scarpetChunkCreationMixin.java
+@@ -1,101 +1,22 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import java.util.concurrent.CompletableFuture;
+-import java.util.function.IntSupplier;
+-import net.minecraft.util.Util;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.core.SectionPos;
+-import net.minecraft.server.level.ChunkMap;
++import carpet.fakes.ServerLightingProviderInterface;
++import fun.bm.lophine.carpet.CarpetRelight;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ThreadedLevelLightEngine;
+-import net.minecraft.server.level.ThreadedLevelLightEngine.TaskType;
+ import net.minecraft.world.level.ChunkPos;
+-import net.minecraft.world.level.chunk.ChunkAccess;
+-import net.minecraft.world.level.chunk.LightChunkGetter;
+-import net.minecraft.world.level.lighting.LevelLightEngine;
+-import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.gen.Invoker;
+ 
+-import carpet.fakes.Lighting_scarpetChunkCreationInterface;
+-import carpet.fakes.ServerLightingProviderInterface;
+-import carpet.fakes.ThreadedAnvilChunkStorageInterface;
++import java.util.concurrent.CompletableFuture;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ThreadedLevelLightEngine.class)
+-public abstract class ThreadedLevelLightEngine_scarpetChunkCreationMixin extends LevelLightEngine implements ServerLightingProviderInterface
+-{
+-    private ThreadedLevelLightEngine_scarpetChunkCreationMixin(final LightChunkGetter chunkProvider, final boolean hasBlockLight, final boolean hasSkyLight)
+-    {
+-        super(chunkProvider, hasBlockLight, hasSkyLight);
+-    }
+-
+-    @Shadow
+-    protected abstract void addTask(final int x, final int z, final IntSupplier completedLevelSupplier, final TaskType stage, final Runnable task);
+-
+-    @Shadow
+-    @Final
+-    private ChunkMap chunkMap;
+-
+-    @Override
+-    @Invoker("updateChunkStatus")
+-    public abstract void invokeUpdateChunkStatus(ChunkPos pos);
+-
++@Mixin(value = ThreadedLevelLightEngine.class, remap = false)
++public abstract class ThreadedLevelLightEngine_scarpetChunkCreationMixin implements ServerLightingProviderInterface.Relight {
+     @Override
+-    public void removeLightData(final ChunkAccess chunk)
+-    {
+-        ChunkPos pos = chunk.getPos();
+-        chunk.setLightCorrect(false);
+-
+-        this.addTask(pos.x(), pos.z(), () -> 0, ThreadedLevelLightEngine.TaskType.PRE_UPDATE, Util.name(() -> {
+-                super.setLightEnabled(pos, false);
+-                ((Lighting_scarpetChunkCreationInterface) this).removeLightData(SectionPos.getZeroNode(SectionPos.asLong(pos.x(), 0, pos.z())));
+-            },
+-            () -> "Remove light data " + pos
+-        ));
+-    }
+-
+-    @Override
+-    public CompletableFuture<Void> relight(ChunkAccess chunk)
+-    {
+-        ChunkPos pos = chunk.getPos();
+-
+-        this.addTask(pos.x(), pos.z(), () -> 0, ThreadedLevelLightEngine.TaskType.PRE_UPDATE, Util.name(() -> {
+-                super.propagateLightSources(pos);
+-                int minY = chunk.getMinY();
+-                int maxY = chunk.getMaxY();
+-                int minX = pos.getMinBlockX();
+-                int minZ = pos.getMinBlockZ();
+-                BlockPos.MutableBlockPos poss = new BlockPos.MutableBlockPos();
+-                for (int x = -1; x < 17; ++x)
+-                {
+-                    for (int z = -1; z < 17; ++z)
+-                    {
+-                        if (x > 0 && x < 16 && z > 0 && z < 16)
+-                        {// not really efficient way to do it, but hey, we have bigger problems with this
+-                            continue;
+-                        }
+-                        for (int y = minY; y < maxY; ++y)
+-                        {
+-                            poss.set(x + minX, y, z + minZ);
+-                            super.checkBlock(poss);
+-                        }
+-                    }
+-                }
+-            },
+-            () -> "Relight chunk " + pos
+-        ));
+-
+-        return CompletableFuture.runAsync(
+-            Util.name(() -> {
+-                    chunk.setLightCorrect(true);
+-                    //((ThreadedAnvilChunkStorageInterface) this.chunkMap).releaseRelightTicket(pos);
+-                },
+-                () -> "Release relight ticket " + pos
+-            ),
+-            runnable -> this.addTask(pos.x(), pos.z(), () -> 0, ThreadedLevelLightEngine.TaskType.POST_UPDATE, runnable)
+-        );
++    public CompletableFuture<Boolean> carpet$relight(ChunkPos pos) {
++        // Lophine - Paper replaced vanilla layer storage and its light task queue.
++        ThreadedLevelLightEngine engine = (ThreadedLevelLightEngine) (Object) this;
++        return CarpetRelight.request((ServerLevel) engine.starlight$getLightEngine().getWorld(), pos);
+     }
+ }
+diff --git a/src/main/java/carpet/script/api/Auxiliary.java b/src/main/java/carpet/script/api/Auxiliary.java
+index 42e1f8c6f459cb369da344d4757a57c79482ac48..fa5a8d611021d31a600c08a46b917f763ce4cd08 100644
+--- a/src/main/java/carpet/script/api/Auxiliary.java
++++ b/src/main/java/carpet/script/api/Auxiliary.java
+@@ -38,6 +38,7 @@ import com.google.common.collect.Lists;
+ import net.minecraft.SharedConstants;
+ import net.minecraft.commands.CommandSourceStack;
+ import net.minecraft.core.BlockPos;
++import net.minecraft.world.level.ChunkPos;
+ import net.minecraft.core.Holder;
+ import net.minecraft.core.Rotations;
+ import net.minecraft.core.particles.ParticleOptions;
+@@ -813,17 +814,14 @@ public class Auxiliary
+ 
+         expression.addContextFunction("relight", -1, (c, t, lv) ->
+         {
+-            return Value.NULL;
+-            /*
+             CarpetContext cc = (CarpetContext) c;
+             BlockArgument locator = BlockArgument.findIn(cc, lv, 0);
+             BlockPos pos = locator.block.getPos();
+-            ServerLevel world = cc.level();
+-            Vanilla.ChunkMap_relightChunk(world.getChunkSource().chunkMap, new ChunkPos(pos));
+-            WorldTools.forceChunkUpdate(pos, world);
+-            return Value.TRUE;
+-
+-             */
++            if (pos == null || locator.offset != lv.size() || locator.block.getWorld() != cc.level())
++                throw new InternalExpressionException("relight requires a position in the current dimension");
++            // Lophine - true acknowledges admission. Lighting and client publication are asynchronous.
++            var result = Vanilla.ChunkMap_requestRelight(cc.level().getChunkSource().chunkMap, ChunkPos.containing(pos));
++            return BooleanValue.of(!result.isDone() || (!result.isCompletedExceptionally() && result.getNow(false)));
+         });
+ 
+         // Should this be deprecated for system_info('source_dimension')?
+diff --git a/src/main/java/carpet/script/external/Vanilla.java b/src/main/java/carpet/script/external/Vanilla.java
+index 70dcaffdf10cdea27b3bd6aa716f72b2127b3f0c..5b4f116f56491ef7db420ca29e39842bb9e1d72c 100644
+--- a/src/main/java/carpet/script/external/Vanilla.java
++++ b/src/main/java/carpet/script/external/Vanilla.java
+@@ -77,7 +77,13 @@ public class Vanilla
+ 
+     public static void ChunkMap_relightChunk(ChunkMap chunkMap, ChunkPos pos)
+     {
+-        //((ThreadedAnvilChunkStorageInterface) chunkMap).relightChunk(pos);
++        ChunkMap_requestRelight(chunkMap, pos);
++    }
++
++    public static java.util.concurrent.CompletableFuture<Boolean> ChunkMap_requestRelight(ChunkMap chunkMap, ChunkPos pos)
++    {
++        var lighting = chunkMap.level.getChunkSource().getLightEngine();
++        return ((ServerLightingProviderInterface.Relight) lighting).carpet$relight(pos);
+     }
+ 
+     public static Map<String, Integer> ChunkMap_regenerateChunkRegion(ChunkMap chunkMap, List<ChunkPos> requestedChunks)

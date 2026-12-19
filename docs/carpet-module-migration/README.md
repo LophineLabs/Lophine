@@ -1,5 +1,7 @@
 # Carpet 可选模块迁移：阶段性代码交付
 
+> See the [26.3 follow-up to 915d8506](HANDOFF-915d8506.md) for the current registration list, operator limits and verification results. The checkpoint below records an earlier state.
+
 这是基于 `exp/new-module-framework-test`、基线提交 `56122fd416f3a6d293b6aea1bf7f822fdc95ffdf` 的阶段性检查点，**不是完整 Carpet 迁移完成版**。
 
 本次提交包含已集成到第 17 批测试构建的持久代码、Clip/Weight 配套补丁、代码改动说明和测试记录。不包含构建缓存、服务器世界、运行包、认证信息或尚未集成的 phase7B 扫描候选。

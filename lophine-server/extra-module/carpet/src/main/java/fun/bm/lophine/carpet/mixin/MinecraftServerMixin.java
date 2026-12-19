@@ -4,6 +4,10 @@ import carpet.CarpetServer;
 import carpet.CarpetSettings;
 import carpet.fakes.MinecraftServerInterface;
 import carpet.script.CarpetScriptServer;
+import fun.bm.lophine.carpet.CarpetPerf;
+import fun.bm.lophine.carpet.CarpetProfileService;
+import fun.bm.lophine.carpet.CarpetRelight;
+import fun.bm.lophine.carpet.CarpetResourceReloadCoordinator;
 import fun.bm.lophine.carpet.LophineCarpetLifecycle;
 import fun.bm.lophine.carpet.fakeplayer.FakePlayerRoster;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
@@ -84,6 +88,10 @@ public abstract class MinecraftServerMixin implements MinecraftServerInterface {
             return;
         }
         this.lophine$carpetClosed = true;
+        CarpetResourceReloadCoordinator.shutdown();
+        CarpetPerf.shutdown();
+        CarpetProfileService.reset();
+        CarpetRelight.shutdown();
         MinecraftServer server = (MinecraftServer) (Object) this;
         if (Thread.currentThread() instanceof RegionShutdownThread) {
             this.lophine$fakePlayerRoster.save(server);

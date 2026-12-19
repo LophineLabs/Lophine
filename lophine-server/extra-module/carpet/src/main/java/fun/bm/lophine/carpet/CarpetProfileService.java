@@ -1,9 +1,9 @@
 package fun.bm.lophine.carpet;
 
+import fun.bm.lophine.carpet.command.CarpetCommandFeedback;
 import io.papermc.paper.threadedregions.RegionizedServer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 
 import java.util.*;
 
@@ -97,22 +97,24 @@ public final class CarpetProfileService {
         }
         double divider = 1.0 / session.request.ticks();
         send(session.request.source(), Component.literal(String.format(Locale.ROOT,
-                "Average tick work: regions %.3fms, global %.3fms, between ticks %.3fms/global tick (%d ticks, %d region records)",
+                "Average tick work per global tick (regions %.3fms, global %.3fms, between ticks %.3fms) across %d ticks and %d region records",
                 regional * divider / 1.0E6, global * divider / 1.0E6, between * divider / 1.0E6, session.request.ticks(), regions)));
         send(session.request.source(), Component.literal(String.format(Locale.ROOT,
-                "Wall clock: %.3fms/global tick; regional work runs in parallel. Window endpoints are clipped; section times are inclusive.",
-                (result.endNanos() - result.startNanos()) * divider / 1.0E6)));
+                "Wall time %.3fms from first tick start to last tick end. Regions run in parallel. Section times include children.",
+                (result.endNanos() - result.startNanos()) / 1.0E6)));
         if (session.request.entities()) {
             send(session.request.source(), Component.literal("Top 10 counts:"));
             showTop(session, counts, divider, "");
-            send(session.request.source(), Component.literal("Top 10 CPU hogs:"));
+            send(session.request.source(), Component.literal("Top 10 by elapsed tick time:"));
             showTop(session, entityTimes, divider / 1.0E6, "ms");
         } else {
             for (var entry : sections.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
                 if (entityType(entry.getKey().substring(entry.getKey().indexOf(" - ") + 3)) != null) continue;
                 double ms = entry.getValue() * divider / 1.0E6;
-                if (ms > 0.01) send(session.request.source(), Component.literal(String.format(Locale.ROOT,
-                        "%s: %.3fms (self %.3fms)", entry.getKey(), ms, selfSections.get(entry.getKey()) * divider / 1.0E6)));
+                if (ms > 0.01 || entry.getKey().endsWith(" - Process Unloads") || entry.getKey().endsWith(" - Spawn Entities")) {
+                    send(session.request.source(), Component.literal(String.format(Locale.ROOT,
+                            "%s: %.3fms (self %.3fms)", entry.getKey(), ms, selfSections.get(entry.getKey()) * divider / 1.0E6)));
+                }
             }
             for (var entry : counters.entrySet().stream().sorted(Map.Entry.comparingByKey()).toList()) {
                 send(session.request.source(), Component.literal(String.format(Locale.ROOT,
@@ -122,8 +124,14 @@ public final class CarpetProfileService {
     }
 
     private static String entityType(String name) {
-        for (String prefix : List.of("Entity Tick: ", "Inactive Entity Tick: ", "Passenger Entity Tick: ", "Passenger Inactive Entity Tick: ", "Block Entity Tick: ")) {
-            if (name.startsWith(prefix)) return name.substring(prefix.length());
+        for (String prefix : List.of("Entity Tick: ", "Inactive Entity Tick: ", "Passenger Entity Tick: ", "Passenger Inactive Entity Tick: ", "Tile Entity Tick: ", "Block Entity Tick: ")) {
+            if (name.startsWith(prefix)) {
+                String type = name.substring(prefix.length());
+                // Folia formats entity timers with a ResourceKey and block entities with a path.
+                String keyPrefix = "ResourceKey[minecraft:entity_type / ";
+                return type.startsWith(keyPrefix) && type.endsWith("]")
+                        ? type.substring(keyPrefix.length(), type.length() - 1) : type;
+            }
         }
         return null;
     }
@@ -135,8 +143,6 @@ public final class CarpetProfileService {
     }
 
     private static void send(CommandSourceStack source, Component message) {
-        if (source.getEntity() instanceof ServerPlayer player) {
-            player.getBukkitEntity().taskScheduler.schedule(entity -> source.sendSuccess(() -> message, false), null, 1L);
-        } else source.sendSuccess(() -> message, false);
+        CarpetCommandFeedback.send(source, message, false);
     }
 }

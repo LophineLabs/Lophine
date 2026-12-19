@@ -1,0 +1,361 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 22:21:25 +0800
+Subject: [PATCH] carpet-folia-combat-and-consumption
+
+Share the accepted Paper damage path, preserve owner checks on jump access, and reuse consumption cancellation to resynchronize the client.
+
+diff --git a/src/main/java/carpet/fakes/EntityInterface.java b/src/main/java/carpet/fakes/EntityInterface.java
+index 1d7eedf172883701bc08035151edae0591a2abf2..e18344d4c146e7cb77b2e50c2ce8012de4286ad2 100644
+--- a/src/main/java/carpet/fakes/EntityInterface.java
++++ b/src/main/java/carpet/fakes/EntityInterface.java
+@@ -14,6 +14,9 @@ public interface EntityInterface
+ 
+     EntityEventsGroup getEventContainer();
+ 
++    // Lophine - hot paths must not allocate an empty event map for every damaged entity.
++    @org.jspecify.annotations.Nullable EntityEventsGroup carpet$eventsIfPresent();
++
+     boolean isPermanentVehicle();
+ 
+     void setPermanentVehicle(boolean permanent);
+diff --git a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
+index c5dedc375d82b7a578fa91da8f7d5799ebcd02d0..eb386d243b38dac97ceba7f23e7cc1a3b93bb7b4 100644
+--- a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
+@@ -38,6 +38,11 @@ public abstract class Entity_scarpetEventsMixin implements EntityInterface
+         return events;
+     }
+ 
++    @Override
++    public @Nullable EntityEventsGroup carpet$eventsIfPresent() {
++        return events;
++    }
++
+     @Override
+     public boolean isPermanentVehicle()
+     {
+diff --git a/src/main/java/carpet/mixins/LivingEntity_scarpetEventsMixin.java b/src/main/java/carpet/mixins/LivingEntity_scarpetEventsMixin.java
+index 23063df508d6c27caf5f926f0cbb17644ad8db0b..4c419935231f4ad080d337ac4be638c437ad5b79 100644
+--- a/src/main/java/carpet/mixins/LivingEntity_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/LivingEntity_scarpetEventsMixin.java
+@@ -1,76 +1,81 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.fakes.EntityInterface;
+ import carpet.fakes.LivingEntityInterface;
+ import carpet.script.EntityEventsGroup;
++import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.server.level.ServerLevel;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.EntityType;
+ import net.minecraft.world.entity.LivingEntity;
+-import net.minecraft.world.level.Level;
++import org.bukkit.event.entity.EntityDamageEvent;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ import static carpet.script.CarpetEventServer.Event.PLAYER_DEALS_DAMAGE;
++import static carpet.script.CarpetEventServer.Event.PLAYER_FINISHED_USING_ITEM;
++import static carpet.script.CarpetEventServer.Event.PLAYER_TAKES_DAMAGE;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LivingEntity.class)
+-public abstract class LivingEntity_scarpetEventsMixin extends Entity implements LivingEntityInterface
+-{
+-
+-    @Shadow protected abstract void jumpFromGround();
+-
++@Mixin(value = LivingEntity.class, remap = false)
++public abstract class LivingEntity_scarpetEventsMixin implements LivingEntityInterface {
++    @Shadow public abstract void jumpFromGround();
+     @Shadow protected boolean jumping;
+ 
+-    public LivingEntity_scarpetEventsMixin(EntityType<?> type, Level world)
+-    {
+-        super(type, world);
++    // Lophine - the accepted death continuation also runs for kills without a game event.
++    @Inject(method = "die", at = @At(value = "INVOKE", target = "Ljava/lang/Runnable;run()V"))
++    private void carpet$death(DamageSource source, CallbackInfo ci) {
++        if (!TickThread.isTickThreadFor((LivingEntity) (Object) this)) return;
++        EntityEventsGroup events = ((EntityInterface) this).carpet$eventsIfPresent();
++        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_DEATH, source.getMsgId());
+     }
+ 
+-    @Inject(method = "die", at = @At("HEAD"))
+-    private void onDeathCall(DamageSource damageSource_1, CallbackInfo ci)
+-    {
+-        ((EntityInterface)this).getEventContainer().onEvent(EntityEventsGroup.Event.ON_DEATH, damageSource_1.getMsgId());
++    // Player.actuallyHurt delegates here. Run both sides once, after Paper cancellation
++    // and before durability, absorption, health, cooldown and combat credit are committed.
++    @Inject(method = "actuallyHurt", cancellable = true, at = @At(value = "INVOKE",
++            target = "Lorg/bukkit/event/entity/EntityDamageEvent;getDamage()D"))
++    private void carpet$damage(ServerLevel level, DamageSource source, float damage, EntityDamageEvent event,
++                               CallbackInfoReturnable<Boolean> cir) {
++        LivingEntity target = (LivingEntity) (Object) this;
++        if (!TickThread.isTickThreadFor(target)) return;
++        EntityEventsGroup events = ((EntityInterface) this).carpet$eventsIfPresent();
++        Entity attacker = source.getEntity();
++        float amount = (float) event.getDamage();
++        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_DAMAGE, amount, source);
++        boolean cancel = target instanceof ServerPlayer && PLAYER_TAKES_DAMAGE.isNeeded()
++                && PLAYER_TAKES_DAMAGE.onDamage(target, amount, source);
++        if (attacker instanceof ServerPlayer && PLAYER_DEALS_DAMAGE.isNeeded() && TickThread.isTickThreadFor(attacker)) {
++            cancel |= PLAYER_DEALS_DAMAGE.onDamage(target, amount, source);
++        }
++        if (cancel) cir.setReturnValue(false);
+     }
+ 
+-    @Inject(method = "actuallyHurt", cancellable = true, locals = LocalCapture.CAPTURE_FAILHARD, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/LivingEntity;getDamageAfterArmorAbsorb(Lnet/minecraft/world/damagesource/DamageSource;F)F",
+-            shift = At.Shift.BEFORE
+-    ))
+-    private void entityTakingDamage(ServerLevel serverLevel, DamageSource source, float amount, CallbackInfo ci)
+-    {
+-        ((EntityInterface)this).getEventContainer().onEvent(EntityEventsGroup.Event.ON_DAMAGE, amount, source);
+-        // this is not applicable since its not a playr for sure
+-        //if (entity instanceof ServerPlayerEntity && PLAYER_TAKES_DAMAGE.isNeeded())
+-        //{
+-        //    PLAYER_TAKES_DAMAGE.onDamage(entity, float_2, damageSource_1);
+-        //}
+-        if (source.getEntity() instanceof ServerPlayer && PLAYER_DEALS_DAMAGE.isNeeded())
+-        {
+-            if(PLAYER_DEALS_DAMAGE.onDamage(this, amount, source)) {
+-                ci.cancel();
+-            }
+-        }
++    // Use Paper's cancellation branch, including the held slot, food and active-use reset.
++    @ModifyExpressionValue(method = "completeUsingItem", at = @At(value = "INVOKE",
++            target = "Lorg/bukkit/event/player/PlayerItemConsumeEvent;isCancelled()Z"))
++    private boolean carpet$finishUsing(boolean cancelled) {
++        if (cancelled || !PLAYER_FINISHED_USING_ITEM.isNeeded()) return cancelled;
++        ServerPlayer player = (ServerPlayer) (Object) this;
++        return TickThread.isTickThreadFor(player)
++                && PLAYER_FINISHED_USING_ITEM.onItemAction(player, player.getUsedItemHand(), player.getUseItem().copy());
+     }
+ 
+     @Override
+-    public void doJumpCM()
+-    {
+-        jumpFromGround();
++    public void doJumpCM() {
++        TickThread.ensureTickThread((Entity) (Object) this, "Scarpet native bridge requires the entity owner");
++        this.jumpFromGround();
+     }
+ 
+     @Override
+-    public boolean isJumpingCM()
+-    {
+-        return jumping;
++    public boolean isJumpingCM() {
++        TickThread.ensureTickThread((Entity) (Object) this, "Scarpet native bridge requires the entity owner");
++        return this.jumping;
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/Player_scarpetEventsMixin.java b/src/main/java/carpet/mixins/Player_scarpetEventsMixin.java
+index ac430c6fd3138d3a3759c0858272ecf68f74fa9e..2246629ee5dbb8eb35ae7fcb8d77156cc39576d0 100644
+--- a/src/main/java/carpet/mixins/Player_scarpetEventsMixin.java
++++ b/src/main/java/carpet/mixins/Player_scarpetEventsMixin.java
+@@ -1,105 +1,63 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
+ import carpet.fakes.EntityInterface;
+-import carpet.script.EntityEventsGroup;
+-import net.minecraft.server.level.ServerLevel;
++import com.llamalad7.mixinextras.injector.ModifyReturnValue;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.InteractionResult;
+-import net.minecraft.world.damagesource.DamageSource;
+ import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.EntityType;
+-import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.player.Player;
+-import net.minecraft.world.level.Level;
+ import net.minecraft.world.phys.Vec3;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+-import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
+-import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+ 
+ import static carpet.script.CarpetEventServer.Event.PLAYER_ATTACKS_ENTITY;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_DEALS_DAMAGE;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_INTERACTS_WITH_ENTITY;
+-import static carpet.script.CarpetEventServer.Event.PLAYER_TAKES_DAMAGE;
+ import static carpet.script.CarpetEventServer.Event.PLAYER_COLLIDES_WITH_ENTITY;
++import static carpet.script.CarpetEventServer.Event.PLAYER_INTERACTS_WITH_ENTITY;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(Player.class)
+-public abstract class Player_scarpetEventsMixin extends LivingEntity
+-{
+-    protected Player_scarpetEventsMixin(EntityType<? extends LivingEntity> type, Level world)
+-    {
+-        super(type, world);
+-    }
+-
+-    @Inject(method = "actuallyHurt", cancellable = true, locals = LocalCapture.CAPTURE_FAILHARD, at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/world/entity/player/Player;getDamageAfterArmorAbsorb(Lnet/minecraft/world/damagesource/DamageSource;F)F"
+-    ))
+-    private void playerTakingDamage(ServerLevel serverLevel, DamageSource source, float amount, CallbackInfo ci)
+-    {
+-        // version of LivingEntity_scarpetEventsMixin::entityTakingDamage
+-        ((EntityInterface)this).getEventContainer().onEvent(EntityEventsGroup.Event.ON_DAMAGE, amount, source);
+-        if (PLAYER_TAKES_DAMAGE.isNeeded())
+-        {
+-            if(PLAYER_TAKES_DAMAGE.onDamage(this, amount, source)) {
+-                ci.cancel();
+-            }
+-        }
+-        if (source.getEntity() instanceof ServerPlayer && PLAYER_DEALS_DAMAGE.isNeeded())
+-        {
+-            if(PLAYER_DEALS_DAMAGE.onDamage(this, amount, source)) {
+-                ci.cancel();
+-            }
+-        }
+-    }
+-
++@Mixin(value = Player.class, remap = false)
++public abstract class Player_scarpetEventsMixin {
++    // Lophine - Paper funnels player and mob damage through LivingEntity.actuallyHurt.
+     @Inject(method = "touch", at = @At("HEAD"))
+-    private void onEntityCollision(Entity entity, CallbackInfo ci)
+-    {
+-        if (PLAYER_COLLIDES_WITH_ENTITY.isNeeded() && !level().isClientSide())
+-        {
+-            PLAYER_COLLIDES_WITH_ENTITY.onEntityHandAction((ServerPlayer)(Object)this, entity, null);
++    private void carpet$collision(Entity entity, CallbackInfo ci) {
++        if (PLAYER_COLLIDES_WITH_ENTITY.isNeeded() && (Object) this instanceof ServerPlayer player
++                && TickThread.isTickThreadFor(player) && TickThread.isTickThreadFor(entity)) {
++            PLAYER_COLLIDES_WITH_ENTITY.onEntityHandAction(player, entity, null);
+         }
+     }
+ 
+-    @Inject(method = "interactOn", cancellable = true, at = @At("HEAD"))
+-    private void doInteract(Entity entity, InteractionHand hand, Vec3 pos, CallbackInfoReturnable<InteractionResult> cir)
+-    {
+-        if (!level().isClientSide() && PLAYER_INTERACTS_WITH_ENTITY.isNeeded())
+-        {
+-            // consider using pos now?
+-            if(PLAYER_INTERACTS_WITH_ENTITY.onEntityHandAction((ServerPlayer) (Object)this, entity, hand)) {
+-                cir.setReturnValue(InteractionResult.PASS);
+-                cir.cancel();
+-            }
++    @Inject(method = "interactOn", cancellable = true, at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/world/entity/Entity;interact(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/InteractionResult;"))
++    private void carpet$interact(Entity entity, InteractionHand hand, Vec3 pos, CallbackInfoReturnable<InteractionResult> cir) {
++        if (PLAYER_INTERACTS_WITH_ENTITY.isNeeded() && (Object) this instanceof ServerPlayer player
++                && TickThread.isTickThreadFor(player) && TickThread.isTickThreadFor(entity)
++                && PLAYER_INTERACTS_WITH_ENTITY.onEntityHandAction(player, entity, hand)) {
++            player.containerMenu.forceHeldSlot(hand);
++            cir.setReturnValue(InteractionResult.PASS);
+         }
+     }
+ 
+-    @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
+-    private void onAttack(Entity target, CallbackInfo ci)
+-    {
+-        if (!level().isClientSide() && PLAYER_ATTACKS_ENTITY.isNeeded() && target.isAttackable())
+-        {
+-            if(PLAYER_ATTACKS_ENTITY.onEntityHandAction((ServerPlayer) (Object)this, target, null)) {
+-                ci.cancel();
+-            }
++    // Only reach this point for an attack allowed by PrePlayerAttackEntityEvent.
++    @Inject(method = "attack", cancellable = true, at = @At(value = "INVOKE",
++            target = "Lnet/minecraft/world/entity/player/Player;isAutoSpinAttack()Z", ordinal = 0))
++    private void carpet$attack(Entity entity, CallbackInfo ci) {
++        if (PLAYER_ATTACKS_ENTITY.isNeeded() && (Object) this instanceof ServerPlayer player
++                && TickThread.isTickThreadFor(player) && TickThread.isTickThreadFor(entity)
++                && PLAYER_ATTACKS_ENTITY.onEntityHandAction(player, entity, null)) {
++            ci.cancel();
+         }
+     }
+ 
+-    @ModifyReturnValue(method = "wantsToStopRiding", at = @At("TAIL"))
+-    private boolean dontUnmountFromIfPermanentVehicle(boolean original)
+-    {
+-        if (this.getVehicle() == null) {
+-            // may also be called when leaving entity camera in spectator
+-            return original;
+-        }
+-        return original && !((EntityInterface) this.getVehicle()).isPermanentVehicle();
++    @ModifyReturnValue(method = "wantsToStopRiding", at = @At("RETURN"))
++    private boolean carpet$permanentVehicle(boolean original) {
++        if (!original) return false;
++        Entity vehicle = ((Player) (Object) this).getVehicle();
++        return vehicle == null || !TickThread.isTickThreadFor(vehicle) || !((EntityInterface) vehicle).isPermanentVehicle();
+     }
+ }
+diff --git a/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java b/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java
+index 0a578b36e058d16453a8fc575ac2b58d87923bd8..bf1b23ab2fa6606b14c96971a02328daa093e527 100644
+--- a/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java
++++ b/src/main/java/carpet/mixins/ServerPlayer_scarpetEventMixin.java
+@@ -55,7 +55,8 @@ public abstract class ServerPlayer_scarpetEventMixin {
+     private void carpet$death(DamageSource source, CallbackInfo ci) {
+         ServerPlayer player = (ServerPlayer) (Object) this;
+         if (!TickThread.isTickThreadFor(player)) return;
+-        ((EntityInterface) this).getEventContainer().onEvent(EntityEventsGroup.Event.ON_DEATH, source.getMsgId());
++        EntityEventsGroup events = ((EntityInterface) this).carpet$eventsIfPresent();
++        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_DEATH, source.getMsgId());
+         if (PLAYER_DIES.isNeeded()) PLAYER_DIES.onPlayerEvent(player);
+     }
+ 
+diff --git a/src/main/java/carpet/script/CarpetEventServer.java b/src/main/java/carpet/script/CarpetEventServer.java
+index 4580ee9950c76486fb944318c65d512d661dceaa..eb0a00d5193d24e04ad51dbff59d9891ac49a2b7 100644
+--- a/src/main/java/carpet/script/CarpetEventServer.java
++++ b/src/main/java/carpet/script/CarpetEventServer.java
+@@ -838,7 +838,7 @@ public class CarpetEventServer
+                                 new EntityValue(target),
+                                 new NumericValue(amount),
+                                 StringValue.of(source.getMsgId()),
+-                                source.getEntity() == null ? Value.NULL : new EntityValue(source.getEntity())
++                                EntityEventsGroup.localAttacker(source)
+                         ), () -> ((ServerPlayer) target).createCommandSourceStack());
+             }
+         };
+diff --git a/src/main/java/carpet/script/EntityEventsGroup.java b/src/main/java/carpet/script/EntityEventsGroup.java
+index 668d2521f4ba1bf35c8ac2a5fbb5e9f5af585814..f3eb31e5e78603115cb9c486069df1629efbefc7 100644
+--- a/src/main/java/carpet/script/EntityEventsGroup.java
++++ b/src/main/java/carpet/script/EntityEventsGroup.java
+@@ -41,6 +41,12 @@ public class EntityEventsGroup
+         entity = e;
+     }
+ 
++    // Lophine - damage can retain a projectile owner that already moved to a different region.
++    static Value localAttacker(DamageSource source) {
++        Entity attacker = source.getEntity();
++        return attacker != null && TickThread.isTickThreadFor(attacker) ? new EntityValue(attacker) : Value.NULL;
++    }
++
+     public void onEvent(Event type, Object... args)
+     {
+         if (actions.isEmpty() || !TickThread.isTickThreadFor(entity))
+@@ -135,7 +141,7 @@ public class EntityEventsGroup
+                         new EntityValue(entity),
+                         new NumericValue(amount),
+                         new StringValue(source.getMsgId()),
+-                        source.getEntity() == null ? Value.NULL : new EntityValue(source.getEntity())
++                        EntityEventsGroup.localAttacker(source)
+                 );
+             }
+         };

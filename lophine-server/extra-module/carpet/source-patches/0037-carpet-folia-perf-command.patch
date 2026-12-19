@@ -1,0 +1,99 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 23:17:32 +0800
+Subject: [PATCH] carpet-folia-perf-command
+
+Use the current Carpet permission level at command evaluation. Drive the dedicated metrics recorder from Folia global ticks and publish completed regional work without touching the vanilla server loop.
+
+diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
+index a827208690bb98310116d5b726c7f63a0f51712c..410bd7d6fe0d479bf60768df0895161b4019ae6f 100644
+--- a/src/main/java/carpet/CarpetSettings.java
++++ b/src/main/java/carpet/CarpetSettings.java
+@@ -434,7 +434,7 @@ public class CarpetSettings
+             category = CREATIVE,
+             validate = PermissionValidator.class
+     )
+-    public static int perfPermissionLevel = 4;
++    public static volatile int perfPermissionLevel = 4;
+ 
+     public static class PermissionValidator extends Validator<Integer> {
+         @Override
+@@ -454,7 +454,7 @@ public class CarpetSettings
+             return "You must have the permission level you are trying to set";
+         }
+     }
+-    public static PermissionCheck perfPermissionCheck = Commands.LEVEL_OWNERS;
++    public static volatile PermissionCheck perfPermissionCheck = Commands.LEVEL_OWNERS;
+ 
+ 
+     @Rule(desc = "Enables /log command to monitor events via chat and overlays", category = COMMAND)
+diff --git a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+index 5d334c3b017d1afe84eaef7a616c15ad1557a307..cae447616f0a6e1320df72aa9d7bb0da653b4ceb 100644
+--- a/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
++++ b/src/main/java/carpet/mixins/Commands_customCommandsMixin.java
+@@ -38,6 +38,7 @@ public abstract class Commands_customCommandsMixin {
+             at = @At(value = "INVOKE", target = "Lnet/minecraft/server/commands/DamageCommand;register(Lcom/mojang/brigadier/CommandDispatcher;Lnet/minecraft/commands/CommandBuildContext;)V"))
+     private void carpet$regionCommands(Commands.CommandSelection selection, CommandBuildContext context, boolean modern, CallbackInfo ci) {
+         net.minecraft.server.commands.CloneCommands.register(this.dispatcher, context);
++        if (selection == Commands.CommandSelection.DEDICATED) net.minecraft.server.commands.PerfCommand.register(this.dispatcher);
+     }
+ 
+     @Inject(method = "<init>(Lnet/minecraft/commands/Commands$CommandSelection;Lnet/minecraft/commands/CommandBuildContext;Z)V", at = @At("RETURN"))
+diff --git a/src/main/java/carpet/mixins/PerfCommand_permissionMixin.java b/src/main/java/carpet/mixins/PerfCommand_permissionMixin.java
+index 7b6514be7e666f2f1a0f9316a0865eef9e4444d5..0cc05e950d4124ec751644d4956a577b8020db83 100644
+--- a/src/main/java/carpet/mixins/PerfCommand_permissionMixin.java
++++ b/src/main/java/carpet/mixins/PerfCommand_permissionMixin.java
+@@ -1,27 +1,38 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+ import carpet.CarpetSettings;
+-import net.minecraft.commands.Commands;
++import fun.bm.lophine.carpet.CarpetPerf;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.commands.CommandSourceStack;
+ import net.minecraft.server.commands.PerfCommand;
+ import net.minecraft.server.permissions.PermissionCheck;
+-import net.minecraft.server.permissions.PermissionProviderCheck;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Redirect;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.ModifyArg;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
++
++import java.util.function.Predicate;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(PerfCommand.class)
+-public class PerfCommand_permissionMixin
+-{
+-    @Redirect(method = "register", at = @At(
+-            value = "INVOKE",
+-            target = "Lnet/minecraft/commands/Commands;hasPermission(Lnet/minecraft/server/permissions/PermissionCheck;)Lnet/minecraft/server/permissions/PermissionProviderCheck;"
+-    ))
+-    private static PermissionProviderCheck canRun(PermissionCheck permissionCheck)
+-    {
+-        return Commands.hasPermission(CarpetSettings.perfPermissionCheck);
++@Mixin(value = PerfCommand.class, remap = false)
++public abstract class PerfCommand_permissionMixin {
++    // Evaluate the current rule per command. Retain Paper's permission-node override.
++    @ModifyArg(method = "register", at = @At(value = "INVOKE",
++            target = "Lcom/mojang/brigadier/builder/LiteralArgumentBuilder;requires(Ljava/util/function/Predicate;)Lcom/mojang/brigadier/builder/ArgumentBuilder;"))
++    private static Predicate<CommandSourceStack> carpet$permission(Predicate<CommandSourceStack> original) {
++        return source -> CarpetSettings.perfPermissionCheck instanceof PermissionCheck.Require required
++                ? source.hasPermission(required.permission(), "minecraft.command.perf") : original.test(source);
+     }
+ 
++    // Folia never enters the vanilla profiling loop.
++    @Inject(method = "startProfilingDedicatedServer", at = @At("HEAD"), cancellable = true)
++    private static void carpet$start(CommandSourceStack source, CallbackInfoReturnable<Integer> cir) {
++        cir.setReturnValue(CarpetPerf.request(source, true));
++    }
++
++    @Inject(method = "stopProfilingDedicatedServer", at = @At("HEAD"), cancellable = true)
++    private static void carpet$stop(CommandSourceStack source, CallbackInfoReturnable<Integer> cir) {
++        cir.setReturnValue(CarpetPerf.request(source, false));
++    }
+ }

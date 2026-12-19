@@ -1,0 +1,882 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lophine Local Build <local-build@localhost>
+Date: Sat, 19 Dec 2026 23:36:56 +0800
+Subject: [PATCH] carpet-guarded-flat-chunk-reset
+
+Restore the Scarpet entry point only where the complete flat terrain generator can run inline. Validate every Moonrise holder, entity slice, biome and change before writing any target. Keep storage ownership intact and reject unsupported generation or persistent data.
+
+diff --git a/src/main/java/carpet/fakes/ChunkHolderInterface.java b/src/main/java/carpet/fakes/ChunkHolderInterface.java
+index 85f384922986ea39598e7d61dbe72fad0cc5c38a..f57e0e28ab4b2e160f50d4e5b746c243d89904c2 100644
+--- a/src/main/java/carpet/fakes/ChunkHolderInterface.java
++++ b/src/main/java/carpet/fakes/ChunkHolderInterface.java
+@@ -1,16 +1,10 @@
+ package carpet.fakes;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
+-import java.util.concurrent.CompletableFuture;
+-import net.minecraft.server.level.ChunkResult;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.util.thread.BlockableEventLoop;
+-import net.minecraft.world.level.ChunkPos;
+-import net.minecraft.world.level.chunk.ChunkAccess;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.level.chunk.LevelChunk;
++import org.jspecify.annotations.Nullable;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-public interface ChunkHolderInterface
+-{
+-    //CompletableFuture<ChunkResult<ChunkAccess>> setDefaultProtoChunk(ChunkPos chpos, BlockableEventLoop<Runnable> executor, ServerLevel world);
++public interface ChunkHolderInterface {
++    @Nullable LevelChunk carpet$resetCandidate();
+ }
+diff --git a/src/main/java/carpet/fakes/ThreadedAnvilChunkStorageInterface.java b/src/main/java/carpet/fakes/ThreadedAnvilChunkStorageInterface.java
+index 528577ef0a4b8449599a790a8433e9b4bb532613..21fafde31e3c551f11b6791cfd295d749fa8802f 100644
+--- a/src/main/java/carpet/fakes/ThreadedAnvilChunkStorageInterface.java
++++ b/src/main/java/carpet/fakes/ThreadedAnvilChunkStorageInterface.java
+@@ -1,20 +1,12 @@
+ package carpet.fakes;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.level.ChunkPos;
+ 
+ import java.util.List;
+ import java.util.Map;
+-import net.minecraft.server.level.ChunkHolder;
+-import net.minecraft.world.level.ChunkPos;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-public interface ThreadedAnvilChunkStorageInterface
+-{
+-    //Map<String, Integer> regenerateChunkRegion(List<ChunkPos> requestedChunks);
+-
+-    //void relightChunk(ChunkPos pos);
+-
+-    //void releaseRelightTicket(ChunkPos pos);
+-
+-    //Iterable<ChunkHolder> getChunksCM();
++public interface ThreadedAnvilChunkStorageInterface {
++    Map<String, Integer> regenerateChunkRegion(List<ChunkPos> positions);
+ }
+diff --git a/src/main/java/carpet/mixins/ChunkHolder_scarpetChunkCreationMixin.java b/src/main/java/carpet/mixins/ChunkHolder_scarpetChunkCreationMixin.java
+index 6b90413661acc89ebfbdbe0ef9f282a4473d4c20..4d1c4ca79621fcbcb9c99d7a63a43104de717ccc 100644
+--- a/src/main/java/carpet/mixins/ChunkHolder_scarpetChunkCreationMixin.java
++++ b/src/main/java/carpet/mixins/ChunkHolder_scarpetChunkCreationMixin.java
+@@ -1,45 +1,31 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import ca.spottedleaf.moonrise.patches.chunk_system.scheduling.NewChunkHolder;
+ import carpet.fakes.ChunkHolderInterface;
+-import net.minecraft.core.registries.Registries;
+-import net.minecraft.server.level.ChunkResult;
+-import net.minecraft.world.level.chunk.status.ChunkStatus;
+-import org.spongepowered.asm.mixin.Final;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.level.chunk.LevelChunk;
++import org.jspecify.annotations.Nullable;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+-
+-import java.util.concurrent.CompletableFuture;
+-import java.util.concurrent.atomic.AtomicReferenceArray;
+-import net.minecraft.server.level.ChunkHolder;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.util.thread.BlockableEventLoop;
+-import net.minecraft.world.level.ChunkPos;
+-import net.minecraft.world.level.chunk.ChunkAccess;
+-import net.minecraft.world.level.chunk.ProtoChunk;
+-import net.minecraft.world.level.chunk.UpgradeData;
+ 
++// Lophine - only the live Moonrise holder owns all three storage streams.
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ChunkHolder.class)
+-public abstract class ChunkHolder_scarpetChunkCreationMixin implements ChunkHolderInterface
+-{
+-    //@Shadow protected abstract void updateChunkToSave(CompletableFuture<? extends ChunkResult<? extends ChunkAccess>> newChunkFuture, String type);
+-
+-    //@Shadow @Final private AtomicReferenceArray<CompletableFuture<ChunkResult<ChunkAccess>>> futures;
+-
+-    /*
++@Mixin(value = NewChunkHolder.class, remap = false)
++public abstract class ChunkHolder_scarpetChunkCreationMixin implements ChunkHolderInterface {
+     @Override
+-    public CompletableFuture<ChunkResult<ChunkAccess>> setDefaultProtoChunk(ChunkPos chpos, BlockableEventLoop<Runnable> executor, ServerLevel world)
+-    {
+-        int i = ChunkStatus.EMPTY.getIndex();
+-        CompletableFuture<ChunkResult<ChunkAccess>> completableFuture2 = CompletableFuture.supplyAsync(
+-                () -> ChunkResult.of(new ProtoChunk(chpos, UpgradeData.EMPTY, world,  world.registryAccess().registryOrThrow(Registries.BIOME), null)), // todo figure out what that does - maybe add an option to reset with blending enabled..?
+-                executor
+-        );
+-        updateChunkToSave(completableFuture2, "unfull"); // possible debug data
+-        futures.set(i, completableFuture2);
+-        return completableFuture2;
++    public @Nullable LevelChunk carpet$resetCandidate() {
++        NewChunkHolder holder = (NewChunkHolder) (Object) this;
++        if (!TickThread.isTickThreadFor(holder.world, holder.chunkX, holder.chunkZ, 2)
++                || !holder.isEntityTickingReady() || holder.getEntityChunk() == null
++                || holder.getPoiChunk() == null || !holder.getPoiChunk().isEmpty()
++                || !(holder.getCurrentChunk() instanceof LevelChunk chunk)
++                || holder.world.getChunkIfLoadedImmediately(holder.chunkX, holder.chunkZ) != chunk
++                || !chunk.isLightCorrect() || chunk.getBlendingData() != null || chunk.isUpgrading() || !chunk.getUpgradeData().isEmpty()
++                || !chunk.getAllStarts().isEmpty() || !chunk.getAllReferences().isEmpty()
++                || !chunk.getBlockEntitiesPos().isEmpty() || !chunk.persistentDataContainer.isEmpty()) return null;
++        for (var pending : chunk.getPostProcessing()) {
++            if (pending != null && !pending.isEmpty()) return null;
++        }
++        return chunk;
+     }
+-     */
+ }
+diff --git a/src/main/java/carpet/mixins/ChunkMap_scarpetChunkCreationMixin.java b/src/main/java/carpet/mixins/ChunkMap_scarpetChunkCreationMixin.java
+index 124bc230e63bb4fe7385a170681ac865f6994e9b..df409b9d4dd22ec8e0b40c8d9e52e80dbc80ab2a 100644
+--- a/src/main/java/carpet/mixins/ChunkMap_scarpetChunkCreationMixin.java
++++ b/src/main/java/carpet/mixins/ChunkMap_scarpetChunkCreationMixin.java
+@@ -1,569 +1,22 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+-
+-import java.util.ArrayList;
+-import java.util.HashMap;
+-import java.util.HashSet;
+-import java.util.List;
+-import java.util.Map;
+-import java.util.Map.Entry;
+-import java.util.Set;
+-import java.util.concurrent.CompletableFuture;
+-import java.util.concurrent.Future;
+-import java.util.function.Consumer;
+-import java.util.function.IntFunction;
+-import java.util.stream.Collectors;
+ 
+-import carpet.fakes.SimpleEntityLookupInterface;
+-import net.minecraft.util.Util;
+-import net.minecraft.core.registries.BuiltInRegistries;
+-import net.minecraft.server.MinecraftServer;
+-import net.minecraft.server.TickTask;
+-import net.minecraft.server.level.ChunkHolder;
+-import net.minecraft.server.level.ChunkLevel;
++import carpet.fakes.ThreadedAnvilChunkStorageInterface;
++import fun.bm.lophine.carpet.CarpetChunkReset;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import net.minecraft.server.level.ChunkMap;
+-import net.minecraft.server.level.ChunkMap.DistanceManager;
+-import net.minecraft.server.level.ChunkResult;
+-//import net.minecraft.server.level.ChunkTaskPriorityQueueSorter;
+-import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.server.level.ThreadedLevelLightEngine;
+-import net.minecraft.server.level.TicketType;
+-
+-import net.minecraft.util.thread.BlockableEventLoop;
+-import net.minecraft.world.entity.Entity;
+-import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.level.ChunkPos;
+-import net.minecraft.world.level.chunk.ChunkAccess;
+-import net.minecraft.world.level.chunk.LevelChunk;
+-import net.minecraft.world.level.chunk.status.ChunkStatus;
+-import net.minecraft.world.level.chunk.storage.RegionFile;
+-import org.apache.commons.lang3.tuple.Pair;
+-import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+-import org.spongepowered.asm.mixin.Unique;
+-import org.spongepowered.asm.mixin.injection.At;
+-import org.spongepowered.asm.mixin.injection.Inject;
+-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+-
+-import carpet.fakes.ChunkHolderInterface;
+-import carpet.fakes.ServerLightingProviderInterface;
+-import carpet.fakes.ThreadedAnvilChunkStorageInterface;
+-import carpet.script.utils.WorldTools;
+-import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
+-import it.unimi.dsi.fastutil.longs.LongSet;
+-import it.unimi.dsi.fastutil.objects.Object2IntMap;
+-import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
+ 
+-import static carpet.script.CarpetEventServer.Event.CHUNK_GENERATED;
+-import static carpet.script.CarpetEventServer.Event.CHUNK_LOADED;
++import java.util.List;
++import java.util.Map;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(ChunkMap.class)
+-public abstract class ChunkMap_scarpetChunkCreationMixin implements ThreadedAnvilChunkStorageInterface
+-{
+-    @Shadow
+-    @Final
+-    private ServerLevel level;
+-
+-    @Shadow
+-    @Final
+-    private Long2ObjectLinkedOpenHashMap<ChunkHolder> updatingChunkMap;
+-
+-    @Shadow
+-    private boolean modified;
+-
+-    @Shadow
+-    @Final
+-    private ThreadedLevelLightEngine lightEngine;
+-
+-    //@Shadow
+-    //@Final
+-    //private ChunkTaskPriorityQueueSorter queueSorter;
+-
+-    @Shadow
+-    @Final
+-    private BlockableEventLoop<Runnable> mainThreadExecutor;
+-
+-    //@Shadow
+-    //@Final
+-    //private ChunkProgressListener progressListener;
+-
+-    @Shadow
+-    @Final
+-    private DistanceManager distanceManager;
+-
+-    @Shadow
+-    protected abstract boolean promoteChunkMap();
+-
+-    //@Shadow
+-    //protected abstract void forEachReadyToSendChunk(Consumer<LevelChunk> consumer); // for getChunks()
+-
+-
+-    @Shadow
+-    protected abstract CompletableFuture<ChunkResult<List<ChunkAccess>>> getChunkRangeFuture(ChunkHolder chunkHolder, int i, IntFunction<ChunkStatus> intFunction);
+-
+-    //@Shadow protected abstract void postLoadProtoChunk(final ServerLevel serverLevel, final List<CompoundTag> list);
+-
+-    ThreadLocal<Boolean> generated = ThreadLocal.withInitial(() -> null);
+-
+-    // in protoChunkToFullChunk
+-    // fancier version of the one below, ensuring that the event is triggered when the chunk is actually loaded.
+-
+-    /*
+-
+-
+-    @Inject(method = "method_17227", at = @At("HEAD"), remap = false)
+-    private void onChunkGeneratedStart(ChunkHolder chunkHolder, ChunkAccess chunkAccess, CallbackInfoReturnable<ChunkAccess> cir)
+-    {
+-        if (CHUNK_GENERATED.isNeeded() || CHUNK_LOADED.isNeeded())
+-        {
+-            generated.set(chunkHolder.getLastAvailable().getStatus() != ChunkStatus.FULL);
+-        }
+-        else
+-        {
+-            generated.set(null);
+-        }
+-    }
+-
+-    @Inject(method = "method_17227", at = @At("RETURN"), remap = false)
+-    private void onChunkGeneratedEnd(ChunkHolder chunkHolder, ChunkAccess chunk, CallbackInfoReturnable<CompletableFuture<ChunkResult<ChunkAccess>>> cir)
+-    {
+-        Boolean localGenerated = generated.get();
+-        if (localGenerated != null)
+-        {
+-            MinecraftServer server = this.level.getServer();
+-            int ticks = server.getTickCount();
+-            ChunkPos chpos = chunkHolder.getPos();
+-            // need to send these because if an app does something with that event, it may lock the thread
+-            // so better be safe and schedule it for later, aSaP
+-            if (CHUNK_GENERATED.isNeeded() && localGenerated)
+-            {
+-                server.tell(new TickTask(ticks, () -> CHUNK_GENERATED.onChunkEvent(this.level, chpos, true)));
+-            }
+-            if (CHUNK_LOADED.isNeeded())
+-            {
+-                server.tell(new TickTask(ticks, () -> CHUNK_LOADED.onChunkEvent(this.level, chpos, localGenerated)));
+-            }
+-        }
+-    }
+-
+-     */
+-
+-    /* simple but a version that doesn't guarantee that the chunk is actually loaded
+-    @Inject(method = "convertToFullChunk", at = @At("HEAD"))
+-    private void onChunkGeneratedEnd(ChunkHolder chunkHolder, CallbackInfoReturnable<CompletableFuture<ChunkResult<ChunkAccess>>> cir)
+-    {
+-        if (CHUNK_GENERATED.isNeeded() && chunkHolder.getCurrentChunk().getStatus() != ChunkStatus.FULL)
+-        {
+-            ChunkPos chpos = chunkHolder.getPos();
+-            this.world.getServer().execute(() -> CHUNK_GENERATED.onChunkEvent(this.world, chpos, true));
+-        }
+-        if (CHUNK_LOADED.isNeeded())
+-        {
+-            boolean generated = chunkHolder.getCurrentChunk().getStatus() != ChunkStatus.FULL;
+-            ChunkPos chpos = chunkHolder.getPos();
+-            this.world.getServer().execute(() -> CHUNK_LOADED.onChunkEvent(this.world, chpos, generated));
+-        }
+-    }
+-
+-    @Unique
+-    private void addTicket(ChunkPos pos, ChunkStatus status)
+-    {  // UNKNOWN
+-        this.distanceManager.addTicket(TicketType.UNKNOWN, pos, 33 + ChunkLevel.byStatus(status), pos);
+-    }
+-
+-    @Unique
+-    private void addTicket(ChunkPos pos)
+-    {
+-        this.addTicket(pos, ChunkStatus.EMPTY);
+-    }
+-
+-
+-    @Unique
+-    private void addRelightTicket(ChunkPos pos)
+-    {
+-        this.distanceManager.addRegionTicket(TicketType.LIGHT, pos, 1, pos);
+-    }
+-
+-    @Override
+-    public void releaseRelightTicket(ChunkPos pos)
+-    {
+-        this.mainThreadExecutor.tell(Util.name(
+-                () -> this.distanceManager.removeRegionTicket(TicketType.LIGHT, pos, 1, pos),
+-                () -> "release relight ticket " + pos
+-        ));
+-    }
+-
+-    @Unique
+-    private void tickTicketManager()
+-    {
+-        this.distanceManager.runAllUpdates((ChunkMap) (Object) this);
+-    }
+-
+-    @Unique
+-    private Set<ChunkPos> getExistingChunks(Set<ChunkPos> requestedChunks)
+-    {
+-        Map<String, RegionFile> regionCache = new HashMap<>();
+-        Set<ChunkPos> ret = new HashSet<>();
+-
+-        for (ChunkPos pos : requestedChunks)
+-        {
+-            if (WorldTools.canHasChunk(this.level, pos, regionCache, true))
+-            {
+-                ret.add(pos);
+-            }
+-        }
+-
+-        return ret;
+-    }
+-
+-
+-
+-    @Unique
+-    private Set<ChunkPos> loadExistingChunksFromDisk(Set<ChunkPos> requestedChunks)
+-    {
+-        Set<ChunkPos> existingChunks = this.getExistingChunks(requestedChunks);
+-        for (ChunkPos pos : existingChunks)
+-        {
+-            this.updatingChunkMap.get(pos.toLong()).getOrScheduleFuture(ChunkStatus.EMPTY, (ChunkMap) (Object) this);
+-        }
+-
+-        return existingChunks;
+-    }
+-
+-    @Unique
+-    private Set<ChunkPos> loadExistingChunks(Set<ChunkPos> requestedChunks, Object2IntMap<String> report)
+-    {
+-        if (report != null)
+-        {
+-            report.put("requested_chunks", requestedChunks.size());
+-        }
+-
+-        // Load all relevant ChunkHolders into this.currentChunkHolders
+-        // This will not trigger loading from disk yet
+-
+-        for (ChunkPos pos : requestedChunks)
+-        {
+-            this.addTicket(pos);
+-        }
+-
+-        this.tickTicketManager();
+-
+-        // Fetch all currently loaded chunks
+-
+-        Set<ChunkPos> loadedChunks = requestedChunks.stream().filter(
+-                pos -> this.updatingChunkMap.get(pos.toLong()).getLastAvailable() != null // all relevant ChunkHolders exist
+-        ).collect(Collectors.toSet());
+-
+-        if (report != null)
+-        {
+-            report.put("loaded_chunks", loadedChunks.size());
+-        }
+-
+-        // Load remaining chunks from disk
+-
+-        Set<ChunkPos> unloadedChunks = new HashSet<>(requestedChunks);
+-        unloadedChunks.removeAll(loadedChunks);
+-
+-        Set<ChunkPos> existingChunks = this.loadExistingChunksFromDisk(unloadedChunks);
+-
+-        existingChunks.addAll(loadedChunks);
+-
+-        return existingChunks;
+-    }
+-
+-    @Unique
+-    private Set<ChunkPos> loadExistingChunks(Set<ChunkPos> requestedChunks)
+-    {
+-        return this.loadExistingChunks(requestedChunks, null);
+-    }
+-
+-    @Unique
+-    private void waitFor(Future<?> future)
+-    {
+-        this.mainThreadExecutor.managedBlock(future::isDone);
+-    }
+-
+-    @Unique
+-    private void waitFor(List<? extends CompletableFuture<?>> futures)
+-    {
+-        this.waitFor(Util.sequenceFailFast(futures));
+-    }
+-
+-    @Unique
+-    private ChunkAccess getCurrentChunk(ChunkPos pos)
+-    {
+-        CompletableFuture<ChunkAccess> future = this.updatingChunkMap.get(pos.toLong()).getChunkToSave();
+-        this.waitFor(future);
+-
+-        return future.join();
+-    }
+-
++@Mixin(value = ChunkMap.class, remap = false)
++public abstract class ChunkMap_scarpetChunkCreationMixin implements ThreadedAnvilChunkStorageInterface {
+     @Override
+-    public void relightChunk(ChunkPos pos)
+-    {
+-        this.addTicket(pos);
+-        this.tickTicketManager();
+-        if (this.updatingChunkMap.get(pos.toLong()).getLastAvailable() == null) // chunk unloaded
+-        {
+-            if (WorldTools.canHasChunk(this.level, pos, null, true))
+-            {
+-                this.updatingChunkMap.get(pos.toLong()).getOrScheduleFuture(ChunkStatus.EMPTY, (ChunkMap) (Object) this);
+-            }
+-        }
+-        ChunkAccess chunk = this.getCurrentChunk(pos);
+-        if (!(chunk.getStatus().isOrAfter(ChunkStatus.LIGHT.getParent())))
+-        {
+-            return;
+-        }
+-        ((ServerLightingProviderInterface) this.lightEngine).removeLightData(chunk);
+-        this.addRelightTicket(pos);
+-        ChunkHolder chunkHolder = this.updatingChunkMap.get(pos.toLong());
+-        CompletableFuture<?> lightFuture = this.getChunkRangeFuture(chunkHolder, 1, (pos_) -> ChunkStatus.LIGHT)
+-                .thenCompose(results -> {
+-                            List<ChunkAccess> depList = results.orElse(null);
+-                            if (depList == null)
+-                            {
+-                                this.releaseRelightTicket(pos);
+-                                return CompletableFuture.completedFuture(ChunkResult.error(results::getError));
+-                            }
+-                            ((ServerLightingProviderInterface) this.lightEngine).relight(chunk);
+-                            return CompletableFuture.completedFuture(ChunkResult.of(depList));
+-                        }
+-                );
+-        this.waitFor(lightFuture);
++    public Map<String, Integer> regenerateChunkRegion(List<ChunkPos> positions) {
++        // Lophine - never replace a Moonrise holder, wait for generation, or remove
++        // region files underneath the entity, POI and chunk I/O schedulers.
++        return CarpetChunkReset.restore(((ChunkMap) (Object) this).level, positions);
+     }
+-
+-    /*
+-
+-    @Override
+-    public Map<String, Integer> regenerateChunkRegion(List<ChunkPos> requestedChunksList)
+-    {
+-        Object2IntMap<String> report = new Object2IntOpenHashMap<>();
+-        Set<ChunkPos> requestedChunks = new HashSet<>(requestedChunksList);
+-
+-        // Load requested chunks
+-
+-        Set<ChunkPos> existingChunks = this.loadExistingChunks(requestedChunks, report);
+-
+-        // Finish pending generation stages
+-        // This ensures that no generation events will be put back on the main thread after the chunks have been deleted
+-
+-        Set<ChunkAccess> affectedChunks = new HashSet<>();
+-
+-        for (ChunkPos pos : existingChunks)
+-        {
+-            affectedChunks.add(this.getCurrentChunk(pos));
+-        }
+-
+-        report.put("affected_chunks", affectedChunks.size());
+-
+-        // Load neighbors for light removal
+-
+-        Set<ChunkPos> neighbors = new HashSet<>();
+-
+-        for (ChunkAccess chunk : affectedChunks)
+-        {
+-            ChunkPos pos = chunk.getPos();
+-
+-            for (int x = -1; x <= 1; ++x)
+-            {
+-                for (int z = -1; z <= 1; ++z)
+-                {
+-                    if (x != 0 || z != 0)
+-                    {
+-                        ChunkPos nPos = new ChunkPos(pos.x + x, pos.z + z);
+-                        if (!requestedChunks.contains(nPos))
+-                        {
+-                            neighbors.add(nPos);
+-                        }
+-                    }
+-                }
+-            }
+-        }
+-
+-        this.loadExistingChunks(neighbors);
+-
+-        // Determine affected neighbors
+-
+-        Set<ChunkAccess> affectedNeighbors = new HashSet<>();
+-
+-        for (ChunkPos pos : neighbors)
+-        {
+-            ChunkAccess chunk = this.getCurrentChunk(pos);
+-
+-            if (chunk.getPersistedStatus().isOrAfter(ChunkStatus.LIGHT.getParent()))
+-            {
+-                affectedNeighbors.add(chunk);
+-            }
+-        }
+-
+-        // Unload affected chunks
+-
+-        for (ChunkAccess chunk : affectedChunks)
+-        {
+-            ChunkPos pos = chunk.getPos();
+-
+-            // remove entities
+-            long longPos = pos.toLong();
+-            if (chunk instanceof LevelChunk)
+-            {
+-                ((SimpleEntityLookupInterface<Entity>) ((ServerWorldInterface) level).getEntityLookupCMPublic()).getChunkEntities(pos).forEach(entity -> {
+-                    if (!(entity instanceof Player))
+-                    {
+-                        entity.discard();
+-                    }
+-                });
+-            }
+-
+-
+-            if (chunk instanceof LevelChunk)
+-            {
+-                ((LevelChunk) chunk).setLoaded(false);
+-            }
+-
+-            if (chunk instanceof LevelChunk)
+-            {
+-                this.level.unload((LevelChunk) chunk); // block entities only
+-            }
+-
+-            ((ServerLightingProviderInterface) this.lightEngine).invokeUpdateChunkStatus(pos);
+-            ((ServerLightingProviderInterface) this.lightEngine).removeLightData(chunk);
+-
+-            this.progressListener.onStatusChange(pos, null);
+-        }
+-
+-        // Replace ChunkHolders
+-
+-        for (ChunkAccess chunk : affectedChunks)
+-        {
+-            ChunkPos cPos = chunk.getPos();
+-            long pos = cPos.toLong();
+-
+-            ChunkHolder oldHolder = this.updatingChunkMap.remove(pos);
+-            ChunkHolder newHolder = new ChunkHolder(cPos, oldHolder.getTicketLevel(), level, this.lightEngine, this.queueSorter, (ChunkHolder.PlayerProvider) this);
+-            ((ChunkHolderInterface) newHolder).setDefaultProtoChunk(cPos, this.mainThreadExecutor, level); // enable chunk blending?
+-            this.updatingChunkMap.put(pos, newHolder);
+-
+-            ((ChunkTicketManagerInterface) this.distanceManager).replaceHolder(oldHolder, newHolder);
+-        }
+-
+-        this.modified = true;
+-        this.promoteChunkMap();
+-
+-
+-        // Force generation to previous states
+-        // This ensures that the world is in a consistent state after this method
+-        // Also, this is needed to ensure chunks are saved to disk
+-
+-        Map<ChunkPos, ChunkStatus> targetGenerationStatus = affectedChunks.stream().collect(
+-                Collectors.toMap(ChunkAccess::getPos, ChunkAccess::getPersistedStatus)
+-        );
+-
+-        for (Entry<ChunkPos, ChunkStatus> entry : targetGenerationStatus.entrySet())
+-        {
+-            this.addTicket(entry.getKey(), entry.getValue());
+-        }
+-
+-        this.tickTicketManager();
+-
+-        List<Pair<ChunkStatus, CompletableFuture<?>>> targetGenerationFutures = new ArrayList<>();
+-
+-        for (Entry<ChunkPos, ChunkStatus> entry : targetGenerationStatus.entrySet())
+-        {
+-            targetGenerationFutures.add(Pair.of(
+-                    entry.getValue(),
+-                    this.updatingChunkMap.get(entry.getKey().toLong()).getOrScheduleFuture(entry.getValue(), (ChunkMap) (Object) this)
+-            ));
+-        }
+-
+-        Map<ChunkStatus, List<CompletableFuture<?>>> targetGenerationFuturesGrouped = targetGenerationFutures.stream().collect(
+-                Collectors.groupingBy(
+-                        Pair::getKey,
+-                        Collectors.mapping(
+-                                Entry::getValue,
+-                                Collectors.toList()
+-                        )
+-                )
+-        );
+-
+-        for (ChunkStatus status : ChunkStatus.getStatusList())
+-        {
+-            List<CompletableFuture<?>> futures = targetGenerationFuturesGrouped.get(status);
+-
+-            if (futures == null)
+-            {
+-                continue;
+-            }
+-
+-            String statusName = BuiltInRegistries.CHUNK_STATUS.getKey(status).getPath();
+-
+-            report.put("layer_count_" + statusName, futures.size());
+-            long start = System.currentTimeMillis();
+-
+-            this.waitFor(futures);
+-
+-            report.put("layer_time_" + statusName, (int) (System.currentTimeMillis() - start));
+-        }
+-
+-
+-        report.put("relight_count", affectedNeighbors.size());
+-
+-        // Remove light for affected neighbors
+-
+-        for (ChunkAccess chunk : affectedNeighbors)
+-        {
+-            ((ServerLightingProviderInterface) this.lightEngine).removeLightData(chunk);
+-        }
+-
+-        // Schedule relighting of neighbors
+-
+-        for (ChunkAccess chunk : affectedNeighbors)
+-        {
+-            this.addRelightTicket(chunk.getPos());
+-        }
+-
+-        this.tickTicketManager();
+-
+-        List<CompletableFuture<?>> lightFutures = new ArrayList<>();
+-
+-        for (ChunkAccess chunk : affectedNeighbors)
+-        {
+-            ChunkPos pos = chunk.getPos();
+-
+-            lightFutures.add(this.getChunkRangeFuture(this.updatingChunkMap.get(pos.toLong()), 1, (pos_) -> ChunkStatus.LIGHT).thenCompose(
+-                    results -> {
+-                        List<ChunkAccess> depList = results.orElse(null);
+-                        if (depList == null)
+-                        {
+-                            this.releaseRelightTicket(pos);
+-                            return CompletableFuture.completedFuture(ChunkResult.error(results::getError));
+-                        }
+-                        ((ServerLightingProviderInterface) this.lightEngine).relight(chunk);
+-                        return CompletableFuture.completedFuture(ChunkResult.of(depList));
+-                    }
+-            ));
+-        }
+-
+-
+-        long relightStart = System.currentTimeMillis();
+-
+-        this.waitFor(lightFutures);
+-
+-        report.put("relight_time", (int) (System.currentTimeMillis() - relightStart));
+-
+-        return report;
+-    }
+-
+-
+-
+-    @Override
+-    public Iterable<ChunkHolder> getChunksCM()
+-    {
+-        return getChunks();
+-    }
+-
+-     */
+ }
+diff --git a/src/main/java/carpet/mixins/LevelEntityGetterAdapter_scarpetMixin.java b/src/main/java/carpet/mixins/LevelEntityGetterAdapter_scarpetMixin.java
+index e84292e817c208654d9468296ad68e699b08d564..f4e5a1aa1c0e760fab3cbae2f10fb16396e20a33 100644
+--- a/src/main/java/carpet/mixins/LevelEntityGetterAdapter_scarpetMixin.java
++++ b/src/main/java/carpet/mixins/LevelEntityGetterAdapter_scarpetMixin.java
+@@ -1,31 +1,25 @@
+ package carpet.mixins;
+-import fun.bm.morninggloryclip.annotation.ExtendModule;
+-
+ 
++import ca.spottedleaf.moonrise.common.util.TickThread;
++import ca.spottedleaf.moonrise.patches.chunk_system.level.entity.EntityLookup;
+ import carpet.fakes.SimpleEntityLookupInterface;
+-import org.spongepowered.asm.mixin.Final;
++import fun.bm.morninggloryclip.annotation.ExtendModule;
++import net.minecraft.world.entity.Entity;
++import net.minecraft.world.level.ChunkPos;
+ import org.spongepowered.asm.mixin.Mixin;
+-import org.spongepowered.asm.mixin.Shadow;
+ 
+ import java.util.List;
+-import java.util.stream.Collectors;
+-import net.minecraft.world.level.ChunkPos;
+-import net.minecraft.world.level.entity.EntityAccess;
+-import net.minecraft.world.level.entity.EntitySection;
+-import net.minecraft.world.level.entity.EntitySectionStorage;
+-import net.minecraft.world.level.entity.LevelEntityGetterAdapter;
+ 
+ @ExtendModule(module = "carpet", part = "carpet")
+-@Mixin(LevelEntityGetterAdapter.class)
+-public class LevelEntityGetterAdapter_scarpetMixin<T extends EntityAccess> implements SimpleEntityLookupInterface<T>
+-{
+-
+-    @Shadow @Final private EntitySectionStorage<T> sectionStorage;
+-
++@Mixin(value = EntityLookup.class, remap = false)
++public abstract class LevelEntityGetterAdapter_scarpetMixin implements SimpleEntityLookupInterface<Entity> {
+     @Override
+-    public List<T> getChunkEntities(ChunkPos chpos) {
+-        return this.sectionStorage.getExistingSectionsInChunk(chpos.pack()).flatMap(EntitySection::getEntities).collect(Collectors.toList());
++    public List<Entity> getChunkEntities(ChunkPos pos) {
++        // Lophine - query the local Moonrise slice, including entities outside normal visibility.
++        EntityLookup lookup = (EntityLookup) (Object) this;
++        TickThread.ensureTickThread(lookup.world, pos.x(), pos.z(), "Scarpet chunk enumeration requires the chunk owner");
++        var slice = lookup.getChunk(pos.x(), pos.z());
++        if (slice == null) throw new IllegalStateException("Entity data is not resident");
++        return slice.isEmpty() ? List.of() : List.copyOf(slice.getAllEntities());
+     }
+ }
+-
+-
+diff --git a/src/main/java/carpet/script/api/WorldAccess.java b/src/main/java/carpet/script/api/WorldAccess.java
+index 0930379170d46f56b438311c6761eead9cbdb75e..cb2ae2d4e0526576b3da01e70089165b47a2ab57 100644
+--- a/src/main/java/carpet/script/api/WorldAccess.java
++++ b/src/main/java/carpet/script/api/WorldAccess.java
+@@ -1590,70 +1590,34 @@ public class WorldAccess
+             return result[0]; // preventing from lazy evaluating of the result in case a future completes later
+         });
+ 
+-        // todo maybe enable chunk blending?
+-        expression.addContextFunction("reset_chunk", -1, (c, t, lv) ->
+-        {
+-            return Value.NULL;
+-            /*
++        // Lophine - bounded, owner-local flat terrain regeneration. Reject the whole
++        // request if any position is unsupported or belongs to a different dimension.
++        expression.addContextFunction("reset_chunk", -1, (c, t, lv) -> {
+             CarpetContext cc = (CarpetContext) c;
+-            List<ChunkPos> requestedChunks = new ArrayList<>();
+-            if (lv.size() == 1)
+-            {
+-                //either one block or list of chunks
+-                Value first = lv.get(0);
+-                if (first instanceof final ListValue list)
+-                {
+-                    List<Value> listVal = list.getItems();
+-                    BlockArgument locator = BlockArgument.findIn(cc, listVal, 0);
+-                    requestedChunks.add(new ChunkPos(locator.block.getPos()));
+-                    while (listVal.size() > locator.offset)
+-                    {
+-                        locator = BlockArgument.findIn(cc, listVal, locator.offset);
+-                        requestedChunks.add(new ChunkPos(locator.block.getPos()));
+-                    }
+-                }
+-                else
+-                {
+-                    BlockArgument locator = BlockArgument.findIn(cc, Collections.singletonList(first), 0);
+-                    requestedChunks.add(new ChunkPos(locator.block.getPos()));
++            int maximum = fun.bm.lophine.carpet.CarpetChunkReset.MAX_CHUNKS;
++            boolean list = lv.size() == 1 && lv.getFirst() instanceof ListValue;
++            List<Value> args = list ? ((ListValue) lv.getFirst()).getItems() : lv;
++            List<ChunkPos> points = new ArrayList<>();
++            for (int offset = 0; offset < args.size();) {
++                BlockArgument location = BlockArgument.findIn(cc, args, offset);
++                if (location.block.getPos() == null || location.block.getWorld() != cc.level())
++                    throw new InternalExpressionException("reset_chunk requires positions in the current dimension");
++                points.add(ChunkPos.containing(location.block.getPos()));
++                if (points.size() > (list ? maximum : 2)) throw new InternalExpressionException("Too many reset_chunk positions");
++                offset = location.offset;
++            }
++            if (!list && points.size() == 2) {
++                ChunkPos a = points.getFirst(), b = points.getLast();
++                if ((1L + Math.abs(a.x() - b.x())) * (1L + Math.abs(a.z() - b.z())) > maximum)
++                    throw new InternalExpressionException("reset_chunk area exceeds the chunk limit");
++                points.clear();
++                for (int x = Math.min(a.x(), b.x()); x <= Math.max(a.x(), b.x()); x++) {
++                    for (int z = Math.min(a.z(), b.z()); z <= Math.max(a.z(), b.z()); z++) points.add(new ChunkPos(x, z));
+                 }
+             }
+-            else
+-            {
+-                BlockArgument locator = BlockArgument.findIn(cc, lv, 0);
+-                ChunkPos from = new ChunkPos(locator.block.getPos());
+-                if (lv.size() > locator.offset)
+-                {
+-                    locator = BlockArgument.findIn(cc, lv, locator.offset);
+-                    ChunkPos to = new ChunkPos(locator.block.getPos());
+-                    int xmax = Math.max(from.x, to.x);
+-                    int zmax = Math.max(from.z, to.z);
+-                    for (int x = Math.min(from.x, to.x); x <= xmax; x++)
+-                    {
+-                        for (int z = Math.min(from.z, to.z); z <= zmax; z++)
+-                        {
+-                            requestedChunks.add(new ChunkPos(x, z));
+-                        }
+-                    }
+-                }
+-                else
+-                {
+-                    requestedChunks.add(from);
+-                }
+-            }
+-            ServerLevel world = cc.level();
+-            Value[] result = new Value[]{Value.NULL};
+-            ((CarpetContext) c).server().executeBlocking(() ->
+-            {
+-                Map<String, Integer> report = Vanilla.ChunkMap_regenerateChunkRegion(world.getChunkSource().chunkMap, requestedChunks);
+-                result[0] = MapValue.wrap(report.entrySet().stream().collect(Collectors.toMap(
+-                        e -> new StringValue(e.getKey()),
+-                        e -> new NumericValue(e.getValue())
+-                )));
+-            });
+-            return result[0];
+-
+-             */
++            Map<String, Integer> report = fun.bm.lophine.carpet.CarpetChunkReset.request(cc.source(), points);
++            return MapValue.wrap(report.entrySet().stream().collect(Collectors.toMap(
++                    e -> new StringValue(e.getKey()), e -> new NumericValue(e.getValue()))));
+         });
+ 
+         expression.addContextFunction("inhabited_time", -1, (c, t, lv) ->
+diff --git a/src/main/java/carpet/script/external/Vanilla.java b/src/main/java/carpet/script/external/Vanilla.java
+index 5b4f116f56491ef7db420ca29e39842bb9e1d72c..b642a0009d8f97d57b7cf6a40cd7b43d9605312f 100644
+--- a/src/main/java/carpet/script/external/Vanilla.java
++++ b/src/main/java/carpet/script/external/Vanilla.java
+@@ -88,7 +88,7 @@ public class Vanilla
+ 
+     public static Map<String, Integer> ChunkMap_regenerateChunkRegion(ChunkMap chunkMap, List<ChunkPos> requestedChunks)
+     {
+-        return Map.of(); //return ((ThreadedAnvilChunkStorageInterface) chunkMap).regenerateChunkRegion(requestedChunks);
++        return ((ThreadedAnvilChunkStorageInterface) chunkMap).regenerateChunkRegion(requestedChunks);
+     }
+ 
+     public static int NaturalSpawner_MAGIC_NUMBER()

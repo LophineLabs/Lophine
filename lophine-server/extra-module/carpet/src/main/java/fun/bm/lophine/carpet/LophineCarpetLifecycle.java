@@ -7,6 +7,7 @@ import carpet.script.CarpetEventServer;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.papermc.paper.threadedregions.RegionizedServer;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.Level;
 
 /**
  * Lifecycle work shared by the optional module's Mixin hooks.
@@ -47,6 +48,14 @@ public final class LophineCarpetLifecycle {
         // Work scheduled by this event starts on the next scheduler pass.
         if (server.tickRateManager().runsNormally()) {
             CarpetEventServer.Event.TICK.onTick(server);
+            // Legacy dimension ticks select a command context once per global tick.
+            // They do not grant region ownership or advance the level a second time.
+            if (CarpetEventServer.Event.NETHER_TICK.isNeeded() && server.getLevel(Level.NETHER) != null) {
+                CarpetEventServer.Event.NETHER_TICK.onTick(server);
+            }
+            if (CarpetEventServer.Event.ENDER_TICK.isNeeded() && server.getLevel(Level.END) != null) {
+                CarpetEventServer.Event.ENDER_TICK.onTick(server);
+            }
         }
     }
 }
