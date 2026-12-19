@@ -1,0 +1,505 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: mjiangmc <mjiangmc@gmail.com>
+Date: Fri, 18 Dec 2026 10:36:21 +0800
+Subject: [PATCH] Fix region threading access in tamed and trusting animal AI
+
+Guard owner, trusted, leash holder and target entity access in wolf owner-target goals, parrot shoulder riding, fox trusted defense and pathing, cat sleeping, pet follow and trader llama defense. Skip inaccessible entities instead of reading hurt records or blocks across worlds or regions. Replace Fox.isPathClear slope math with linear interpolation to avoid NaN coordinates.
+
+diff --git a/net/minecraft/world/entity/TamableAnimal.java b/net/minecraft/world/entity/TamableAnimal.java
+index 48aabb2645daf575158621e31def79037a66ba46..f6920056d06d86324fd8a80970c71ac613d726dd 100644
+--- a/net/minecraft/world/entity/TamableAnimal.java
++++ b/net/minecraft/world/entity/TamableAnimal.java
+@@ -254,7 +254,9 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+         LivingEntity owner = this.getOwner();
+         if (owner != null) {
+             // Folia start - region threading
+-            if (owner.isRemoved() || owner.level() != this.level()) {
++            if (owner.isRemoved()
++                || owner.level() != this.level()
++                || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) { // Lophine - region threading
+                 return;
+             }
+             // Folia end - region threading
+@@ -264,7 +266,10 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+ 
+     public boolean shouldTryTeleportToOwner() {
+         LivingEntity owner = this.getOwner();
+-        return owner != null && this.distanceToSqr(this.getOwner()) >= 144.0;
++        return owner != null
++            && owner.level() == this.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner) // Lophine - region threading
++            && this.distanceToSqr(owner) >= 144.0;
+     }
+ 
+     private void teleportToAroundBlockPos(final BlockPos targetPos) {
+@@ -329,7 +334,15 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+     }
+ 
+     public final boolean unableToMoveToOwner() {
+-        return this.isOrderedToSit() || this.isPassenger() || this.mayBeLeashed() || this.getOwner() != null && this.getOwner().isSpectator();
++        if (this.isOrderedToSit() || this.isPassenger() || this.mayBeLeashed()) {
++            return true;
++        }
++
++        LivingEntity owner = this.getOwner();
++        return owner != null
++            && owner.level() == this.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner) // Lophine - region threading
++            && owner.isSpectator();
+     }
+ 
+     protected boolean canFlyToOwner() {
+diff --git a/net/minecraft/world/entity/ai/goal/FollowOwnerGoal.java b/net/minecraft/world/entity/ai/goal/FollowOwnerGoal.java
+index 1cbfdaf981925c9862c8ead0e89535b915e1315c..de0ce01b5e939301586fd66cd411f23b0487ab14 100644
+--- a/net/minecraft/world/entity/ai/goal/FollowOwnerGoal.java
++++ b/net/minecraft/world/entity/ai/goal/FollowOwnerGoal.java
+@@ -34,9 +34,13 @@ public class FollowOwnerGoal extends Goal {
+     @Override
+     public boolean canUse() {
+         LivingEntity owner = this.tamable.getOwner();
+-        if (owner == null) {
++        // Lophine start - region threading - owner data may only be read from its own world and region thread
++        if (owner == null
++            || owner.level() != this.tamable.level()
++            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) {
+             return false;
+         }
++        // Lophine end - region threading
+ 
+         if (this.tamable.unableToMoveToOwner()) {
+             return false;
+@@ -54,7 +58,10 @@ public class FollowOwnerGoal extends Goal {
+     public boolean canContinueToUse() {
+         return !this.navigation.isDone()
+             && !this.tamable.unableToMoveToOwner()
+-            && !(this.owner.level() == this.tamable.level() && this.tamable.distanceToSqr(this.owner) <= this.stopDistance * this.stopDistance); // Folia - region threading - check level
++            && this.owner != null
++            && this.owner.level() == this.tamable.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.owner) // Lophine - region threading
++            && !(this.tamable.distanceToSqr(this.owner) <= this.stopDistance * this.stopDistance);
+     }
+ 
+     @Override
+@@ -73,6 +80,13 @@ public class FollowOwnerGoal extends Goal {
+ 
+     @Override
+     public void tick() {
++        // Lophine start - region threading
++        if (this.owner == null
++            || this.owner.level() != this.tamable.level()
++            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.owner)) {
++            return;
++        }
++        // Lophine end - region threading
+         boolean isOwnerFarAway = this.tamable.shouldTryTeleportToOwner();
+         if (!isOwnerFarAway) {
+             if (this.tamable.distanceToSqr(this.owner) <= 16 * 16) this.tamable.getLookControl().setLookAt(this.owner, 10.0F, this.tamable.getMaxHeadXRot()); // Paper - Limit pet look distance
+diff --git a/net/minecraft/world/entity/ai/goal/LandOnOwnersShoulderGoal.java b/net/minecraft/world/entity/ai/goal/LandOnOwnersShoulderGoal.java
+index f5a738b9c16dbbdd98bfde07a99038de0346ea21..a6a3ebc51dcdfce81725564e8487ff4ab994d308 100644
+--- a/net/minecraft/world/entity/ai/goal/LandOnOwnersShoulderGoal.java
++++ b/net/minecraft/world/entity/ai/goal/LandOnOwnersShoulderGoal.java
+@@ -15,6 +15,9 @@ public class LandOnOwnersShoulderGoal extends Goal {
+     public boolean canUse() {
+         if (!(this.entity.getOwner() instanceof ServerPlayer owner)) {
+             return false;
++        } else if (owner.level() != this.entity.level()
++            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) { // Lophine - region threading
++            return false;
+         } else {
+             boolean ownerThatCanBeSatOn = !owner.isSpectator() && !owner.getAbilities().flying && !owner.isInWater() && !owner.isInPowderSnow;
+             return !this.entity.isOrderedToSit() && ownerThatCanBeSatOn && this.entity.canSitOnShoulder();
+@@ -34,7 +37,10 @@ public class LandOnOwnersShoulderGoal extends Goal {
+     @Override
+     public void tick() {
+         if (!this.isSittingOnShoulder && !this.entity.isInSittingPose() && !this.entity.isLeashed()) {
+-            if (this.entity.getOwner() instanceof ServerPlayer owner && this.entity.getBoundingBox().intersects(owner.getBoundingBox())) {
++            if (this.entity.getOwner() instanceof ServerPlayer owner
++                && owner.level() == this.entity.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner) // Lophine - region threading
++                && this.entity.getBoundingBox().intersects(owner.getBoundingBox())) {
+                 this.isSittingOnShoulder = this.entity.setEntityOnShoulder(owner);
+             }
+         }
+diff --git a/net/minecraft/world/entity/ai/goal/SitWhenOrderedToGoal.java b/net/minecraft/world/entity/ai/goal/SitWhenOrderedToGoal.java
+index 6eefeaf1b33d62e72ee5432de50d06bfe48153c4..c590ca0604601aa46468c0ab01661c2658c5921a 100644
+--- a/net/minecraft/world/entity/ai/goal/SitWhenOrderedToGoal.java
++++ b/net/minecraft/world/entity/ai/goal/SitWhenOrderedToGoal.java
+@@ -35,6 +35,7 @@ public class SitWhenOrderedToGoal extends Goal {
+         LivingEntity owner = this.mob.getOwner();
+         return owner == null
+             || owner.level() != this.mob.level()
++            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner) // Lophine - region threading
+             || (!(this.mob.distanceToSqr(owner) < 144.0) || owner.getLastHurtByMob() == null) && orderedToSit;
+     }
+ 
+diff --git a/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java b/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
+index dfd92c98b09d118199aa3c7b5d46f354cc8b8b01..dc991210636ed9fb5e498055d06cd65da382e76c 100644
+--- a/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
++++ b/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
+@@ -23,19 +23,30 @@ public class OwnerHurtByTargetGoal extends TargetGoal {
+     public boolean canUse() {
+         if (this.tameAnimal.isTame() && !this.tameAnimal.isOrderedToSit()) {
+             LivingEntity owner = this.tameAnimal.getOwner();
+-            if (owner == null) {
++            // Lophine start - region threading - owner data may only be read from its own world and region thread
++            if (owner == null
++                || owner.level() != this.tameAnimal.level()
++                || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) {
+                 return false;
+-            } else {
+-                DamageSource lastDamageSource = owner.getLastDamageSource(100);
+-                if (lastDamageSource != null && !lastDamageSource.is(DamageTypeTags.NO_WOLF_RETALIATION)) {
+-                    this.ownerLastHurtBy = owner.getLastHurtByMob();
+-                    int ts = owner.getLastHurtByMobTimestamp();
+-                    return ts != this.timestamp
+-                        && this.canAttack(this.ownerLastHurtBy, TargetingConditions.DEFAULT)
+-                        && this.tameAnimal.wantsToAttack(this.ownerLastHurtBy, owner);
+-                } else {
++            }
++            // Lophine end - region threading
++            DamageSource lastDamageSource = owner.getLastDamageSource(100);
++            if (lastDamageSource != null && !lastDamageSource.is(DamageTypeTags.NO_WOLF_RETALIATION)) {
++                LivingEntity ownerLastHurtBy = owner.getLastHurtByMob();
++                // Lophine start - region threading
++                if (ownerLastHurtBy == null
++                    || ownerLastHurtBy.level() != this.tameAnimal.level()
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ownerLastHurtBy)) {
+                     return false;
+                 }
++                // Lophine end - region threading
++                this.ownerLastHurtBy = ownerLastHurtBy;
++                int ts = owner.getLastHurtByMobTimestamp();
++                return ts != this.timestamp
++                    && this.canAttack(this.ownerLastHurtBy, TargetingConditions.DEFAULT)
++                    && this.tameAnimal.wantsToAttack(this.ownerLastHurtBy, owner);
++            } else {
++                return false;
+             }
+         } else {
+             return false;
+@@ -44,11 +55,19 @@ public class OwnerHurtByTargetGoal extends TargetGoal {
+ 
+     @Override
+     public void start() {
+-        this.mob.setTarget(this.ownerLastHurtBy, org.bukkit.event.entity.EntityTargetEvent.TargetReason.TARGET_ATTACKED_OWNER); // CraftBukkit - reason
++        // Lophine start - region threading - revalidate before accessing the target and owner
++        if (this.ownerLastHurtBy != null
++            && this.ownerLastHurtBy.level() == this.tameAnimal.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.ownerLastHurtBy)) {
++            this.mob.setTarget(this.ownerLastHurtBy, org.bukkit.event.entity.EntityTargetEvent.TargetReason.TARGET_ATTACKED_OWNER); // CraftBukkit - reason
++        }
+         LivingEntity owner = this.tameAnimal.getOwner();
+-        if (owner != null) {
++        if (owner != null
++            && owner.level() == this.tameAnimal.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) {
+             this.timestamp = owner.getLastHurtByMobTimestamp();
+         }
++        // Lophine end - region threading
+ 
+         super.start();
+     }
+diff --git a/net/minecraft/world/entity/ai/goal/target/OwnerHurtTargetGoal.java b/net/minecraft/world/entity/ai/goal/target/OwnerHurtTargetGoal.java
+index dc73325928444f5cee8f468754957368be9d30c7..b9f0822319c0f2d2f86e836c177579188bbfd556 100644
+--- a/net/minecraft/world/entity/ai/goal/target/OwnerHurtTargetGoal.java
++++ b/net/minecraft/world/entity/ai/goal/target/OwnerHurtTargetGoal.java
+@@ -21,11 +21,23 @@ public class OwnerHurtTargetGoal extends TargetGoal {
+     public boolean canUse() {
+         if (this.tameAnimal.isTame() && !this.tameAnimal.isOrderedToSit()) {
+             LivingEntity owner = this.tameAnimal.getOwner();
+-            if (owner == null) {
++            // Lophine start - region threading - owner data may only be read from its own world and region thread
++            if (owner == null
++                || owner.level() != this.tameAnimal.level()
++                || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) {
+                 return false;
+             }
++            // Lophine end - region threading
+ 
+-            this.ownerLastHurt = owner.getLastHurtMob();
++            LivingEntity ownerLastHurt = owner.getLastHurtMob();
++            // Lophine start - region threading
++            if (ownerLastHurt == null
++                || ownerLastHurt.level() != this.tameAnimal.level()
++                || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ownerLastHurt)) {
++                return false;
++            }
++            // Lophine end - region threading
++            this.ownerLastHurt = ownerLastHurt;
+             int ts = owner.getLastHurtMobTimestamp();
+             return ts != this.timestamp
+                 && this.canAttack(this.ownerLastHurt, TargetingConditions.DEFAULT)
+@@ -37,11 +49,19 @@ public class OwnerHurtTargetGoal extends TargetGoal {
+ 
+     @Override
+     public void start() {
+-        this.mob.setTarget(this.ownerLastHurt, org.bukkit.event.entity.EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET); // CraftBukkit - reason
++        // Lophine start - region threading - revalidate before accessing the target and owner
++        if (this.ownerLastHurt != null
++            && this.ownerLastHurt.level() == this.tameAnimal.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.ownerLastHurt)) {
++            this.mob.setTarget(this.ownerLastHurt, org.bukkit.event.entity.EntityTargetEvent.TargetReason.OWNER_ATTACKED_TARGET); // CraftBukkit - reason
++        }
+         LivingEntity owner = this.tameAnimal.getOwner();
+-        if (owner != null) {
++        if (owner != null
++            && owner.level() == this.tameAnimal.level()
++            && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) {
+             this.timestamp = owner.getLastHurtMobTimestamp();
+         }
++        // Lophine end - region threading
+ 
+         super.start();
+     }
+diff --git a/net/minecraft/world/entity/ai/goal/target/TargetGoal.java b/net/minecraft/world/entity/ai/goal/target/TargetGoal.java
+index 89765d720fdd810545e8c2010e05a002f87b0c7f..6303a8be87e303772644a5e0757c01e2ccb63e19 100644
+--- a/net/minecraft/world/entity/ai/goal/target/TargetGoal.java
++++ b/net/minecraft/world/entity/ai/goal/target/TargetGoal.java
+@@ -44,6 +44,12 @@ public abstract class TargetGoal extends Goal {
+             return false;
+         }
+ 
++        // Lophine start - region threading - do not access targets owned by another world or region
++        if (target.level() != this.mob.level() || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)) {
++            return false;
++        }
++        // Lophine end - region threading
++
+         if (!this.mob.canAttack(target)) {
+             return false;
+         }
+@@ -93,6 +99,12 @@ public abstract class TargetGoal extends Goal {
+             return false;
+         }
+ 
++        // Lophine start - region threading - do not access targets owned by another world or region
++        if (target.level() != this.mob.level() || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)) {
++            return false;
++        }
++        // Lophine end - region threading
++
+         if (!targetConditions.test(getServerLevel(this.mob), this.mob, target)) {
+             return false;
+         }
+diff --git a/net/minecraft/world/entity/animal/equine/TraderLlama.java b/net/minecraft/world/entity/animal/equine/TraderLlama.java
+index fb4cab83fd23c5561326a58683558e9a4219b0e9..5ed792e0eaeae656ebce66137106777664f23a08 100644
+--- a/net/minecraft/world/entity/animal/equine/TraderLlama.java
++++ b/net/minecraft/world/entity/animal/equine/TraderLlama.java
+@@ -147,8 +147,19 @@ public class TraderLlama extends Llama {
+                 return false;
+             } else if (!(this.llama.getLeashHolder() instanceof WanderingTrader owner)) {
+                 return false;
++            } else if (owner.level() != this.llama.level()
++                || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) { // Lophine - region threading
++                return false;
+             } else {
+-                this.ownerLastHurtBy = owner.getLastHurtByMob();
++                LivingEntity ownerLastHurtBy = owner.getLastHurtByMob();
++                // Lophine start - region threading
++                if (ownerLastHurtBy == null
++                    || ownerLastHurtBy.level() != this.llama.level()
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ownerLastHurtBy)) {
++                    return false;
++                }
++                // Lophine end - region threading
++                this.ownerLastHurtBy = ownerLastHurtBy;
+                 int timeStamp = owner.getLastHurtByMobTimestamp();
+                 return timeStamp != this.timestamp && this.canAttack(this.ownerLastHurtBy, TargetingConditions.DEFAULT);
+             }
+@@ -156,10 +167,18 @@ public class TraderLlama extends Llama {
+ 
+         @Override
+         public void start() {
+-            this.mob.setTarget(this.ownerLastHurtBy, org.bukkit.event.entity.EntityTargetEvent.TargetReason.TARGET_ATTACKED_OWNER); // CraftBukkit
+-            if (this.llama.getLeashHolder() instanceof WanderingTrader wanderingTrader) {
++            // Lophine start - region threading - revalidate before accessing the target and leash holder
++            if (this.ownerLastHurtBy != null
++                && this.ownerLastHurtBy.level() == this.llama.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.ownerLastHurtBy)) {
++                this.mob.setTarget(this.ownerLastHurtBy, org.bukkit.event.entity.EntityTargetEvent.TargetReason.TARGET_ATTACKED_OWNER); // CraftBukkit
++            }
++            if (this.llama.getLeashHolder() instanceof WanderingTrader wanderingTrader
++                && wanderingTrader.level() == this.llama.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(wanderingTrader)) {
+                 this.timestamp = wanderingTrader.getLastHurtByMobTimestamp();
+             }
++            // Lophine end - region threading
+ 
+             super.start();
+         }
+diff --git a/net/minecraft/world/entity/animal/feline/Cat.java b/net/minecraft/world/entity/animal/feline/Cat.java
+index ef8ba708d2ba9d546e9c24253560b71618b2c691..a0e1d5937dd26ba97f6a4cec0ffdb037dac904e2 100644
+--- a/net/minecraft/world/entity/animal/feline/Cat.java
++++ b/net/minecraft/world/entity/animal/feline/Cat.java
+@@ -547,6 +547,12 @@ public class Cat extends TamableAnimal {
+             LivingEntity owner = this.cat.getOwner();
+             if (owner instanceof Player playerOwner) {
+                 this.ownerPlayer = playerOwner;
++                // Lophine start - region threading - owner data may only be read from its own world and region thread
++                if (owner.level() != this.cat.level()
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)) {
++                    return false;
++                }
++                // Lophine end - region threading
+                 if (!owner.isSleeping()) {
+                     return false;
+                 }
+@@ -583,6 +589,8 @@ public class Cat extends TamableAnimal {
+             return this.cat.isTame()
+                 && !this.cat.isOrderedToSit()
+                 && this.ownerPlayer != null
++                && this.ownerPlayer.level() == this.cat.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.ownerPlayer) // Lophine - region threading
+                 && this.ownerPlayer.isSleeping()
+                 && this.goalPos != null
+                 && !this.spaceIsOccupied();
+@@ -599,11 +607,16 @@ public class Cat extends TamableAnimal {
+         @Override
+         public void stop() {
+             this.cat.setLying(false);
+-            if (this.ownerPlayer.getSleepTimer() >= 100
++            // Lophine start - region threading - owner data may only be read from its own world and region thread
++            if (this.ownerPlayer != null
++                && this.ownerPlayer.level() == this.cat.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.ownerPlayer)
++                && this.ownerPlayer.getSleepTimer() >= 100
+                 && this.cat.level().getRandom().nextFloat()
+                     < this.cat.level().environmentAttributes().getValue(EnvironmentAttributes.CAT_WAKING_UP_GIFT_CHANCE, this.cat.position())) {
+                 this.giveMorningGift();
+             }
++            // Lophine end - region threading
+ 
+             this.onBedTicks = 0;
+             this.cat.setRelaxStateOne(false);
+@@ -646,7 +659,10 @@ public class Cat extends TamableAnimal {
+ 
+         @Override
+         public void tick() {
+-            if (this.ownerPlayer != null && this.goalPos != null) {
++            if (this.ownerPlayer != null
++                && this.goalPos != null
++                && this.ownerPlayer.level() == this.cat.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.ownerPlayer)) { // Lophine - region threading
+                 this.cat.setInSittingPose(false);
+                 this.cat.getNavigation().moveTo(this.goalPos.getX(), this.goalPos.getY(), this.goalPos.getZ(), 1.1F);
+                 if (this.cat.distanceToSqr(this.ownerPlayer) < 2.5) {
+diff --git a/net/minecraft/world/entity/animal/fox/Fox.java b/net/minecraft/world/entity/animal/fox/Fox.java
+index b39ea6884d2fc7edba1bfad4f15616ca50fd1034..4c7ec63d4506f3d647795b9a40cf4d51088e6435 100644
+--- a/net/minecraft/world/entity/animal/fox/Fox.java
++++ b/net/minecraft/world/entity/animal/fox/Fox.java
+@@ -207,7 +207,13 @@ public class Fox extends Animal {
+             .addGoal(
+                 3,
+                 new Fox.DefendTrustedTargetGoal(
+-                    LivingEntity.class, false, false, (target, level) -> TRUSTED_TARGET_SELECTOR.test(target) && !this.trusts(target)
++                    LivingEntity.class,
++                    false,
++                    false,
++                    (target, level) -> target.level() == level
++                        && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target) // Lophine - region threading
++                        && TRUSTED_TARGET_SELECTOR.test(target)
++                        && !this.trusts(target)
+                 )
+             );
+     }
+@@ -736,14 +742,21 @@ public class Fox extends Animal {
+     }
+ 
+     public static boolean isPathClear(final Fox fox, final LivingEntity target) {
++        // Lophine start - region threading - do not read blocks towards a target owned by another world or region
++        if (target.level() != fox.level() || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)) {
++            return false;
++        }
++        // Lophine end - region threading
+         double zdiff = target.getZ() - fox.getZ();
+         double xdiff = target.getX() - fox.getX();
+-        double slope = zdiff / xdiff;
+         int increments = 6;
+ 
+-        for (int i = 0; i < 6; i++) {
+-            double z = slope == 0.0 ? 0.0 : zdiff * (i / 6.0F);
+-            double x = slope == 0.0 ? xdiff * (i / 6.0F) : z / slope;
++        for (int i = 0; i < increments; i++) {
++            double progress = (double)i / increments;
++            // Lophine start - linear interpolation avoids 0 / 0 NaN when X and Z match
++            double z = zdiff * progress;
++            double x = xdiff * progress;
++            // Lophine end - linear interpolation
+ 
+             for (int j = 1; j < 4; j++) {
+                 if (!fox.level().getBlockState(BlockPos.containing(fox.getX() + x, fox.getY() + j, fox.getZ() + z)).canBeReplaced()) {
+@@ -781,11 +794,27 @@ public class Fox extends Animal {
+ 
+             for (EntityReference<LivingEntity> trustedReference : Fox.this.getTrustedEntities().toList()) {
+                 LivingEntity trustedEntity = trustedReference.getEntity(level, LivingEntity.class);
+-                if (trustedEntity != null) {
++                // Lophine start - region threading - skip trusted entities owned by another world or region
++                if (trustedEntity == null
++                    || trustedEntity.level() != Fox.this.level()
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(trustedEntity)) {
++                    continue;
++                }
++                // Lophine end - region threading
++                LivingEntity trustedLastHurtBy = trustedEntity.getLastHurtByMob();
++                // Lophine start - region threading
++                if (trustedLastHurtBy == null
++                    || trustedLastHurtBy.level() != Fox.this.level()
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(trustedLastHurtBy)) {
++                    continue;
++                }
++                // Lophine end - region threading
++                int timestamp = trustedEntity.getLastHurtByMobTimestamp();
++                // Lophine - keep checking the remaining trusted entities when this one has no new target
++                if (timestamp != this.timestamp && this.canAttack(trustedLastHurtBy, this.targetConditions)) {
+                     this.trustedLastHurt = trustedEntity;
+-                    this.trustedLastHurtBy = trustedEntity.getLastHurtByMob();
+-                    int timestamp = trustedEntity.getLastHurtByMobTimestamp();
+-                    return timestamp != this.timestamp && this.canAttack(this.trustedLastHurtBy, this.targetConditions);
++                    this.trustedLastHurtBy = trustedLastHurtBy;
++                    return true;
+                 }
+             }
+ 
+@@ -794,11 +823,23 @@ public class Fox extends Animal {
+ 
+         @Override
+         public void start() {
+-            this.setTarget(this.trustedLastHurtBy);
+-            this.target = this.trustedLastHurtBy;
+-            if (this.trustedLastHurt != null) {
++            // Lophine start - region threading - revalidate before accessing the target and trusted entity
++            LivingEntity target = this.trustedLastHurtBy;
++            if (target != null
++                && target.level() == Fox.this.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target)) {
++                this.setTarget(target);
++                this.target = target;
++            } else {
++                this.setTarget(null);
++                this.target = null;
++            }
++            if (this.trustedLastHurt != null
++                && this.trustedLastHurt.level() == Fox.this.level()
++                && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this.trustedLastHurt)) {
+                 this.timestamp = this.trustedLastHurt.getLastHurtByMobTimestamp();
+             }
++            // Lophine end - region threading
+ 
+             Fox.this.playSound(SoundEvents.FOX_AGGRO, 1.0F, 1.0F);
+             Fox.this.setDefending(true);
+diff --git a/net/minecraft/world/entity/animal/parrot/ShoulderRidingEntity.java b/net/minecraft/world/entity/animal/parrot/ShoulderRidingEntity.java
+index 2649584fdceed2be6e1437ea0816f6c993f8cd2f..32b6bb142dfa2e140f36f92767d7e4061eb0904f 100644
+--- a/net/minecraft/world/entity/animal/parrot/ShoulderRidingEntity.java
++++ b/net/minecraft/world/entity/animal/parrot/ShoulderRidingEntity.java
+@@ -19,6 +19,11 @@ public abstract class ShoulderRidingEntity extends TamableAnimal {
+     }
+ 
+     public boolean setEntityOnShoulder(final ServerPlayer player) {
++        // Lophine start - region threading - do not access a player owned by another world or region
++        if (player.level() != this.level() || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) {
++            return false;
++        }
++        // Lophine end - region threading
+         try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(this.problemPath(), LOGGER)) {
+             TagValueOutput output = TagValueOutput.createWithContext(reporter, this.registryAccess());
+             this.saveWithoutId(output);
