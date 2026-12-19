@@ -1,8 +1,10 @@
 package fun.bm.lophine.carpet.org;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
+import carpet.script.external.ScarpetPlayerInventoryGate;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import fun.bm.lophine.carpet.CarpetFakePlayer;
 import fun.bm.lophine.carpet.CarpetPlayerActionPack;
 import fun.bm.lophine.carpet.CarpetServerClock;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
@@ -58,7 +60,7 @@ public final class OrgPlayerInventoryMenus {
                 .thenCompose(value -> value).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(snapshot -> OrgMenuNativeEffects.run(viewer, () -> {
                     if (snapshot == null || viewer.isRemoved() || viewer.isDeadOrDying() || viewer.containerMenu.containerId != previous || commandAccess && !allowedOnline(viewer, target))
                         return false;
-                    return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RemoteMenu(id, inventory, target, snapshot, -1, commandAccess), snapshot.title)).isPresent();
+                    return openSnapshot(viewer, target, snapshot, commandAccess);
                 })));
     }
 
@@ -150,12 +152,26 @@ public final class OrgPlayerInventoryMenus {
         if (target.isRemoved() || target.isDeadOrDying()) return false;
         if (viewer != target) {
             RemoteSnapshot snapshot = RemoteSnapshot.capture(target, ender, !ender && GeneralCompatConfig.playerCommandOpenPlayerInventoryGcaStyle);
-            return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RemoteMenu(id, inventory, target, snapshot, -1, commandAccess), snapshot.title)).isPresent();
+            return openSnapshot(viewer, target, snapshot, commandAccess);
         }
         return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> {
             if (ender) return new EnderMenu(id, inventory, target);
             return new PlayerMenu(id, inventory, target, GeneralCompatConfig.playerCommandOpenPlayerInventoryGcaStyle);
         }, playerTitle(target))).isPresent();
+    }
+
+    private static boolean canUseLocalFakeInventory(ServerPlayer viewer, ServerPlayer target) {
+        return target instanceof CarpetFakePlayer && !(viewer instanceof CarpetFakePlayer)
+                && valid(viewer, target) && !viewer.isRemoved() && !viewer.isDeadOrDying()
+                && viewer.level() == target.level() && viewer.distanceToSqr(target) <= 64.0
+                && !ScarpetPlayerInventoryGate.paused(viewer) && !ScarpetPlayerInventoryGate.paused(target);
+    }
+
+    private static boolean openSnapshot(ServerPlayer viewer, ServerPlayer target, RemoteSnapshot snapshot, boolean commandAccess) {
+        // Keep nearby interaction clicks on the owning region. A remote transfer blocks subsequent clicks until commit.
+        if (!commandAccess && !snapshot.ender && canUseLocalFakeInventory(viewer, target))
+            return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new PlayerMenu(id, inventory, target, snapshot.gca), snapshot.title)).isPresent();
+        return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RemoteMenu(id, inventory, target, snapshot, -1, commandAccess), snapshot.title)).isPresent();
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -638,6 +654,7 @@ public final class OrgPlayerInventoryMenus {
     }
 
     private static final class PlayerMenu extends ChestMenu {
+        private final ServerPlayer viewer;
         private final ServerPlayer target;
         private final Bridge bridge;
         private long lastClick = -1;
@@ -645,6 +662,7 @@ public final class OrgPlayerInventoryMenus {
 
         PlayerMenu(int id, Inventory inventory, ServerPlayer target, boolean gca) {
             super(MenuType.GENERIC_9x6, id, inventory, new Bridge(target, gca), 6);
+            this.viewer = (ServerPlayer) inventory.player;
             this.target = target;
             this.bridge = (Bridge) this.slots.getFirst().container;
             for (int index = 0; index < 54; index++) {
@@ -668,7 +686,7 @@ public final class OrgPlayerInventoryMenus {
 
         @Override
         public boolean stillValid(Player player) {
-            return valid(player, target);
+            return player == viewer && (viewer == target ? valid(viewer, target) : canUseLocalFakeInventory(viewer, target));
         }
 
         @Override
@@ -703,6 +721,7 @@ public final class OrgPlayerInventoryMenus {
 
         @Override
         public ItemStack quickMoveStack(Player player, int index) {
+            if (!stillValid(player)) return ItemStack.EMPTY;
             return quickMove(this, index, bridge.gca, this::moveItemStackTo);
         }
     }
@@ -745,13 +764,14 @@ public final class OrgPlayerInventoryMenus {
                 case FEET -> 3;
                 default -> -1;
             };
-            if (armor >= 0 && (!move.apply(stack, armor + 1, armor + 2, false) && !move.apply(stack, 18, 54, false)) && !move.apply(stack, 7, 8, false) && stack.isEmpty())
-                return ItemStack.EMPTY;
-            if ((stack.has(DataComponents.FOOD) || stack.has(DataComponents.DEATH_PROTECTION))
-                    && (!move.apply(stack, 7, 8, false) && !move.apply(stack, 18, 54, false) && !move.apply(stack, 1, 5, false)))
-                return ItemStack.EMPTY;
-            if (!move.apply(stack, 18, 54, false) && !move.apply(stack, 1, 5, false) && !move.apply(stack, 7, 8, false))
-                return ItemStack.EMPTY;
+            boolean moved;
+            if (armor >= 0)
+                moved = move.apply(stack, armor + 1, armor + 2, false) || move.apply(stack, 18, 54, false) || move.apply(stack, 7, 8, false);
+            else if (stack.has(DataComponents.FOOD) || stack.has(DataComponents.DEATH_PROTECTION))
+                moved = move.apply(stack, 7, 8, false) || move.apply(stack, 18, 54, false) || move.apply(stack, 1, 5, false);
+            else
+                moved = move.apply(stack, 18, 54, false) || move.apply(stack, 1, 5, false) || move.apply(stack, 7, 8, false);
+            if (!moved) return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
         else slot.setChanged();
