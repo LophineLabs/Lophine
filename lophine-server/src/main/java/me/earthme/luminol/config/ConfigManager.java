@@ -46,8 +46,10 @@ public class ConfigManager {
 
     public static void loadConfigFiles() {
         runTaskBeforeFinalLoad();
-        // Finalize loading
-        runForEachConfig(ConfigsInstance::finalizeLoadConfig);
+        // Finalization registers commands and permissions, including a synchronous
+        // refresh of Bukkit's default permission sets. Only publish one config at a
+        // time on the startup thread. File preloading and saving can still run in parallel.
+        configfiles.values().forEach(ConfigsInstance::finalizeLoadConfig);
         initialized = true;
     }
 
@@ -190,7 +192,8 @@ public class ConfigManager {
     }
 
     public static void reloadComments() {
-        runForEachConfig(config -> config.reload(false, false));
+        // A comment refresh also goes through finalizeLoadConfig and setupLatch.
+        configfiles.values().forEach(config -> config.reload(false, false));
     }
 
     /**
