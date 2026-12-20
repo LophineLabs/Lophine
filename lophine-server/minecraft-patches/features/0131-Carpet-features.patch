@@ -3474,7 +3474,7 @@ index eeac728466ab2ea2aa320dd2ff892542a6bbeee2..e5af51da6cc8e60f74cf1d16232b8ce3
  
      private Explosion.BlockInteraction getDestroyType(final GameRule<Boolean> gameRule) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 19420a8fa416c302320db0c1eb991c7495a0471f..a27fcbfc35b0ca3c4aa1934c3511f1cc53e805ec 100644
+index 0dc811287b1e4410ed88e0fa6f8c020276adbd04..28ae9803180cfe144208806915682279adbcdbf5 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -445,6 +445,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -3930,7 +3930,7 @@ index 19420a8fa416c302320db0c1eb991c7495a0471f..a27fcbfc35b0ca3c4aa1934c3511f1cc
          // reset player if needed, only after removal from world
          if (!alive) {
              ServerPlayer.this.reset();
-@@ -1986,8 +2046,20 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1999,8 +2059,20 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          return this;
      }
  
@@ -3938,7 +3938,7 @@ index 19420a8fa416c302320db0c1eb991c7495a0471f..a27fcbfc35b0ca3c4aa1934c3511f1cc
 +    protected java.util.concurrent.CompletableFuture<Entity> carpetTransformForAsyncTeleportFuture(ServerLevel destination, Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
 +        this.level().getCurrentWorldData().removeConnection(this);
 +        return carpet.script.external.ScarpetNativeRemovals.removalValue(this, () -> {
-+            this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
++            this.removeForAsyncTeleport(destination); // Lophine - void trades
 +            this.setServerLevel(destination);
 +            this.transform(pos, yaw, pitch, velocity);
 +            return this;
@@ -3980,10 +3980,10 @@ index 19420a8fa416c302320db0c1eb991c7495a0471f..a27fcbfc35b0ca3c4aa1934c3511f1cc
          this.containerMenu = this.inventoryMenu;
          // do not run close logic
      }
-@@ -2629,9 +2705,18 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
- 
-     @Override
-     public void doCloseContainer() {
+@@ -2648,9 +2724,18 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+                 return;
+             }
+         } // Lophine end - Configurable trading with the void
 -        this.containerMenu.removed(this);
 -        this.inventoryMenu.transferState(this.containerMenu);
 -        this.containerMenu = this.inventoryMenu;
@@ -4239,7 +4239,7 @@ index 5f9dbdc854296041d19566ec48ab9f8ac2e3ae4b..71d184614e2ba7aa67fa757ac6ba4546
      }
  
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index ba5c5a9cbe05bdbad51855d77b1e7e6e2ea62cc1..b44a660c664c7dbe71c14d921e12f7dc76ab3dc8 100644
+index 56c592e2dc62d21e4a977221b00dac6046a07583..2b16ec91f536bc6b96371360510f75ac65b91655 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -275,6 +275,9 @@ public class ServerGamePacketListenerImpl
@@ -4337,10 +4337,10 @@ index ba5c5a9cbe05bdbad51855d77b1e7e6e2ea62cc1..b44a660c664c7dbe71c14d921e12f7dc
              if (!menu.updateEffects(packet.primary(), packet.secondary())) {
                  this.disconnect(Component.translatable("multiplayer.disconnect.generic"), org.bukkit.event.player.PlayerKickEvent.Cause.ILLEGAL_ACTION); // Paper - kick event cause
                  LOGGER.warn("Player {} tried to set invalid beacon effects", this.player);
-@@ -1376,9 +1390,13 @@ public class ServerGamePacketListenerImpl
-         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
-         int selection = packet.getItem();
-         if (this.player.containerMenu instanceof MerchantMenu menu) {
+@@ -1380,9 +1394,13 @@ public class ServerGamePacketListenerImpl
+                 menu.sendAllDataToRemote();
+                 return;
+             }
 +            // Lophine - Carpet: run cancellable screen actions before the native event and mutation.
 +            if (carpet.script.external.ScarpetNativeContinuations.menuAction(this, packet, "select_trade",
 +                    () -> carpet.script.utils.ScreenActions.tradeData(selection), () -> this.handleSelectTrade(packet))) return;

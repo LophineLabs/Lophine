@@ -32,6 +32,7 @@ import java.net.http.HttpResponse;
 import java.nio.file.*;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -394,7 +395,7 @@ public class ServerI18nUtil {
         DeprecatedTranslationsInfo deprecatedTranslationsInfo = DeprecatedTranslationsInfo.loadFromDefaultResource();
         Map<String, String> map = new HashMap<>();
         parseTranslations(map::put);
-        loadLophineI18n(map::put);
+        loadLophineI18n(targetLangName, map::put);
         deprecatedTranslationsInfo.applyToMap(map);
         MarkdownI18n.reload(targetLangName);
         final Map<String, String> map1 = Map.copyOf(map);
@@ -422,26 +423,43 @@ public class ServerI18nUtil {
         };
     }
 
-    private static void loadLophineI18n(BiConsumer<String, String> bi) {
-        loadLophineI18nDefault(bi);
-        for (String targetPath : registeredLanguage.keySet()) {
-            String targetFile = targetPath + targetLangName + ".json";
-            if (Language.class.getResource(targetFile) != null) {
-                Language.parseTranslations(bi, targetFile);
+    static void loadLophineI18n(String locale, BiConsumer<String, String> output) {
+        loadLophineI18nDefault(output);
+        for (var registration : registeredLanguage.values()) {
+            loadBundledLanguage(registration.getFirst(), locale, output);
+        }
+    }
+
+    public static void loadLophineI18nDefault(BiConsumer<String, String> output) {
+        for (var registration : registeredLanguage.values()) {
+            for (String locale : registration.getSecond()) {
+                loadBundledLanguage(registration.getFirst(), locale, output);
             }
         }
     }
 
-    public static void loadLophineI18nDefault(BiConsumer<String, String> bi) {
-        for (Map.Entry<String, Pair<String, List<String>>> entry : registeredLanguage.entrySet()) {
-            String targetPath = entry.getKey();
-            for (String lang : entry.getValue().getSecond()) {
-                String targetFile = targetPath + lang + ".json";
-                if (Language.class.getResource(targetFile) != null) {
-                    Language.parseTranslations(bi, targetFile);
+    private static void loadBundledLanguage(String basePath, String locale, BiConsumer<String, String> output) {
+        String resource = basePath + locale + ".json";
+        if (Language.class.getResource(resource) != null) {
+            Language.parseTranslations(withLegacyConfigKeys(output), resource);
+        }
+    }
+
+    // Older Crowdin exports and custom templates used function.tnt for the misc.tnt settings.
+    // Prefer the corrected keys within each language, regardless of the order in the file.
+    private static BiConsumer<String, String> withLegacyConfigKeys(BiConsumer<String, String> output) {
+        var currentKeys = new HashSet<String>();
+        return (key, value) -> {
+            output.accept(key, value);
+            if (key.equals("lophine.misc.tnt") || key.startsWith("lophine.misc.tnt.")) {
+                currentKeys.add(key);
+            } else if (key.equals("lophine.function.tnt") || key.startsWith("lophine.function.tnt.")) {
+                String currentKey = key.replace("lophine.function.tnt", "lophine.misc.tnt");
+                if (!currentKeys.contains(currentKey)) {
+                    output.accept(currentKey, value);
                 }
             }
-        }
+        };
     }
 
     private static boolean isCustomLang() {
@@ -460,7 +478,7 @@ public class ServerI18nUtil {
         langPath = null;
         targetLangName = customLang;
         Map<String, String> custom = new HashMap<>();
-        boolean loaded = CustomLanguageLoader.loadJson(customLang, custom::put) && MarkdownI18n.reloadCustom(customLang);
+        boolean loaded = CustomLanguageLoader.loadJson(customLang, withLegacyConfigKeys(custom::put)) && MarkdownI18n.reloadCustom(customLang);
         if (!loaded) {
             logger.warn("Failed to load custom language, falling back to the built-in language");
             targetLangName = CustomLanguageLoader.TEMPLATE_LANG;
