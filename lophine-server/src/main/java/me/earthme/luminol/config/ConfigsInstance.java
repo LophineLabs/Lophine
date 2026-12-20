@@ -121,18 +121,16 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         if (needGlobal) {
             RegionizedServer.ensureGlobalTickThread("Reload " + baseConfigFile.getName() + " off global region thread!");
         }
-        synchronized (this) {
-            Object snapshot = hooks.beforeReload(this);
-            runUnloadTasks();
-            dropAllInstanced();
-            try {
-                preLoadConfig(keepComments);
-                finalizeLoadConfig();
-                hooks.afterReload(this, snapshot);
-                ConfigManager.reloadWorldOverlays(this);
-            } catch (Exception e) {
-                logger.error("Fail to load config file of {}.", name, e);
-            }
+        Object snapshot = hooks.beforeReload(this);
+        runUnloadTasks();
+        dropAllInstanced();
+        try {
+            preLoadConfig(keepComments);
+            finalizeLoadConfig();
+            hooks.afterReload(this, snapshot);
+            ConfigManager.reloadWorldOverlays(this);
+        } catch (Exception e) {
+            logger.error("Fail to load config file of {}.", name, e);
         }
     }
 
@@ -140,7 +138,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
      * Initialize configuration if this config not register in server load stage
      */
     @Override
-    public synchronized void initialize() throws IOException {
+    public void initialize() throws IOException {
         preLoadConfig(true);
         ConfigManager.acceptTransformedConfigs();
         ConfigManager.runTaskBeforeFinalLoad();
@@ -163,14 +161,14 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Clear all instantiated modules
      */
-    public synchronized void dropAllInstanced() {
+    public void dropAllInstanced() {
         allInstanced.clear();
     }
 
     /**
      * Run unload tasks for all modules
      */
-    public synchronized void runUnloadTasks() {
+    public void runUnloadTasks() {
         for (Object module : allInstanced.keySet()) {
             invokeNeedRunMethods(module, EnumRunnableType.ON_UNLOAD, null);
         }
@@ -179,7 +177,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Finalize configuration loading by calling @NeedRun(ON_LOADED) methods for all modules
      */
-    public synchronized void finalizeLoadConfig() {
+    public void finalizeLoadConfig() {
         for (Map.Entry<Object, Set<Exception>> entry : allInstanced.entrySet()) {
             invokeNeedRunMethods(entry.getKey(), EnumRunnableType.ON_LOADED, entry.getValue());
         }
@@ -244,7 +242,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Preload configuration with option to keep comments
      */
-    public synchronized void preLoadConfig(boolean keepComments) {
+    public void preLoadConfig(boolean keepComments) {
         baseConfigFolder.mkdirs();
 
         if (!baseConfigFile.exists()) {
@@ -1030,10 +1028,8 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Save configuration to file
      */
-    public synchronized void saveConfigs() {
-        if (configFileInstance != null) {
-            configFileInstance.save();
-        }
+    public void saveConfigs() {
+        configFileInstance.save();
     }
 
     /**
@@ -1338,7 +1334,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
     /**
      * Clean up unused configuration entries
      */
-    public synchronized void clean() {
+    public void clean() {
         Map<String, Object> validValues = new HashMap<>();
         Map<String, String> validComments = new HashMap<>();
         for (String key : defaultvalueMap.keySet()) {

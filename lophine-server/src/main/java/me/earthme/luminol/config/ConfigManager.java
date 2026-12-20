@@ -17,13 +17,13 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
 public class ConfigManager {
-    private static volatile boolean initialized = false;
+    private static boolean initialized = false;
     private static final ConfigsInstanceBuilder builder = new ConfigsInstanceBuilder();
-    private static final Map<String, ConfigsInstance> configfiles = Collections.synchronizedMap(new LinkedHashMap<>());
+    private static final Map<String, ConfigsInstance> configfiles = new HashMap<>();
     private static final Map<String, WorldConfigHolder> worldHolders = new ConcurrentHashMap<>();
     private static final Collection<Runnable> runnableBeforeFinalLoad = new ConcurrentLinkedQueue<>();
     private static final Set<TransformingConfig> needTransformedConfigs = ConcurrentHashMap.newKeySet();
-    private static final Set<Runnable> toRunLater = new LinkedHashSet<>();
+    private static final Set<Runnable> toRunLater = ConcurrentHashMap.newKeySet();
 
     /**
      * Register extra {@link ConfigsInstance}s with {@link #registerConfig} before calling this,
@@ -59,12 +59,8 @@ public class ConfigManager {
 
     public static void loadConfigFiles() {
         runTaskBeforeFinalLoad();
-        // Finalize loading sequentially on the startup thread so @NeedRun(ON_LOADED) hooks,
-        // command registration, and permission registration never race across config instances.
-        for (ConfigsInstance config : snapshotConfigs()) {
-            config.finalizeLoadConfig();
-        }
-        invokeRunLater();
+        // Finalize loading
+        runForEachConfig(ConfigsInstance::finalizeLoadConfig);
         initialized = true;
     }
 
@@ -104,7 +100,7 @@ public class ConfigManager {
     public static WorldConfigHolder loadWorldConfigs(@NotNull String worldName, @NotNull File worldFolder) {
         List<String> names = new ArrayList<>();
         List<WorldConfigInstance> loaded = new ArrayList<>();
-        for (ConfigsInstance config : snapshotConfigs()) {
+        for (ConfigsInstance config : configfiles.values()) {
             if (!config.isWorldConfig()) {
                 continue;
             }
@@ -207,22 +203,14 @@ public class ConfigManager {
     }
 
     public static void reloadComments() {
-        for (ConfigsInstance config : snapshotConfigs()) {
-            config.refreshComments();
-        }
-    }
-
-    private static List<ConfigsInstance> snapshotConfigs() {
-        synchronized (configfiles) {
-            return List.copyOf(configfiles.values());
-        }
+        runForEachConfig(config -> config.reload(false, false));
     }
 
     /**
      * Run {@code action} against every registered {@link ConfigsInstance} concurrently without waiting for them.
      */
     private static CompletableFuture<Void> submitForEachConfig(@NotNull Consumer<ConfigsInstance> action) {
-        return CompletableFuture.allOf(snapshotConfigs().stream()
+        return CompletableFuture.allOf(configfiles.values().stream()
                 .map(config -> CompletableFuture.runAsync(() -> action.accept(config)))
                 .toArray(CompletableFuture[]::new));
     }
@@ -236,20 +224,16 @@ public class ConfigManager {
     }
 
     public static void runLater(Runnable runnable) {
-        synchronized (toRunLater) {
-            toRunLater.add(runnable);
-        }
+        toRunLater.add(runnable);
     }
 
     public static void invokeRunLater() {
         final List<Runnable> tasks;
-        synchronized (toRunLater) {
-            if (toRunLater.isEmpty()) {
-                return;
-            }
-            tasks = new ArrayList<>(toRunLater);
-            toRunLater.clear();
+        if (toRunLater.isEmpty()) {
+            return;
         }
+        tasks = new ArrayList<>(toRunLater);
+        toRunLater.clear();
         tasks.forEach(Runnable::run);
     }
 }
