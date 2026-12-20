@@ -1,0 +1,69 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 11:19:04 +0800
+Subject: [PATCH] Cache BlockState PathType with tag reload epoch
+
+
+diff --git a/net/minecraft/server/ReloadableServerResources.java b/net/minecraft/server/ReloadableServerResources.java
+index f8a56118234a49b2ff186ab393e84b260f928325..92ce14ec307f81abb68ef5430a63bafe2f5e66f3 100644
+--- a/net/minecraft/server/ReloadableServerResources.java
++++ b/net/minecraft/server/ReloadableServerResources.java
+@@ -147,5 +147,6 @@ public class ReloadableServerResources {
+     public void updateComponentsAndStaticRegistryTags() {
+         this.postponedTags.forEach(Registry.PendingTags::apply);
+         this.newComponents.forEach(DataComponentInitializers.PendingComponents::apply);
++        net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase.pathTypeCacheEpoch++; // Lophine - invalidate cached WalkNodeEvaluator PathType on tag reload
+     }
+ }
+diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
+index 9528962b4fa3bd5c107f852dc96ec2a945a0c958..bfbffccb45615e88b0dec413b855bcf5fb488178 100644
+--- a/net/minecraft/world/level/block/state/BlockBehaviour.java
++++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
+@@ -644,6 +644,23 @@ public abstract class BlockBehaviour implements FeatureElement, net.caffeinemc.m
+         }
+ 
+         protected boolean shapeExceedsCube = true; // Paper - moved from actual method to here
++        // Lophine start - cache WalkNodeEvaluator PathType on BlockStateBase
++        public static volatile int pathTypeCacheEpoch;
++        private net.minecraft.world.level.pathfinder.@Nullable PathType cachedWalkPathType;
++        private volatile int cachedWalkPathTypeEpoch = -1;
++
++        public final net.minecraft.world.level.pathfinder.@Nullable PathType lophine$getCachedWalkPathType(final int epoch) {
++            if (this.cachedWalkPathTypeEpoch == epoch) {
++                return this.cachedWalkPathType;
++            }
++            return null;
++        }
++
++        public final void lophine$setCachedWalkPathType(final net.minecraft.world.level.pathfinder.PathType pathType, final int epoch) {
++            this.cachedWalkPathType = pathType;
++            this.cachedWalkPathTypeEpoch = epoch;
++        }
++        // Lophine end - cache WalkNodeEvaluator PathType on BlockStateBase
+         public void initCache() {
+             this.fluidState = this.owner.getFluidState(this.asState());
+             this.isRandomlyTicking = this.owner.isRandomlyTicking(this.asState());
+diff --git a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+index a9e7796af68a85a90dbc6ef7abef264186b97a55..6b2d050bdde5d7a423222645104dfb3e467625c6 100644
+--- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
++++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+@@ -515,6 +515,19 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+             return PathType.BLOCKED;
+         }
+         // Paper end
++        // Lophine start - cache WalkNodeEvaluator PathType on BlockStateBase
++        final int epoch = net.minecraft.world.level.block.state.BlockBehaviour.BlockStateBase.pathTypeCacheEpoch;
++        PathType cached = blockState.lophine$getCachedWalkPathType(epoch);
++        if (cached != null) {
++            return cached;
++        }
++        PathType computed = computePathTypeFromState(blockState);
++        blockState.lophine$setCachedWalkPathType(computed, epoch);
++        return computed;
++    }
++
++    private static PathType computePathTypeFromState(final BlockState blockState) {
++        // Lophine end - cache WalkNodeEvaluator PathType on BlockStateBase
+         Block block = blockState.getBlock();
+ 
+         for (PathType pathType : PathType.values()) {

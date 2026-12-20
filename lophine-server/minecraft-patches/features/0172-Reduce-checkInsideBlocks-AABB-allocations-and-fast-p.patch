@@ -1,0 +1,98 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 09:00:49 +0800
+Subject: [PATCH] Reduce checkInsideBlocks AABB allocations and fast-path
+ ServerDebugSubscribers
+
+
+diff --git a/net/minecraft/util/debug/ServerDebugSubscribers.java b/net/minecraft/util/debug/ServerDebugSubscribers.java
+index f646786e84c71cc3a53bb8ef5b9c36ed81b5d85e..32819ce66d3bf56e0cfa537ccbd4bbc20b3ac9fc 100644
+--- a/net/minecraft/util/debug/ServerDebugSubscribers.java
++++ b/net/minecraft/util/debug/ServerDebugSubscribers.java
+@@ -36,6 +36,9 @@ public class ServerDebugSubscribers {
+     }
+ 
+     public void broadcastToAll(final DebugSubscription<?> subscription, final Packet<?> packet) {
++        if (this.enabledSubscriptions.isEmpty()) {
++            return;
++        }
+         for (ServerPlayer player : this.getSubscribersFor(subscription)) {
+             player.connection.send(packet);
+         }
+@@ -46,6 +49,9 @@ public class ServerDebugSubscribers {
+     }
+ 
+     public boolean hasAnySubscriberFor(final DebugSubscription<?> subscription) {
++        if (this.enabledSubscriptions.isEmpty()) {
++            return false;
++        }
+         return !this.getSubscribersFor(subscription).isEmpty();
+     }
+ 
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index 968aa8b1b593b42cfe5588b313adf1f40bed7d8b..a7e108db4db985874d22f7af315a6dabae247538 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -2010,7 +2010,21 @@ public abstract class Entity
+         final LongSet visitedBlocks,
+         final int maxMovementIterations
+     ) {
+-        AABB deflatedBoundingBoxAtTarget = this.makeBoundingBox(to).deflate(1.0E-5F);
++        // Lophine start - avoid double AABB allocation in checkInsideBlocks
++        final AABB deflatedBoundingBoxAtTarget;
++        if (to.x == this.position.x && to.y == this.position.y && to.z == this.position.z) {
++            AABB cached = this.cachedDeflatedBB;
++            if (cached == null) {
++                cached = this.bb.deflate(1.0E-5F);
++                this.cachedDeflatedBB = cached;
++            }
++            deflatedBoundingBoxAtTarget = cached;
++        } else if (!(this instanceof net.minecraft.world.entity.monster.Shulker)) {
++            deflatedBoundingBoxAtTarget = this.dimensions.makeDeflatedBoundingBox(to, 1.0E-5F);
++        } else {
++            deflatedBoundingBoxAtTarget = this.makeBoundingBox(to).deflate(1.0E-5F);
++        }
++        // Lophine end
+         boolean movedFar = from.distanceToSqr(to) > Mth.square(0.9999900000002526);
+         boolean debugEntityBlockIntersections = this.level instanceof ServerLevel serverLevel
+             && serverLevel.getServer().debugSubscribers().hasAnySubscriberFor(DebugSubscriptions.ENTITY_BLOCK_INTERSECTIONS);
+@@ -6151,10 +6165,13 @@ public abstract class Entity
+                 );
+     }
+ 
++    private @Nullable AABB cachedDeflatedBB; // Lophine - cached deflated BB for checkInsideBlocks
++
+     public final void setBoundingBox(final AABB bb) {
+         // Gale start - VMP - skip entity move if movement is zero
+         if (!this.bb.equals(bb)) {
+             this.boundingBoxChanged = true;
++            this.cachedDeflatedBB = null; // Lophine - invalidate cached deflated BB
+         }
+         // Gale end - VMP - skip entity move if movement is zero
+         // CraftBukkit start - block invalid bounding boxes
+diff --git a/net/minecraft/world/entity/EntityDimensions.java b/net/minecraft/world/entity/EntityDimensions.java
+index 8575076c21c326f508f4825b6e0c61faade17933..1e43c7adadb7fea902d8bbf9c004ea61431e4b00 100644
+--- a/net/minecraft/world/entity/EntityDimensions.java
++++ b/net/minecraft/world/entity/EntityDimensions.java
+@@ -22,6 +22,21 @@ public record EntityDimensions(float width, float height, float eyeHeight, Entit
+         return new AABB(x - w, y, z - w, x + w, y + h, z + w);
+     }
+ 
++    // Lophine start - single-allocation deflated AABB for checkInsideBlocks
++    public AABB makeDeflatedBoundingBox(final Vec3 pos, final double deflate) {
++        float w = this.width / 2.0F;
++        float h = this.height;
++        return new AABB(
++            pos.x - w + deflate,
++            pos.y + deflate,
++            pos.z - w + deflate,
++            pos.x + w - deflate,
++            pos.y + h - deflate,
++            pos.z + w - deflate
++        );
++    }
++    // Lophine end
++
+     public EntityDimensions scale(final float scaleFactor) {
+         return this.scale(scaleFactor, scaleFactor);
+     }

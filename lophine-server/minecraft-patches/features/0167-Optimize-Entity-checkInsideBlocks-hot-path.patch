@@ -1,0 +1,165 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 11:19:04 +0800
+Subject: [PATCH] Optimize Entity checkInsideBlocks hot path
+
+
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index d951d55c0b024622f0f7d1ffc4044d466d723a20..968aa8b1b593b42cfe5588b313adf1f40bed7d8b 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -2014,13 +2014,21 @@ public abstract class Entity
+         boolean movedFar = from.distanceToSqr(to) > Mth.square(0.9999900000002526);
+         boolean debugEntityBlockIntersections = this.level instanceof ServerLevel serverLevel
+             && serverLevel.getServer().debugSubscribers().hasAnySubscriberFor(DebugSubscriptions.ENTITY_BLOCK_INTERSECTIONS);
+-        AtomicInteger iterations = new AtomicInteger();
+-        BlockGetter.forEachBlockIntersectedBetween(
+-            from,
+-            to,
+-            deflatedBoundingBoxAtTarget,
+-            (blockIntersection, iteration) -> {
+-                if (!this.isAlive()) {
++        // Lophine start - optimize checkInsideBlocks with chunk/section caching and zero AtomicInteger allocation
++        final class InsideBlockVisitor implements BlockGetter.BlockStepVisitor {
++            int iterations;
++            Level cachedLevel;
++            int lastChunkX = Integer.MIN_VALUE;
++            int lastChunkZ = Integer.MIN_VALUE;
++            int lastSectionY = Integer.MIN_VALUE;
++            net.minecraft.world.level.chunk.LevelChunk cachedChunk;
++            net.minecraft.world.level.chunk.LevelChunkSection[] cachedSections;
++            net.minecraft.world.level.chunk.LevelChunkSection cachedSection;
++            boolean cachedSectionOnlyAir;
++
++            @Override
++            public boolean visit(final BlockPos blockIntersection, final int iteration) {
++                if (!Entity.this.isAlive()) {
+                     return false;
+                 }
+ 
+@@ -2028,51 +2036,94 @@ public abstract class Entity
+                     return false;
+                 }
+ 
+-                // Folia start - region threading
+-                if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(Entity.this.level, blockIntersection, 16)) {
+-                    return false;
++                Level currentLevel = Entity.this.level;
++                int bx = blockIntersection.getX();
++                int by = blockIntersection.getY();
++                int bz = blockIntersection.getZ();
++                int chunkX = bx >> 4;
++                int chunkZ = bz >> 4;
++
++                if (currentLevel != this.cachedLevel || chunkX != this.lastChunkX || chunkZ != this.lastChunkZ) {
++                    // Folia start - region threading
++                    if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(currentLevel, blockIntersection, 16)) {
++                        return false;
++                    }
++                    // Folia end - region threading
++                    this.cachedLevel = currentLevel;
++                    this.lastChunkX = chunkX;
++                    this.lastChunkZ = chunkZ;
++                    this.cachedChunk = currentLevel.getChunkIfLoaded(chunkX, chunkZ);
++                    this.cachedSections = this.cachedChunk != null ? this.cachedChunk.getSections() : null;
++                    this.lastSectionY = Integer.MIN_VALUE;
++                }
++
++                this.iterations = iteration;
++                BlockState state;
++                if (this.cachedSections != null) {
++                    int sectionY = by >> 4;
++                    if (sectionY != this.lastSectionY) {
++                        this.lastSectionY = sectionY;
++                        int sectionIndex = this.cachedChunk.getSectionIndexFromSectionY(sectionY);
++                        if (sectionIndex >= 0 && sectionIndex < this.cachedSections.length) {
++                            this.cachedSection = this.cachedSections[sectionIndex];
++                            this.cachedSectionOnlyAir = this.cachedSection.hasOnlyAir();
++                        } else {
++                            this.cachedSection = null;
++                            this.cachedSectionOnlyAir = true;
++                        }
++                    }
++
++                    if (this.cachedSectionOnlyAir) {
++                        if (debugEntityBlockIntersections) {
++                            Entity.this.debugBlockIntersection((ServerLevel)currentLevel, blockIntersection.immutable(), false, false);
++                        }
++                        return true;
++                    }
++
++                    state = this.cachedSection.getBlockState(bx & 15, by & 15, bz & 15);
++                } else {
++                    state = currentLevel.getBlockState(blockIntersection);
+                 }
+-                // Folia end - region threading
+-                iterations.set(iteration);
+-                BlockState state = this.level().getBlockState(blockIntersection);
++
+                 if (state.isAir()) {
+                     if (debugEntityBlockIntersections) {
+-                        this.debugBlockIntersection((ServerLevel)this.level(), blockIntersection.immutable(), false, false);
++                        Entity.this.debugBlockIntersection((ServerLevel)currentLevel, blockIntersection.immutable(), false, false);
+                     }
+ 
+                     return true;
+                 } else {
+-                    VoxelShape intersectShape = state.getEntityInsideCollisionShape(this.level(), blockIntersection, this);
++                    VoxelShape intersectShape = state.getEntityInsideCollisionShape(currentLevel, blockIntersection, Entity.this);
+                     boolean insideBlock = intersectShape == Shapes.block()
+-                        || this.collidedWithShapeMovingFrom(from, to, intersectShape.move(new Vec3(blockIntersection)).toAabbs());
++                        || (!intersectShape.isEmpty()
++                            && Entity.this.collidedWithShapeMovingFrom(from, to, intersectShape.move(new Vec3(blockIntersection)).toAabbs()));
+                     FluidState fluidState = state.getFluidState();
+-                    boolean insideFluid = this.collidedWithFluid(fluidState, blockIntersection, from, to);
++                    boolean insideFluid = Entity.this.collidedWithFluid(fluidState, blockIntersection, from, to);
+                     if ((insideBlock || insideFluid) && visitedBlocks.add(blockIntersection.asLong())) {
+                         if (insideBlock) {
+                             try {
+                                 boolean isPrecise = movedFar || deflatedBoundingBoxAtTarget.intersects(blockIntersection);
+                                 effectCollector.advanceStep(iteration, blockIntersection); // Paper - track position inside effect was triggered on
+-                                state.entityInside(this.level(), blockIntersection, this, effectCollector, isPrecise);
++                                state.entityInside(currentLevel, blockIntersection, Entity.this, effectCollector, isPrecise);
+                                 BooleanSupplier centerPassedThroughBlock = () -> intersectShape.clip(from, to, blockIntersection) != null;
+-                                this.onInsideBlock(state, centerPassedThroughBlock);
++                                Entity.this.onInsideBlock(state, centerPassedThroughBlock);
+                             } catch (Throwable t) {
+                                 CrashReport report = CrashReport.forThrowable(t, "Colliding entity with block");
+                                 CrashReportCategory category = report.addCategory("Block being collided with");
+-                                CrashReportUtil.populateBlockDetails(category, this.level(), blockIntersection, state);
++                                CrashReportUtil.populateBlockDetails(category, currentLevel, blockIntersection, state);
+                                 CrashReportCategory entityCategory = report.addCategory("Entity being checked for collision");
+-                                this.fillCrashReportCategory(entityCategory);
++                                Entity.this.fillCrashReportCategory(entityCategory);
+                                 throw new ReportedException(report);
+                             }
+                         }
+ 
+                         if (insideFluid) {
+                             effectCollector.advanceStep(iteration, blockIntersection); // Paper - track position inside effect was triggered on
+-                            this.fluidInteraction.visitedFluidDuringMovement(fluidState.getType());
+-                            fluidState.entityInside(this.level(), blockIntersection, this, effectCollector);
++                            Entity.this.fluidInteraction.visitedFluidDuringMovement(fluidState.getType());
++                            fluidState.entityInside(currentLevel, blockIntersection, Entity.this, effectCollector);
+                         }
+ 
+                         if (debugEntityBlockIntersections) {
+-                            this.debugBlockIntersection((ServerLevel)this.level(), blockIntersection.immutable(), insideBlock, insideFluid);
++                            Entity.this.debugBlockIntersection((ServerLevel)currentLevel, blockIntersection.immutable(), insideBlock, insideFluid);
+                         }
+ 
+                         return true;
+@@ -2081,8 +2132,11 @@ public abstract class Entity
+                     }
+                 }
+             }
+-        );
+-        return iterations.get() + 1;
++        }
++        InsideBlockVisitor visitor = new InsideBlockVisitor();
++        BlockGetter.forEachBlockIntersectedBetween(from, to, deflatedBoundingBoxAtTarget, visitor);
++        return visitor.iterations + 1;
++        // Lophine end
+     }
+ 
+     private void debugBlockIntersection(final ServerLevel level, final BlockPos pos, final boolean insideBlock, final boolean insideFluid) {

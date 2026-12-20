@@ -1,0 +1,132 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 09:00:49 +0800
+Subject: [PATCH] Eliminate per-step BlockPos and EnumSet allocations in
+ WalkNodeEvaluator
+
+
+diff --git a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+index 6b2d050bdde5d7a423222645104dfb3e467625c6..0782200bc566db82203664175a000edb9887734f 100644
+--- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
++++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
+@@ -29,7 +29,12 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+     private static final double DEFAULT_MOB_JUMP_HEIGHT = 1.125;
+     private final Long2ObjectMap<PathType> pathTypesByPosCacheByMob = new Long2ObjectOpenHashMap<>();
+     private final Object2BooleanMap<AABB> collisionCache = new Object2BooleanOpenHashMap<>();
++    private static final PathType[] PATH_TYPE_VALUES = PathType.values();
++    private static final long FENCE_BIT = 1L << PathType.FENCE.ordinal();
++    private static final long UNPASSABLE_RAIL_BIT = 1L << PathType.UNPASSABLE_RAIL.ordinal();
+     private final Node[] reusableNeighbors = new Node[Direction.Plane.HORIZONTAL.length()];
++    private final BlockPos.MutableBlockPos reusableFloorPos = new BlockPos.MutableBlockPos();
++    private final BlockPos.MutableBlockPos reusableNeighborPos = new BlockPos.MutableBlockPos();
+ 
+     @Override
+     public void prepare(final PathNavigationRegion level, final Mob entity) {
+@@ -120,7 +125,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+             jumpSize = Mth.floor(Math.max(1.0F, this.mob.maxUpStep()));
+         }
+ 
+-        double posHeight = this.getFloorLevel(new BlockPos(pos.x, pos.y, pos.z));
++        double posHeight = this.getFloorLevel(this.reusableFloorPos.set(pos.x, pos.y, pos.z));
+ 
+         for (Direction direction : Direction.Plane.HORIZONTAL) {
+             Node node = this.findAcceptedNode(
+@@ -202,9 +207,14 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+ 
+     protected double getFloorLevel(final BlockPos pos) {
+         BlockGetter level = this.currentContext.level();
+-        return (this.canFloat() || this.isAmphibious()) && level.getFluidState(pos).is(FluidTags.ENTITY_FLOATABLE)
+-            ? pos.getY() + 0.5
+-            : getFloorLevel(level, pos);
++        if ((this.canFloat() || this.isAmphibious()) && level.getFluidState(pos).is(FluidTags.ENTITY_FLOATABLE)) {
++            return pos.getY() + 0.5;
++        }
++        // Lophine start - avoid pos.below() BlockPos allocation
++        BlockPos.MutableBlockPos below = this.reusableFloorPos.set(pos.getX(), pos.getY() - 1, pos.getZ());
++        VoxelShape shape = level.getBlockState(below).getCollisionShape(level, below);
++        return below.getY() + (shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y));
++        // Lophine end
+     }
+ 
+     public static double getFloorLevel(final BlockGetter level, final BlockPos pos) {
+@@ -227,7 +237,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+         final PathType blockPathTypeCurrent
+     ) {
+         Node best = null;
+-        BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
++        BlockPos.MutableBlockPos reusablePos = this.reusableNeighborPos;
+         double maxYTarget = this.getFloorLevel(reusablePos.set(x, y, z));
+         if (maxYTarget - nodeHeight > this.getMobJumpHeight()) {
+             return null;
+@@ -372,25 +382,57 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+         return this.pathTypesByPosCacheByMob.computeIfAbsent(BlockPos.asLong(x, y, z), k -> this.getPathTypeOfMob(this.currentContext, x, y, z, this.mob));
+     }
+ 
++    private long getPathTypeMaskWithinMobBB(final PathfindingContext context, final int x, final int y, final int z) {
++        long mask = 0L;
++        final BlockPos mobPosition = this.mob.blockPosition();
++        final boolean canPassDoors = this.canPassDoors();
++        final boolean canOpenAndPassDoors = canPassDoors && this.canOpenDoors();
++        for (int dx = 0; dx < this.entityWidth; dx++) {
++            for (int dy = 0; dy < this.entityHeight; dy++) {
++                for (int dz = 0; dz < this.entityDepth; dz++) {
++                    PathType blockType = this.getPathType(context, dx + x, dy + y, dz + z);
++                    if (blockType == PathType.DOOR_WOOD_CLOSED && canOpenAndPassDoors) {
++                        blockType = PathType.WALKABLE_DOOR;
++                    }
++                    if (blockType == PathType.DOOR_OPEN && !canPassDoors) {
++                        blockType = PathType.BLOCKED;
++                    }
++                    if (blockType == PathType.RAIL
++                        && this.getPathType(context, mobPosition.getX(), mobPosition.getY(), mobPosition.getZ()) != PathType.RAIL
++                        && this.getPathType(context, mobPosition.getX(), mobPosition.getY() - 1, mobPosition.getZ()) != PathType.RAIL) {
++                        blockType = PathType.UNPASSABLE_RAIL;
++                    }
++                    mask |= (1L << blockType.ordinal());
++                }
++            }
++        }
++        return mask;
++    }
++
+     @Override
+     public PathType getPathTypeOfMob(final PathfindingContext context, final int x, final int y, final int z, final Mob mob) {
+-        Set<PathType> blockTypes = this.getPathTypeWithinMobBB(context, x, y, z);
+-        if (blockTypes.size() == 1) {
+-            return blockTypes.iterator().next();
++        // Lophine start - zero-allocation PathType bitmask instead of EnumSet
++        final long mask = this.getPathTypeMaskWithinMobBB(context, x, y, z);
++        if (Long.bitCount(mask) == 1) {
++            return PATH_TYPE_VALUES[Long.numberOfTrailingZeros(mask)];
+         }
+ 
+-        if (blockTypes.contains(PathType.FENCE)) {
++        if ((mask & FENCE_BIT) != 0L) {
+             return PathType.FENCE;
+         }
+ 
+-        if (blockTypes.contains(PathType.UNPASSABLE_RAIL)) {
++        if ((mask & UNPASSABLE_RAIL_BIT) != 0L) {
+             return PathType.UNPASSABLE_RAIL;
+         }
+ 
+         PathType highestMalusPathTypeWithinBB = PathType.BLOCKED;
+         float highestMalusWithinBB = mob.getPathfindingMalus(highestMalusPathTypeWithinBB);
+ 
+-        for (PathType pathType : blockTypes) {
++        long remaining = mask;
++        while (remaining != 0L) {
++            int ordinal = Long.numberOfTrailingZeros(remaining);
++            remaining &= remaining - 1L;
++            PathType pathType = PATH_TYPE_VALUES[ordinal];
+             float malusForPathType = mob.getPathfindingMalus(pathType);
+             if (malusForPathType < 0.0F) {
+                 return pathType;
+@@ -401,6 +443,7 @@ public class WalkNodeEvaluator extends NodeEvaluator {
+                 highestMalusPathTypeWithinBB = pathType;
+             }
+         }
++        // Lophine end
+ 
+         PathType currentNodePathType = this.getPathType(context, x, y, z);
+         boolean isLargeMob = this.entityWidth > 1;
