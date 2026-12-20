@@ -228,11 +228,10 @@ public class ConfigManager {
     }
 
     public static void invokeRunLater() {
-        final List<Runnable> tasks;
         if (toRunLater.isEmpty()) {
             return;
         }
-        tasks = new ArrayList<>(toRunLater);
+        List<Runnable> tasks = List.copyOf(toRunLater);
         toRunLater.clear();
         tasks.forEach(Runnable::run);
     }
