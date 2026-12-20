@@ -250,8 +250,6 @@ public class ConfigManager {
             tasks = new ArrayList<>(toRunLater);
             toRunLater.clear();
         }
-        for (Runnable task : tasks) {
-            task.run();
-        }
+        tasks.forEach(Runnable::run);
     }
 }

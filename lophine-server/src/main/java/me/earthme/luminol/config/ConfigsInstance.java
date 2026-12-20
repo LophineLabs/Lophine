@@ -57,6 +57,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
 
     // Constants and state flags
     public volatile boolean alreadyInit = false;
+    private volatile boolean postingCommand = false;
     private CommentedFileConfig configFileInstance = null;
 
     /**
@@ -89,12 +90,17 @@ public class ConfigsInstance implements LuminolConfigsInstance {
      * Setup the configuration latch by registering the command
      */
     public synchronized void setupLatch() {
-        if (alreadyInit) {
+        if (alreadyInit || postingCommand) {
             return;
         }
-        ConfigCommand command = new ConfigCommand(name, commandName, this);
-        command.register();
-        alreadyInit = true;
+        Runnable runLater = () -> {
+            ConfigCommand command = new ConfigCommand(name, commandName, this);
+            command.register();
+            alreadyInit = true;
+            postingCommand = false;
+        };
+        ConfigManager.runLater(runLater);
+        postingCommand = true;
     }
 
     /**
