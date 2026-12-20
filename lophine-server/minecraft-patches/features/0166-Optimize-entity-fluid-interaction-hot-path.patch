@@ -1,0 +1,254 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 07:04:15 +0800
+Subject: [PATCH] Optimize entity fluid interaction hot path
+
+
+diff --git a/net/minecraft/world/entity/EntityFluidInteraction.java b/net/minecraft/world/entity/EntityFluidInteraction.java
+index ed6aa849a7ba718f673026c74a454f993f791ee5..b5a6d071573df9e6c56f905a2c16450afaa1476a 100644
+--- a/net/minecraft/world/entity/EntityFluidInteraction.java
++++ b/net/minecraft/world/entity/EntityFluidInteraction.java
+@@ -27,16 +27,33 @@ import org.jspecify.annotations.Nullable;
+ public class EntityFluidInteraction {
+     private final List<EntityFluidInteraction.Tracker> fluidTrackers = new ArrayList<>();
+     private final Reference2ObjectMap<TagKey<Fluid>, EntityFluidInteraction.CurrentAccumulator> currentAccumulators = new Reference2ObjectArrayMap<>();
++    // Lophine start - optimize EntityFluidInteraction allocations and section lookups
++    private final EntityFluidInteraction.CurrentAccumulator[] accumulatorArray;
++    private boolean hasAccumulatedCurrent;
++    // Lophine end - optimize EntityFluidInteraction allocations and section lookups
+ 
+     public EntityFluidInteraction(final Set<TagKey<Fluid>> fluidsWithCurrent) {
++        this.accumulatorArray = new EntityFluidInteraction.CurrentAccumulator[fluidsWithCurrent.size()]; // Lophine - optimize EntityFluidInteraction allocations and section lookups
++        int idx = 0; // Lophine - optimize EntityFluidInteraction allocations and section lookups
+         for (TagKey<Fluid> fluid : fluidsWithCurrent) {
+-            this.currentAccumulators.put(fluid, new EntityFluidInteraction.CurrentAccumulator());
++            EntityFluidInteraction.CurrentAccumulator accumulator = new EntityFluidInteraction.CurrentAccumulator(); // Lophine - optimize EntityFluidInteraction allocations and section lookups
++            this.currentAccumulators.put(fluid, accumulator);
++            this.accumulatorArray[idx++] = accumulator; // Lophine - optimize EntityFluidInteraction allocations and section lookups
+         }
+     }
+ 
+     public boolean update(final Entity entity, final boolean ignoreCurrent) {
+-        this.fluidTrackers.removeIf(EntityFluidInteraction.Tracker::reset);
+-        this.currentAccumulators.values().forEach(EntityFluidInteraction.CurrentAccumulator::reset);
++        // Lophine start - optimize EntityFluidInteraction allocations and section lookups
++        if (!this.fluidTrackers.isEmpty()) {
++            this.fluidTrackers.removeIf(EntityFluidInteraction.Tracker::reset);
++        }
++        if (this.hasAccumulatedCurrent) {
++            this.hasAccumulatedCurrent = false;
++            for (EntityFluidInteraction.CurrentAccumulator accumulator : this.accumulatorArray) {
++                accumulator.reset();
++            }
++        }
++        // Lophine end - optimize EntityFluidInteraction allocations and section lookups
+         AABB box = entity.getFluidInteractionBox();
+         if (box == null) {
+             return false;
+@@ -48,7 +65,8 @@ public class EntityFluidInteraction {
+         int x1 = Mth.ceil(box.maxX) - 1;
+         int y1 = Mth.ceil(box.maxY) - 1;
+         int z1 = Mth.ceil(box.maxZ) - 1;
+-        if (!hasFluidAndLoaded(entity.level(), x0 - 1, y0, z0 - 1, x1 + 1, y1, z1 + 1)) {
++        Level actualLevel = entity.level(); // Lophine - optimize EntityFluidInteraction allocations and section lookups
++        if (!hasFluidAndLoaded(actualLevel, x0 - 1, y0, z0 - 1, x1 + 1, y1, z1 + 1)) {
+             return false;
+         }
+ 
+@@ -59,17 +77,54 @@ public class EntityFluidInteraction {
+         Holder<Fluid> lastFluidType = null;
+         EntityFluidInteraction.Tracker tracker = null;
+         EntityFluidInteraction.CurrentAccumulator current = null;
+-        BlockGetter level = entity.level();
+         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
++        // Lophine start - cache chunk and section lookups during fluid scan
++        int lastChunkX = Integer.MIN_VALUE;
++        int lastChunkZ = Integer.MIN_VALUE;
++        ChunkAccess cachedChunk = null;
++        LevelChunkSection[] cachedSections = null;
++        int lastSectionY = Integer.MIN_VALUE;
++        LevelChunkSection cachedSection = null;
++        boolean cachedSectionHasFluid = false;
++        // Lophine end - cache chunk and section lookups during fluid scan
+ 
+         for (int x = x0; x <= x1; x++) {
++            int chunkX = SectionPos.blockToSectionCoord(x); // Lophine - cache chunk and section lookups during fluid scan
+             for (int y = y0; y <= y1; y++) {
++                int sectionY = SectionPos.blockToSectionCoord(y); // Lophine - cache chunk and section lookups during fluid scan
+                 for (int z = z0; z <= z1; z++) {
+-                    mutablePos.set(x, y, z);
+-                    FluidState fluidState = level.getFluidState(mutablePos);
++                    // Lophine start - cache chunk and section lookups during fluid scan
++                    int chunkZ = SectionPos.blockToSectionCoord(z);
++                    if (chunkX != lastChunkX || chunkZ != lastChunkZ) {
++                        lastChunkX = chunkX;
++                        lastChunkZ = chunkZ;
++                        cachedChunk = actualLevel.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
++                        cachedSections = cachedChunk != null ? cachedChunk.getSections() : null;
++                        lastSectionY = Integer.MIN_VALUE;
++                    }
++                    if (cachedSections == null) {
++                        continue;
++                    }
++                    if (sectionY != lastSectionY) {
++                        lastSectionY = sectionY;
++                        int sectionIndex = cachedChunk.getSectionIndexFromSectionY(sectionY);
++                        if (sectionIndex >= 0 && sectionIndex < cachedSections.length) {
++                            cachedSection = cachedSections[sectionIndex];
++                            cachedSectionHasFluid = cachedSection != null && cachedSection.hasFluid();
++                        } else {
++                            cachedSection = null;
++                            cachedSectionHasFluid = false;
++                        }
++                    }
++                    if (!cachedSectionHasFluid) {
++                        continue;
++                    }
++                    FluidState fluidState = cachedSection.getFluidState(x & 15, y & 15, z & 15);
++                    // Lophine end - cache chunk and section lookups during fluid scan
+                     if (!fluidState.isEmpty()) {
+-                        double fluidBottom = mutablePos.getY();
+-                        double fluidTop = fluidBottom + fluidState.getHeight(level, mutablePos);
++                        mutablePos.set(x, y, z); // Lophine - defer MutableBlockPos#set until fluid is present
++                        double fluidBottom = y;
++                        double fluidTop = fluidBottom + fluidState.getHeight(actualLevel, mutablePos);
+                         if (!(fluidTop < box.minY)) {
+                             Holder<Fluid> fluidType = fluidState.typeHolder();
+                             if (fluidType != lastFluidType) {
+@@ -81,7 +136,7 @@ public class EntityFluidInteraction {
+                             }
+ 
+                             if (x == eyeBlockX && z == eyeBlockZ && eyeY >= fluidBottom) {
+-                                double fluidTopForCamera = fluidBottom + fluidState.getHeightForCamera(level, mutablePos);
++                                double fluidTopForCamera = fluidBottom + fluidState.getHeightForCamera(actualLevel, mutablePos);
+                                 if (eyeY <= fluidTopForCamera) {
+                                     tracker.eyesInside = true;
+                                 }
+@@ -89,13 +144,14 @@ public class EntityFluidInteraction {
+ 
+                             tracker.height = Math.max(fluidTop - entityY, tracker.height);
+                             if (current != null) {
+-                                Vec3 flow = fluidState.getFlow(level, mutablePos);
++                                Vec3 flow = fluidState.getFlow(actualLevel, mutablePos);
+                                 current.height = Math.max(tracker.height, current.height);
+                                 if (current.height < 0.4) {
+-                                    flow = flow.scale(current.height);
++                                    current.accumulateScaled(flow, current.height); // Lophine - avoid Vec3 allocation
++                                } else {
++                                    current.accumulate(flow);
+                                 }
+-
+-                                current.accumulate(flow);
++                                this.hasAccumulatedCurrent = true; // Lophine - track active current accumulator
+                                 // CraftBukkit start - store last lava contact location
+                                 if (fluidState.is(net.minecraft.tags.FluidTags.LAVA)) {
+                                     entity.lastLavaContact = mutablePos.immutable();
+@@ -198,38 +254,91 @@ public class EntityFluidInteraction {
+ 
+     private static class CurrentAccumulator {
+         private double height;
+-        private Vec3 accumulatedCurrent = Vec3.ZERO;
++        // Lophine start - avoid Vec3 allocations in CurrentAccumulator
++        private double currentX;
++        private double currentY;
++        private double currentZ;
++        // Lophine end - avoid Vec3 allocations in CurrentAccumulator
+         private int currentCount;
+ 
+         public void reset() {
+             this.height = 0.0;
+-            this.accumulatedCurrent = Vec3.ZERO;
++            // Lophine start - avoid Vec3 allocations in CurrentAccumulator
++            this.currentX = 0.0;
++            this.currentY = 0.0;
++            this.currentZ = 0.0;
++            // Lophine end - avoid Vec3 allocations in CurrentAccumulator
+             this.currentCount = 0;
+         }
+ 
+         public void accumulate(final Vec3 flow) {
+-            this.accumulatedCurrent = this.accumulatedCurrent.add(flow);
++            // Lophine start - avoid Vec3 allocations in CurrentAccumulator
++            this.currentX += flow.x;
++            this.currentY += flow.y;
++            this.currentZ += flow.z;
++            // Lophine end - avoid Vec3 allocations in CurrentAccumulator
++            this.currentCount++;
++        }
++
++        // Lophine start - avoid Vec3 allocations in CurrentAccumulator
++        public void accumulateScaled(final Vec3 flow, final double factor) {
++            this.currentX += flow.x * factor;
++            this.currentY += flow.y * factor;
++            this.currentZ += flow.z * factor;
+             this.currentCount++;
+         }
++        // Lophine end - avoid Vec3 allocations in CurrentAccumulator
+ 
+         public void applyTo(final Entity entity, final double scale) {
+-            if (this.currentCount != 0 && !(this.accumulatedCurrent.lengthSqr() < 1.0E-5F)) {
+-                Vec3 impulse;
+-                if (!(entity instanceof Player)) {
+-                    impulse = this.accumulatedCurrent.normalize();
+-                } else {
+-                    impulse = this.accumulatedCurrent.scale(1.0 / this.currentCount);
+-                }
++            // Lophine start - avoid Vec3 allocations in CurrentAccumulator
++            if (this.currentCount != 0) {
++                double lengthSqr = this.currentX * this.currentX + this.currentY * this.currentY + this.currentZ * this.currentZ;
++                if (!(lengthSqr < 1.0E-5F)) {
++                    double impX;
++                    double impY;
++                    double impZ;
++                    if (!(entity instanceof Player)) {
++                        double len = Math.sqrt(lengthSqr);
++                        if (len < 1.0E-5F) {
++                            impX = 0.0;
++                            impY = 0.0;
++                            impZ = 0.0;
++                        } else {
++                            impX = this.currentX / len;
++                            impY = this.currentY / len;
++                            impZ = this.currentZ / len;
++                        }
++                    } else {
++                        double invCount = 1.0 / this.currentCount;
++                        impX = this.currentX * invCount;
++                        impY = this.currentY * invCount;
++                        impZ = this.currentZ * invCount;
++                    }
+ 
+-                Vec3 oldMovement = entity.getDeltaMovement();
+-                impulse = impulse.scale(scale);
+-                double min = 0.003;
+-                if (Math.abs(oldMovement.x) < 0.003 && Math.abs(oldMovement.z) < 0.003 && impulse.length() < 0.0045000000000000005) {
+-                    impulse = impulse.normalize().scale(0.0045000000000000005);
+-                }
++                    Vec3 oldMovement = entity.getDeltaMovement();
++                    impX *= scale;
++                    impY *= scale;
++                    impZ *= scale;
++                    if (Math.abs(oldMovement.x) < 0.003 && Math.abs(oldMovement.z) < 0.003) {
++                        double impLen = Math.sqrt(impX * impX + impY * impY + impZ * impZ);
++                        if (impLen < 0.0045000000000000005) {
++                            if (impLen < 1.0E-5F) {
++                                impX = 0.0;
++                                impY = 0.0;
++                                impZ = 0.0;
++                            } else {
++                                double factor = 0.0045000000000000005 / impLen;
++                                impX *= factor;
++                                impY *= factor;
++                                impZ *= factor;
++                            }
++                        }
++                    }
+ 
+-                entity.addDeltaMovement(impulse);
++                    entity.addDeltaMovement(new Vec3(impX, impY, impZ));
++                }
+             }
++            // Lophine end - avoid Vec3 allocations in CurrentAccumulator
+         }
+     }
+ 

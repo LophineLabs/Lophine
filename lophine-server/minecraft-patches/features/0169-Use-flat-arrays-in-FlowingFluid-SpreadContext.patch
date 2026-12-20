@@ -1,0 +1,135 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 07:04:16 +0800
+Subject: [PATCH] Use flat arrays in FlowingFluid SpreadContext
+
+
+diff --git a/net/minecraft/world/level/material/FlowingFluid.java b/net/minecraft/world/level/material/FlowingFluid.java
+index 4848a4a1e3cef41311da65e3318ee4014ec77aaf..d461bf27d14654700f9acc623d8054291f2b0e9a 100644
+--- a/net/minecraft/world/level/material/FlowingFluid.java
++++ b/net/minecraft/world/level/material/FlowingFluid.java
+@@ -571,56 +571,103 @@ public abstract class FlowingFluid extends Fluid {
+     }
+ 
+     protected class SpreadContext {
++        // Lophine start - replace SpreadContext HashMaps with flat primitive arrays
++        private static final int ARRAY_RADIUS = 5;
++        private static final int ARRAY_WIDTH = ARRAY_RADIUS * 2 + 1;
++        private static final int ARRAY_LEN = ARRAY_WIDTH * ARRAY_WIDTH;
+         private final BlockGetter level;
+-        private final BlockPos origin;
+-        private final Short2ObjectMap<BlockState> stateCache = new Short2ObjectOpenHashMap<>();
+-        private final Short2BooleanMap holeCache = new Short2BooleanOpenHashMap();
++        private final int originX;
++        private final int originZ;
++        private final BlockState[] stateArray = new BlockState[ARRAY_LEN];
++        private final byte[] holeArray = new byte[ARRAY_LEN];
++        private @org.jspecify.annotations.Nullable Short2ObjectMap<BlockState> fallbackStateCache;
++        private @org.jspecify.annotations.Nullable Short2BooleanMap fallbackHoleCache;
+ 
+         private SpreadContext(final BlockGetter level, final BlockPos origin) {
+             this.level = level;
+-            this.origin = origin;
++            this.originX = origin.getX();
++            this.originZ = origin.getZ();
++        }
++
++        private int getArrayIndex(final BlockPos pos) {
++            int dx = pos.getX() - this.originX + ARRAY_RADIUS;
++            int dz = pos.getZ() - this.originZ + ARRAY_RADIUS;
++            if (dx >= 0 && dx < ARRAY_WIDTH && dz >= 0 && dz < ARRAY_WIDTH) {
++                return dx * ARRAY_WIDTH + dz;
++            }
++            return -1;
+         }
+ 
+         public BlockState getBlockState(final BlockPos pos) {
+-            return this.getBlockState(pos, this.getCacheKey(pos));
++            return this.getBlockState(pos, true);
+         }
+ 
+         // Paper start - Prevent chunk loading from fluid flowing
+         public @org.jspecify.annotations.Nullable BlockState getBlockStateIfLoaded(BlockPos pos) {
+-            return this.getBlockState(pos, this.getCacheKey(pos), false);
++            return this.getBlockState(pos, false);
+         }
+         // Paper end - Prevent chunk loading from fluid flowing
+ 
+-        private BlockState getBlockState(final BlockPos pos, final short key) {
+-            // Paper start - Prevent chunk loading from fluid flowing
+-            return this.getBlockState(pos, key, true);
+-        }
+-
+-        private @org.jspecify.annotations.Nullable BlockState getBlockState(final BlockPos pos, final short key, final boolean load) {
+-            BlockState blockState = this.stateCache.get(key);
++        private @org.jspecify.annotations.Nullable BlockState getBlockState(final BlockPos pos, final boolean load) {
++            int idx = this.getArrayIndex(pos);
++            if (idx >= 0) {
++                BlockState blockState = this.stateArray[idx];
++                if (blockState == null) {
++                    blockState = load ? this.level.getBlockState(pos) : this.level.getBlockStateIfLoaded(pos);
++                    if (blockState != null) {
++                        this.stateArray[idx] = blockState;
++                    }
++                }
++                return blockState;
++            }
++            short key = this.getCacheKey(pos);
++            if (this.fallbackStateCache == null) {
++                this.fallbackStateCache = new Short2ObjectOpenHashMap<>();
++            }
++            BlockState blockState = this.fallbackStateCache.get(key);
+             if (blockState == null) {
+                 blockState = load ? this.level.getBlockState(pos) : this.level.getBlockStateIfLoaded(pos);
+                 if (blockState != null) {
+-                    this.stateCache.put(key, blockState);
++                    this.fallbackStateCache.put(key, blockState);
+                 }
+             }
+             return blockState;
+-            // Paper end - Prevent chunk loading from fluid flowing
+         }
+ 
+         public boolean isHole(final BlockPos pos) {
+-            return this.holeCache.computeIfAbsent(this.getCacheKey(pos), key -> {
+-                BlockState state = this.getBlockState(pos, key);
++            int idx = this.getArrayIndex(pos);
++            if (idx >= 0) {
++                byte cached = this.holeArray[idx];
++                if (cached != 0) {
++                    return cached == 2;
++                }
++                BlockState state = this.getBlockState(pos, true);
+                 BlockPos below = pos.below();
+                 BlockState belowState = this.level.getBlockState(below);
+-                return FlowingFluid.this.isWaterHole(this.level, pos, state, below, belowState);
+-            });
++                boolean isHole = FlowingFluid.this.isWaterHole(this.level, pos, state, below, belowState);
++                this.holeArray[idx] = isHole ? (byte)2 : (byte)1;
++                return isHole;
++            }
++            short key = this.getCacheKey(pos);
++            if (this.fallbackHoleCache == null) {
++                this.fallbackHoleCache = new Short2BooleanOpenHashMap();
++            }
++            if (this.fallbackHoleCache.containsKey(key)) {
++                return this.fallbackHoleCache.get(key);
++            }
++            BlockState state = this.getBlockState(pos, true);
++            BlockPos below = pos.below();
++            BlockState belowState = this.level.getBlockState(below);
++            boolean isHole = FlowingFluid.this.isWaterHole(this.level, pos, state, below, belowState);
++            this.fallbackHoleCache.put(key, isHole);
++            return isHole;
+         }
+ 
+         private short getCacheKey(final BlockPos pos) {
+-            int relativeX = pos.getX() - this.origin.getX();
+-            int relativeZ = pos.getZ() - this.origin.getZ();
++            int relativeX = pos.getX() - this.originX;
++            int relativeZ = pos.getZ() - this.originZ;
+             return (short)((relativeX + 128 & 0xFF) << 8 | relativeZ + 128 & 0xFF);
+         }
++        // Lophine end - replace SpreadContext HashMaps with flat primitive arrays
+     }
+ }
