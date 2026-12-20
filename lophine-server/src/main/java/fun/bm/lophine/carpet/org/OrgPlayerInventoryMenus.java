@@ -5,8 +5,11 @@ import carpet.script.external.ScarpetPlayerInventoryGate;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import fun.bm.lophine.carpet.CarpetFakePlayer;
+import fun.bm.lophine.carpet.CarpetFakePlayerManager;
+import fun.bm.lophine.carpet.CarpetCommandPermissions;
 import fun.bm.lophine.carpet.CarpetPlayerActionPack;
 import fun.bm.lophine.carpet.CarpetServerClock;
+import fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
 import net.minecraft.commands.CommandSourceStack;
@@ -165,16 +168,25 @@ public final class OrgPlayerInventoryMenus {
     private static boolean canUseLocalFakeInventory(ServerPlayer viewer, ServerPlayer target) {
         return target instanceof CarpetFakePlayer && !(viewer instanceof CarpetFakePlayer)
                 && valid(viewer, target) && !viewer.isRemoved() && !viewer.isDeadOrDying()
-                && viewer.level() == target.level() && viewer.distanceToSqr(target) <= 64.0
-                && !ScarpetPlayerInventoryGate.paused(viewer) && !ScarpetPlayerInventoryGate.paused(target);
+                && viewer.level() == target.level() && viewer.distanceToSqr(target) <= 64.0;
+    }
+
+    private static boolean paused(ServerPlayer viewer, ServerPlayer target) {
+        return ScarpetPlayerInventoryGate.paused(viewer) || ScarpetPlayerInventoryGate.paused(target);
     }
 
     private static boolean openSnapshot(ServerPlayer viewer, ServerPlayer target, RemoteSnapshot snapshot, boolean commandAccess) {
         // Keep nearby interaction clicks on the owning region. A remote transfer blocks subsequent clicks until commit.
-        if (!commandAccess && canUseLocalFakeInventory(viewer, target))
-            return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> snapshot.ender
-                    ? new EnderMenu(id, inventory, target)
-                    : new PlayerMenu(id, inventory, target, snapshot.gca), snapshot.title)).isPresent();
+        if (canUseLocalFakeInventory(viewer, target) && !paused(viewer, target)) {
+            boolean panel = snapshot.ender && !commandAccess && FakePlayerCompatConfig.openFakePlayerInventory
+                    && snapshot.items.size() == 27 && target.getEnderChestInventory().getContainerSize() == 27;
+            Component title = panel ? Component.translatableWithFallback("gca.player.ender_chest", "%s's Ender Chest", target.getDisplayName()) : snapshot.title;
+            return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> {
+                LocalMenu menu = snapshot.ender ? new EnderMenu(id, inventory, target, panel) : new PlayerMenu(id, inventory, target, snapshot.gca);
+                menu.commandAccess = commandAccess;
+                return menu;
+            }, title)).isPresent();
+        }
         return viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RemoteMenu(id, inventory, target, snapshot, -1, commandAccess), snapshot.title)).isPresent();
     }
 
@@ -324,6 +336,8 @@ public final class OrgPlayerInventoryMenus {
         final RemoteBridge bridge;
         boolean commandAccess;
         boolean pending, refreshing;
+        boolean resyncAfterCommit;
+        long pendingSince;
         long lastRefresh = -1, lastClick = -1;
         boolean doubleClick;
 
@@ -337,11 +351,12 @@ public final class OrgPlayerInventoryMenus {
         }
 
         private RemoteMenu(int id, Inventory inventory, ServerPlayer target, RemoteBridge bridge) {
-            super(bridge.getContainerSize() == 27 ? bridge.boxSlot >= 0 ? MenuType.SHULKER_BOX : MenuType.GENERIC_9x3 : MenuType.GENERIC_9x6, id, inventory, bridge, bridge.getContainerSize() / 9);
+            super(bridge.boxSlot >= 0 && bridge.getContainerSize() == 27 ? MenuType.SHULKER_BOX : chestType(bridge.getContainerSize()),
+                    id, inventory, bridge, bridge.getContainerSize() / 9);
             this.viewer = (ServerPlayer) inventory.player;
             this.target = target;
             this.bridge = bridge;
-            if (target instanceof CarpetFakePlayer && !bridge.snapshot.ender && bridge.boxSlot < 0)
+            if (!bridge.snapshot.ender && bridge.boxSlot < 0)
                 installArmorSlots(this, viewer, bridge.snapshot.gca);
             for (int slot = 0; slot < bridge.getContainerSize(); slot++) {
                 if (bridge.boxSlot >= 0) {
@@ -386,8 +401,20 @@ public final class OrgPlayerInventoryMenus {
             return canDragTo(slot);
         }
 
+        // During escrow the live slots show a reservation, not the final result of the click.
+        private boolean waitingForCommit() {
+            return pending && viewer.level().getGameTime() - pendingSince < 20;
+        }
+
+        @Override
+        public void broadcastFullState() {
+            if (waitingForCommit()) resyncAfterCommit = true;
+            else super.broadcastFullState();
+        }
+
         @Override
         public void broadcastChanges() {
+            if (waitingForCommit()) return;
             if (viewer != null && !pending && !refreshing && viewer.containerMenu == this) {
                 long tick = viewer.level().getGameTime();
                 if (tick - lastRefresh >= 10L) {
@@ -405,7 +432,8 @@ public final class OrgPlayerInventoryMenus {
             // must read. It is an external UI snapshot after that callback returns.
             var actual = new java.util.concurrent.CompletableFuture<Void>();
             carpet.script.external.ScarpetNativeWork.trackNative(viewer.level().getServer(), actual);
-            boolean ender = bridge.snapshot.ender, gca = bridge.snapshot.gca;
+            RemoteSnapshot baseline = bridge.snapshot;
+            boolean ender = baseline.ender, gca = baseline.gca;
             Runnable begin = () -> {
                 if (viewer.containerMenu != this || viewer.isRemoved()) {
                     refreshing = false;
@@ -416,8 +444,9 @@ public final class OrgPlayerInventoryMenus {
                         () -> target.isDeadOrDying() || target.isRemoved() ? null : RemoteSnapshot.capture(target, ender, gca))).thenCompose(value -> value);
                 TisCommandContinuations.then(captured, snapshot -> OrgMenuNativeEffects.run(viewer, () -> {
                     refreshing = false;
-                    if (viewer.containerMenu != this || pending) return null;
-                    if (snapshot == null || bridge.boxSlot >= 0 && (!OrgQuickShulker.operable(snapshot.items.get(bridge.boxSlot)) || RemoteBridge.boxSize(snapshot.items.get(bridge.boxSlot)) != bridge.getContainerSize())) {
+                    if (viewer.containerMenu != this || pending || bridge.snapshot != baseline) return null;
+                    if (snapshot == null || snapshot.items.size() != bridge.snapshot.items.size()
+                            || bridge.boxSlot >= 0 && (!OrgQuickShulker.operable(snapshot.items.get(bridge.boxSlot)) || RemoteBridge.boxSize(snapshot.items.get(bridge.boxSlot)) != bridge.getContainerSize())) {
                         viewer.closeContainer();
                         return null;
                     }
@@ -523,16 +552,32 @@ public final class OrgPlayerInventoryMenus {
                 broadcastFullState();
                 return;
             }
-            pending = OrgInventoryTransfers.submit(viewer, baseline.target, baseline.ender, baseline.items, targetAfter, before, after, drops, shadows,
-                    () -> {
+            pendingSince = viewer.level().getGameTime();
+            resyncAfterCommit = false;
+            pending = OrgInventoryTransfers.submitMenu(viewer, baseline.target, baseline.ender, baseline.items, targetAfter, before, after, drops, shadows,
+                    exact -> OrgFakePlayerActions.owned(viewer, () -> {
                         pending = false;
-                        if (viewer.containerMenu == this) refresh();
-                    });
+                        if (viewer.containerMenu != this) return null;
+                        if (exact && bridge.snapshot == baseline && shadows.isEmpty()) {
+                            bridge.update(new RemoteSnapshot(baseline.target, baseline.ender, baseline.gca, targetAfter, baseline.buttons, baseline.title));
+                            lastRefresh = viewer.level().getGameTime();
+                            // Keep the client's predicted slots for a burst of Shift clicks. Vanilla
+                            // compares each slot and the cursor and corrects any differing prediction.
+                            if (input == ContainerInput.QUICK_MOVE && !resyncAfterCommit && OrgInventoryTransfers.same(OrgInventoryTransfers.viewerState(viewer), after)) {
+                                super.broadcastChanges();
+                                return null;
+                            }
+                        } else {
+                            refresh();
+                        }
+                        broadcastFullState();
+                        return null;
+                    }));
             if (!pending) {
                 viewer.sendSystemMessage(Component.literal("An inventory transaction is already pending; retry after it finishes"));
                 refresh();
+                broadcastFullState();
             }
-            broadcastFullState();
         }
 
         @Override
@@ -550,13 +595,15 @@ public final class OrgPlayerInventoryMenus {
         final ServerPlayer target;
         final boolean gca;
         private final Container backing;
+        private final int controls;
 
         Bridge(ServerPlayer target, boolean gca) {
-            this(target, gca, target.getInventory());
+            this(target, gca, target.getInventory(), 0);
         }
 
-        Bridge(ServerPlayer target, boolean gca, Container backing) {
-            super(backing instanceof PlayerEnderChestContainer ? backing.getContainerSize() : 54);
+        Bridge(ServerPlayer target, boolean gca, Container backing, int controls) {
+            super(backing instanceof PlayerEnderChestContainer ? backing.getContainerSize() + controls : 54);
+            this.controls = controls;
             this.backing = backing;
             this.target = target;
             this.gca = gca;
@@ -565,7 +612,7 @@ public final class OrgPlayerInventoryMenus {
 
         int nativeSlot(int slot) {
             if (slot < 0 || slot >= getContainerSize()) return -1;
-            if (backing instanceof PlayerEnderChestContainer) return slot;
+            if (backing instanceof PlayerEnderChestContainer) return slot < controls ? -1 : slot - controls;
             if (!gca) return slot < 36 ? slot : slot < 40 ? 75 - slot : slot < 43 ? slot : -1;
             return slot >= 1 && slot <= 4 ? 40 - slot : slot == 7 ? 40
                     : slot >= 18 && slot <= 44 ? slot - 9 : slot >= 45 ? slot - 45 : -1;
@@ -578,6 +625,7 @@ public final class OrgPlayerInventoryMenus {
         @Override
         public ItemStack getItem(int slot) {
             if (!TickThread.isTickThreadFor(target)) return ItemStack.EMPTY;
+            if (slot >= 0 && slot < controls) return extraButton(target, slot);
             int nativeSlot = nativeSlot(slot);
             if (nativeSlot >= 0) return backing.getItem(nativeSlot);
             return button(slot) ? actionButton(target, slot) : ItemStack.EMPTY;
@@ -666,6 +714,26 @@ public final class OrgPlayerInventoryMenus {
         return icon;
     }
 
+    private static boolean continuousJump(ServerPlayer target) {
+        var jump = target.carpetActionPack.getAction(CarpetPlayerActionPack.ActionType.JUMP);
+        return jump != null && jump.isContinuous();
+    }
+
+    private static ItemStack extraButton(ServerPlayer target, int index) {
+        boolean active = index == 0 && target.isShiftKeyDown() || index == 1 && continuousJump(target);
+        ItemStack icon = new ItemStack(index > 1 && index < 26 ? Items.STAINED_GLASS_PANE.red() : active ? Items.BARRIER : Items.STRUCTURE_VOID);
+        var label = switch (index) {
+            case 0 -> buttonText("action.sneak", "Sneak");
+            case 1 -> buttonText("action.jump.continuous", "Continuous jump");
+            case 26 -> buttonText("action.quit", "Quit");
+            default -> buttonText("none", "No function");
+        };
+        icon.set(DataComponents.CUSTOM_NAME, label.withStyle(style -> style.withItalic(false).withBold(true)));
+        if (index < 2) icon.set(DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(
+                List.of(buttonText(active ? "on" : "off", active ? "On" : "Off"))));
+        return icon;
+    }
+
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
 
     private static void installArmorSlots(ChestMenu menu, ServerPlayer viewer, boolean gca) {
@@ -676,7 +744,7 @@ public final class OrgPlayerInventoryMenus {
             Slot armor = new ArmorSlot(old.container, viewer, ARMOR[i], index, old.x, old.y, null) {
                 @Override
                 public void setByPlayer(ItemStack stack, ItemStack previous) {
-                    // The live menu notifies the target after the click. A preview must have no side effects.
+                    // Notify the target only after the live click or durable remote commit.
                     set(stack);
                 }
             };
@@ -685,19 +753,95 @@ public final class OrgPlayerInventoryMenus {
         }
     }
 
-    private static final class PlayerMenu extends ChestMenu {
-        private final ServerPlayer viewer;
-        private final ServerPlayer target;
+    static void notifyCommittedArmor(ServerPlayer target, ServerPlayer viewer, List<ItemStack> before, List<ItemStack> after) {
+        for (EquipmentSlot slot : ARMOR) {
+            int index = 36 + slot.getIndex();
+            if (ItemStack.matches(before.get(index), after.get(index))) continue;
+            if (!TickThread.isTickThreadFor(target) || target.isRemoved() || target.isDeadOrDying()) return;
+            ItemStack current = target.getInventory().getItem(index);
+            if (!ItemStack.matches(current, after.get(index))) continue;
+            target.onEquipItem(slot, before.get(index), current);
+            var equip = current.get(DataComponents.EQUIPPABLE);
+            if (viewer == null || equip == null || equip.slot() != slot || target.isSilent() || target.isSpectator()
+                    || ItemStack.isSameItemSameComponents(before.get(index), current)) continue;
+            var level = target.level();
+            var position = target.position();
+            var sound = equip.equipSound();
+            var source = target.getSoundSource();
+            // World audio already covers nearby viewers. Send distant feedback only to the operator.
+            OrgFakePlayerActions.owned(viewer, () -> {
+                if (viewer.level() != level || viewer.position().distanceToSqr(position) >= net.minecraft.util.Mth.square(sound.value().getRange(1.0F)))
+                    viewer.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(sound, source,
+                            viewer.getX(), viewer.getY(), viewer.getZ(), 1.0F, 1.0F, viewer.getRandom().nextLong()));
+                return null;
+            });
+        }
+    }
+
+    private abstract static class LocalMenu extends ChestMenu {
+        final ServerPlayer viewer;
+        final ServerPlayer target;
+        boolean commandAccess;
+
+        LocalMenu(int id, Inventory inventory, ServerPlayer target, Container container) {
+            super(chestType(container.getContainerSize()), id, inventory, container, container.getContainerSize() / 9);
+            this.viewer = (ServerPlayer) inventory.player;
+            this.target = target;
+        }
+
+        final boolean canClick(Player player) {
+            if (!stillValid(player)) return false;
+            if (viewer == target || !paused(viewer, target)) return true;
+            broadcastFullState();
+            return false;
+        }
+
+        final boolean accessible() {
+            return canUseLocalFakeInventory(viewer, target) && (!commandAccess || allowedOnline(viewer, target));
+        }
+
+        @Override
+        public void clicked(int index, int button, ContainerInput input, Player player) {
+            if (canClick(player)) super.clicked(index, button, input, player);
+        }
+
+        @Override
+        protected void carpetOrgClicked(int index, int button, ContainerInput input, Player player) {
+            // A shadow loan may have deferred this click. Check both owners again at execution.
+            if (!canClick(player)) return;
+            if (viewer == target) {
+                applyClick(index, button, input);
+                return;
+            }
+            ScarpetPlayerInventoryGate.observeAccepted(target, () -> {
+                if (GeneralCompatConfig.quickShulker && input == ContainerInput.PICKUP && button == 1 && getCarried().isEmpty()
+                        && getContainer() instanceof Bridge bridge && bridge.nativeSlot(index) >= 0 && OrgQuickShulker.operable(bridge.getItem(index))) {
+                    // A nested menu can outlive the shared region. Never retain the owner's live stack.
+                    RemoteSnapshot snapshot = RemoteSnapshot.capture(target, bridge.backing instanceof PlayerEnderChestContainer, bridge.gca);
+                    int source = bridge.nativeSlot(index);
+                    viewer.openMenu(new SimpleMenuProvider((id, inventory, ignored) -> new RemoteMenu(id, inventory, target, snapshot, source, commandAccess),
+                            snapshot.items.get(source).getHoverName()));
+                } else {
+                    applyClick(index, button, input);
+                }
+                return null;
+            });
+        }
+
+        void applyClick(int index, int button, ContainerInput input) {
+            super.carpetOrgClicked(index, button, input, viewer);
+        }
+    }
+
+    private static final class PlayerMenu extends LocalMenu {
         private final Bridge bridge;
         private long lastClick = -1;
         private boolean doubleClick;
 
         PlayerMenu(int id, Inventory inventory, ServerPlayer target, boolean gca) {
-            super(MenuType.GENERIC_9x6, id, inventory, new Bridge(target, gca), 6);
-            this.viewer = (ServerPlayer) inventory.player;
-            this.target = target;
+            super(id, inventory, target, new Bridge(target, gca));
             this.bridge = (Bridge) this.slots.getFirst().container;
-            if (target instanceof CarpetFakePlayer) installArmorSlots(this, viewer, gca);
+            installArmorSlots(this, viewer, gca);
             for (int index = 0; index < 54; index++) {
                 Slot previous = this.slots.get(index);
                 if (bridge.nativeSlot(index) >= 0) continue;
@@ -719,7 +863,7 @@ public final class OrgPlayerInventoryMenus {
 
         @Override
         public boolean stillValid(Player player) {
-            return player == viewer && (viewer == target ? valid(viewer, target) : canUseLocalFakeInventory(viewer, target));
+            return player == viewer && (viewer == target ? valid(viewer, target) : accessible());
         }
 
         @Override
@@ -734,9 +878,8 @@ public final class OrgPlayerInventoryMenus {
 
         @Override
         public void clicked(int index, int button, ContainerInput input, Player player) {
-            if (!stillValid(player)) return;
             if (index >= 0 && index < 54 && bridge.nativeSlot(index) < 0) {
-                if (!bridge.button(index)) return;
+                if (!canClick(player) || !bridge.button(index)) return;
                 long tick = CarpetServerClock.gameTime();
                 if (lastClick == tick) {
                     if (doubleClick) return;
@@ -749,27 +892,28 @@ public final class OrgPlayerInventoryMenus {
                 controlNative(target, () -> press(target, index, button == 1));
                 return;
             }
-            if (!(target instanceof CarpetFakePlayer)) {
-                super.clicked(index, button, input, player);
-                return;
-            }
+            super.clicked(index, button, input, player);
+        }
+
+        @Override
+        void applyClick(int index, int button, ContainerInput input) {
             int first = bridge.gca ? 1 : 36;
             ItemStack[] before = new ItemStack[ARMOR.length];
             for (int i = 0; i < ARMOR.length; i++) before[i] = bridge.getItem(first + i).copy();
-            super.clicked(index, button, input, player);
+            super.applyClick(index, button, input);
             // Finish the native transfer and cursor update before any equipment callback can run plugins.
-            if (viewer.containerMenu != this || !stillValid(player)) return;
+            if (viewer.containerMenu != this || !stillValid(viewer)) return;
             for (int i = 0; i < ARMOR.length; i++) {
                 ItemStack after = bridge.getItem(first + i);
                 if (ItemStack.matches(before[i], after)) continue;
                 target.onEquipItem(ARMOR[i], before[i], after);
-                if (viewer.containerMenu != this || !stillValid(player)) break;
+                if (viewer.containerMenu != this || !stillValid(viewer)) break;
             }
         }
 
         @Override
         public ItemStack quickMoveStack(Player player, int index) {
-            if (!stillValid(player)) return ItemStack.EMPTY;
+            if (!canClick(player)) return ItemStack.EMPTY;
             return quickMove(this, player, index, bridge.gca, this::moveItemStackTo);
         }
     }
@@ -817,9 +961,9 @@ public final class OrgPlayerInventoryMenus {
             if (armor >= 0)
                 moved = move.apply(stack, armor + 1, armor + 2, false) || move.apply(stack, 18, 54, false) || move.apply(stack, 7, 8, false);
             else if (stack.has(DataComponents.FOOD) || stack.has(DataComponents.DEATH_PROTECTION))
-                moved = move.apply(stack, 7, 8, false) || move.apply(stack, 18, 54, false) || move.apply(stack, 1, 5, false);
+                moved = move.apply(stack, 7, 8, false) || move.apply(stack, 18, 54, false);
             else
-                moved = move.apply(stack, 18, 54, false) || move.apply(stack, 1, 5, false) || move.apply(stack, 7, 8, false);
+                moved = move.apply(stack, 18, 54, false) || move.apply(stack, 7, 8, false);
             if (!moved) return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
@@ -935,46 +1079,80 @@ public final class OrgPlayerInventoryMenus {
         return count != 0 ? count : Integer.compare(ItemStack.hashItemAndComponents(first), ItemStack.hashItemAndComponents(second));
     }
 
-    private static final class EnderMenu extends ChestMenu {
-        private final ServerPlayer viewer;
-        private final ServerPlayer target;
+    private static MenuType<?> chestType(int size) {
+        return switch (size) {
+            case 9 -> MenuType.GENERIC_9x1;
+            case 18 -> MenuType.GENERIC_9x2;
+            case 27 -> MenuType.GENERIC_9x3;
+            case 36 -> MenuType.GENERIC_9x4;
+            case 45 -> MenuType.GENERIC_9x5;
+            case 54 -> MenuType.GENERIC_9x6;
+            default -> throw new IllegalArgumentException("Invalid chest size");
+        };
+    }
+
+    private static final class EnderMenu extends LocalMenu {
+        private final int controls;
 
         EnderMenu(int id, Inventory inventory, ServerPlayer target) {
-            // A visitor must not open or clear the physical ender chest used by the owner.
-            this(id, inventory, target, inventory.player == target ? target.getEnderChestInventory()
-                    : new Bridge(target, false, target.getEnderChestInventory()));
+            this(id, inventory, target, false);
         }
 
-        private EnderMenu(int id, Inventory inventory, ServerPlayer target, Container container) {
-            super(switch (container.getContainerSize()) {
-                case 9 -> MenuType.GENERIC_9x1;
-                case 18 -> MenuType.GENERIC_9x2;
-                case 27 -> MenuType.GENERIC_9x3;
-                case 36 -> MenuType.GENERIC_9x4;
-                case 45 -> MenuType.GENERIC_9x5;
-                case 54 -> MenuType.GENERIC_9x6;
-                default -> throw new IllegalArgumentException("Invalid ender chest size");
-            }, id, inventory, container, container.getContainerSize() / 9);
-            this.viewer = (ServerPlayer) inventory.player;
-            this.target = target;
+        EnderMenu(int id, Inventory inventory, ServerPlayer target, boolean panel) {
+            // A visitor must not open or clear the physical ender chest used by the owner.
+            super(id, inventory, target, inventory.player == target ? target.getEnderChestInventory()
+                    : new Bridge(target, false, target.getEnderChestInventory(), panel ? 27 : 0));
+            this.controls = panel ? 27 : 0;
+            for (int i = 0; i < controls; i++) {
+                Slot old = slots.get(i);
+                Slot locked = new Slot(old.container, i, old.x, old.y) {
+                    @Override public boolean mayPlace(ItemStack stack) { return false; }
+                    @Override public boolean mayPickup(Player player) { return false; }
+                };
+                locked.index = i;
+                slots.set(i, locked);
+            }
         }
 
         @Override
         public boolean stillValid(Player player) {
             if (player != viewer) return false;
             if (viewer == target) return TickThread.isTickThreadFor(target) && !target.isRemoved();
-            return canUseLocalFakeInventory(viewer, target)
-                    && target.getEnderChestInventory().getContainerSize() == getRowCount() * 9;
+            return accessible() && target.getEnderChestInventory().getContainerSize() == getRowCount() * 9 - controls;
+        }
+
+        @Override
+        public boolean canDragTo(Slot slot) {
+            return slot.index >= controls && super.canDragTo(slot);
+        }
+
+        @Override
+        public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
+            return slot.index >= controls && super.canTakeItemForPickAll(stack, slot);
         }
 
         @Override
         public void clicked(int index, int button, ContainerInput input, Player player) {
-            if (stillValid(player)) super.clicked(index, button, input, player);
+            if (index < 0 || index >= controls || input == ContainerInput.QUICK_CRAFT) {
+                super.clicked(index, button, input, player);
+                return;
+            }
+            if (!canClick(player) || input != ContainerInput.PICKUP || !getCarried().isEmpty()) return;
+            if (index == 0) controlNative(target, () -> target.carpetActionPack.setSneaking(!target.isShiftKeyDown()));
+            if (index == 1) controlNative(target, () -> target.carpetActionPack.start(CarpetPlayerActionPack.ActionType.JUMP,
+                    continuousJump(target) ? null : CarpetPlayerActionPack.Action.continuous()));
+            if (index == 26 && target instanceof CarpetFakePlayer bot && CarpetCommandPermissions.canUse(viewer.createCommandSourceStack(), FakePlayerCompatConfig.commandPlayer)) {
+                viewer.closeContainer();
+                if (viewer.containerMenu != viewer.inventoryMenu || !canClick(viewer)) return;
+                bot.carpetActionPack.stopAll();
+                bot.level().getServer().getCarpetFakePlayers().removeAsync(bot, CarpetFakePlayerManager.RemoveReason.COMMAND,
+                        viewer.getBukkitEntity(), true, false);
+            }
         }
 
         @Override
         public ItemStack quickMoveStack(Player player, int index) {
-            return stillValid(player) ? super.quickMoveStack(player, index) : ItemStack.EMPTY;
+            return index >= controls && index < slots.size() && canClick(player) ? super.quickMoveStack(player, index) : ItemStack.EMPTY;
         }
     }
 }
