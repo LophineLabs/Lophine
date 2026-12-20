@@ -8,10 +8,10 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/9d2bd3f7b0a48f00d
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ac212b931ae6164c7c1a92781cbed5c27d3e6d98..72d00df59e90d7123ec521f44492f5fd2160f3f5 100644
+index ac212b931ae6164c7c1a92781cbed5c27d3e6d98..5fd33b768bf9fdbdc5fe7821ebed222268f43fbf 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -3402,13 +3402,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3402,11 +3402,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              // Spigot start
              if (entity.getBukkitEntity() instanceof org.bukkit.inventory.InventoryHolder && (!(entity instanceof ServerPlayer) || entity.getRemovalReason() != Entity.RemovalReason.KILLED)) { // SPIGOT-6876: closeInventory clears death message
                  // Paper start - Fix merchant inventory not closing on entity removal
@@ -24,12 +24,9 @@ index ac212b931ae6164c7c1a92781cbed5c27d3e6d98..72d00df59e90d7123ec521f44492f5fd
 +                    if (entity instanceof ServerPlayer player && player.keepMerchantMenuOnRegionMigration && h == player.getBukkitEntity()) continue; // Lophine - Configurable trading with the void
                      h.closeInventory(org.bukkit.event.inventory.InventoryCloseEvent.Reason.UNLOADED); // Paper - Inventory close reason
                  }
-+                if (entity instanceof ServerPlayer player) player.keepMerchantMenuOnRegionMigration = false; // Lophine - Configurable trading with the void
              }
-             // Spigot end
-             ServerLevel.this.getChunkSource().removeEntity(entity);
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index f794e459e3c8a2efedda35c3b723f5038874965f..778ee948a58f191efb8f1f4690dd98fde8a1b173 100644
+index 28483560148a9496f06d5b752d37ec5522cdbb39..4a3bc763af87265817b5085d77d3c944810e6e63 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -450,6 +450,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -40,6 +37,71 @@ index f794e459e3c8a2efedda35c3b723f5038874965f..778ee948a58f191efb8f1f4690dd98fd
      // Paper start - rewrite chunk system
      private ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.PlayerChunkLoaderData chunkLoader;
      private final ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.ViewDistanceHolder viewDistanceHolder = new ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.ViewDistanceHolder();
+@@ -1967,11 +1968,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+         this.resetStoredPositions();
+     }
+ 
++    // Lophine start - scope the merchant exception to the actual same-world removal.
++    private void removeForAsyncTeleport(ServerLevel destination) {
++        this.keepMerchantMenuOnRegionMigration = destination == this.level()
++            && this.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu
++            && fun.bm.lophine.config.modules.function.OldFeatureConfig.villagerVoidTrade.get();
++        try {
++            this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
++        } finally {
++            this.keepMerchantMenuOnRegionMigration = false;
++        }
++    }
++    // Lophine end - void trades
++
+     @Override
+     protected ServerPlayer transformForAsyncTeleport(ServerLevel destination, Vec3 pos, Float yaw, Float pitch, Vec3 velocity) {
+         // must be manually removed from connections
+         this.level().getCurrentWorldData().removeConnection(this);
+-        this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
++        this.removeForAsyncTeleport(destination); // Lophine - void trades
+ 
+         this.setServerLevel(destination);
+         this.transform(pos, yaw, pitch, velocity);
+@@ -2617,6 +2631,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+ 
+     @Override
+     public void doCloseContainer() {
++        if (this.keepMerchantMenuOnRegionMigration) { // Lophine start - Configurable trading with the void
++            this.keepMerchantMenuOnRegionMigration = false;
++            if (this.getRemovalReason() == Entity.RemovalReason.CHANGED_DIMENSION && this.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu) {
++                return;
++            }
++        } // Lophine end - Configurable trading with the void
+         this.containerMenu.removed(this);
+         this.inventoryMenu.transferState(this.containerMenu);
+         this.containerMenu = this.inventoryMenu;
+diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+index 8bc54b1e4830e86b48eb3c6e00691004dcaaf5c1..cd26c3b2abf1f71730ccf5ae1af6860b84850de9 100644
+--- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
++++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
+@@ -1373,6 +1373,10 @@ public class ServerGamePacketListenerImpl
+         PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
+         int selection = packet.getItem();
+         if (this.player.containerMenu instanceof MerchantMenu menu) {
++            if (!menu.canAccessTrader()) { // Lophine - void trades
++                menu.sendAllDataToRemote();
++                return;
++            }
+             // CraftBukkit start
+             final org.bukkit.event.inventory.TradeSelectEvent tradeSelectEvent = CraftEventFactory.callTradeSelectEvent(selection, menu);
+             if (tradeSelectEvent.isCancelled()) {
+@@ -3239,6 +3243,10 @@ public class ServerGamePacketListenerImpl
+         this.player.resetLastActionTime();
+         if (this.player.containerMenu.containerId == packet.containerId() && this.player.containerMenu.stillValid(this.player)) { // CraftBukkit
+             boolean cancelled = this.player.isSpectator(); // CraftBukkit - pre cancelled when in spectator
++            if (this.player.containerMenu instanceof MerchantMenu menu && !menu.canAccessTrader()) { // Lophine - void trades
++                menu.sendAllDataToRemote();
++                return;
++            }
+             if ((false && this.player.isSpectator()) || this.player.isDeadOrDying()) { // CraftBukkit
+                 this.player.containerMenu.sendAllDataToRemote();
+             } else if (!this.player.containerMenu.stillValid(this.player)) {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
 index 605a73fc68b6f4f00abe7d66bdf68a49106dea58..365ee1df917aefa1fee30c188c7cf9996ab04792 100644
 --- a/net/minecraft/server/players/PlayerList.java
@@ -53,23 +115,137 @@ index 605a73fc68b6f4f00abe7d66bdf68a49106dea58..365ee1df917aefa1fee30c188c7cf999
                          final net.minecraft.world.entity.player.Player human = villager.getTradingPlayer();
                          if (human != null) {
                              villager.setTradingPlayer(null);
-diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 6dd017103f291f8e3dca104b1b90a78c160db6a2..06fbfe6b347a496828027d121b3c0486b296aa6c 100644
---- a/net/minecraft/world/entity/Entity.java
-+++ b/net/minecraft/world/entity/Entity.java
-@@ -4794,6 +4794,7 @@ public abstract class Entity
-         ServerLevel originWorld = (ServerLevel)this.level;
+diff --git a/net/minecraft/world/entity/npc/villager/AbstractVillager.java b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
+index 2245b9d286ba1f0c160482d63d9094143c233baa..f7b16136e1ba1be959c4e8ae58eae7a1e7e1f8eb 100644
+--- a/net/minecraft/world/entity/npc/villager/AbstractVillager.java
++++ b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
+@@ -55,7 +55,7 @@ import org.slf4j.Logger;
+ public abstract class AbstractVillager extends AgeableMob implements Npc, Merchant, InventoryCarrier {
+     private static final Logger LOGGER = LogUtils.getLogger();
+     private static final EntityDataAccessor<Integer> DATA_UNHAPPY_COUNTER = SynchedEntityData.defineId(AbstractVillager.class, EntityDataSerializers.INT);
+-    private @Nullable Player tradingPlayer;
++    private volatile @Nullable Player tradingPlayer; // Lophine - void trade menu validity can be checked from another region
+     protected @Nullable MerchantOffers offers;
+     private final SimpleContainer inventory = new SimpleContainer(8, (org.bukkit.craftbukkit.entity.CraftAbstractVillager) this.getBukkitEntity()); // CraftBukkit - add argument
  
-         for (EntityTreeNode node : fullPassengerTree) {
-+            if (node.root instanceof net.minecraft.server.level.ServerPlayer player) player.keepMerchantMenuOnRegionMigration = destination == originWorld && player.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu && fun.bm.lophine.config.modules.function.OldFeatureConfig.villagerVoidTrade.get(); // Lophine - Configurable trading with the void
-             node.root.preChangeDimension();
+@@ -105,6 +105,12 @@ public abstract class AbstractVillager extends AgeableMob implements Npc, Mercha
+         return this.tradingPlayer;
+     }
+ 
++    // Lophine - a chunk unload sets the removal reason before the villager stops ticking.
++    public boolean canAccessTrade() {
++        return ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)
++            || (this.getBukkitEntity().taskScheduler.isRetiredOffThread() && this.getRemovalReason() == RemovalReason.UNLOADED_TO_CHUNK);
++    }
++
+     public boolean isTrading() {
+         return this.tradingPlayer != null;
+     }
+@@ -177,6 +183,7 @@ public abstract class AbstractVillager extends AgeableMob implements Npc, Mercha
+ 
+     @Override
+     public void notifyTradeUpdated(final ItemStack itemStack) {
++        if (this.isRemoved() || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)) return; // Lophine - void trades
+         if (!this.level().isClientSide() && this.ambientSoundTime > -this.getAmbientSoundInterval() + 20) {
+             this.ambientSoundTime = -this.getAmbientSoundInterval();
+             this.makeSound(this.getTradeUpdatedSound(!itemStack.isEmpty()));
+diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
+index e77919aabbd7fb9d0a834d8c6062aff9a7b8a36c..0e054abb693834cf0fc33f74cd80b02b91bff3c7 100644
+--- a/net/minecraft/world/entity/npc/villager/Villager.java
++++ b/net/minecraft/world/entity/npc/villager/Villager.java
+@@ -502,6 +502,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+     }
+ 
+     public void updateSpecialPrices(final Player player) {
++        if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(player)) return; // Lophine - the trading player may have migrated
+         this.resetSpecialPrices();
+         int reputation = this.getPlayerReputation(player);
+         MobEffectInstance heroOfTheVillage = player.getEffect(MobEffects.HERO_OF_THE_VILLAGE);
+@@ -521,7 +522,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
          }
  
+         Player tradingPlayer = this.getTradingPlayer();
+-        if (tradingPlayer != null && !merchantOffers.isEmpty()) {
++        if (tradingPlayer == player && !merchantOffers.isEmpty()) { // Lophine - only update the checked player
+             if (tradingPlayer.containerMenu instanceof MerchantMenu menu) {
+                 menu.updateSellItem();
+             }
+@@ -648,19 +649,22 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+ 
+     @Override
+     protected void rewardTradeXp(final MerchantOffer offer) {
++        if (!this.canAccessTrade()) return; // Lophine - owned or fully unloaded
+         int popXp = 3 + this.random.nextInt(4);
+         this.villagerXp = this.villagerXp + offer.getXp();
+         this.lastTradedPlayer = this.getTradingPlayer();
+         if (this.shouldIncreaseLevel()) {
+             if (this.level() instanceof ServerLevel serverLevel) {
+                 this.increaseMerchantCareer(serverLevel);
+-                this.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 0), org.bukkit.event.entity.EntityPotionEffectEvent.Cause.VILLAGER_TRADE); // CraftBukkit
++                if (!this.isRemoved() && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)) { // Lophine - void trades
++                    this.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 0), org.bukkit.event.entity.EntityPotionEffectEvent.Cause.VILLAGER_TRADE);
++                }
+             }
+ 
+             popXp += 5;
+         }
+ 
+-        if (offer.shouldRewardExp()) {
++        if (offer.shouldRewardExp() && !this.isRemoved() && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)) { // Lophine - void trades
+             this.level().addFreshEntity(new ExperienceOrb(this.level(), this.getX(), this.getY() + 0.5, this.getZ(), popXp, org.bukkit.entity.ExperienceOrb.SpawnReason.VILLAGER_TRADE, this.getTradingPlayer(), this)); // Paper
+         }
+     }
+diff --git a/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java b/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
+index a27820b9b2b65ebd6ebfed4b2db5ced61b323d44..ae28e638834a9a52f149ca27da3b8582837d539d 100644
+--- a/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
++++ b/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
+@@ -160,7 +160,7 @@ public class WanderingTrader extends AbstractVillager implements Consumable.Over
+ 
+     @Override
+     protected void rewardTradeXp(final MerchantOffer offer) {
+-        if (offer.shouldRewardExp()) {
++        if (offer.shouldRewardExp() && !this.isRemoved() && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(this)) { // Lophine - void trades
+             int popXp = 3 + this.random.nextInt(4);
+             this.level().addFreshEntity(new ExperienceOrb(this.level(), this.getX(), this.getY() + 0.5, this.getZ(), popXp, org.bukkit.entity.ExperienceOrb.SpawnReason.VILLAGER_TRADE, this.getTradingPlayer(), this)); // Paper
+         }
+diff --git a/net/minecraft/world/inventory/MerchantContainer.java b/net/minecraft/world/inventory/MerchantContainer.java
+index a3500c25b519d7bcff673212eb88d11cee564f53..633ec0dc1782d0dec645e799befb64f28125b12b 100644
+--- a/net/minecraft/world/inventory/MerchantContainer.java
++++ b/net/minecraft/world/inventory/MerchantContainer.java
+@@ -30,7 +30,27 @@ public class MerchantContainer implements Container {
+ 
+     public void onClose(org.bukkit.craftbukkit.entity.CraftHumanEntity player) {
+         this.transaction.remove(player);
+-        this.merchant.setTradingPlayer(null); // SPIGOT-4860
++        this.clearTradingPlayer(player.getHandle()); // SPIGOT-4860
++    }
++
++    // Lophine start - both Bukkit and the menu can close the same trade.
++    private boolean tradeClosed;
++
++    void clearTradingPlayer(Player player) {
++        if (this.tradeClosed) return;
++        this.tradeClosed = true;
++        if (this.merchant instanceof net.minecraft.world.entity.npc.villager.AbstractVillager villager) {
++            if (!villager.canAccessTrade()) {
++                java.util.function.Consumer<net.minecraft.world.entity.Entity> clear = owner -> {
++                    if (owner == villager && villager.getTradingPlayer() == player) villager.setTradingPlayer(null);
++                };
++                if (!villager.getBukkitEntity().taskScheduler.schedule(clear, clear, 1L)) clear.accept(villager);
++                return;
++            }
++            if (villager.getTradingPlayer() != player) return;
++        }
++        this.merchant.setTradingPlayer(null);
++        // Lophine end - void trades
+     }
+ 
+     public java.util.List<org.bukkit.entity.HumanEntity> getViewers() {
 diff --git a/net/minecraft/world/inventory/MerchantMenu.java b/net/minecraft/world/inventory/MerchantMenu.java
-index 200f7b44a0677b2df08c0fafc8c15797101614b4..0ceb4fc95974e4b4f77e6338e8232cf4583fc8e2 100644
+index 200f7b44a0677b2df08c0fafc8c15797101614b4..39fc8f12eff5c078ab5d3c73c387ded05b3207eb 100644
 --- a/net/minecraft/world/inventory/MerchantMenu.java
 +++ b/net/minecraft/world/inventory/MerchantMenu.java
-@@ -79,6 +79,7 @@ public class MerchantMenu extends AbstractContainerMenu {
+@@ -79,10 +79,17 @@ public class MerchantMenu extends AbstractContainerMenu {
  
      @Override
      public boolean stillValid(final Player player) {
@@ -77,3 +253,44 @@ index 200f7b44a0677b2df08c0fafc8c15797101614b4..0ceb4fc95974e4b4f77e6338e8232cf4
          if (!checkReachable) return true; // Paper - checkReachable
          return this.trader.stillValid(player);
      }
+ 
++    // Lophine start - keep the menu open while the villager's region finishes unloading.
++    public boolean canAccessTrader() {
++        return !(this.trader instanceof net.minecraft.world.entity.npc.villager.AbstractVillager villager) || villager.canAccessTrade();
++    }
++    // Lophine end - void trades
++
+     public int getTraderXp() {
+         return this.trader.getVillagerXp();
+     }
+@@ -177,6 +184,7 @@ public class MerchantMenu extends AbstractContainerMenu {
+     private void playTradeSound() {
+         if (!this.trader.isClientSide() && this.trader instanceof Entity) { // CraftBukkit - SPIGOT-5035
+             Entity entity = (Entity)this.trader;
++            if (entity.isRemoved() || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) return; // Lophine - void trades
+             entity.level()
+                 .playLocalSound(entity.getX(), entity.getY(), entity.getZ(), this.trader.getNotifyTradeSound(), SoundSource.NEUTRAL, 1.0F, 1.0F, false);
+         }
+@@ -185,7 +193,7 @@ public class MerchantMenu extends AbstractContainerMenu {
+     @Override
+     public void removed(final Player player) {
+         super.removed(player);
+-        this.trader.setTradingPlayer(null);
++        this.tradeContainer.clearTradingPlayer(player); // Lophine - void trades
+         if (!this.trader.isClientSide()) {
+             if (!player.isAlive() || player instanceof ServerPlayer serverPlayer && serverPlayer.hasDisconnected()) {
+                 ItemStack itemStack = this.tradeContainer.removeItemNoUpdate(0);
+diff --git a/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java b/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java
+index 058afc8fa19935df1abc60a5a7aab34d3797ae97..92e609b5564945aa6111e4512c66c5bf31ab7e9c 100644
+--- a/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java
++++ b/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java
+@@ -94,6 +94,9 @@ public class ExplorationMapFunction extends LootItemConditionalFunction {
+         // works for all plain vanilla usecases.
+         final boolean runningForVillagerTrade = context.hasParameter(LootContextParams.ADDITIONAL_COST_COMPONENT_ALLOWED)
+             && context.getOptional(LootContextParams.THIS_ENTITY) instanceof net.minecraft.world.entity.npc.villager.AbstractVillager;
++        // Lophine - skip only the map offer when a void trade levels up an unloaded villager.
++        if (runningForVillagerTrade && (context.getOptional(LootContextParams.THIS_ENTITY).isRemoved()
++            || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(level, lootBlockPos))) return ItemStack.EMPTY;
+         if (!level.paperConfig().environment.treasureMaps.enabled) {
+             /*
+              * NOTE: I fear users will just get a plain map as their "treasure"
