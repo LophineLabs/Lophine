@@ -5,11 +5,11 @@ Subject: [PATCH] Add config to allow end ring generation
 
 
 diff --git a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
-index 206e9b454b504988e1457995a8753e4cbf3e1f75..f55937494da93e53b59709310f9f6b5e45e4b460 100644
+index 99741bb48bd165753b081aec348c942d4888ca02..fbde2859648927483035b9f21b3731e26565e83a 100644
 --- a/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
 +++ b/net/minecraft/world/level/levelgen/NoiseBasedChunkGenerator.java
-@@ -298,6 +298,12 @@ public final class NoiseBasedChunkGenerator extends ChunkGenerator {
-                 terrainBuilder.fillChunk(chunk, noiseChunk, carvingMask);
+@@ -299,6 +299,12 @@ public final class NoiseBasedChunkGenerator extends ChunkGenerator {
+                 terrainBuilder.fillChunk(chunk, noiseChunk, carvingMask, structureManager.level.getMinecraftWorld(), customGenerator); // Paper - custom chunk generator support
              }
  
 +            // Lophine start - modify end ring generation
