@@ -33,7 +33,7 @@ index 614de335a72a4272b2aa4abf0d2463a75405a1cb..3231c223553e0748a1d893c6c7177608
 +++ b/src/test/java/org/bukkit/support/RegistryHelper.java
 @@ -92,6 +92,8 @@ public final class RegistryHelper {
      }
-
+ 
      public static void setup(FeatureFlagSet enabledFeatures) {
 +        // Lophine - registry tests do not run the server's configuration bootstrap.
 +        me.earthme.luminol.api.config.WorldValues.setInstance(new me.earthme.luminol.config.ServerWorldValues());
@@ -47,7 +47,7 @@ index 780988a699f97dc574a3ee57869a816d4f76d117..c0d2539411bb7494386d4d84c428181f
 @@ -99,6 +99,8 @@ public abstract class BaseExtension implements BeforeAllCallback, BeforeEachCall
              return;
          }
-
+ 
 +        // Lophine - tests bypass ConfigManager.initConfigs but still construct world config keys.
 +        me.earthme.luminol.api.config.WorldValues.setInstance(new me.earthme.luminol.config.ServerWorldValues());
          this.init(extensionContext);

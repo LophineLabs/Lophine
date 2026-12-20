@@ -1,0 +1,200 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Sat, 1 Aug 2026 16:30:53 +0800
+Subject: [PATCH] Anonymous Object: RegionizedTaskQueue queue TTL optimization
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
+index cb08c4a423556bb2516c410751ca246485e32225..1325182a36cf1b7ea828d8e9648dc49d4661663c 100644
+--- a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
++++ b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
+@@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
+ public final class RegionizedTaskQueue {
+ 
+     private static final TicketType<Long> TASK_QUEUE_TICKET = ChunkSystemTicketType.create("task_queue_ticket", Long::compareTo);
++    private static final long QUEUE_MAX_TTL_TICKS = 5L; // Anonymous - RegionizedTaskQueue queue TTL optimization
+ 
+     public PrioritisedExecutor.PrioritisedTask createChunkTask(final ServerLevel world, final int chunkX, final int chunkZ,
+                                                                final Runnable run) {
+@@ -155,30 +156,30 @@ public final class RegionizedTaskQueue {
+             }
+         }
+ 
+-        private void decrementReference(final ReferenceCountData referenceCountData, final long coord) {
+-            if (!referenceCountData.decreaseReferenceCount()) {
++        // Anonymous start - RegionizedTaskQueue queue TTL optimization
++        public void tickQueueReferenceTTL() {
++            final var currentRegion = TickRegionScheduler.getCurrentRegion();
++            if (currentRegion == null) {
+                 return;
+-            } // else: need to remove ticket
+-
+-            final ReferenceCountData[] toRemoveTicket = new ReferenceCountData[1];
++            }
+ 
+-            // note: it is possible that another thread increments and then removes the reference before we can, so
+-            //       use ifPresent
+-            this.referenceCounters.computeIfPresent(coord, (final long keyInMap, final ReferenceCountData valueInMap) -> {
+-                if (valueInMap.referenceCount.get() != 0L) {
+-                    return valueInMap;
++            // Counters are keyed by the lowest chunk coordinate in each region section.
++            final int sectionShift = this.world.regioniser.sectionChunkShift;
++            final var sections = currentRegion.getOwnedSectionsUnsynchronised();
++            while (sections.hasNext()) {
++                final long section = sections.nextLong();
++                final long coord = CoordinateUtils.getChunkKey(
++                    CoordinateUtils.getChunkX(section) << sectionShift, CoordinateUtils.getChunkZ(section) << sectionShift
++                );
++                final ReferenceCountData counter = this.referenceCounters.get(coord);
++                if (counter != null && counter.tickIdle()) {
++                    // A new reference may already have replaced this expired counter.
++                    this.referenceCounters.computeIfPresent(coord, (key, entry) -> entry == counter ? null : entry);
++                    this.removeTicket(coord, counter.id);
+                 }
+-
+-                // note: valueInMap may not be referenceCountData
+-                toRemoveTicket[0] = valueInMap;
+-
+-                return null;
+-            });
+-
+-            if (toRemoveTicket[0] != null) {
+-                this.removeTicket(coord, toRemoveTicket[0].id);
+             }
+         }
++        // Anonymous end - RegionizedTaskQueue queue TTL optimization
+ 
+         private ReferenceCountData incrementReference(final long coord) {
+             ReferenceCountData referenceCountData = this.referenceCounters.get(coord);
+@@ -188,16 +189,9 @@ public final class RegionizedTaskQueue {
+                 return referenceCountData;
+             }
+ 
+-            referenceCountData = this.referenceCounters.compute(coord, (final long keyInMap, final ReferenceCountData valueInMap) -> {
+-                if (valueInMap == null) {
+-                    // sets reference count to 1
+-                    return new ReferenceCountData();
+-                }
+-                // OK if we add from 0, the remove call will use compute() and catch this race condition
+-                valueInMap.referenceCount.getAndIncrement();
+-
+-                return valueInMap;
+-            });
++            referenceCountData = this.referenceCounters.compute(coord, (key, entry) ->
++                entry != null && entry.addCount() ? entry : new ReferenceCountData()
++            );
+ 
+             this.ensureTicketAdded(coord, referenceCountData);
+ 
+@@ -211,37 +205,40 @@ public final class RegionizedTaskQueue {
+ 
+         private final long id = ID_GENERATOR.getAndIncrement();
+ 
+-        public final AtomicLong referenceCount = new AtomicLong(1L);
++        // Positive values count tasks, negative values count down idle ticks, and zero expires the ticket.
++        private final AtomicLong referencesOrIdleTicks = new AtomicLong(1L);
+         public volatile boolean addedTicket;
+ 
+-        // returns false if reference count is 0, otherwise increments ref count
+         public boolean addCount() {
+-            int failures = 0;
+-            for (long curr = this.referenceCount.get();;) {
+-                for (int i = 0; i < failures; ++i) {
+-                    Thread.onSpinWait();
++            for (long state = this.referencesOrIdleTicks.get(); state != 0L;) {
++                final long next = state > 0L ? state + 1L : 1L;
++                final long observed = this.referencesOrIdleTicks.compareAndExchange(state, next);
++                if (observed == state) {
++                    return true;
+                 }
++                state = observed;
++            }
++            return false;
++        }
+ 
+-                if (curr == 0L) {
+-                    return false;
++        public void decreaseReferenceCount() {
++            for (long state = this.referencesOrIdleTicks.get();;) {
++                if (state <= 0L) {
++                    throw new IllegalStateException("No active reference to release");
+                 }
+ 
+-                if (curr == (curr = this.referenceCount.compareAndExchange(curr, curr + 1L))) {
+-                    return true;
++                final long next = state == 1L ? -QUEUE_MAX_TTL_TICKS : state - 1L;
++                final long observed = this.referencesOrIdleTicks.compareAndExchange(state, next);
++                if (observed == state) {
++                    return;
+                 }
+-
+-                ++failures;
++                state = observed;
+             }
+         }
+ 
+-        // returns true if new reference count is 0
+-        public boolean decreaseReferenceCount() {
+-            final long res = this.referenceCount.decrementAndGet();
+-            if (res >= 0L) {
+-                return res == 0L;
+-            } else {
+-                throw new IllegalStateException("Negative reference count");
+-            }
++        public boolean tickIdle() {
++            final long state = this.referencesOrIdleTicks.get();
++            return state < 0L && this.referencesOrIdleTicks.compareAndSet(state, state + 1L) && state == -1L;
+         }
+     }
+ 
+@@ -474,7 +471,7 @@ public final class RegionizedTaskQueue {
+             try {
+                 task.executeInternal();
+             } finally {
+-                task.world.decrementReference(referenceCounter, task.sectionLowerLeftCoord);
++                referenceCounter.decreaseReferenceCount();
+             }
+ 
+             return true;
+@@ -484,7 +481,7 @@ public final class RegionizedTaskQueue {
+ 
+             private static final ReferenceCountData REFERENCE_COUNTER_NOT_SET = new ReferenceCountData();
+             static {
+-                REFERENCE_COUNTER_NOT_SET.referenceCount.set((long)Integer.MIN_VALUE);
++                REFERENCE_COUNTER_NOT_SET.referencesOrIdleTicks.set(0L);
+             }
+ 
+             private final WorldRegionTaskData world;
+@@ -582,7 +579,7 @@ public final class RegionizedTaskQueue {
+                         }
+                     } finally {
+                         if (curr != REFERENCE_COUNTER_NOT_SET) {
+-                            this.world.decrementReference(curr, this.sectionLowerLeftCoord);
++                            curr.decreaseReferenceCount();
+                         }
+                     }
+ 
+@@ -609,7 +606,7 @@ public final class RegionizedTaskQueue {
+                 final ReferenceCountData referenceCounter = this.world.incrementReference(this.sectionLowerLeftCoord);
+                 if (this.compareAndExchangeReferenceCounter(REFERENCE_COUNTER_NOT_SET, referenceCounter) != REFERENCE_COUNTER_NOT_SET) {
+                     // we don't expect race conditions here, so it is OK if we have to needlessly reference count
+-                    this.world.decrementReference(referenceCounter, this.sectionLowerLeftCoord);
++                    referenceCounter.decreaseReferenceCount();
+                     return false;
+                 }
+ 
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index bd046699a95e7656a65117add8d2bd97c9ca1be1..2f1a3b20f892ce2c1c5cc7e959427e810423c6fc 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -1746,6 +1746,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+                 foliaProfiler.stopTimer(ca.spottedleaf.leafprofiler.LProfilerRegistry.PASSENGER_DESYNC_CHECK);
+             }
+             // Folia end - fix passenger desync
++            region.world.taskQueueRegionData.tickQueueReferenceTTL(); // Anonymous - RegionizedTaskQueue queue TTL optimization
+         }
+         // Folia end - region threading
+         //this.tickCount++; // Folia - region threading

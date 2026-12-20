@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Tue, 28 Jul 2026 15:09:06 +0800
+Subject: [PATCH] Anonymous Object: Lithium optimized collections for
+ WeightedList
+
+This is a part of lithium(https://github.com/CaffeineMC/lithium/blob/c42972b6e9d21c8ff45559df6b271802050a22e2/common/src/main/java/net/caffeinemc/mods/lithium/mixin/ai/sensor/secondary_poi/SecondaryPoiSensorMixin.java#L13)
+
+Original license: https://github.com/CaffeineMC/lithium/blob/c42972b6e9d21c8ff45559df6b271802050a22e2/LICENSE.md
+
+diff --git a/net/minecraft/util/random/WeightedList.java b/net/minecraft/util/random/WeightedList.java
+index 99ed1908e6396f73ce2c80e48cd7ac454de29e04..7aaa109f2d590ea6fd31d46eacf270e4d5421ccf 100644
+--- a/net/minecraft/util/random/WeightedList.java
++++ b/net/minecraft/util/random/WeightedList.java
+@@ -23,7 +23,11 @@ public class WeightedList<E> { // Paper - non-final
+     private final WeightedList.@Nullable Selector<E> selector;
+ 
+     protected WeightedList(final List<? extends Weighted<E>> items) { // Paper - protected
+-        this.items = List.copyOf(items);
++        // Lophine start - Lithium: index values, preserving equality and duplicate weights
++        this.items = items.size() > 4
++            ? new net.caffeinemc.mods.lithium.common.util.collections.HashedList<>(items, Weighted::value)
++            : new it.unimi.dsi.fastutil.objects.ObjectArrayList<>(items);
++        // Lophine end - Lithium
+         this.totalWeight = WeightedRandom.getTotalWeight(items, Weighted::weight);
+         if (this.totalWeight == 0) {
+             this.selector = null;
+@@ -129,6 +133,9 @@ public class WeightedList<E> { // Paper - non-final
+     }
+ 
+     public boolean contains(final E value) {
++        if (this.items instanceof net.caffeinemc.mods.lithium.common.util.collections.HashedList<?, ?> indexed) {
++            return indexed.containsMappedKey(value); // Lophine - Lithium
++        }
+         for (Weighted<E> item : this.items) {
+             if (item.value().equals(value)) {
+                 return true;

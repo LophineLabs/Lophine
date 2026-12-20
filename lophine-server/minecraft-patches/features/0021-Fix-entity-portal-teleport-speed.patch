@@ -5,10 +5,10 @@ Subject: [PATCH] Fix entity portal-teleport speed
 
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 1b8541316e630ad38cf1ec76ccbb0a7dbb9af4b9..ea612303d11fde4b4269ffea0b410ed5a0c2de17 100644
+index 40b7220f5aefa80d9ff905e068241635f2020c96..697fbfd27ae69ec3f1ca399a36e1ee8d6e0175ff 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -1503,7 +1503,65 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1501,7 +1501,65 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          foliaProfiler.startTimer(timerId);
          try {
          // Folia end - profiler
@@ -74,7 +74,7 @@ index 1b8541316e630ad38cf1ec76ccbb0a7dbb9af4b9..ea612303d11fde4b4269ffea0b410ed5
          entity.tick();
          // Folia start - region threading
          if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
-@@ -1514,6 +1572,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -1512,6 +1570,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              // portalled
              return;
          }
@@ -84,10 +84,10 @@ index 1b8541316e630ad38cf1ec76ccbb0a7dbb9af4b9..ea612303d11fde4b4269ffea0b410ed5
          } else {entity.inactiveTick();} // Paper - EAR 2
          profiler.pop();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 9a9adff23dab21d7a584f88fe9a8827f2631691c..cc6a002b2d1b039c81b3d43eef361232d892775d 100644
+index eb047a74c9d5f48f9744c7f616911f8651b8e7fd..b97ccb67a7ec509334ae967a51ab5b9bdc4fbe33 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -393,6 +393,8 @@ public abstract class Entity
+@@ -388,6 +388,8 @@ public abstract class Entity
      public long activatedTick = Integer.MIN_VALUE;
      public boolean isTemporarilyActive;
      public long activatedImmunityTick = Integer.MIN_VALUE;
@@ -96,7 +96,7 @@ index 9a9adff23dab21d7a584f88fe9a8827f2631691c..cc6a002b2d1b039c81b3d43eef361232
  
      public void inactiveTick() {
      }
-@@ -3693,6 +3695,7 @@ public abstract class Entity
+@@ -3700,6 +3702,7 @@ public abstract class Entity
          } else {
              if (this.portalProcess == null || !this.portalProcess.isSamePortal(portal)) {
                  this.portalProcess = new PortalProcessor(portal, pos.immutable());
@@ -104,7 +104,7 @@ index 9a9adff23dab21d7a584f88fe9a8827f2631691c..cc6a002b2d1b039c81b3d43eef361232
              } else if (!this.portalProcess.isInsidePortalThisTick()) {
                  this.portalProcess.updateEntryPosition(pos.immutable());
                  this.portalProcess.setAsInsidePortalThisTick(true);
-@@ -3717,6 +3720,7 @@ public abstract class Entity
+@@ -3724,6 +3727,7 @@ public abstract class Entity
                      // Folia end - region threading
                  } else if (this.portalProcess.hasExpired()) {
                      this.portalProcess = null;
@@ -112,7 +112,7 @@ index 9a9adff23dab21d7a584f88fe9a8827f2631691c..cc6a002b2d1b039c81b3d43eef361232
                  }
              }
          }
-@@ -4225,6 +4229,7 @@ public abstract class Entity
+@@ -4235,6 +4239,7 @@ public abstract class Entity
              this.bukkitEntity = bukkitEntity;
          }
          // Paper end - Forward CraftEntity in teleport command
@@ -120,7 +120,7 @@ index 9a9adff23dab21d7a584f88fe9a8827f2631691c..cc6a002b2d1b039c81b3d43eef361232
          try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(this.problemPath(), LOGGER)) {
              TagValueOutput entityData = TagValueOutput.createWithContext(reporter, oldEntity.registryAccess());
              oldEntity.saveWithoutId(entityData);
-@@ -4680,6 +4685,7 @@ public abstract class Entity
+@@ -4688,6 +4693,7 @@ public abstract class Entity
  
      public void postChangeDimension() {
          this.resetStoredPositions();

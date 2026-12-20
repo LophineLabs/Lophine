@@ -5,10 +5,10 @@ Subject: [PATCH] Server I18n
 
 
 diff --git a/net/minecraft/locale/Language.java b/net/minecraft/locale/Language.java
-index 5760100429aa76fe6b2b004a8a2e1e0f6de4d1c4..abad2338c581d7881d093e2995231c103e258fd9 100644
+index 9b1f559ae9ff7b7b19c54fb515abfdcb5e7f3718..b06d436f7e948469b8022e9fb844d6a719045411 100644
 --- a/net/minecraft/locale/Language.java
 +++ b/net/minecraft/locale/Language.java
-@@ -37,6 +37,7 @@ public abstract class Language {
+@@ -38,6 +38,7 @@ public abstract class Language {
          Map<String, String> loadedData = new HashMap<>();
          BiConsumer<String, String> output = loadedData::put;
          parseTranslations(output, "/assets/minecraft/lang/en_us.json");
@@ -16,7 +16,7 @@ index 5760100429aa76fe6b2b004a8a2e1e0f6de4d1c4..abad2338c581d7881d093e2995231c10
          deprecatedInfo.applyToMap(loadedData);
          final Map<String, String> storage = Map.copyOf(loadedData);
          return new Language() {
-@@ -66,7 +67,7 @@ public abstract class Language {
+@@ -68,7 +69,7 @@ public abstract class Language {
          };
      }
  
@@ -26,10 +26,10 @@ index 5760100429aa76fe6b2b004a8a2e1e0f6de4d1c4..abad2338c581d7881d093e2995231c10
              loadFromJson(stream, output);
          } catch (IOException | JsonParseException e) {
 diff --git a/net/minecraft/server/Main.java b/net/minecraft/server/Main.java
-index 5b19c0f63cc0057aa3e8069168560a17d5f35e78..d0a80c34da409bcdb143c72e059177116e98648c 100644
+index 2356eb729153fc1790c95818ffffad98f183c205..9bafc3798c5ac16d2984c1b45357d61814988720 100644
 --- a/net/minecraft/server/Main.java
 +++ b/net/minecraft/server/Main.java
-@@ -167,6 +167,8 @@ public class Main {
+@@ -173,6 +173,8 @@ public class Main {
                  return;
              }
  

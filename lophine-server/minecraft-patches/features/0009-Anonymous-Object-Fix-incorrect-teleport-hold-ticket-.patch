@@ -23,7 +23,7 @@ index 3a18d2a50052662f8bedaa3f5a15b3e77e9ddecc..2a52e6dfec5ee972197365f73dd040d2
 +            ServerPlayer.this.resetStoredPositions();
 +            // Anonymous end
              // placeInAsync will update the world
-
+ 
              this.placeInAsync(
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
 index 89760c31fdaa783ce2653c54362d4391972efe1f..eb047a74c9d5f48f9744c7f616911f8651b8e7fd 100644
@@ -45,12 +45,12 @@ index 89760c31fdaa783ce2653c54362d4391972efe1f..eb047a74c9d5f48f9744c7f616911f86
 +                        node.root.resetStoredPositions(); // Lophine - reset region-specific movement state before adding the entity
                          node.root.placeSingleSync(originWorld, destination, node, teleportFlags);
                      }
-
+ 
 @@ -4554,6 +4555,7 @@ public abstract class Entity
              this.setPosRaw(pos.x, pos.y, pos.z);
          }
          this.setOldPosAndRot();
 +        this.resetStoredPositions(); // Lophine - do not keep cached support blocks from the origin
      }
-
+ 
      protected final Entity transformForAsyncTeleport(TeleportTransition telpeort) {

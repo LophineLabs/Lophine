@@ -8,7 +8,7 @@ As part of: Leaves (https://github.com/LeavesMC/Leaves/blob/ea91106ae57fc4cc14e2
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java b/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java
-index 9c49bb7fb8c3ca4b62e73dcfca2669971defb181..b5fc7668d03cf314a8421e72e782da0cb7e6446a 100644
+index d76c4a787eefd38b5101e1d330198044c04c80e4..141a298c33fd0127c0db544732a9e81354aba429 100644
 --- a/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java
 +++ b/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java
 @@ -174,28 +174,41 @@ public class PaperPluginsCommand {
@@ -68,10 +68,10 @@ index 9c49bb7fb8c3ca4b62e73dcfca2669971defb181..b5fc7668d03cf314a8421e72e782da0c
          for (final Component component : formatProviders(spigotPlugins)) {
              sender.sendMessage(component);
 diff --git a/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java b/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java
-index 5741a60faba70da485053599c9370f0e27e868f4..f3b7e21e4289812482cfbfa0bda6d9b75d7fa115 100644
+index 473c1e4188d838153a4853e58174bb61b5c9853b..263cb45bffb489f6583d53e7a6418653852f3b76 100644
 --- a/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java
 +++ b/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java
-@@ -112,19 +112,30 @@ public class PluginInitializerManager {
+@@ -107,19 +107,30 @@ public class PluginInitializerManager {
          java.util.List<Path> dirs = ((java.util.List<File>) optionSet.valuesOf("add-plugin-dir")).stream().map(File::toPath).toList();
          dirs.forEach(pluginDir -> io.papermc.paper.plugin.util.EntrypointUtil.registerProvidersFromSource(io.papermc.paper.plugin.provider.source.DirectoryProviderSource.INSTANCE_NO_CREATE, pluginDir));
  
@@ -130,7 +130,7 @@ index 8cd649c977172f6b757d68565fcbb9eb8ae100a3..c18a94af99c827d73c31279e324e15ec
          return ConfigurationTransformation.builder()
              .addAction(NodePath.path(), (path, value) -> {
 diff --git a/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java b/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java
-index fb7c6621e2805f4339c255f6c2e02c55ff4c502e..1832ee98b56b13a2e8dc6881589e1288f3774095 100644
+index 096e791aedbc3823ee6501bb3d43033213e573af..ac74ea602a6664339319f710cb0cbb811d0dec00 100644
 --- a/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java
 +++ b/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java
 @@ -55,7 +55,7 @@ public class PaperPluginMeta implements PluginMeta {
@@ -244,10 +244,10 @@ index 26422904751647a061397ce978bba752149003cd..884ed63dab16acca83fe8f421762f256
      }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 4d858ca4873a5485ecaaafbbe7cb75b9628c27a1..25297635292a4f899eecb6900df30f3e4ad2037f 100644
+index 40844ec9aa95dfa598f465e26f3cf4ec5fe51ab0..4af173c72b5e5e3ec163e0113e3f6bf715378e87 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -3117,6 +3117,13 @@ public final class CraftServer implements Server {
+@@ -3014,6 +3014,13 @@ public final class CraftServer implements Server {
      }
      // Luminol end - Config API
  
@@ -268,7 +268,7 @@ index a76e89c12afdf68aadc2742136d008a3f1b2e9aa..3d49531067d28db70ed319dfeda36b92
 @@ -262,6 +262,11 @@ public class MaterialRerouting {
          return MaterialRerouting.transformFromBlockType(blockCanBuildEvent.getMaterial(), version);
      }
-
+ 
 +    // Lophine - Leaves update suppression events expose the source block's material.
 +    public static Material getMaterial(org.leavesmc.leaves.event.player.UpdateSuppressionEvent event, @InjectPluginVersion ApiVersion version) {
 +        return MaterialRerouting.transformFromBlockType(event.getMaterial(), version);

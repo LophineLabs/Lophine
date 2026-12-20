@@ -21,10 +21,10 @@ index d65a903c38537843048bcdcc668358b29893a253..4c871ad7893e714018f088dd0baefda1
          }
          // Leaves end - skip bot
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 290e91df762ad70420c60d4e42b56dc419a6a831..38c2e8bbe8c9be31b4928b7fb4a4aba486630a5e 100644
+index e8b230aea00e919b476551e99d1d68d1e24ac507..dc9987888c77d699967823f93dd36fc7665c5c47 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -288,6 +288,7 @@ public final class CraftServer implements Server {
+@@ -292,6 +292,7 @@ public final class CraftServer implements Server {
      public io.papermc.paper.SparksFly spark; // Paper - spark // Luminol - Force disable builtin spark
      private final ServerConfiguration serverConfig = new PaperServerConfiguration();
      private final org.leavesmc.leaves.entity.bot.CraftBotManager botManager; // Leaves
@@ -32,7 +32,7 @@ index 290e91df762ad70420c60d4e42b56dc419a6a831..38c2e8bbe8c9be31b4928b7fb4a4aba4
  
      // Paper start - Folia region threading API
      private final io.papermc.paper.threadedregions.scheduler.FoliaRegionScheduler regionizedScheduler = new io.papermc.paper.threadedregions.scheduler.FoliaRegionScheduler(); // Folia - region threading
-@@ -382,7 +383,7 @@ public final class CraftServer implements Server {
+@@ -386,7 +387,7 @@ public final class CraftServer implements Server {
      public CraftServer(DedicatedServer console, PlayerList playerList) {
          this.console = console;
          this.playerList = (DedicatedPlayerList) playerList;
@@ -41,7 +41,7 @@ index 290e91df762ad70420c60d4e42b56dc419a6a831..38c2e8bbe8c9be31b4928b7fb4a4aba4
          this.serverVersion = io.papermc.paper.ServerBuildInfo.buildInfo().asString(io.papermc.paper.ServerBuildInfo.StringRepresentation.VERSION_SIMPLE); // Paper - improve version
          this.structureManager = new CraftStructureManager(console.getStructureTemplateManager(), console.registryAccess());
          this.serverTickManager = new CraftServerTickManager(console.tickRateManager());
-@@ -3135,6 +3136,13 @@ public final class CraftServer implements Server {
+@@ -3032,6 +3033,13 @@ public final class CraftServer implements Server {
      }
      // Leaves end - Bot API
  
@@ -56,7 +56,7 @@ index 290e91df762ad70420c60d4e42b56dc419a6a831..38c2e8bbe8c9be31b4928b7fb4a4aba4
      /**
       * Gets the TPS from the region which owns the specified location, or {@code null} if no region owns
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index c8dbe90423598a5a7e313a821e4185bb2b43564d..7f23db18b098035d0a3e4d85541e07a1ff548b09 100644
+index 2c53be1060b03032e3ac0f4633bd7560ed8fed47..13b8e22388ce3b29136e6ea534d1ebaee5148442 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 @@ -145,6 +145,7 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
@@ -68,10 +68,10 @@ index c8dbe90423598a5a7e313a821e4185bb2b43564d..7f23db18b098035d0a3e4d85541e07a1
          // Special case complex part, since there is no extra entity type for them
          if (entity instanceof EnderDragonPart complexPart) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 68c2618e75d3212b552e69b9deb2e6a423a23a3b..eefcbdec20dc0913d41e24ecf16488aae14c965c 100644
+index 0ba6690dcb8fcf6c993f1652939a74f17c8d7371..d3825d44bfed72122408bf0ea9e09e9032a99733 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -2096,7 +2096,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+@@ -2092,7 +2092,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
  
      @Override
      public boolean canSee(Player player) {

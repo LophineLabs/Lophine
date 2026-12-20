@@ -1,0 +1,55 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hayanesuru <hayanesuru@outlook.jp>
+Date: Sat, 1 Aug 2026 08:56:01 +0900
+Subject: [PATCH] Leaf: Cache biome zoom seed
+
+Compute the vanilla hashed seed once per WorldOptions and reuse it for world creation, chunk generation, and player spawn info. The seed and world settings codec are unchanged.
+
+Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0216-cache-biome-zoom-seed.patch
+
+diff --git a/net/minecraft/world/level/chunk/ChunkGenerator.java b/net/minecraft/world/level/chunk/ChunkGenerator.java
+index 77e9c995eaeea238d2c4d1f6f96d1bcf64465f1e..6b5af8a8a62e478242997a9582c57d136e35e7bd 100644
+--- a/net/minecraft/world/level/chunk/ChunkGenerator.java
++++ b/net/minecraft/world/level/chunk/ChunkGenerator.java
+@@ -175,7 +175,7 @@ public abstract class ChunkGenerator {
+ 
+     public CompletableFuture<ChunkAccess> createBiomes(final NoiseBiomeResolver noiseBiomeResolver, final RandomState randomState, final ChunkAccess protoChunk) {
+         return CompletableFuture.supplyAsync(() -> {
+-            protoChunk.fillBiomes(new CachedChunkBiomeResolver(protoChunk, noiseBiomeResolver, BiomeManager.obfuscateSeed(randomState.seed())));
++            protoChunk.fillBiomes(new CachedChunkBiomeResolver(protoChunk, noiseBiomeResolver, randomState.biomeZoomSeed()));
+             return protoChunk;
+         }, Runnable::run); // Paper - rewrite chunk system
+     }
+diff --git a/net/minecraft/world/level/levelgen/RandomState.java b/net/minecraft/world/level/levelgen/RandomState.java
+index 7f8e0ea20356917fb51c357fac40066b33abb49c..b734977d83e3b512764cab3a74884e63faffefda 100644
+--- a/net/minecraft/world/level/levelgen/RandomState.java
++++ b/net/minecraft/world/level/levelgen/RandomState.java
+@@ -31,6 +31,7 @@ public final class RandomState {
+     private static final int MAX_BUFFER_POOLS = 16;
+     private static final int MAX_BUFFER_AGE_TICKS = 20;
+     private final long seed;
++    private final long biomeZoomSeed; // Leaf - cache biome zoom seed
+     private final PositionalRandomFactory random;
+     private final HolderGetter<NormalNoise> noises;
+     private final NoiseRouter router;
+@@ -70,6 +71,7 @@ public final class RandomState {
+     ) {
+         WorldgenRandom.Algorithm randomAlgorithm = useLegacyRandom ? WorldgenRandom.Algorithm.LEGACY : WorldgenRandom.Algorithm.XOROSHIRO;
+         this.seed = seed;
++        this.biomeZoomSeed = net.minecraft.world.level.biome.BiomeManager.obfuscateSeed(seed); // Leaf - cache biome zoom seed
+         this.random = randomAlgorithm.newInstance(seed).forkPositional();
+         this.noises = noises;
+         this.router = router;
+@@ -194,6 +196,12 @@ public final class RandomState {
+     }
+ 
+     @Deprecated
++    // Leaf start - cache biome zoom seed
++    public long biomeZoomSeed() {
++        return this.biomeZoomSeed;
++    }
++    // Leaf end - cache biome zoom seed
++
+     public long seed() {
+         return this.seed;
+     }

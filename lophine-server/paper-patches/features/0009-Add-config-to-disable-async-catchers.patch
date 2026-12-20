@@ -91,7 +91,7 @@ index ec3b9cb901913b093c3eb0bda8dc0dbb738c165e..69c8059d3341ec9d3be2b68071e11f04
 +        final java.time.Instant obtained = criterion == null ? null : criterion.getObtained(); // Anonymous - Revocation can race this read
 +        return obtained == null ? null : Date.from(obtained);
      }
-
+ 
      @Override
 diff --git a/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
 index 3afdecc8ce6fdcfc1d13a1d210c842d0e40f09c4..2820cb81c7f443de3db7e2fc5353dbfcef678c28 100644
@@ -99,7 +99,7 @@ index 3afdecc8ce6fdcfc1d13a1d210c842d0e40f09c4..2820cb81c7f443de3db7e2fc5353dbfc
 +++ b/src/main/java/org/bukkit/craftbukkit/util/CraftMagicNumbers.java
 @@ -282,7 +282,14 @@ public final class CraftMagicNumbers implements UnsafeValues {
      }
-
+ 
      private List<Advancement> loadAdvancements(final Map<Key, String> advancements, final boolean persist, final boolean lenient) {
 -        final ServerAdvancementManager manager = MinecraftServer.getServer().getAdvancements();
 +        // Anonymous start - Register advancements before the shared tree is visible to ticking regions

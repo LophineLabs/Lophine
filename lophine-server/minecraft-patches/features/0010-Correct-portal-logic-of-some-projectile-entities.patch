@@ -5,10 +5,10 @@ Subject: [PATCH] Correct portal logic of some projectile entities
 
 
 diff --git a/net/minecraft/world/entity/projectile/ShulkerBullet.java b/net/minecraft/world/entity/projectile/ShulkerBullet.java
-index 1b80fa0239ec0c23515639f2b58905eade80412d..6b76ec7868f7ee9676cb4c514185681ae694b13b 100644
+index 40f40ff93a33ea313815e560bb532ee94145c4fe..96643d7215cafc432e4920682c0dd1273a3dd93c 100644
 --- a/net/minecraft/world/entity/projectile/ShulkerBullet.java
 +++ b/net/minecraft/world/entity/projectile/ShulkerBullet.java
-@@ -229,7 +229,7 @@ public class ShulkerBullet extends Projectile {
+@@ -226,7 +226,7 @@ public class ShulkerBullet extends Projectile {
          this.setPos(this.position().add(movement));
          this.applyEffectsFromBlocks();
          if (this.portalProcess != null && this.portalProcess.isInsidePortalThisTick()) {
@@ -18,10 +18,10 @@ index 1b80fa0239ec0c23515639f2b58905eade80412d..6b76ec7868f7ee9676cb4c514185681a
  
          if (hitResult != null && this.isAlive() && hitResult.getType() != HitResult.Type.MISS) {
 diff --git a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
-index 89a67fa2d9e9939f77b2311f53624c0fb2f2db93..35aee6c15baeb648de7b8dc6e559f1a26636b21b 100644
+index 5ead0fa93b5afc4ba281b6a32a676549dd7ec98b..3ec22598039452b9dc2695baf339e1b7186281fc 100644
 --- a/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
 +++ b/net/minecraft/world/entity/projectile/arrow/AbstractArrow.java
-@@ -274,7 +274,7 @@ public abstract class AbstractArrow extends Projectile {
+@@ -273,7 +273,7 @@ public abstract class AbstractArrow extends Projectile {
                      .clipIncludingBorder(
                          new ClipContext(originalPosition, originalPosition.add(movement), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this)
                      );
@@ -30,7 +30,7 @@ index 89a67fa2d9e9939f77b2311f53624c0fb2f2db93..35aee6c15baeb648de7b8dc6e559f1a2
              } else {
                  this.setPos(originalPosition.add(movement));
                  this.applyEffectsFromBlocks();
-@@ -297,7 +297,7 @@ public abstract class AbstractArrow extends Projectile {
+@@ -296,7 +296,7 @@ public abstract class AbstractArrow extends Projectile {
          return 0.99F;
      }
  
@@ -39,7 +39,7 @@ index 89a67fa2d9e9939f77b2311f53624c0fb2f2db93..35aee6c15baeb648de7b8dc6e559f1a2
          while (this.isAlive()) {
              Vec3 initialPosition = this.position();
              ArrayList<EntityHitResult> entitiesHit = new ArrayList<>(this.findHitEntities(initialPosition, blockHitResult.getLocation()));
-@@ -307,7 +307,7 @@ public abstract class AbstractArrow extends Projectile {
+@@ -306,7 +306,7 @@ public abstract class AbstractArrow extends Projectile {
              this.setPos(nextLocation);
              this.applyEffectsFromBlocks(initialPosition, nextLocation);
              if (this.portalProcess != null && this.portalProcess.isInsidePortalThisTick()) {
@@ -48,7 +48,7 @@ index 89a67fa2d9e9939f77b2311f53624c0fb2f2db93..35aee6c15baeb648de7b8dc6e559f1a2
              }
  
              if (entitiesHit.isEmpty()) {
-@@ -325,6 +325,7 @@ public abstract class AbstractArrow extends Projectile {
+@@ -324,6 +324,7 @@ public abstract class AbstractArrow extends Projectile {
                  break;
              }
          }

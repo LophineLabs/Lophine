@@ -1,0 +1,177 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Sun, 3 Aug 2025 15:19:23 +0800
+Subject: [PATCH] Leaves: Servux Protocol
+
+Co-authored by: violetc <58360096+s-yh-china@users.noreply.github.com>
+As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/ea91106ae57fc4cc14e2e0225009cf9919072f7f/leaves-server/minecraft-patches/features/0090-Servux-Protocol.patch)
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+Budget large Servux pastes with spare region tick time. Pause block-related work in edited sections and retain due block/fluid ticks. Cancel queued pastes before native shutdown draining.
+
+Co-authored-by: wdsj-cmd <125710718+wdsj-cmd@users.noreply.github.com>
+
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 57ba4c68d81654f9291534f36e64c255ec53527a..3757e59b979ff2dfc4527715f34478c8f7db4f79 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -286,7 +286,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+     private final ServerTickRateManager tickRateManager;
+     private final ServerDebugSubscribers debugSubscribers = new ServerDebugSubscribers(this);
+     protected WorldData worldData;
+-    private LevelData.RespawnData effectiveRespawnData = LevelData.RespawnData.DEFAULT;
++    private volatile LevelData.RespawnData effectiveRespawnData = LevelData.RespawnData.DEFAULT; // Lophine - share immutable spawn data with region readers
+     private int emptyTicks;
+     private volatile boolean isSaving;
+     private final SuppressedExceptionCollector suppressedExceptions = new SuppressedExceptionCollector();
+@@ -1046,6 +1046,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+     // Folia end - region threading
+ 
+     public void stopServer() { // Folia - region threading - public
++        org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.shutdown(this); // Lophine - cancel queued Servux pastes before native draining
+         // Folia start - region threading
+         // halt scheduler
+         // don't wait, we may be on a scheduler thread
+@@ -1182,6 +1183,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         this.halt(wait, false);
+     }
+     public void halt(final boolean wait, final boolean isRestarting) {
++        org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.shutdown(this); // Lophine - cancel queued Servux pastes before native draining
+         this.isRestarting = isRestarting;
+         this.hasLoggedStop = true; // Paper - Debugging
+         if (this.isDebugging()) io.papermc.paper.util.TraceUtil.dumpTraceForThread("Server stopped"); // Paper - Debugging
+@@ -1812,6 +1814,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+ 
+         ProfilerFiller profiler = Profiler.get();
+         //this.server.spark.executeMainThreadTasks(); // Paper - spark // Folia - region threading
++        if (region != null) org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.tick(region.world, scheduledEnd); // Lophine - use spare region tick time for Servux
+         // Paper start - Server Tick Events
+         long endTime = System.nanoTime();
+         long remaining = scheduledEnd - endTime; // Folia - region ticking
+diff --git a/net/minecraft/server/ServerTickRateManager.java b/net/minecraft/server/ServerTickRateManager.java
+index e9783b47886712996896bc5131190dc965f8510b..587609c807bc61e559aabd531e8bb3e0e638cdfc 100644
+--- a/net/minecraft/server/ServerTickRateManager.java
++++ b/net/minecraft/server/ServerTickRateManager.java
+@@ -143,4 +143,10 @@ public class ServerTickRateManager extends TickRateManager {
+         player.connection.send(ClientboundTickingStatePacket.from(this));
+         player.connection.send(ClientboundTickingStepPacket.from(this));
+     }
++
++    // Leaves start - servux
++    public long getRemainingSprintTicks() {
++        return remainingSprintTicks;
++    }
++    // Leaves end - servux
+ }
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index ff5f1452825eb3eb0040654e4afe1461559518ff..56c6d09e03be2f430d05a1dfb9a6c2a1aef5c77c 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -1084,6 +1084,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+ 
+         for (int sectionIndex = 0, sectionsLen = sections.length; sectionIndex < sectionsLen; sectionIndex++) {
+             final int offsetY = (sectionIndex + minSection) << 4;
++            if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this, cpos.x(), sectionIndex + minSection, cpos.z())) continue; // Lophine - pause random ticks while pasting
+             final LevelChunkSection section = sections[sectionIndex];
+             final net.minecraft.world.level.chunk.PalettedContainer<net.minecraft.world.level.block.state.BlockState> states = section.getStates();
+             if (!section.isRandomlyTickingBlocks()) {
+@@ -1185,6 +1186,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     public void tickPrecipitation(final BlockPos pos) {
+         BlockPos topPos = this.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, pos);
+         BlockPos belowPos = topPos.below();
++        if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this, topPos) || org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this, belowPos)) return; // Lophine - pause precipitation while pasting
+         Biome biome = this.getBiome(topPos).value();
+         if (biome.shouldFreeze(this, belowPos)) {
+             org.bukkit.craftbukkit.event.CraftEventFactory.handleBlockFormEvent(this, belowPos, Blocks.ICE.defaultBlockState(), Block.UPDATE_ALL, null); // CraftBukkit
+@@ -2284,6 +2286,10 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+         BlockEventData eventData;
+         while ((eventData = worldRegionData.removeFirstBlockEvent()) != null) {
+             // Folia end - regionised ticking
++            if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this, eventData.pos())) { // Lophine - retain paused redstone events
++                blockEventsToReschedule.add(eventData);
++                continue;
++            }
+             if (this.shouldTickBlocksAt(eventData.pos())) {
+                 if (this.doBlockEvent(eventData)) {
+                     this.server
+@@ -2848,6 +2854,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+             this.server.updateEffectiveRespawnData();
+         }
+         // Paper end
++
++        org.leavesmc.leaves.protocol.servux.ServuxHudDataProtocol.spawnChanged(); // Leaves - Servux
+     }
+ 
+     @Override
+diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
+index 4862d594ae6e3bfb13e8c2da1ef2b8f472518a00..6a5288547ab7896817f637a6b4dc9692b84c84bc 100644
+--- a/net/minecraft/world/level/Level.java
++++ b/net/minecraft/world/level/Level.java
+@@ -1566,6 +1566,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+             if (ticker.isRemoved()) {
+                 toRemove.add(ticker); // Paper - Fix MC-117075 use removeAll
+             } else if (tickBlockEntities && this.shouldTickBlocksAt(ticker.getPos())) {
++                if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this, ticker.getPos())) continue; // Lophine - pause pasted block entities
+                 ticker.tick();
+                 // Paper start - rewrite chunk system
+                 if ((++tickedEntities & 7) == 0) {
+diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
+index 589144257d57d5e57afdd3214203fce76cc0d34c..19fb9beabcabf0c9b2985ffd759dfe43d81db8db 100644
+--- a/net/minecraft/world/level/NaturalSpawner.java
++++ b/net/minecraft/world/level/NaturalSpawner.java
+@@ -278,6 +278,7 @@ public final class NaturalSpawner {
+                     x += level.random.nextInt(6) - level.random.nextInt(6);
+                     z += level.random.nextInt(6) - level.random.nextInt(6);
+                     pos.set(x, yStart, z);
++                    if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(level, pos)) continue; // Lophine - pause natural spawning while pasting
+                     double xx = x + 0.5;
+                     double zz = z + 0.5;
+                     Player nearestPlayer = level.getNearestPlayer(xx, yStart, zz, -1.0, false);
+diff --git a/net/minecraft/world/level/levelgen/PhantomSpawner.java b/net/minecraft/world/level/levelgen/PhantomSpawner.java
+index 145312e1ffa7c27a1d87195b1e89d3fa79979ec5..40ba9073813983b8364f848892f5e8310ef05a61 100644
+--- a/net/minecraft/world/level/levelgen/PhantomSpawner.java
++++ b/net/minecraft/world/level/levelgen/PhantomSpawner.java
+@@ -54,7 +54,7 @@ public class PhantomSpawner implements CustomSpawner {
+                                                 .south(-10 + random.nextInt(21));
+                                             BlockState blockState = level.getBlockState(spawnPos);
+                                             FluidState fluidState = level.getFluidState(spawnPos);
+-                                            if (NaturalSpawner.isValidEmptySpawnBlock(level, spawnPos, blockState, fluidState, EntityTypes.PHANTOM)) {
++                                            if (!org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(level, spawnPos) && NaturalSpawner.isValidEmptySpawnBlock(level, spawnPos, blockState, fluidState, EntityTypes.PHANTOM)) { // Lophine - pause natural spawning while pasting
+                                                 SpawnGroupData groupData = null;
+                                                 int groupSize = 1 + random.nextInt(difficulty.getDifficulty().getId() + 1);
+ 
+diff --git a/net/minecraft/world/ticks/LevelTicks.java b/net/minecraft/world/ticks/LevelTicks.java
+index b5c1145a2ce81799a92d04e3941d7e634272d6d9..6d17ac6d6306fe6bea5904268e01862c7cab4ff4 100644
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -153,7 +153,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+         this.collectTicks(currentTick, maxTicksToProcess, profiler);
+         profiler.popPush("run");
+         profiler.incrementCounter("ticksToRun", this.toRunThisTick.size());
+-        this.runCollectedTicks(output);
++        this.runCollectedTicks(currentTick, output);
+         profiler.popPush("cleanup");
+         this.cleanupAfterTick();
+         profiler.pop();
+@@ -248,7 +248,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+         return this.toRunThisTick.size() < maxTicksToProcess;
+     }
+ 
+-    private void runCollectedTicks(final BiConsumer<BlockPos, T> output) {
++    private void runCollectedTicks(final long currentTick, final BiConsumer<BlockPos, T> output) {
+         // Folia start - profiler
+         io.papermc.paper.threadedregions.TickRegionScheduler.getProfiler().addCounter(
+             ca.spottedleaf.leafprofiler.LProfilerRegistry.BLOCK_OR_FLUID_TICK_COUNT,
+@@ -261,6 +261,12 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+                 this.toRunThisTickSet.remove(entry);
+             }
+ 
++            // Lophine start - keep paused ticks in their native persistent queue
++            if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this.world, entry.pos())) {
++                this.schedule(new ScheduledTick<>(entry.type(), entry.pos(), currentTick + 1L, entry.priority(), entry.subTickOrder()));
++                continue;
++            }
++            // Lophine end - keep paused ticks in their native persistent queue
+             this.alreadyRunThisTick.add(entry);
+             output.accept(entry.pos(), entry.type());
+         }
