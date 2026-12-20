@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sun, 20 Dec 2026 23:43:55 +0800
+Subject: [PATCH] Anonymous Object: Fix off region owner fetching in Projectile
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
+index 85ccdcb3cb5280c2e22a45da0719447fc3b6e337..08488f736ed2227b34281e60737edf69a204961e 100644
+--- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
++++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
+@@ -107,7 +107,7 @@ public class ThrownEnderpearl extends ThrowableItemProjectile {
+ 
+     @Override
+     public @Nullable Entity getOwner() {
+-        return this.owner != null && this.level() instanceof ServerLevel serverLevel ? this.owner.getEntity(serverLevel, Entity.class) : super.getOwner();
++        return this.owner == null ? null : super.getOwner(); // Anonymous - Fix off region owner fetching in Projectile
+     }
+ 
+     // Lophine start - restore vanilla ender pearl loading on Folia

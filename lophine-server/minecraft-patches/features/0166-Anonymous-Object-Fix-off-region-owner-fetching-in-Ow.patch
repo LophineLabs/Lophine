@@ -1,0 +1,107 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sun, 20 Dec 2026 23:43:35 +0800
+Subject: [PATCH] Anonymous Object: Fix off region owner fetching in
+ OwnableEntity
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/OwnableEntity.java b/net/minecraft/world/entity/OwnableEntity.java
+index 614c98c86b3bb650b2abebf45d222b9b2aa036c0..8eeea5bc3270b657aac351e01e41b12ed2ee1431 100644
+--- a/net/minecraft/world/entity/OwnableEntity.java
++++ b/net/minecraft/world/entity/OwnableEntity.java
+@@ -10,26 +10,46 @@ public interface OwnableEntity {
+ 
+     Level level();
+ 
++    // Anonymous start - Fix off region owner fetching in OwnableEntity
+     default @Nullable LivingEntity getOwner() {
+-        return EntityReference.getLivingEntity(this.getOwnerReference(), this.level());
++        return getOwner(true);
++    }
++
++    default @Nullable LivingEntity getOwner(boolean threadCheck) {
++        // see Projectile.getOwner()
++        LivingEntity owner = EntityReference.getLivingEntity(this.getOwnerReference(), this.level());
++
++        if (!threadCheck) {
++            return owner;
++        }
++
++        return ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner)
++                && (owner == null || !owner.isRemoved())
++                ? owner
++                : null;
+     }
+ 
+     default @Nullable LivingEntity getRootOwner() {
++        return getRootOwner(true);
++    }
++
++    default @Nullable LivingEntity getRootOwner(boolean threadCheck) {
+         Set<Object> seen = new ObjectArraySet<>();
+-        LivingEntity owner = this.getOwner();
++        LivingEntity owner = this.getOwner(threadCheck);
+         seen.add(this);
+ 
+         while (owner instanceof OwnableEntity) {
+             OwnableEntity ownableOwner = (OwnableEntity)owner;
+-            LivingEntity ownersOwner = ownableOwner.getOwner();
++            LivingEntity ownersOwner = ownableOwner.getOwner(threadCheck);
+             if (seen.contains(ownersOwner)) {
+                 return null;
+             }
+ 
+             seen.add(owner);
+-            owner = ownableOwner.getOwner();
++            owner = ownableOwner.getOwner(threadCheck);
+         }
+ 
+         return owner;
+     }
++    // Anonymous end - Fix off region owner fetching in OwnableEntity
+ }
+diff --git a/net/minecraft/world/entity/TamableAnimal.java b/net/minecraft/world/entity/TamableAnimal.java
+index 48aabb2645daf575158621e31def79037a66ba46..7014bee57c8243a1c27406c3d2d620b24972abfc 100644
+--- a/net/minecraft/world/entity/TamableAnimal.java
++++ b/net/minecraft/world/entity/TamableAnimal.java
+@@ -201,7 +201,7 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+         }
+ 
+         if (this.isTame()) {
+-            LivingEntity owner = this.getRootOwner();
++            LivingEntity owner = this.getRootOwner(false); // Anonymous - Fix off region owner fetching in OwnableEntity
+             if (owner != null) {
+                 return owner.getTeam();
+             }
+@@ -230,7 +230,7 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+     public void die(final DamageSource source) {
+         if (this.level() instanceof ServerLevel serverLevel
+             && serverLevel.getGameRules().get(GameRules.SHOW_DEATH_MESSAGES)
+-            && this.getOwner() instanceof ServerPlayer serverPlayer) {
++            && this.getOwner(false) instanceof ServerPlayer serverPlayer) { // Anonymous - Fix off region owner fetching in OwnableEntity
+             // Paper start - Add TameableDeathMessageEvent
+             io.papermc.paper.event.entity.TameableDeathMessageEvent event = new io.papermc.paper.event.entity.TameableDeathMessageEvent((org.bukkit.entity.Tameable) getBukkitEntity(), io.papermc.paper.adventure.PaperAdventure.asAdventure(this.getCombatTracker().getDeathMessage()));
+             if (event.callEvent()) {
+@@ -251,7 +251,7 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+     }
+ 
+     public void tryToTeleportToOwner() {
+-        LivingEntity owner = this.getOwner();
++        LivingEntity owner = this.getOwner(false); // Anonymous - Fix off region owner fetching in OwnableEntity
+         if (owner != null) {
+             // Folia start - region threading
+             if (owner.isRemoved() || owner.level() != this.level()) {
+@@ -263,8 +263,8 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {
+     }
+ 
+     public boolean shouldTryTeleportToOwner() {
+-        LivingEntity owner = this.getOwner();
+-        return owner != null && this.distanceToSqr(this.getOwner()) >= 144.0;
++        LivingEntity owner = this.getOwner(false); // Anonymous - Fix off region owner fetching in OwnableEntity
++        return owner != null && this.distanceToSqr(owner) >= 144.0;
+     }
+ 
+     private void teleportToAroundBlockPos(final BlockPos targetPos) {
