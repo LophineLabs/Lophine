@@ -215,9 +215,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
                 if (configInfo == null) {
                     continue;
                 }
-                if (!configInfo.section().isEmpty()) {
-                    handleClassLevelComments(String.join(".", ConfigPaths.section(configClassInfo, configInfo)), false);
-                }
+                applySectionComments(configClassInfo, configInfo, false);
                 final String fullConfigKeyName = ConfigPaths.resolve(configClassInfo, configInfo);
                 if (configFileInstance.contains(fullConfigKeyName)) {
                     applyFieldComment(fullConfigKeyName, field);
@@ -379,6 +377,21 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         return category;
     }
 
+    private void applySectionComments(ConfigClassInfo module, ConfigInfo entry, boolean keepComments) {
+        String[] directories = entry.directory();
+        if (entry.section().isEmpty() && directories.length == 0) {
+            return;
+        }
+        List<String> path = ConfigPaths.section(module, entry);
+        if (!entry.section().isEmpty()) {
+            handleClassLevelComments(String.join(".", path), keepComments);
+        }
+        for (String directory : directories) {
+            path.add(directory);
+            handleClassLevelComments(String.join(".", path), keepComments);
+        }
+    }
+
     private void applyFieldComment(String fullConfigKeyName, Field field) {
         String comments = ServerI18nUtil.getLocalizedText(name + "." + fullConfigKeyName + ".comment");
         if (isWorldValueField(field)) {
@@ -431,9 +444,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
         // Build full configuration key
         ConfigClassInfo moduleInfo = getConfigClassInfo(singleConfigModule);
         final String fullConfigKeyName = ConfigPaths.resolve(moduleInfo, configInfo);
-        if (!configInfo.section().isEmpty()) {
-            handleClassLevelComments(String.join(".", ConfigPaths.section(moduleInfo, configInfo)), keepComments);
-        }
+        applySectionComments(moduleInfo, configInfo, keepComments);
 
         if (!alreadyInit) {
             uniqueIdMap.put(uniqueIdMap.size(), fullConfigKeyName);
