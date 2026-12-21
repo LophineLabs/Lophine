@@ -8,7 +8,7 @@ A part of Leaf(https://github.com/Winds-Studio/Leaf/blob/edb0504069139beaa6f39ef
 License: https://github.com/Winds-Studio/Leaf/blob/edb0504069139beaa6f39efa4702370c2576b3fc/LICENSE.md
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index bfaef0d86e5f145c30f84ca110a347972a6aa6eb..cc2bca7d7df31b21386baad09aacc2995142558d 100644
+index 7a25672b83e51d50825bf0b8ebef1afb60ca7098..619db0c757277c553a96c757897eba18096150e1 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -216,7 +216,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -86,7 +86,7 @@ index c531d9fcc720010986ce7e97d4d6bb4801040a1d..7bf0f4d7426b326e46c4bcb58968445c
          }
  
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 9ffa0d3a596c7063b35533ac01eaa62b360ee962..3c3f58f9994a4745afeaa7cefb5f7e789100d1fb 100644
+index a437fd239089a91467d4364f3f19a5692837faa4..ba28b4e1f4d0da3efc650924d21a1d38aca4f539 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -135,6 +135,7 @@ public abstract class PlayerList {
@@ -97,14 +97,14 @@ index 9ffa0d3a596c7063b35533ac01eaa62b360ee962..3c3f58f9994a4745afeaa7cefb5f7e78
  
      // Folia start - region threading
      private final Object connectionsStateLock = new Object();
-@@ -599,6 +600,7 @@ public abstract class PlayerList {
+@@ -600,6 +601,7 @@ public abstract class PlayerList {
          player.getAdvancements().clearTriggers();
          this.players.remove(player);
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
 +        if (me.earthme.luminol.config.modules.misc.UsernameCheckConfig.allowOldPlayersJoin) this.playedPlayers.remove(player.getGameProfile().name()); // Leaf - Configurable vanilla username check
+         this.server.invalidateConsoleCommandData(); // Paper - Console command view
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
          UUID uuid = player.getUUID();
-         ServerPlayer serverPlayer = this.playersByUUID.get(uuid);
 diff --git a/net/minecraft/util/StringUtil.java b/net/minecraft/util/StringUtil.java
 index 7957e0cfc43909c5268698a11c4933d20b4d9155..3de226b84f5c72ae277384b3fda4580a7fa2b43d 100644
 --- a/net/minecraft/util/StringUtil.java

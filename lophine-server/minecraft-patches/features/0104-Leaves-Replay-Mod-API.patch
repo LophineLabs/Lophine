@@ -88,10 +88,10 @@ index ed15d9b2b8146400b8b8abaa79ffa1ee6d33b063..e1267b63a9d98ebbe18263ea71f0bd39
                      result.add(player);
                      if (result.size() >= limit) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 3e9c90ad4adc1d66da86801f2465b6bfc77e9020..bd046699a95e7656a65117add8d2bd97c9ca1be1 100644
+index 9d0d5b7e37e6d23b32da7252d762dd0469a77ae3..69d3e6d619ad18179e1616bc66ea37eb26eebc4e 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1901,7 +1901,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1902,7 +1902,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      private ServerStatus.Players buildPlayerStatus() {
@@ -100,7 +100,7 @@ index 3e9c90ad4adc1d66da86801f2465b6bfc77e9020..bd046699a95e7656a65117add8d2bd97
          int maxPlayers = this.getMaxPlayers();
          if (this.hidesOnlinePlayers()) {
              return new ServerStatus.Players(maxPlayers, players.size(), List.of());
-@@ -2137,7 +2137,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2158,7 +2158,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      @Override
      public int getPlayerCount() {
@@ -109,7 +109,7 @@ index 3e9c90ad4adc1d66da86801f2465b6bfc77e9020..bd046699a95e7656a65117add8d2bd97
      }
  
      public String[] getPlayerNames() {
-@@ -2357,7 +2357,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2378,7 +2378,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
          int count = 0;
  
@@ -118,7 +118,7 @@ index 3e9c90ad4adc1d66da86801f2465b6bfc77e9020..bd046699a95e7656a65117add8d2bd97
              player.getBukkitEntity().taskScheduler.schedule((ServerPlayer updatedPlayer) -> { // Folia - region threading
              // Paper start - Expand PlayerGameModeChangeEvent
              org.bukkit.event.player.PlayerGameModeChangeEvent event = updatedPlayer.setGameMode(gameType, org.bukkit.event.player.PlayerGameModeChangeEvent.Cause.DEFAULT_GAMEMODE, null); // Folia - region threading
-@@ -2686,7 +2686,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2708,7 +2708,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              PlayerList playerList = this.getPlayerList();
              UserWhiteList whiteList = playerList.getWhiteList();
  
@@ -141,10 +141,10 @@ index 21c0a6c4bb1954b37fa3be2b15a95020db7583c1..4d4e1f7ce4587c1ee9e2fbb1fc18b9f9
          }
          // Leaves end - bot can't get advancement
 diff --git a/net/minecraft/server/ServerScoreboard.java b/net/minecraft/server/ServerScoreboard.java
-index 6b78bea980a152e75d8d599a9ba32c347a094a7c..cbd090e32284bfaaa68f2737307bcd0d89996d99 100644
+index 2a180ff28f80c29b2f9be006581268c00a65cc21..0f6fcf152ed9cb07ff9aad039eae1f9a01766d21 100644
 --- a/net/minecraft/server/ServerScoreboard.java
 +++ b/net/minecraft/server/ServerScoreboard.java
-@@ -248,7 +248,7 @@ public class ServerScoreboard extends Scoreboard {
+@@ -250,7 +250,7 @@ public class ServerScoreboard extends Scoreboard {
      public void startTrackingObjective(final Objective objective) {
          List<Packet<?>> packets = this.getStartTrackingPackets(objective);
  
@@ -153,7 +153,7 @@ index 6b78bea980a152e75d8d599a9ba32c347a094a7c..cbd090e32284bfaaa68f2737307bcd0d
              if (player.getBukkitEntity().getScoreboard().getHandle() != this) continue; // CraftBukkit - Only players on this board
              for (Packet<?> packet : packets) {
                  player.connection.send(packet);
-@@ -274,7 +274,7 @@ public class ServerScoreboard extends Scoreboard {
+@@ -276,7 +276,7 @@ public class ServerScoreboard extends Scoreboard {
      public void stopTrackingObjective(final Objective objective) {
          List<Packet<?>> packets = this.getStopTrackingPackets(objective);
  
@@ -279,10 +279,10 @@ index 37c9f983ae89c497f44a1b7967d741abf909e0a0..d7fb2505f2a86ca0d81f144624ef2e1a
  
              this.setListData(players);
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index caecf276e13fe037f513f53022057388ab1c4e13..aa96bdc4ab60ad45db728211127ef8f4d09f70ac 100644
+index e04f4b109a33801988c5e63fc5ee589f22325278..9628c421e4b5ff168c61adc77ef151a5a29b7540 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -3358,7 +3358,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3360,7 +3360,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              if (entity instanceof ServerPlayer player) {
                  ServerLevel.this.players.add(player);
                  // Leaves start - skip
@@ -291,7 +291,7 @@ index caecf276e13fe037f513f53022057388ab1c4e13..aa96bdc4ab60ad45db728211127ef8f4
                      ServerLevel.this.realPlayers.add(player);
                  }
                  // Leaves end - skip
-@@ -3435,7 +3435,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3437,7 +3437,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              if (entity instanceof ServerPlayer player) {
                  ServerLevel.this.players.remove(player);
                  // Leaves start - skip
@@ -301,7 +301,7 @@ index caecf276e13fe037f513f53022057388ab1c4e13..aa96bdc4ab60ad45db728211127ef8f4
                  }
                  // Leaves end - skip
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index fd1b2f12610881ac02febd6fb12ab805b5723f8d..ce84d6ca9304574d9c830d757ebbe566c8a3133c 100644
+index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8ed8085417 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -130,6 +130,7 @@ public abstract class PlayerList {
@@ -452,8 +452,8 @@ index fd1b2f12610881ac02febd6fb12ab805b5723f8d..ce84d6ca9304574d9c830d757ebbe566
 +        this.realPlayers.add(player); // Leaves - replay api
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
-         // this.broadcastAll(ClientboundPlayerInfoUpdatePacket.createPlayerInitializing(List.of(player))); // CraftBukkit - replaced with loop below
-@@ -513,6 +634,7 @@ public abstract class PlayerList {
+         this.server.invalidateConsoleCommandData(); // Paper - Console command view
+@@ -514,6 +635,7 @@ public abstract class PlayerList {
      }
  
      protected void save(final ServerPlayer player) {
@@ -461,7 +461,7 @@ index fd1b2f12610881ac02febd6fb12ab805b5723f8d..ce84d6ca9304574d9c830d757ebbe566
          if (!player.getBukkitEntity().isPersistent()) return; // CraftBukkit
          player.lastSave = System.nanoTime(); // Folia - region threading - changed to nanoTime tracking
          this.playerIo.save(player);
-@@ -527,6 +649,48 @@ public abstract class PlayerList {
+@@ -528,6 +650,48 @@ public abstract class PlayerList {
          }
      }
  
@@ -510,15 +510,15 @@ index fd1b2f12610881ac02febd6fb12ab805b5723f8d..ce84d6ca9304574d9c830d757ebbe566
      // Lophine start - drop player when a error occurred
      private void dropOnlinePlayer(final ServerPlayer player) {
          this.players.removeIf(online -> online == player);
-@@ -616,6 +780,7 @@ public abstract class PlayerList {
+@@ -617,6 +781,7 @@ public abstract class PlayerList {
          player.getBukkitEntity().packetProcessor.close(); // Folia - region threading
          player.getAdvancements().clearTriggers();
          this.players.remove(player);
 +        this.realPlayers.remove(player); // Leaves - replay api
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          if (me.earthme.luminol.config.modules.misc.UsernameCheckConfig.allowOldPlayersJoin) this.playedPlayers.remove(player.getGameProfile().name()); // Leaf - Configurable vanilla username check
-         this.server.getCustomBossEvents().onPlayerDisconnect(player);
-@@ -942,15 +1107,15 @@ public abstract class PlayerList {
+         this.server.invalidateConsoleCommandData(); // Paper - Console command view
+@@ -944,15 +1109,15 @@ public abstract class PlayerList {
      }
  
      public String[] getPlayerNamesArray() {
@@ -540,7 +540,7 @@ index fd1b2f12610881ac02febd6fb12ab805b5723f8d..ce84d6ca9304574d9c830d757ebbe566
          }
          // Leaves end - fakeplayer support
  
-@@ -1460,7 +1625,9 @@ public abstract class PlayerList {
+@@ -1462,7 +1627,9 @@ public abstract class PlayerList {
          //     playerAdvancements.reload(this.server.getAdvancements());
          // }
          for (ServerPlayer player : this.players) {

@@ -8,10 +8,10 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/9d2bd3f7b0a48f00d
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 8919d08210d60d425f416ed7ba9fd9e7492316c5..ff5f1452825eb3eb0040654e4afe1461559518ff 100644
+index 4bba1daf4e5ccc18b729d9e950d86ff4b3c19c1e..acb8fb07f8b3ccb875daef7c44504440ff36eab7 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
-@@ -3399,13 +3399,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3401,13 +3401,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              // Spigot start
              if (entity.getBukkitEntity() instanceof org.bukkit.inventory.InventoryHolder && (!(entity instanceof ServerPlayer) || entity.getRemovalReason() != Entity.RemovalReason.KILLED)) { // SPIGOT-6876: closeInventory clears death message
                  // Paper start - Fix merchant inventory not closing on entity removal
@@ -41,10 +41,10 @@ index 855f7fcd5f51129c5d3fdf6b4f7b446925748a68..0231c6d6ae01c31c56c8e6e9c58066dd
      private ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.PlayerChunkLoaderData chunkLoader;
      private final ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.ViewDistanceHolder viewDistanceHolder = new ca.spottedleaf.moonrise.patches.chunk_system.player.RegionizedPlayerChunkLoader.ViewDistanceHolder();
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index b3672e6e5e578e02753be3b88cb54adb2c1e3f33..fd55f1edd40623b1dddf7b23161bb9b646d22c8e 100644
+index 36fe75de10513bdd9ebf688d95aa3bc2161089f3..276b9a8da61798733704b297e3be7c95d6e7c95d 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -576,7 +576,7 @@ public abstract class PlayerList {
+@@ -577,7 +577,7 @@ public abstract class PlayerList {
                  player.stopRiding();
                  vehicle.getPassengersAndSelf().forEach(e -> {
                      // Paper start - Fix villager boat exploit

@@ -8,7 +8,7 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/9d2bd3f7b0a48f00d
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 632827490c7d28b408c48b037b934ae437662d03..68291e569891eb43763cf133e7671bea6b6bc83b 100644
+index 218ef5b855da08848480138ceaf754392497d5b7..04424d7da3c68fac9846a46d8b4bc5cc18d47ca4 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -355,6 +355,7 @@ public class Commands {
@@ -48,10 +48,10 @@ index 8afe7b31af649999d8848912a9edff1e10d4d3b7..067ca608c29ed1a90f1af5f1c00d8bb9
          };
      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index b4b75c7d1de140af257712d6d88186b0e1f80043..57ba4c68d81654f9291534f36e64c255ec53527a 100644
+index c6cea3af51704354f319a6b2ea95a234df35b565..77ecae9d0a3c887818343ae67970a4ab9ddb1b94 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -2012,6 +2012,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2013,6 +2013,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
          profiler.popPush("server gui refresh");
  
@@ -120,7 +120,7 @@ index 47eb42908b6d0647533cfb739874e2e5287c20f1..8549df08f2e20016984f7bfbf71a7e82
          // Paper start
          org.bukkit.craftbukkit.CraftServerLinks links = new org.bukkit.craftbukkit.CraftServerLinks(serverLinks);
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index caff2c38054ed1ce01ac86e63d86262430afd304..b3672e6e5e578e02753be3b88cb54adb2c1e3f33 100644
+index 22b76c09408ffe1708374a4e244fbc42b6d46c56..36fe75de10513bdd9ebf688d95aa3bc2161089f3 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -270,6 +270,7 @@ public abstract class PlayerList {
@@ -131,7 +131,7 @@ index caff2c38054ed1ce01ac86e63d86262430afd304..b3672e6e5e578e02753be3b88cb54adb
          playerConnection.send(
              new ClientboundUpdateRecipesPacket(recipeManager.getSynchronizedItemProperties(), recipeManager.getSynchronizedStonecutterRecipes())
          );
-@@ -319,6 +320,8 @@ public abstract class PlayerList {
+@@ -320,6 +321,8 @@ public abstract class PlayerList {
              //return; // Folia - region threading - must still allow the player to connect, as we must add to chunk map before handling disconnect
          }
  
@@ -140,7 +140,7 @@ index caff2c38054ed1ce01ac86e63d86262430afd304..b3672e6e5e578e02753be3b88cb54adb
          final net.kyori.adventure.text.Component jm = playerJoinEvent.joinMessage();
  
          if (jm != null && !jm.equals(net.kyori.adventure.text.Component.empty())) { // Paper - Adventure
-@@ -532,6 +535,7 @@ public abstract class PlayerList {
+@@ -533,6 +536,7 @@ public abstract class PlayerList {
      }
      public net.kyori.adventure.text.@Nullable Component remove(final ServerPlayer player, final net.kyori.adventure.text.@Nullable Component leaveMessage) {
          try { // Lophine - drop player when a error occurred
@@ -148,7 +148,7 @@ index caff2c38054ed1ce01ac86e63d86262430afd304..b3672e6e5e578e02753be3b88cb54adb
          // Paper end - Fix kick event leave message not being sent
          ServerLevel level = player.level();
          player.awardStat(Stats.LEAVE_GAME);
-@@ -1445,5 +1449,6 @@ public abstract class PlayerList {
+@@ -1447,5 +1451,6 @@ public abstract class PlayerList {
              player.connection.send(recipes);
              player.getRecipeBook().sendInitialRecipeBook(player);
          }

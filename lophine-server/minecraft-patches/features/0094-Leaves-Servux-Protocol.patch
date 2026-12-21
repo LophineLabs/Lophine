@@ -12,7 +12,7 @@ Budget large Servux pastes with spare region tick time. Pause block-related work
 Co-authored-by: wdsj-cmd <125710718+wdsj-cmd@users.noreply.github.com>
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 57ba4c68d81654f9291534f36e64c255ec53527a..3757e59b979ff2dfc4527715f34478c8f7db4f79 100644
+index 77ecae9d0a3c887818343ae67970a4ab9ddb1b94..5a8b3765544e97e80747c19b71f4c16f3fcd8fcf 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -286,7 +286,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -24,7 +24,7 @@ index 57ba4c68d81654f9291534f36e64c255ec53527a..3757e59b979ff2dfc4527715f34478c8
      private int emptyTicks;
      private volatile boolean isSaving;
      private final SuppressedExceptionCollector suppressedExceptions = new SuppressedExceptionCollector();
-@@ -1046,6 +1046,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1047,6 +1047,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      // Folia end - region threading
  
      public void stopServer() { // Folia - region threading - public
@@ -32,7 +32,7 @@ index 57ba4c68d81654f9291534f36e64c255ec53527a..3757e59b979ff2dfc4527715f34478c8
          // Folia start - region threading
          // halt scheduler
          // don't wait, we may be on a scheduler thread
-@@ -1182,6 +1183,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1183,6 +1184,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          this.halt(wait, false);
      }
      public void halt(final boolean wait, final boolean isRestarting) {
@@ -40,7 +40,7 @@ index 57ba4c68d81654f9291534f36e64c255ec53527a..3757e59b979ff2dfc4527715f34478c8
          this.isRestarting = isRestarting;
          this.hasLoggedStop = true; // Paper - Debugging
          if (this.isDebugging()) io.papermc.paper.util.TraceUtil.dumpTraceForThread("Server stopped"); // Paper - Debugging
-@@ -1812,6 +1814,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1813,6 +1815,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
          ProfilerFiller profiler = Profiler.get();
          //this.server.spark.executeMainThreadTasks(); // Paper - spark // Folia - region threading
@@ -64,7 +64,7 @@ index e9783b47886712996896bc5131190dc965f8510b..587609c807bc61e559aabd531e8bb3e0
 +    // Leaves end - servux
  }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ff5f1452825eb3eb0040654e4afe1461559518ff..56c6d09e03be2f430d05a1dfb9a6c2a1aef5c77c 100644
+index acb8fb07f8b3ccb875daef7c44504440ff36eab7..a728a21894d61feeefa4ad53fe5e088c262c0bf3 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1084,6 +1084,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -94,8 +94,8 @@ index ff5f1452825eb3eb0040654e4afe1461559518ff..56c6d09e03be2f430d05a1dfb9a6c2a1
              if (this.shouldTickBlocksAt(eventData.pos())) {
                  if (this.doBlockEvent(eventData)) {
                      this.server
-@@ -2848,6 +2854,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
-             this.server.updateEffectiveRespawnData();
+@@ -2850,6 +2856,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+             this.server.invalidateConsoleCommandData(); // Paper - Console command view
          }
          // Paper end
 +

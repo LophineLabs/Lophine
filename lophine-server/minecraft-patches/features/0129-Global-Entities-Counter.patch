@@ -99,7 +99,7 @@ index 098c88d5fcbcd0c84392cf8b80ed447ac21d21b1..20d3257138b87cff3ebf39c5c4d7c413
                  NaturalSpawner.spawnForChunk(this.level, chunk, spawnCookie, spawningCategories);
              }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 25ee55ded6a97cafab33185d9f8dbc896f6971a9..1796ccdbd3b40d4ac95189e03490c80488165f77 100644
+index 8199ea0c8977f578f722191ee4ba58ff2eb8f842..2b24c9f8ffd8060d3c24dd5e93b3953f47886201 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -830,6 +830,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -114,7 +114,7 @@ index 25ee55ded6a97cafab33185d9f8dbc896f6971a9..1796ccdbd3b40d4ac95189e03490c804
          final io.papermc.paper.threadedregions.RegionizedWorldData regionizedWorldData = this.getCurrentWorldData(); // Folia - regionised ticking
          final ca.spottedleaf.leafprofiler.RegionizedProfiler.Handle foliaProfiler = io.papermc.paper.threadedregions.TickRegionScheduler.getProfiler(); // Folia - profiler
          ProfilerFiller profiler = Profiler.get();
-@@ -3187,6 +3192,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3189,6 +3194,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
      public void close() throws IOException {
          super.close();
          //this.entityManager.close(); // Paper - rewrite chunk system
@@ -126,7 +126,7 @@ index 25ee55ded6a97cafab33185d9f8dbc896f6971a9..1796ccdbd3b40d4ac95189e03490c804
      }
  
      public String gatherChunkSourceStats() {
-@@ -3410,6 +3420,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3412,6 +3422,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              entity.inWorld = true; // CraftBukkit - Mark entity as in world
              entity.valid = true; // CraftBukkit
              ServerLevel.this.getChunkSource().addEntity(entity); // Paper - ignore and warn about illegal addEntity calls instead of crashing server
@@ -138,7 +138,7 @@ index 25ee55ded6a97cafab33185d9f8dbc896f6971a9..1796ccdbd3b40d4ac95189e03490c804
              // Paper start - Entity origin API
              if (entity.origin == null) {
                  entity.origin = entity.position();
-@@ -3425,6 +3440,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3427,6 +3442,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
          @Override
          public void onTrackingEnd(final Entity entity) {
              org.spigotmc.AsyncCatcher.catchOp("entity unregister"); // Spigot

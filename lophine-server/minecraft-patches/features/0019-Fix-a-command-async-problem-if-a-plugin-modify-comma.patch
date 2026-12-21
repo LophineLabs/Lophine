@@ -6,10 +6,10 @@ Subject: [PATCH] Fix a command async problem if a plugin modify command node
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index e7a3d7d532f40becfbd952604a9bdda67c3a37af..92880bb22aa4e9775ebd6010c483d2d27939866c 100644
+index 502e8ecb56944876572e640d3ce7d9bffdd8e13b..5fed14ccdbd0671d358db6e40fc9fb63ebc579ce 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -473,7 +473,20 @@ public class Commands {
+@@ -474,7 +474,20 @@ public class Commands {
          // Paper end - Send empty commands if tab completion is disabled
          // Paper start - Perf: Async command map building
          COMMAND_SENDING_POOL.execute(() -> {
@@ -32,11 +32,11 @@ index e7a3d7d532f40becfbd952604a9bdda67c3a37af..92880bb22aa4e9775ebd6010c483d2d2
              final java.util.Collection<String> bukkit = new java.util.LinkedHashSet<>();
              for (final com.mojang.brigadier.tree.CommandNode<net.minecraft.commands.suggestions.SuggestionContext> node : usableCommandRoot.getChildren()) {
 diff --git a/net/minecraft/commands/SuggestionBox.java b/net/minecraft/commands/SuggestionBox.java
-index 358f8d4a7a31a8ce35e111fa54dac70b38b329d5..97440b94890200f8cf0e89088c9974451b46bfc7 100644
+index 134fc4a5861b979dc0072fa847d67d885f6ffd0e..9ff39af330c3ec2eb16e66602048aa8486d2c1eb 100644
 --- a/net/minecraft/commands/SuggestionBox.java
 +++ b/net/minecraft/commands/SuggestionBox.java
-@@ -144,6 +144,11 @@ public class SuggestionBox extends CommandBox<SuggestionContext> {
-         final CommandNode<S> source, final CommandNode<S> target, final S commandFilter, final Map<CommandNode<S>, CommandNode<S>> converted
+@@ -150,6 +150,11 @@ public class SuggestionBox extends CommandBox<SuggestionContext> {
+         final CommandNode<S> source, final CommandNode<S> target, final S commandFilter, final Map<CommandNode<S>, CommandNode<S>> converted, final boolean includeNamespaced // Paper - Console command view
      ) {
          for (CommandNode<S> child : source.getChildren()) {
 +            // Lophine start - detect command tree changes during traversal

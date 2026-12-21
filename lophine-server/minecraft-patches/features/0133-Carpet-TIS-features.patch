@@ -438,10 +438,10 @@ index 6ba056f41a085516bcf976e203432b608ea38590..b62ee95c52b88e62a8fd48dcc507f385
          return level.getEntity(this.uuid);
      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a03521421929357 100644
+index a43d485a6390cd4f3a7cbba8bb729c9a9359a937..63aab02f437778d3fc4c7d2855205f82f0ec07a0 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1056,6 +1056,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1057,6 +1057,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.shutdown(this); // Lophine - cancel queued Servux pastes before native draining
          carpet.script.external.ScarpetNativeWork.beginDrain(this);
          fun.bm.lophine.carpet.CarpetRegionLease.beginShutdown(this);
@@ -449,7 +449,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
          fun.bm.lophine.carpet.CarpetResourceReloadCoordinator.shutdown();
          fun.bm.lophine.carpet.CarpetPlayerTargetArea.closeAtShutdown(this);
          fun.bm.lophine.carpet.org.OrgPlayerStatusSync.reset(this);
-@@ -1064,9 +1065,19 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1065,9 +1066,19 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          carpet.script.external.ScarpetInteractionContinuations.shutdown(this);
          fun.bm.lophine.carpet.CarpetCommandContextContinuations.shutdown(this);
          fun.bm.lophine.carpet.CarpetRegionLease.close(this);
@@ -469,7 +469,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
          fun.bm.lophine.carpet.CarpetMobAI.resetTrackers();
          fun.bm.lophine.carpet.ams.AmsClientQueryCommands.stopAtShutdown();
          fun.bm.lophine.carpet.ams.AmsManagementCommands.reset();
-@@ -1217,6 +1228,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1218,6 +1229,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.shutdown(this); // Lophine - cancel queued Servux pastes before native draining
          carpet.script.external.ScarpetNativeWork.beginDrain(this);
          fun.bm.lophine.carpet.CarpetRegionLease.beginShutdown(this);
@@ -477,7 +477,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
          if (carpet.script.external.ScarpetRuntime.beginShutdown(this, () -> this.halt(wait, isRestarting, force))) return;
          if (fun.bm.lophine.carpet.org.OrgPlayerManagerLifecycle.beforeStop(this, () -> this.halt(wait, isRestarting, force))) return;
          if (!force && !this.carpetFakePlayers.forceShutdown && !this.carpetFakePlayers.removeAll()) return;
-@@ -1683,6 +1695,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1684,6 +1696,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      // Folia start - region threading
      public void tickServer(final long startTime, final long scheduledEnd, final long targetBuffer,
                             final io.papermc.paper.threadedregions.TickRegions.TickRegionData region) {
@@ -486,7 +486,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
          // Lophine start - save-all fix
          if (fun.bm.lophine.utils.SaveAllUtil.isSaving()) {
              fun.bm.lophine.utils.SaveAllUtil.postRegionSave(region);
-@@ -1730,7 +1744,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1731,7 +1745,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          // Folia start - region threading
          region.world.getCurrentWorldData().updateTickData();
          BooleanSupplier haveTime = () -> {
@@ -496,7 +496,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
          };
          // Folia end - region threading
  
-@@ -1766,7 +1781,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1767,7 +1782,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
                  }
  
                  ++tickedEntitySchedulers; // Folia - profiler
@@ -505,7 +505,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
              }
              foliaProfiler.addCounter(ca.spottedleaf.leafprofiler.LProfilerRegistry.ENTITY_SCHEDULERS_TICKED, tickedEntitySchedulers); // Folia - profiler
              } finally { foliaProfiler.stopTimer(ca.spottedleaf.leafprofiler.LProfilerRegistry.ENTITY_SCHEDULER_TICK); } // Folia - profiler
-@@ -1850,7 +1865,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1851,7 +1866,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              }
              for (final ServerLevel level : (region == null ? this.getAllLevels() : Arrays.asList(region.world))) { // Folia - region threading
                  if (level.paperConfig().chunks.autoSaveInterval > 0) {
@@ -514,7 +514,7 @@ index d7caaae7c22fc1b1a51f9be200ec1f0e5778166e..b72207e83264ce7aaa61071d0a035214
                  }
              }
          } finally {
-@@ -1870,6 +1885,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1871,6 +1886,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          // Paper end - Server Tick Events
          if (false) this.server.spark.tickEnd(((double)(endTime - startTime) / 1000000D)); // Paper - spark // Folia - region threading // Luminol - Force disable builtin spark
          // Folia - region threading
@@ -975,7 +975,7 @@ index 91e96e93deeea3e34f5b8f149c424fec12c8175b..86cbcc97485a79f7293be509b5b2636c
  
      private void getFullChunk(final long chunkKey, final Consumer<LevelChunk> output) {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index d0a1ac0d4379dcef3765e7239cba39b4638d3ff0..507f2f2ae5bfdb985b156d4f3dbb97fffff56e55 100644
+index 9fa9c3441d87620c4a495a59c6763ab88c0524e1..a6a5612a47b4960bb506596f7a82a533269607d6 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -842,6 +842,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -1197,7 +1197,7 @@ index d0a1ac0d4379dcef3765e7239cba39b4638d3ff0..507f2f2ae5bfdb985b156d4f3dbb97ff
      }
  
      @Override
-@@ -3024,6 +3093,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3026,6 +3095,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
  
      @Override
      public void updatePOIOnBlockStateChange(final BlockPos pos, final BlockState oldState, final BlockState newState) {

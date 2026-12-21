@@ -42,7 +42,7 @@ index d3e5999015ea518f13eae55f33bcab33904f1535..dc38eb307b013b0b4d38b114d53b67dc
  
          return null;
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 0562f852e21ec56727af5f911fdafcc5b964bb48..afcace153bc0333eec2bd8263da2b8a2a5bcbfef 100644
+index 09513ebb400fb31633de308ed9857af9155ead70..39953ab93cc42ec01f8a7abf4a1c4f2e5ea309ce 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -335,7 +335,14 @@ public class Commands {
@@ -245,10 +245,10 @@ index e9f379a28b5371d516f2df61e2b1af51f3d3d265..694c129d06cfadefa9b6291cb6e606e0
                  // Lophine start - catch update suppression crash
                  } catch (org.leavesmc.leaves.util.UpdateSuppressionException exception) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 671a0d71dd75728957c2f08b8bde44765cc56c2e..d7caaae7c22fc1b1a51f9be200ec1f0e5778166e 100644
+index 6a2d0f685e7ce01139a0cf08e5a57aa0aad6c74e..a43d485a6390cd4f3a7cbba8bb729c9a9359a937 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -948,6 +948,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -949,6 +949,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          //level.entityManager.tick(); // SPIGOT-6526: Load pending entities so they are available to the API // Paper - rewrite chunk system
          io.papermc.paper.threadedregions.RegionizedServer.getInstance().addWorld(level); // Folia - region threading
          new org.bukkit.event.world.WorldLoadEvent(level.getWorld()).callEvent(); // Paper - call WorldLoadEvent
@@ -256,7 +256,7 @@ index 671a0d71dd75728957c2f08b8bde44765cc56c2e..d7caaae7c22fc1b1a51f9be200ec1f0e
      }
  
      protected GlobalPos selectLevelLoadFocusPos() {
-@@ -1057,7 +1058,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1058,7 +1059,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          fun.bm.lophine.carpet.CarpetRegionLease.beginShutdown(this);
          fun.bm.lophine.carpet.CarpetResourceReloadCoordinator.shutdown();
          fun.bm.lophine.carpet.CarpetPlayerTargetArea.closeAtShutdown(this);
@@ -266,7 +266,7 @@ index 671a0d71dd75728957c2f08b8bde44765cc56c2e..d7caaae7c22fc1b1a51f9be200ec1f0e
          carpet.script.external.ScarpetInteractionContinuations.shutdown(this);
          fun.bm.lophine.carpet.CarpetCommandContextContinuations.shutdown(this);
          fun.bm.lophine.carpet.CarpetRegionLease.close(this);
-@@ -1215,6 +1218,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1216,6 +1219,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          carpet.script.external.ScarpetNativeWork.beginDrain(this);
          fun.bm.lophine.carpet.CarpetRegionLease.beginShutdown(this);
          if (carpet.script.external.ScarpetRuntime.beginShutdown(this, () -> this.halt(wait, isRestarting, force))) return;
@@ -274,7 +274,7 @@ index 671a0d71dd75728957c2f08b8bde44765cc56c2e..d7caaae7c22fc1b1a51f9be200ec1f0e
          if (!force && !this.carpetFakePlayers.forceShutdown && !this.carpetFakePlayers.removeAll()) return;
          if (!force && !this.getBotList().forceShutdown && !this.getBotList().removeAll()) { // Leaves - save or remove bot
              this.getPlayerList().broadcastSystemMessage(Component.literal("Bot Still need to save, please wait! If you want to shuntdown without bot data saving, please use /stop force"), false);
-@@ -1756,6 +1760,11 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1757,6 +1761,11 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
                      continue;
                  }
  
@@ -345,7 +345,7 @@ index f131b9537ea2826e22e6ccbe9b4000dd4dc2be1e..53c3e3d59475e2d100098623430b8ad9
  
      private static int teleportToEntity(final CommandSourceStack source, final Collection<? extends Entity> entities, final Entity destination) throws CommandSyntaxException {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 532da06c1ea9deb57f8537bb5690e1a82fa9247c..d0a1ac0d4379dcef3765e7239cba39b4638d3ff0 100644
+index 895ee3fd3acdac5e3b9a76ba04124de6e715b615..9fa9c3441d87620c4a495a59c6763ab88c0524e1 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1934,10 +1934,38 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -798,10 +798,10 @@ index 44f6e716afbd4ac6b543802fdd0fb2113dc7f98f..c1e5c993386081fbe2518f8d9987088f
              Optional<ValueInput> loadedData = this.server
                  .getPlayerList()
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index f79658df13be3064546f77552dcfedbf91dee471..edcdc377de90538383a32b3a876172e6257e9705 100644
+index 67e52dfc7b381ed747184fece5390601de2b65dd..25f01028660d9ab0c7a58550b1c0b99a8bc19f85 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -809,6 +809,21 @@ public abstract class PlayerList {
+@@ -810,6 +810,21 @@ public abstract class PlayerList {
          }
  
          level.removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
@@ -823,7 +823,7 @@ index f79658df13be3064546f77552dcfedbf91dee471..edcdc377de90538383a32b3a876172e6
          player.retireScheduler(); // Paper - Folia schedulers
          player.getBukkitEntity().packetProcessor.close(); // Folia - region threading
          player.getAdvancements().clearTriggers();
-@@ -840,14 +855,7 @@ public abstract class PlayerList {
+@@ -842,14 +857,7 @@ public abstract class PlayerList {
          // This removes the scoreboard (and player reference) for the specific player in the manager
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end

@@ -17,7 +17,7 @@ index 9037344c126ff391aeb30572f89a4797aaf1711c..78fd5fa91fc13ab16cd180f7db599401
              final int currentChunkX = playerPos.x();
              final int currentChunkZ = playerPos.z();
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 766ccd55135e8dd30a972b8d98c8781ab71cf919..0562f852e21ec56727af5f911fdafcc5b964bb48 100644
+index 2820dbcf68dd8203d83f95c5c10aca99ea79da15..09513ebb400fb31633de308ed9857af9155ead70 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -334,7 +334,13 @@ public class Commands {
@@ -102,7 +102,7 @@ index 766ccd55135e8dd30a972b8d98c8781ab71cf919..0562f852e21ec56727af5f911fdafcc5
      public static final java.util.concurrent.ExecutorService COMMAND_SENDING_POOL = new java.util.concurrent.ThreadPoolExecutor(
          2, 2, 0, java.util.concurrent.TimeUnit.MILLISECONDS,
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 0dd3dce4754f850b73c53bd125c4550a353f9ad5..671a0d71dd75728957c2f08b8bde44765cc56c2e 100644
+index 4bd6ffb731af57f812c656316d54b9299917819c..6a2d0f685e7ce01139a0cf08e5a57aa0aad6c74e 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -635,7 +635,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -117,7 +117,7 @@ index 0dd3dce4754f850b73c53bd125c4550a353f9ad5..671a0d71dd75728957c2f08b8bde4476
          boolean startedWorldLoadProfiling = !JvmProfiler.INSTANCE.isRunning()
              && SharedConstants.DEBUG_JFR_PROFILING_ENABLE_LEVEL_LOADING
              && JvmProfiler.INSTANCE.start(Environment.from(this));
-@@ -1062,6 +1065,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1063,6 +1066,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          fun.bm.lophine.carpet.CarpetProfileService.reset();
          fun.bm.lophine.carpet.CarpetSpawnReporter.reset();
          fun.bm.lophine.carpet.CarpetMobAI.resetTrackers();
@@ -126,7 +126,7 @@ index 0dd3dce4754f850b73c53bd125c4550a353f9ad5..671a0d71dd75728957c2f08b8bde4476
          // Folia start - region threading
          // halt scheduler
          // don't wait, we may be on a scheduler thread
-@@ -1082,6 +1087,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1083,6 +1088,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          }
          if (!this.hasLoggedStop && this.isDebugging()) io.papermc.paper.util.TraceUtil.dumpTraceForThread("Server stopped"); // Paper - Debugging
          this.shutdownThread = Thread.currentThread(); // Paper - Improved watchdog support
@@ -135,7 +135,7 @@ index 0dd3dce4754f850b73c53bd125c4550a353f9ad5..671a0d71dd75728957c2f08b8bde4476
          org.spigotmc.WatchdogThread.doStop(); // Paper - Improved watchdog support
          // CraftBukkit end
          //this.packetProcessor.close(); // Folia - region threading
-@@ -1681,7 +1688,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1682,7 +1689,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          // Folia end - region threading
          org.spigotmc.WatchdogThread.tick(); // Spigot
          long nano = startTime; // Folia - region threading
@@ -198,7 +198,7 @@ index 62eed162028f0a8ac7f0e2d2bcbd2e0009c11d19..9c95c08f2aa89b52374790a2ae23f9fd
      }
  
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 28b530e5376083d0390694397c2a59155e1503c1..532da06c1ea9deb57f8537bb5690e1a82fa9247c 100644
+index 8bcad546ee7646d72df6a85259f276766851c04d..895ee3fd3acdac5e3b9a76ba04124de6e715b615 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -839,6 +839,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -306,10 +306,10 @@ index cd4c99dde3c1827d391f9f97c181043dede61be3..0eb6b778d445afd156235d9acd6cf433
              LOGGER.warn(
                  "Player {} tried to change game mode to {} without required permissions",
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 1f01dbcd3b986bf7a94075472c9f0090d4bb50b7..f79658df13be3064546f77552dcfedbf91dee471 100644
+index 21b4697b809400a8281947a2d3a576d7671a82a9..67e52dfc7b381ed747184fece5390601de2b65dd 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -576,6 +576,7 @@ public abstract class PlayerList {
+@@ -577,6 +577,7 @@ public abstract class PlayerList {
              );
          }
          // Luminol end

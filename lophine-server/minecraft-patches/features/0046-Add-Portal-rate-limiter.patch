@@ -115,10 +115,10 @@ index 97c514673a454b752ab86b944fd143725ca8090d..6f03e31b24564f9b60959d40233cee3f
      }
  
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 980140605ac905e32c4977c80ff35edfce6df6f4..cdf644b6223a6b792420c1772ac7179061c3a196 100644
+index 54b73cc34e0cbf2da57e59817def3335e496b705..563528a52eb631a272f7669d935a1d6e98e411d8 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1968,6 +1968,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1969,6 +1969,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              //net.minecraft.world.level.block.entity.HopperBlockEntity.skipHopperEvents = level.paperConfig().hopper.disableMoveEvent || org.bukkit.event.inventory.InventoryMoveItemEvent.getHandlerList().getRegisteredListeners().length == 0; // Paper - Perf: Optimize Hoppers // Folia - region threading
              profiler.push(() -> level + " " + level.dimension().identifier());
              profiler.push("tick");
@@ -129,7 +129,7 @@ index 980140605ac905e32c4977c80ff35edfce6df6f4..cdf644b6223a6b792420c1772ac71790
  
              try {
                  foliaProfiler.startTimer(level.tickTimerId); try { // Folia - profiler
-@@ -1982,6 +1986,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1983,6 +1987,9 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              profiler.pop();
              profiler.pop();
              regionizedWorldData.explosionDensityCache.clear(); // Paper - Optimize explosions // Folia - region threading
@@ -140,7 +140,7 @@ index 980140605ac905e32c4977c80ff35edfce6df6f4..cdf644b6223a6b792420c1772ac71790
          //this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked // Folia - region threading
  
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 9e03ff533b474b55666d94b30b8f308e2744a5bf..32aaa2e4184abb335374b12dc52e9358959b515e 100644
+index 7c4421910216182a15cec987adfb411af51000ac..ff2c8ecd7bce671e952a8c90467986bccd2a3d43 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1584,8 +1584,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

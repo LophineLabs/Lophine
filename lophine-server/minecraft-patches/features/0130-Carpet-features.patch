@@ -1580,7 +1580,7 @@ index 2235ca2a61c54226a5c0e5d9838810cf7f5b626d..d7ba58eda144ab698f4c262eb1562af1
 +    }
  }
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 68291e569891eb43763cf133e7671bea6b6bc83b..766ccd55135e8dd30a972b8d98c8781ab71cf919 100644
+index 04424d7da3c68fac9846a46d8b4bc5cc18d47ca4..2820dbcf68dd8203d83f95c5c10aca99ea79da15 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -1,6 +1,10 @@
@@ -1709,7 +1709,7 @@ index 68291e569891eb43763cf133e7671bea6b6bc83b..766ccd55135e8dd30a972b8d98c8781a
      );
      // Paper end - Perf: Async command map building
  
-@@ -520,24 +554,27 @@ public class Commands {
+@@ -521,24 +555,27 @@ public class Commands {
  
              // Folia start - region threading
              player.getBukkitEntity().taskScheduler.schedule((ServerPlayer updatedPlayer) -> {
@@ -1766,10 +1766,10 @@ index 39057b225010e4848fa41a12f89fa3dbfc87b0ec..c3d2933401d133de772cc3b7429f3498
      }
  }
 diff --git a/net/minecraft/commands/SuggestionBox.java b/net/minecraft/commands/SuggestionBox.java
-index 97440b94890200f8cf0e89088c9974451b46bfc7..cc272347d048f3cb39bbcc07c8501da66f57e1b8 100644
+index 9ff39af330c3ec2eb16e66602048aa8486d2c1eb..747b1f209a46c8815577fb5913b33ebef193b485 100644
 --- a/net/minecraft/commands/SuggestionBox.java
 +++ b/net/minecraft/commands/SuggestionBox.java
-@@ -326,7 +326,8 @@ public class SuggestionBox extends CommandBox<SuggestionContext> {
+@@ -332,7 +332,8 @@ public class SuggestionBox extends CommandBox<SuggestionContext> {
  
          @Override
          protected ArgumentType<?> convert(final ArgumentType<?> type) {
@@ -2369,10 +2369,10 @@ index fffb0a9d8c55c861910883fa0fde2f3c753d639a..af605129aba9204368f8726d7a2b6a67
          i -> i.group(
                  ComponentSerialization.CODEC.lenientOptionalFieldOf("description", CommonComponents.EMPTY).forGetter(ServerStatus::description),
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a353f9ad5 100644
+index 8d7bdfa638b12a25667cd4d4243a779040b2ab82..4bd6ffb731af57f812c656316d54b9299917819c 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1048,7 +1048,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1049,7 +1049,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      // Folia end - region threading
  
      public void stopServer() { // Folia - region threading - public
@@ -2393,7 +2393,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
          // Folia start - region threading
          // halt scheduler
          // don't wait, we may be on a scheduler thread
-@@ -1190,7 +1203,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1191,7 +1204,12 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      public void halt(final boolean wait, final boolean isRestarting, boolean force) {
@@ -2406,7 +2406,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
          if (!force && !this.getBotList().forceShutdown && !this.getBotList().removeAll()) { // Leaves - save or remove bot
              this.getPlayerList().broadcastSystemMessage(Component.literal("Bot Still need to save, please wait! If you want to shuntdown without bot data saving, please use /stop force"), false);
              return;
-@@ -1716,7 +1734,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1717,7 +1735,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              // run all player packets
              for (ServerPlayer player : new java.util.ArrayList<>(region.world.getCurrentWorldData().getLocalPlayers())) {
                  PacketProcessor packetProcessor = ((org.bukkit.craftbukkit.entity.CraftPlayer)player.getBukkitEntity()).packetProcessor;
@@ -2415,7 +2415,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
              }
              } finally { foliaProfiler.stopTimer(ca.spottedleaf.leafprofiler.LProfilerRegistry.PLAYER_PACKET_PROCESSING); } // Folia - profiler
              foliaProfiler.startTimer(ca.spottedleaf.leafprofiler.LProfilerRegistry.PLUGIN_TICK_TASKS); try { // Folia - profiler
-@@ -1903,12 +1921,18 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1904,12 +1922,18 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      private ServerStatus.Players buildPlayerStatus() {
          List<ServerPlayer> players = new java.util.ArrayList<>(this.playerList.realPlayers); // Folia - region threading // Leaves - only real player
@@ -2435,7 +2435,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
          ObjectArrayList<NameAndId> sample = new ObjectArrayList<>(sampleSize);
          int offset = Mth.nextInt(this.random, 0, players.size() - sampleSize);
  
-@@ -2084,7 +2108,6 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2085,7 +2109,6 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
  
      protected void tickConnection() {
          this.getConnection().tick();
@@ -2443,7 +2443,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
      }
  
      public void forceGameTimeSynchronization() {
-@@ -2519,7 +2542,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2540,7 +2563,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          return this.reloadResources(packsToEnable, io.papermc.paper.event.server.ServerResourcesReloadedEvent.Cause.PLUGIN);
      }
  
@@ -2452,7 +2452,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
      public void saveDatapacks(Collection<String> selectedPacks) {
          this.packRepository.setSelected(selectedPacks, false); // Paper - add pendingReload flag to determine required pack loading - false as this is *after* a reload (see above)
          WorldDataConfiguration worldDataConfiguration = new WorldDataConfiguration(
-@@ -2527,74 +2550,98 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2548,75 +2571,100 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          );
          this.worldData.setDataConfiguration(worldDataConfiguration);
      }
@@ -2529,6 +2529,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
 -                helpMap.initializeCommands();
 -                this.server.syncCommands(); // Refresh commands after event
 -                // Paper end
+-                this.invalidateConsoleCommandTree(); // Paper - Console command view; the command tree was replaced
 -                new io.papermc.paper.event.server.ServerResourcesReloadedEvent(cause).callEvent(); // Paper - Add ServerResourcesReloadedEvent; fire after everything has been reloaded
 -            }, this);
 -        if (this.isSameThread()) {
@@ -2580,6 +2581,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
 +                org.bukkit.plugin.Plugin.class, io.papermc.paper.plugin.lifecycle.event.registrar.ReloadableRegistrarEvent.Cause.RELOAD);
 +            final var helpMap = (org.bukkit.craftbukkit.help.SimpleHelpMap)this.server.getHelpMap();
 +            helpMap.clear(); helpMap.initializeGeneralTopics(); helpMap.initializeCommands();
++            this.invalidateConsoleCommandTree(); // Paper - Console command view; the command tree was replaced
 +        } catch (Throwable failure) {
 +            this.resources = previous;
 +            this.packRepository.setSelected(previousSelection, false);
@@ -2591,6 +2593,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
 +                this.functionManager.replaceLibrary(previous.managers().getFunctionLibrary());
 +                this.structureTemplateManager.onResourceManagerReload(previous.resourceManager());
 +                org.bukkit.craftbukkit.block.data.CraftBlockData.reloadCache();
++                this.invalidateConsoleCommandTree(); // Paper - Console command view; the command tree was restored
 +            } catch (Throwable rollbackFailure) {
 +                failure.addSuppressed(rollbackFailure);
 +                // A failed rollback cannot allow another region to observe partially restored shared registries.
@@ -2612,7 +2615,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
      }
  
      public static WorldDataConfiguration configurePackRepository(
-@@ -3296,6 +3343,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -3319,6 +3367,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          this.botList = botList;
      }
  
@@ -2623,7 +2626,7 @@ index 7281753e5d5f8152e33d9b18e405c3a53069920b..0dd3dce4754f850b73c53bd125c4550a
      public org.leavesmc.leaves.bot.BotList getBotList() {
          return botList;
      }
-@@ -3420,4 +3471,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -3443,4 +3495,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          // Folia - region threading
      }
      // Paper end - API to check if the server is sleeping
@@ -3336,7 +3339,7 @@ index 20d3257138b87cff3ebf39c5c4d7c4139dfa31fd..91e96e93deeea3e34f5b8f149c424fec
  
      private void tickSpawningChunk(final LevelChunk chunk, final List<MobCategory> spawningCategories, final NaturalSpawner.SpawnState spawnCookie) {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 1796ccdbd3b40d4ac95189e03490c80488165f77..28b530e5376083d0390694397c2a59155e1503c1 100644
+index 2b24c9f8ffd8060d3c24dd5e93b3953f47886201..8bcad546ee7646d72df6a85259f276766851c04d 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -193,6 +193,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -5249,7 +5252,7 @@ index 71519ac7d880ee852d30ec56d4dd2fb7632f259f..bc19eae39c2913b6ad2522f4c6758b7c
          boolean stateLocked = true; try { this.stateLock.lock(); // Paper - Fix GameProfileCache concurrency
          CachedUserNameToIdResolver.GameProfileInfo profileInfo = this.profilesByName.get(userName);
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090d4bb50b7 100644
+index 20844108d98627d4a7a3fe3f4c7fae8ed8085417..21b4697b809400a8281947a2d3a576d7671a82a9 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -127,8 +127,8 @@ public abstract class PlayerList {
@@ -5321,7 +5324,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          final List<ServerPlayer> onlinePlayers = new java.util.ArrayList<>(Math.max(0, this.players.size() - 1));
          for (int i = 0; i < this.players.size(); ++i) {
              ServerPlayer entityplayer1 = this.players.get(i);
-@@ -444,7 +462,7 @@ public abstract class PlayerList {
+@@ -445,7 +463,7 @@ public abstract class PlayerList {
          org.leavesmc.leaves.protocol.core.LeavesProtocolManager.handlePlayerJoin(player); // Leaves - protocol
  
          // Leaves start - bot support
@@ -5330,7 +5333,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
              org.leavesmc.leaves.bot.ServerBot bot = this.server.getBotList().getBotByName(player.getScoreboardName());
              if (bot != null) {
                  this.server.getBotList().removeBot(bot, org.leavesmc.leaves.event.bot.BotRemoveEvent.RemoveReason.INTERNAL, player.getBukkitEntity(), false, false);
-@@ -456,6 +474,8 @@ public abstract class PlayerList {
+@@ -457,6 +475,8 @@ public abstract class PlayerList {
          }
          // Leaves end - bot support
  
@@ -5339,7 +5342,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          final net.kyori.adventure.text.Component jm = playerJoinEvent.joinMessage();
  
          if (jm != null && !jm.equals(net.kyori.adventure.text.Component.empty())) { // Paper - Adventure
-@@ -633,6 +653,16 @@ public abstract class PlayerList {
+@@ -634,6 +654,16 @@ public abstract class PlayerList {
          }
      }
  
@@ -5356,7 +5359,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
      protected void save(final ServerPlayer player) {
          if (player instanceof org.leavesmc.leaves.replay.ServerPhotographer) return; // Leaves - skip photographer
          if (!player.getBukkitEntity().isPersistent()) return; // CraftBukkit
-@@ -676,9 +706,7 @@ public abstract class PlayerList {
+@@ -677,9 +707,7 @@ public abstract class PlayerList {
          this.players.remove(entityplayer);
          // Leaves - guard name removal so a photographer sharing a real player's name won't evict the real player's mapping
          final String nameKey = entityplayer.getScoreboardName().toLowerCase(java.util.Locale.ROOT);
@@ -5367,7 +5370,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          this.server.getCustomBossEvents().onPlayerDisconnect(entityplayer);
          UUID uuid = entityplayer.getUUID();
          ServerPlayer entityplayer1 = this.playersByUUID.get(uuid);
-@@ -706,11 +734,15 @@ public abstract class PlayerList {
+@@ -707,11 +735,15 @@ public abstract class PlayerList {
      }
      // Lophine end - drop player when a error occurred
  
@@ -5385,13 +5388,14 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          try { // Lophine - drop player when a error occurred
          org.leavesmc.leaves.protocol.core.LeavesProtocolManager.handlePlayerLeave(player); // Leaves - protocol
          // Paper end - Fix kick event leave message not being sent
-@@ -781,13 +813,11 @@ public abstract class PlayerList {
+@@ -782,14 +814,12 @@ public abstract class PlayerList {
          player.getAdvancements().clearTriggers();
          this.players.remove(player);
          this.realPlayers.remove(player); // Leaves - replay api
 -        this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
 +        this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          if (me.earthme.luminol.config.modules.misc.UsernameCheckConfig.allowOldPlayersJoin) this.playedPlayers.remove(player.getGameProfile().name()); // Leaf - Configurable vanilla username check
+         this.server.invalidateConsoleCommandData(); // Paper - Console command view
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
          UUID uuid = player.getUUID();
 -        ServerPlayer serverPlayer = this.playersByUUID.get(uuid);
@@ -5401,7 +5405,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
              // CraftBukkit start
              // this.stats.remove(uuid);
              // this.advancements.remove(uuid);
-@@ -810,7 +840,7 @@ public abstract class PlayerList {
+@@ -812,7 +842,7 @@ public abstract class PlayerList {
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end
          return playerQuitEvent.quitMessage(); // Paper - Adventure
@@ -5410,7 +5414,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          } catch (Throwable failure) {
              this.dropOnlinePlayer(player);
              LOGGER.error("Player removal failed; dropping {} from the online list", player.getPlainTextName(), failure);
-@@ -819,6 +849,47 @@ public abstract class PlayerList {
+@@ -821,6 +851,47 @@ public abstract class PlayerList {
          // Lophine end - drop player when a error occurred
      }
  
@@ -5458,7 +5462,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
      // Paper start - PlayerLoginEvent
      public record LoginResult(@Nullable Component message, org.bukkit.event.player.PlayerLoginEvent.Result result) {
          public static LoginResult ALLOW = new net.minecraft.server.players.PlayerList.LoginResult(null, org.bukkit.event.player.PlayerLoginEvent.Result.ALLOWED);
-@@ -882,6 +953,7 @@ public abstract class PlayerList {
+@@ -884,6 +955,7 @@ public abstract class PlayerList {
  
      // Paper start - respawn event
      public ServerPlayer respawn(final ServerPlayer serverPlayer, final boolean keepAllPlayerData, final Entity.RemovalReason removalReason, final org.bukkit.event.player.PlayerRespawnEvent.RespawnReason respawnReason) {
@@ -5466,7 +5470,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          // Folia start - region threading
          if (true) {
              throw new UnsupportedOperationException("Must use teleportAsync while in region threading");
-@@ -895,7 +967,7 @@ public abstract class PlayerList {
+@@ -897,7 +969,7 @@ public abstract class PlayerList {
          Level fromLevel = serverPlayer.level();
          // Paper end - respawn event
          this.players.remove(serverPlayer);
@@ -5475,7 +5479,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          serverPlayer.level().removePlayerImmediately(serverPlayer, removalReason);
          ServerLevel level = respawnInfo.newLevel();
          ServerPlayer player = serverPlayer; // Paper - TODO - recreate instance
-@@ -1002,7 +1074,7 @@ public abstract class PlayerList {
+@@ -1004,7 +1076,7 @@ public abstract class PlayerList {
          ).callEvent();
          // Paper end
          // Leaves start - bot support
@@ -5484,7 +5488,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
              this.server.getBotList().bots.forEach(bot -> bot.sendFakeDataIfNeed(player, true)); // Leaves - render bot
          }
          // Leaves end - bot support
-@@ -1107,19 +1179,11 @@ public abstract class PlayerList {
+@@ -1109,19 +1181,11 @@ public abstract class PlayerList {
      }
  
      public String[] getPlayerNamesArray() {
@@ -5509,7 +5513,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
      }
  
      public UserBanList getBans() {
-@@ -1186,7 +1250,7 @@ public abstract class PlayerList {
+@@ -1188,7 +1252,7 @@ public abstract class PlayerList {
          } // Paper - Add sendOpLevel API
  
          // Purpur start - Barrels and enderchests 6 rows
@@ -5518,7 +5522,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          // Purpur end - Barrels and enderchests 6 rows
      }
  
-@@ -1238,6 +1302,7 @@ public abstract class PlayerList {
+@@ -1240,6 +1304,7 @@ public abstract class PlayerList {
          // Leaves start - fakeplayer support
          name = name.toLowerCase(java.util.Locale.ROOT);
          ServerPlayer player = this.playersByName.get(name);
@@ -5526,7 +5530,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          if (player == null) {
              player = this.server.getBotList().getBotByName(name);
          }
-@@ -1368,7 +1433,7 @@ public abstract class PlayerList {
+@@ -1370,7 +1435,7 @@ public abstract class PlayerList {
      }
  
      public int getPlayerCount() {
@@ -5535,7 +5539,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
      }
  
      public int getMaxPlayers() {
-@@ -1476,6 +1541,8 @@ public abstract class PlayerList {
+@@ -1478,6 +1543,8 @@ public abstract class PlayerList {
          this.broadcastChatMessage(message, isFiltered, senderPlayer, chatType, null);
      }
      public void broadcastChatMessage(final PlayerChatMessage message, final Predicate<ServerPlayer> isFiltered, final @Nullable ServerPlayer senderPlayer, final ChatType.Bound chatType, final @Nullable Function<net.kyori.adventure.audience.Audience, Component> unsignedFunction) {
@@ -5544,7 +5548,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          // Paper end
          boolean trusted = this.verifyChatTrusted(message);
          this.server.logChatMessage((unsignedFunction == null ? message.decoratedContent() : unsignedFunction.apply(this.server.console)), chatType, trusted ? null : "Not Secure"); // Paper
-@@ -1581,6 +1648,16 @@ public abstract class PlayerList {
+@@ -1583,6 +1650,16 @@ public abstract class PlayerList {
      }
  
      public List<ServerPlayer> getPlayers() {
@@ -5561,7 +5565,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          return this.players;
      }
  
-@@ -1591,6 +1668,7 @@ public abstract class PlayerList {
+@@ -1593,6 +1670,7 @@ public abstract class PlayerList {
      public @Nullable ServerPlayer getPlayer(final UUID uuid) {
          // Leaves start - fakeplayer support
          ServerPlayer player = this.playersByUUID.get(uuid);
@@ -5569,7 +5573,7 @@ index ce84d6ca9304574d9c830d757ebbe566c8a3133c..1f01dbcd3b986bf7a94075472c9f0090
          if (player == null) {
              player = this.server.getBotList().getBot(uuid);
          }
-@@ -1612,7 +1690,45 @@ public abstract class PlayerList {
+@@ -1614,7 +1692,45 @@ public abstract class PlayerList {
          return false;
      }
  

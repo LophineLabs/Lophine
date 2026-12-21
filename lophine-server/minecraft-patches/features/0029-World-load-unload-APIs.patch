@@ -228,7 +228,7 @@ index 5a72fa0d72bfdb927293abe921c57f6ae964a6ec..f8344f640f119e3865f2718d1abd0ede
  
      private void uncaughtException(final Thread thread, final Throwable thr) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 8626784e3ac30ca55d15d862b253ca1ac3b446c5..d4a4433be06025fe992ac41b8124eb768f931231 100644
+index be28c26c42ec702c9aa2331f4cf6c208e9461295..35fd7f49c55b83d025410c208fa7687a9e7bfb2d 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -236,7 +236,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -240,7 +240,7 @@ index 8626784e3ac30ca55d15d862b253ca1ac3b446c5..d4a4433be06025fe992ac41b8124eb76
      private PlayerList playerList;
      private volatile boolean running = true;
      public volatile boolean hasStarted = false; // Paper
-@@ -2037,14 +2037,14 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -2038,7 +2038,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
      }
  
      // CraftBukkit start
@@ -249,7 +249,8 @@ index 8626784e3ac30ca55d15d862b253ca1ac3b446c5..d4a4433be06025fe992ac41b8124eb76
          Map<ResourceKey<Level>, ServerLevel> oldLevels = this.levels;
          Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
          newLevels.put(level.dimension(), level);
-         this.levels = Collections.unmodifiableMap(newLevels);
+@@ -2046,7 +2046,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         this.invalidateConsoleCommandData(); // Paper - Console command view
      }
  
 -    public void removeLevel(ServerLevel level) {
@@ -258,7 +259,7 @@ index 8626784e3ac30ca55d15d862b253ca1ac3b446c5..d4a4433be06025fe992ac41b8124eb76
          Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
          newLevels.remove(level.dimension());
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 90576901045abc085121164ee3ed27ed01394680..141d672af2f048ee6013bac9a9b14c04e9264237 100644
+index 5e08a364acc9fa9e781862f52a54115d4d154bae..07f47e6712e4a5029981e4e4926f5a437cb1afc2 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -224,6 +224,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

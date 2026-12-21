@@ -5,7 +5,7 @@ Subject: [PATCH] Add config for waypoint restoration
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 53f86cc55b4555544196ce25c2d91cc70fe7fea2..8e399433d9820529ebfe242fe68957ac73adc301 100644
+index 1032a06eb4883eaaca2d32663a455289bf9505b1..86fc7f8aab129f65e759003b57251ab6e71c6519 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -256,7 +256,7 @@ public class Commands {
@@ -18,10 +18,10 @@ index 53f86cc55b4555544196ce25c2d91cc70fe7fea2..8e399433d9820529ebfe242fe68957ac
          WorldBorderCommand.register(dispatcher);
          if (JvmProfiler.INSTANCE.isAvailable()) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index cdf644b6223a6b792420c1772ac7179061c3a196..bfaef0d86e5f145c30f84ca110a347972a6aa6eb 100644
+index 563528a52eb631a272f7669d935a1d6e98e411d8..7a25672b83e51d50825bf0b8ebef1afb60ca7098 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -3131,8 +3131,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -3154,8 +3154,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              level.players().forEach(playerx -> playerx.connection.send(packet)); // Paper - per-world game rules
          } else if (rule == GameRules.LOCATOR_BAR) {
              // this.getAllLevels().forEach(level -> { // Paper - per-world game rules
@@ -33,7 +33,7 @@ index cdf644b6223a6b792420c1772ac7179061c3a196..bfaef0d86e5f145c30f84ca110a34797
                      level.players().forEach(waypointManager::updatePlayer);
                  } else {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 32aaa2e4184abb335374b12dc52e9358959b515e..b9978390c5304ca305fa6a1b36ba6fe193f15866 100644
+index ff2c8ecd7bce671e952a8c90467986bccd2a3d43..816fbdfe1cebde8ddf26901c9b524b8a52973ca2 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -696,7 +696,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
