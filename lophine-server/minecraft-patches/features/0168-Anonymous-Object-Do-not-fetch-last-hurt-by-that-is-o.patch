@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Mon, 21 Dec 2026 23:17:49 +0800
+Subject: [PATCH] Anonymous Object: Do not fetch last hurt by that is off
+ region
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
+index bc45feb0fc502f66c5722ff4fdb492b174522f08..ddcef564be65321db7585d9306fe84070410dee6 100644
+--- a/net/minecraft/world/entity/LivingEntity.java
++++ b/net/minecraft/world/entity/LivingEntity.java
+@@ -671,13 +671,17 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         return false;
+     }
+ 
++    // Anonymous start - Do not fetch last hurt by that is off region
+     public @Nullable LivingEntity getLastHurtByMob() {
+-        return EntityReference.getLivingEntity(this.lastHurtByMob, this.level());
++        final LivingEntity lastHurtBy = EntityReference.getLivingEntity(this.lastHurtByMob, this.level());
++        return lastHurtBy == null ? null : (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(lastHurtBy) ? lastHurtBy : null);
+     }
+ 
+     public @Nullable Player getLastHurtByPlayer() {
+-        return EntityReference.getPlayer(this.lastHurtByPlayer, this.level());
++        final Player lastHurtBy = EntityReference.getPlayer(this.lastHurtByPlayer, this.level());
++        return lastHurtBy == null ? null : (ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(lastHurtBy) ? lastHurtBy : null);
+     }
++    // Anonymous end - Do not fetch last hurt by that is off region
+ 
+     @Override
+     public LivingEntity getLastAttacker() {
