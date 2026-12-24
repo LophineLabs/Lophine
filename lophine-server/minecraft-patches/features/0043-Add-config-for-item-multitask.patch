@@ -8,10 +8,10 @@ is for Anarchy servers or Crystal PVP servers this allows them to pvp
 without stopping the item mid animation.
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index ab05107345cd441e612469c1a1d4a3a11e6b35ef..1b81c7315379ec41596387ba74a05e3855f80ab4 100644
+index a613c5aab68c38a132fba0aa24f2a1d23f4a62f1..f836148f49230dbab9be7d09883ca5a86293a3fd 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -2251,7 +2251,9 @@ public class ServerGamePacketListenerImpl
+@@ -2256,7 +2256,9 @@ public class ServerGamePacketListenerImpl
                                  this.player.sendSpawnProtectionMessage(pos);
                              } else if (this.awaitingPositionFromClient == null && (level.mayInteract(this.player, pos) || passthroughSignInteraction)) {
                                  // Paper end - Allow using signs inside spawn protection
@@ -21,7 +21,7 @@ index ab05107345cd441e612469c1a1d4a3a11e6b35ef..1b81c7315379ec41596387ba74a05e38
                                  InteractionResult interactionResult = this.player.gameMode.useItemOn(this.player, level, itemStack, hand, blockHit);
                                  if (interactionResult.consumesAction()) {
                                      CriteriaTriggers.ANY_BLOCK_USE.trigger(this.player, blockHit.getBlockPos(), itemStack);
-@@ -2459,9 +2461,13 @@ public class ServerGamePacketListenerImpl
+@@ -2464,9 +2466,13 @@ public class ServerGamePacketListenerImpl
                  return;
              }
              // CraftBukkit end

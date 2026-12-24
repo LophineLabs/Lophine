@@ -61,7 +61,7 @@ index c6cea3af51704354f319a6b2ea95a234df35b565..77ecae9d0a3c887818343ae67970a4ab
              tickable.run();
          }
 diff --git a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-index 1ede70e4a2a1448e13bbdc4e88f5d179352349ab..4184e5f84db487b875605935f76750656e66deb5 100644
+index eac3d5c41f79172571f3ecfb8686b89536cf6ab5..78939e2295e0798b89894d222e7e96d961f5812b 100644
 --- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
 @@ -65,6 +65,7 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
@@ -80,7 +80,7 @@ index 1ede70e4a2a1448e13bbdc4e88f5d179352349ab..4184e5f84db487b875605935f7675065
      }
  
      // Paper start - configuration phase API
-@@ -161,6 +163,18 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
+@@ -168,6 +170,18 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
              default:
          }
  
@@ -99,7 +99,7 @@ index 1ede70e4a2a1448e13bbdc4e88f5d179352349ab..4184e5f84db487b875605935f7675065
          // Paper start
          if (!(packet.payload() instanceof final net.minecraft.network.protocol.common.custom.DiscardedPayload discardedPayload)) {
              return;
-@@ -221,6 +235,7 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
+@@ -228,6 +242,7 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
          final String channel = new String(data, from, length, java.nio.charset.StandardCharsets.US_ASCII);
          if (register) {
              bridge.addChannel(channel);
@@ -108,7 +108,7 @@ index 1ede70e4a2a1448e13bbdc4e88f5d179352349ab..4184e5f84db487b875605935f7675065
              bridge.removeChannel(channel);
          }
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index 47eb42908b6d0647533cfb739874e2e5287c20f1..8549df08f2e20016984f7bfbf71a7e822a948e3f 100644
+index a984f6d73178ecec4b90c19950f38a3e586de98e..638b5608390da2164619acda3ec9295fec979dc7 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 @@ -104,6 +104,7 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis

@@ -212,10 +212,10 @@ index 8bcad546ee7646d72df6a85259f276766851c04d..895ee3fd3acdac5e3b9a76ba04124de6
          // Lophine start - Global Entities Counter
          if (fun.bm.lophine.config.modules.experiment.GlobalEntitiesCounter.isEnabled()) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index eddb2cec7d26e4b866d73033a2bf1dc5d10825da..53cc5380c2ae7431a02f628302ba63edeb05d0dd 100644
+index 8ff1aab4fb33b4a139cb6ccad5816f84dd9b77a2..5c5790aa2fd370a8d945f32e2f5f168da46f897c 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1408,6 +1408,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1421,6 +1421,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                  }
              }
          }
@@ -227,7 +227,7 @@ index eddb2cec7d26e4b866d73033a2bf1dc5d10825da..53cc5380c2ae7431a02f628302ba63ed
          if(!this.isSpectator()&&this.shouldDropLoot(this.level())) {
              this.deathDropItems=new java.util.ArrayList<>();
              var finish=carpet.script.external.ScarpetRuntime.captureNativeContinuation(()->carpet.script.external.ScarpetNativeDeathActors.target(this,()->{
-@@ -1512,6 +1517,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1525,6 +1530,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.getCombatTracker().recheckStatus();
          this.setLastDeathLocation(Optional.of(GlobalPos.of(this.level().dimension(), this.blockPosition())));
          this.connection.markClientUnloadedAfterDeath();
@@ -235,7 +235,7 @@ index eddb2cec7d26e4b866d73033a2bf1dc5d10825da..53cc5380c2ae7431a02f628302ba63ed
      }
  
      // Lophine Start - Cross Region Damage trace
-@@ -2527,6 +2533,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2540,6 +2546,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public boolean isInvulnerableTo(final ServerLevel level, final DamageSource source) {
@@ -248,7 +248,7 @@ index eddb2cec7d26e4b866d73033a2bf1dc5d10825da..53cc5380c2ae7431a02f628302ba63ed
          // Paper start - disable player cramming
          // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
          // would otherwise remain true after respawn / End return and make them permanently invulnerable.
-@@ -3006,6 +3018,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3019,6 +3031,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.setShoulderEntityRight(oldPlayer.getShoulderEntityRight());
          this.setLastDeathLocation(oldPlayer.getLastDeathLocation());
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
@@ -256,7 +256,7 @@ index eddb2cec7d26e4b866d73033a2bf1dc5d10825da..53cc5380c2ae7431a02f628302ba63ed
          // Lophine start - Carpet features
          // Lophine end - Carpet features
      }
-@@ -3195,7 +3208,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3208,7 +3221,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.sendOverlayMessage(Component.translatable("build.spawn_protection", pos.toShortString()).withStyle(ChatFormatting.RED));
      }
  
@@ -294,10 +294,10 @@ index 083a82b5200a251e85f155d1df016cd8b4f18db5..ee10694f3bc3e5e6dd83a4a56ec88b6f
      }
      // Paper end - chunk-gc config
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index cd4c99dde3c1827d391f9f97c181043dede61be3..0eb6b778d445afd156235d9acd6cf433e99a6460 100644
+index 1c6f5212f3cd1807232e55b0751daf3201b84bd3..18f8c9361546951b6d34fc74735f609d51c8cc54 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -4114,6 +4114,7 @@ public class ServerGamePacketListenerImpl
+@@ -4125,6 +4125,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleChangeGameMode(final ServerboundChangeGameModePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1607,7 +1607,7 @@ index c808c6b2b7ad5f3e903cd07c381ada23df58528d..4e8c8390a114970eedef7ec83a65e704
              final boolean canSpawn;
              int maxSpawns = Integer.MAX_VALUE;
 diff --git a/net/minecraft/world/level/ServerExplosion.java b/net/minecraft/world/level/ServerExplosion.java
-index 802f33c2d22367b1cf8d8c93b23349bceed9de0c..a36c5c6ad33ffebf2e9b993b63be12752f64ee12 100644
+index ef6f7f891ee2639aaa29fa4f625188484b963b3c..565ba5a6525c7253cb74efab02cb5fa286d883fd 100644
 --- a/net/minecraft/world/level/ServerExplosion.java
 +++ b/net/minecraft/world/level/ServerExplosion.java
 @@ -1041,6 +1041,8 @@ public class ServerExplosion implements Explosion {
@@ -2114,7 +2114,7 @@ index b4b828bee514f85a1f969ac66117712a56221ba6..20ce35c6a00bbc53dbb974774a2e5bcd
  
          for (int step = 1; step <= 4; levels = step++) {
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 251d2b1658f757089d05b2b8ad71e0fc1f4d8af3..5ccad502216338a69b3b4fff78edfd9c307075fa 100644
+index dfcfd3b51f51eca36dd04c9a6823e425e8577be9..227e5fc143d6bba4e87042ab089b384bba664aa6 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -237,7 +237,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen

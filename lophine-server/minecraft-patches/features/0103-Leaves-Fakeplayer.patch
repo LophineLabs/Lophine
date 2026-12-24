@@ -33,7 +33,7 @@ index b938e10fe5b5f3aae1d18ee769827535ed543a9c..7f2ff55dbcc2f8e259590d9a4d1c7eea
          Map<PlayerAdvancements.TriggerInstanceKey, T> listenersForType = advancements.getTriggerMapForType(this);
          if (listenersForType != null && !listenersForType.isEmpty()) {
 diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
-index 52923c5ed719ae5f3b0dce6f8beee556563f4ed1..d50c1b7f95569b2189f0215f4a05ce8be9d1d272 100644
+index 9c29b50bfb01807cee43d2f1ca7e106e4faaa96b..85193f466ebc50053d372ed797e2b31d20249777 100644
 --- a/net/minecraft/network/Connection.java
 +++ b/net/minecraft/network/Connection.java
 @@ -74,7 +74,7 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
@@ -254,7 +254,7 @@ index 62718cbb0e8e33594bc28121dd9ed58508a7e549..461ca1be5a833ef09db64d1aec6cd8c6
      }
  }
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index 40b82ace8b981fbdfbe4bc48d8e16c6740a94df9..fc253e8b4d0c6a16c670a8688e9043311fd294c0 100644
+index f87d08a1078bf6cfb8469059a6562530f39496d1..d5ba99f2051ad6996d8afb778d52ae4704568b2e 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -240,6 +240,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
@@ -373,7 +373,7 @@ index a728a21894d61feeefa4ad53fe5e088c262c0bf3..e04f4b109a33801988c5e63fc5ee589f
                  ServerLevel.this.updateSleepingPlayerList();
              }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 0231c6d6ae01c31c56c8e6e9c58066dd2b00a267..5ccc67ea5a568d1e573620daa62e188877ad88cf 100644
+index 3763c961abfd4f3e6fa614efa8af1c034382ebc4..e9f8622f975faa2ddd25daf2a8223716b42a04a6 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -240,7 +240,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -397,7 +397,7 @@ index 0231c6d6ae01c31c56c8e6e9c58066dd2b00a267..5ccc67ea5a568d1e573620daa62e1888
      private @Nullable Vec3 levitationStartPos;
      private int levitationStartTime;
      private boolean disconnected;
-@@ -1544,7 +1544,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1557,7 +1557,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
      // Lophine End - Cross Region Damage trace
  
@@ -406,7 +406,7 @@ index 0231c6d6ae01c31c56c8e6e9c58066dd2b00a267..5ccc67ea5a568d1e573620daa62e1888
          AABB aabb = new AABB(this.blockPosition()).inflate(32.0, 10.0, 32.0);
          this.level()
              .getEntitiesOfClass(Mob.class, aabb, EntitySelector.NO_SPECTATORS)
-@@ -2254,6 +2254,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2267,6 +2267,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.lastSentHealth = -1.0F;
          this.lastSentFood = -1;
          this.teleportSpectators(transition, oldLevel);
@@ -419,10 +419,10 @@ index 0231c6d6ae01c31c56c8e6e9c58066dd2b00a267..5ccc67ea5a568d1e573620daa62e1888
          org.bukkit.event.player.PlayerChangedWorldEvent changeEvent = new org.bukkit.event.player.PlayerChangedWorldEvent(this.getBukkitEntity(), oldLevel.getWorld());
          this.level().getCraftServer().getPluginManager().callEvent(changeEvent);
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index ea3d93d5670536f11ba65f60353b09194e90d9b5..382ab397f0bfbfd8d52eb3132574e21a64e85f66 100644
+index 808e12714c3d36711b69ffaa9004711991f49199..be5f5333b89f08d09714bf676f2e91f8a73b0c68 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3983,7 +3983,7 @@ public class ServerGamePacketListenerImpl
+@@ -3992,7 +3992,7 @@ public class ServerGamePacketListenerImpl
      }
  
      @Deprecated @io.papermc.paper.annotation.DoNotUse // Paper - Add PlayerLoadedWorldEvent

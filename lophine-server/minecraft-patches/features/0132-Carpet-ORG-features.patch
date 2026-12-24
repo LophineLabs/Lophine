@@ -414,10 +414,10 @@ index 895ee3fd3acdac5e3b9a76ba04124de6e715b615..9fa9c3441d87620c4a495a59c6763ab8
  
      @Override
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130bd50ee94b 100644
+index 5c5790aa2fd370a8d945f32e2f5f168da46f897c..511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -702,6 +702,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -715,6 +715,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      @Override
      protected void readAdditionalSaveData(final ValueInput input) {
          super.readAdditionalSaveData(input);
@@ -425,7 +425,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          this.wardenSpawnTracker = input.read("warden_spawn_tracker", WardenSpawnTracker.CODEC).orElseGet(WardenSpawnTracker::new);
          this.enteredNetherPosition = input.read("entered_nether_pos", Vec3.CODEC).orElse(null);
          this.currentExplosionImpactPos = input.read("last_explosion_impact_pos", Vec3.CODEC).orElse(null);
-@@ -740,6 +741,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -753,6 +754,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      @Override
      protected void addAdditionalSaveData(final ValueOutput output) {
          super.addAdditionalSaveData(output);
@@ -433,7 +433,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          output.store("warden_spawn_tracker", WardenSpawnTracker.CODEC, this.wardenSpawnTracker);
          this.storeGameTypes(output);
          output.putBoolean("seenCredits", this.seenCredits);
-@@ -895,7 +897,37 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -908,7 +910,37 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      @Override
      public void tick() {
          if (carpet.script.external.ScarpetNativeRemovals.tickPending(this)) return;
@@ -471,7 +471,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          // Luminol start - Status bars
          this.statusBarList.tick();
          // Luminol end - Status bars
-@@ -1224,14 +1256,16 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1237,14 +1269,16 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      @Override
      public void removeEntitiesOnShoulder() {
          if (this.timeEntitySatOnShoulder + 20L < this.level().getGameTime()) {
@@ -496,7 +496,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          }
      }
  
-@@ -1247,14 +1281,41 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1260,14 +1294,41 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
      // Paper end - release entity api
  
@@ -546,7 +546,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          if (!tag.isEmpty()) {
              try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(this.problemPath(), LOGGER)) {
                  return EntityType.create(
-@@ -1400,7 +1461,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1413,7 +1474,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              return java.util.concurrent.CompletableFuture.completedFuture(null);
          }
          List<DefaultDrop> loot = new java.util.ArrayList<>(this.getInventory().getContainerSize()); // Paper - Restore vanilla drops behavior
@@ -555,7 +555,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          if (!keepInventory) {
              for (ItemStack item : this.getInventory().getContents()) {
                  if (!item.isEmpty() && !EnchantmentHelper.has(item, net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
-@@ -1580,7 +1641,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1593,7 +1654,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      @Override
      public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
          if (carpet.script.external.ScarpetDamageContinuations.deferPaused(this, () -> this.hurtServer(level, source, damage))) return false;
@@ -565,7 +565,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
      }
  
      private boolean carpetHurtServerNative(final ServerLevel level, final DamageSource source, final float damage) {
-@@ -2959,6 +3021,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2972,6 +3034,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public void completeUsingItem() {
@@ -596,7 +596,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          if (!this.useItem.isEmpty() && this.isUsingItem()) {
              this.connection.send(new ClientboundEntityEventPacket(this, EntityEvent.USE_ITEM_COMPLETE));
              super.completeUsingItem();
-@@ -3020,6 +3106,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3033,6 +3119,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
          fun.bm.lophine.carpet.ams.AmsManagementCommands.onRespawn(this, restoreAll);
          // Lophine start - Carpet features
@@ -604,7 +604,7 @@ index 53cc5380c2ae7431a02f628302ba63edeb05d0dd..9c9b5112a4131a01b2164b14ee98130b
          // Lophine end - Carpet features
      }
  
-@@ -3549,6 +3636,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3562,6 +3649,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public @Nullable ItemEntity drop(final ItemStack itemStack, final boolean thrownFromHand, final Prediction prediction, final boolean callEvent, final java.util.function.@Nullable Consumer<org.bukkit.entity.Item> entityOperation) { // Paper - Extend dropItem API
@@ -727,10 +727,10 @@ index 38f08d37ed91c2aede3c362c32ae21746a79e5b9..482b3637b836a250b34286fa29fbb733
          BlockPos pos = hitResult.getBlockPos();
          BlockState state = level.getBlockState(pos);
 diff --git a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-index 4184e5f84db487b875605935f76750656e66deb5..70a6db98b7fe3d674c6bc6c62a22b20d73988128 100644
+index 78939e2295e0798b89894d222e7e96d961f5812b..f97db28cf432e77890833bf44d41f727c4854afd 100644
 --- a/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerCommonPacketListenerImpl.java
-@@ -245,6 +245,10 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
+@@ -252,6 +252,10 @@ public abstract class ServerCommonPacketListenerImpl implements ServerCommonPack
      @Override
      public void handleCustomClickAction(final ServerboundCustomClickActionPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.server.packetProcessor());
@@ -742,10 +742,10 @@ index 4184e5f84db487b875605935f76750656e66deb5..70a6db98b7fe3d674c6bc6c62a22b20d
          // Paper start - Implement click callbacks with custom click action
          final io.papermc.paper.event.player.PaperPlayerCustomClickEvent event = new io.papermc.paper.event.player.PaperPlayerCustomClickEvent(io.papermc.paper.adventure.PaperAdventure.asAdventure(packet.id()), this.getApiConnection(), packet.payload().orElse(null));
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 0eb6b778d445afd156235d9acd6cf433e99a6460..e0cccb2e5c62c2cc78e2b12f3ccd0c7c30768232 100644
+index 18f8c9361546951b6d34fc74735f609d51c8cc54..2369475fdf338219fd6f697fd206cc97c359bfd9 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -894,7 +894,10 @@ public class ServerGamePacketListenerImpl
+@@ -902,7 +902,10 @@ public class ServerGamePacketListenerImpl
      public void handleBundleItemSelectedPacket(final ServerboundSelectBundleItemPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          CraftEventFactory.callPlayerBundleItemSelectEvent(this.player, packet.slotId(), packet.selectedItemIndex()); // Paper - PlayerBundleItemSelectEvent
@@ -757,7 +757,7 @@ index 0eb6b778d445afd156235d9acd6cf433e99a6460..e0cccb2e5c62c2cc78e2b12f3ccd0c7c
      }
  
      @Override
-@@ -3940,13 +3943,14 @@ public class ServerGamePacketListenerImpl
+@@ -3951,13 +3954,14 @@ public class ServerGamePacketListenerImpl
              if (!this.player.containerMenu.stillValidWithApi(this.player)) { // Paper - InventoryViewBuilder#validator
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
              } else {
@@ -2258,10 +2258,10 @@ index 9c6ad3bfb1a467ae52c09e9c9aaf96d913a9dc46..4508f410859a6305aa6a49069233d3a0
      }
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 7db506f3a9bff586d0258fd98620af19f8a43780..759a1b52ca7d134738cac7f0270f497a87149170 100644
+index ee6e48af50241b9e41874b7a1cf885a3db6eda28..88746a139a139c630cda2d9b95353fa8b0295c29 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -2106,15 +2106,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -2111,15 +2111,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
      }
  
      public boolean canHaveWeather() {
@@ -2281,7 +2281,7 @@ index 7db506f3a9bff586d0258fd98620af19f8a43780..759a1b52ca7d134738cac7f0270f497a
  
      public boolean isRainingAt(final BlockPos pos) {
 diff --git a/net/minecraft/world/level/ServerExplosion.java b/net/minecraft/world/level/ServerExplosion.java
-index a36c5c6ad33ffebf2e9b993b63be12752f64ee12..3cb7e64807ddc34bf4b627fd4b8cf25b64cb7ca7 100644
+index 565ba5a6525c7253cb74efab02cb5fa286d883fd..2c57d8f8e410b26dc0a15a366ac82fa7d78a6311 100644
 --- a/net/minecraft/world/level/ServerExplosion.java
 +++ b/net/minecraft/world/level/ServerExplosion.java
 @@ -1150,6 +1150,11 @@ public class ServerExplosion implements Explosion {
@@ -2397,7 +2397,7 @@ index 7a2dfe146b1205865482d9c6e894de105057172b..87c23ac2f7a73ef6ad3170a2da42baf5
          if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.dustTrapdoorReintroduced && directionToNeighbour == Direction.DOWN) {
              return state;
 diff --git a/net/minecraft/world/level/block/CrafterBlock.java b/net/minecraft/world/level/block/CrafterBlock.java
-index 4df2ce6712dc0b9f4bbc5335c2d8b6f3a6ce0a24..c8c2c54d0bede6d63c60e7974e5d7b230b5de543 100644
+index d0ffec36b9386ae1f0531f62a65542f35668823e..6231b6208d51862f1b37a48a6270085ae3ab6ac6 100644
 --- a/net/minecraft/world/level/block/CrafterBlock.java
 +++ b/net/minecraft/world/level/block/CrafterBlock.java
 @@ -150,6 +150,16 @@ public class CrafterBlock extends BaseEntityBlock {
@@ -2738,7 +2738,7 @@ index 1a68450a98bbb65364f924dce95696e6b4104192..f2e6e8975c143edb36b19a2366ab331f
              if (IGNORE_TILE_UPDATES.get().booleanValue()) return; // Paper - Perf: Optimize Hoppers // Folia - region threading
              setChanged(this.level, this.worldPosition, this.blockState);
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 5ccad502216338a69b3b4fff78edfd9c307075fa..581f2d45cbc9fcd3a242da0c7e0ca5172d9ab7b2 100644
+index 227e5fc143d6bba4e87042ab089b384bba664aa6..aeaacf1149c81e6b0e56cd2b4b63e4eeca6f8a3f 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -150,6 +150,15 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen

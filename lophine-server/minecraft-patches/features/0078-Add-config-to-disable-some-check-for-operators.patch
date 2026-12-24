@@ -5,7 +5,7 @@ Subject: [PATCH] Add config to disable some check for operators
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index c39bdbbd1b51576d7376868b9ec796781a6b26f2..0b17118dbf8ac264b5ac798c34f0a8c32dd5b586 100644
+index e482eb0c4f0af5156b1fd08d96094ff97d7fb40f..bfd345eef1605753552c6c68069f80408d13627b 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -413,7 +413,7 @@ public class ServerGamePacketListenerImpl
@@ -26,16 +26,17 @@ index c39bdbbd1b51576d7376868b9ec796781a6b26f2..0b17118dbf8ac264b5ac798c34f0a8c3
                      // LOGGER.warn("{} was kicked for floating a vehicle too long!", this.player.getPlainTextName()); // Paper - Logging moved to net.minecraft.server.network.ServerCommonPacketListenerImpl.disconnect()
                      this.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.flyingVehicle, org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_VEHICLE); // Paper - use configurable kick message & kick event cause
                      return true;
-@@ -687,7 +687,7 @@ public class ServerGamePacketListenerImpl
-                 zDist = targetZ - vehicle.getZ();
+@@ -692,7 +692,8 @@ public class ServerGamePacketListenerImpl
                  movedDist = xDist * xDist + yDist * yDist + zDist * zDist;
                  boolean fail = false;
--                if (!me.earthme.luminol.config.modules.misc.DisableWarningConfig.disableMovedWronglyThresholdWarning && movedDist > io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.movedWronglyThreshold) { // Spigot // Leaves - disable can
-+                if (!me.earthme.luminol.config.modules.misc.DisableWarningConfig.disableMovedWronglyThresholdWarning && movedDist > io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.movedWronglyThreshold && !(fun.bm.lophine.config.modules.misc.DisableCheckConfig.disableOpMoveCheck && MinecraftServer.getServer().getPlayerList().isOp(this.player.nameAndId()))) { // Spigot // Leaves - disable can // Lophine - disable move check for operator
+                 if (!me.earthme.luminol.config.modules.misc.DisableWarningConfig.disableMovedWronglyThresholdWarning // Leaves - optionally disable movement thresholds
+-                    && movedDist > io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.movedWronglyThreshold) { // Spigot
++                    && movedDist > io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.movedWronglyThreshold // Spigot
++                    && !(fun.bm.lophine.config.modules.misc.DisableCheckConfig.disableOpMoveCheck && MinecraftServer.getServer().getPlayerList().isOp(this.player.nameAndId()))) { // Lophine - disable move check for operator
                      fail = true;
                      LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", vehicle.getPlainTextName(), this.player.getPlainTextName(), Math.sqrt(movedDist));
                  }
-@@ -1651,7 +1651,7 @@ public class ServerGamePacketListenerImpl
+@@ -1659,7 +1660,7 @@ public class ServerGamePacketListenerImpl
                              // Paper start - Add fail move event
                              io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY,
                                  targetX, targetY, targetZ, targetYRot, targetXRot, true);
@@ -44,7 +45,7 @@ index c39bdbbd1b51576d7376868b9ec796781a6b26f2..0b17118dbf8ac264b5ac798c34f0a8c3
                              if (event.getLogWarning())
                              LOGGER.warn("{} moved too quickly! {},{},{}", this.player.getPlainTextName(), xDist, yDist, zDist);
                              this.teleport(this.player.getX(), this.player.getY(), this.player.getZ(), this.player.getYRot(), this.player.getXRot());
-@@ -1718,7 +1718,7 @@ public class ServerGamePacketListenerImpl
+@@ -1726,7 +1727,7 @@ public class ServerGamePacketListenerImpl
                      // Paper start - Add fail move event
                      io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_WRONGLY,
                          targetX, targetY, targetZ, targetYRot, targetXRot, true);

@@ -8,10 +8,10 @@ Skip cleanup when no ticker was retired. Track the first observed identity direc
 Inspired by SparklyPaper ticker cleanup: https://github.com/SparklyPower/SparklyPaper/blob/68ffbc524dd690c048a20d3f1c2f735173b09bac/sparklypaper-server/minecraft-patches/features/0004-Fix-MC-117075-TE-Unload-Lag-Spike.patch
 
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index ee1d1210ebf9160777dbbbf0ca5fbc9eb664b318..eafcc19510475b87b4ef87278fa6c8dff4f557bf 100644
+index bcdb9c5c8af138c4c2a592292269afce78337e88..f8c4e51b76e48e052fb94e7372c186259aa8f2f5 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1569,12 +1569,23 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1574,12 +1574,23 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
  
          int tickedEntities = 0; // Paper - rewrite chunk system
          // Paper start - Fix MC-117075 use removeAll
@@ -37,7 +37,7 @@ index ee1d1210ebf9160777dbbbf0ca5fbc9eb664b318..eafcc19510475b87b4ef87278fa6c8df
              } else if (tickBlockEntities && this.shouldTickBlocksAt(ticker.getPos())) {
                  if (org.leavesmc.leaves.protocol.servux.litematics.ServuxPasteManager.isPaused(this, ticker.getPos())) continue; // Lophine - pause pasted block entities
                  int carpetTimer = profiler.getOrCreateTimerAndStart(() -> "Block Entity Tick: " + ticker.getType());
-@@ -1592,8 +1603,10 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1597,8 +1608,10 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          }
  
          // Paper start - Fix MC-117075 use removeAll
