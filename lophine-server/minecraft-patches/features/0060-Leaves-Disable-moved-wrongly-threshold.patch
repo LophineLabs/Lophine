@@ -5,7 +5,7 @@ Subject: [PATCH] Leaves: Disable moved wrongly threshold
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 2872e95b49fc131724f5b69ae1f46d61203285e1..9a11372dfa29947732b394e8f0ec4c5e91c440fd 100644
+index f038a9bc831d76e6badb50af7e759b03f8388ddf..3d7e8b040894c1c94f7cfe12971b9f9d1d08cb30 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -658,8 +658,9 @@ public class ServerGamePacketListenerImpl
@@ -30,7 +30,7 @@ index 2872e95b49fc131724f5b69ae1f46d61203285e1..9a11372dfa29947732b394e8f0ec4c5e
                      fail = true;
                      LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", vehicle.getPlainTextName(), this.player.getPlainTextName(), Math.sqrt(movedDist));
                  }
-@@ -1649,7 +1651,8 @@ public class ServerGamePacketListenerImpl
+@@ -1654,7 +1656,8 @@ public class ServerGamePacketListenerImpl
                      }
                      // Paper end - Prevent moving into unloaded chunks
  
@@ -40,7 +40,7 @@ index 2872e95b49fc131724f5b69ae1f46d61203285e1..9a11372dfa29947732b394e8f0ec4c5e
                          float metersPerTick = isFallFlying ? 300.0F : 100.0F;
                          if (movedDist - expectedDist > Math.max(metersPerTick, Mth.square(io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.movedTooQuicklyMultiplier * (float) deltaPackets * speed)) // CraftBukkit - moved to quickly multiplier
                              || singleMoveDist - expectedDist > Math.max(metersPerTick, Mth.square(io.papermc.paper.configuration.GlobalConfiguration.get().anticheat.movedTooQuicklyMultiplier * Math.min(deltaPackets, 5) * speed))) { // Paper - don't scale single moves with saved up packets
-@@ -1713,7 +1716,8 @@ public class ServerGamePacketListenerImpl
+@@ -1718,7 +1721,8 @@ public class ServerGamePacketListenerImpl
                  zDist = targetZ - this.player.getZ();
                  movedDist = xDist * xDist + yDist * yDist + zDist * zDist;
                  boolean movedWrongly = false; // Paper - Add fail move event; rename

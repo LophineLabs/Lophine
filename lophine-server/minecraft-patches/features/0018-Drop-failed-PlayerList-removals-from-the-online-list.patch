@@ -9,10 +9,10 @@ ServerPlayer stays in players and playersByUUID. A later login with the
 same UUID then cannot place a new session.
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 7c1d605b6cebbf3b88a444faf4a81e4d5165d882..146e646cdebaa7039cb5f081d725ef86ca067a9f 100644
+index 4b5132601b04c124c596798c31072e00f438cdae..e910b568ca8bf94f2de489296ace7334f7f04834 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -498,11 +498,27 @@ public abstract class PlayerList {
+@@ -499,11 +499,27 @@ public abstract class PlayerList {
          }
      }
  
@@ -40,7 +40,7 @@ index 7c1d605b6cebbf3b88a444faf4a81e4d5165d882..146e646cdebaa7039cb5f081d725ef86
          // Paper end - Fix kick event leave message not being sent
          ServerLevel level = player.level();
          player.awardStat(Stats.LEAVE_GAME);
-@@ -599,6 +615,13 @@ public abstract class PlayerList {
+@@ -600,6 +616,13 @@ public abstract class PlayerList {
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end
          return playerQuitEvent.quitMessage(); // Paper - Adventure

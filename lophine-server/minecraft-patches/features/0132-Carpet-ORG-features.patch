@@ -742,10 +742,10 @@ index 78939e2295e0798b89894d222e7e96d961f5812b..f97db28cf432e77890833bf44d41f727
          // Paper start - Implement click callbacks with custom click action
          final io.papermc.paper.event.player.PaperPlayerCustomClickEvent event = new io.papermc.paper.event.player.PaperPlayerCustomClickEvent(io.papermc.paper.adventure.PaperAdventure.asAdventure(packet.id()), this.getApiConnection(), packet.payload().orElse(null));
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 18f8c9361546951b6d34fc74735f609d51c8cc54..2369475fdf338219fd6f697fd206cc97c359bfd9 100644
+index 2a1892247eefe7d5b724645b28e96605dddf52de..febd783c45037bb73684b28a9884fe5dc3ccf6c4 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -902,7 +902,10 @@ public class ServerGamePacketListenerImpl
+@@ -907,7 +907,10 @@ public class ServerGamePacketListenerImpl
      public void handleBundleItemSelectedPacket(final ServerboundSelectBundleItemPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          CraftEventFactory.callPlayerBundleItemSelectEvent(this.player, packet.slotId(), packet.selectedItemIndex()); // Paper - PlayerBundleItemSelectEvent
@@ -757,7 +757,7 @@ index 18f8c9361546951b6d34fc74735f609d51c8cc54..2369475fdf338219fd6f697fd206cc97
      }
  
      @Override
-@@ -3951,13 +3954,14 @@ public class ServerGamePacketListenerImpl
+@@ -3956,13 +3959,14 @@ public class ServerGamePacketListenerImpl
              if (!this.player.containerMenu.stillValidWithApi(this.player)) { // Paper - InventoryViewBuilder#validator
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
              } else {
@@ -798,10 +798,10 @@ index 44f6e716afbd4ac6b543802fdd0fb2113dc7f98f..c1e5c993386081fbe2518f8d9987088f
              Optional<ValueInput> loadedData = this.server
                  .getPlayerList()
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 67e52dfc7b381ed747184fece5390601de2b65dd..25f01028660d9ab0c7a58550b1c0b99a8bc19f85 100644
+index 18940bd77a8350e25852920fa382d997dbf9b923..469f581cc03e73e8b491c01c416f22e4205c6367 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -810,6 +810,21 @@ public abstract class PlayerList {
+@@ -811,6 +811,21 @@ public abstract class PlayerList {
          }
  
          level.removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
@@ -823,7 +823,7 @@ index 67e52dfc7b381ed747184fece5390601de2b65dd..25f01028660d9ab0c7a58550b1c0b99a
          player.retireScheduler(); // Paper - Folia schedulers
          player.getBukkitEntity().packetProcessor.close(); // Folia - region threading
          player.getAdvancements().clearTriggers();
-@@ -842,14 +857,7 @@ public abstract class PlayerList {
+@@ -843,14 +858,7 @@ public abstract class PlayerList {
          // This removes the scoreboard (and player reference) for the specific player in the manager
          this.cserver.getScoreboardManager().removePlayer(player.getBukkitEntity());
          // CraftBukkit end

@@ -175,10 +175,10 @@ index e22ef44ab2eb4614e91e0074a0b9e4f6a49cb82c..a984f6d73178ecec4b90c19950f38a3e
  
      @Override
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index f836148f49230dbab9be7d09883ca5a86293a3fd..0a02fafb429afb94e6fe80c55ffb7d6a5b187ebf 100644
+index bcf434a209e954f7724288df358a05058c6fa0ba..eee8c4348bc6853c52c9863cff15ce1eb1ffac60 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -2985,7 +2985,13 @@ public class ServerGamePacketListenerImpl
+@@ -2990,7 +2990,13 @@ public class ServerGamePacketListenerImpl
          } // Folia end - rewrite login process - move connection ownership to global region
          this.waitingForSwitchToConfig = true; // Folia - rewrite login process - fix bad ordering of this field write - moved down
          this.send(ClientboundStartConfigurationPacket.INSTANCE);
@@ -192,7 +192,7 @@ index f836148f49230dbab9be7d09883ca5a86293a3fd..0a02fafb429afb94e6fe80c55ffb7d6a
      }
  
      @Override
-@@ -3867,12 +3873,26 @@ public class ServerGamePacketListenerImpl
+@@ -3872,12 +3878,26 @@ public class ServerGamePacketListenerImpl
          }
  
          final ServerConfigurationPacketListenerImpl listener = new ServerConfigurationPacketListenerImpl(this.server, this.connection, this.createCookie(this.player.clientInformation())); // Paper
@@ -257,7 +257,7 @@ index cb55308274beab09a5cdde917043a652dad01568..3988c87ccc3262e5d823952374fe8717
  
      @Override
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index b7de39d2c50fa6ad742ee3660513cfdf9aef4e23..a437fd239089a91467d4364f3f19a5692837faa4 100644
+index 50fc3d7a03ca560fa1db3ff4550b255a5d74fcf7..b120891bdcf695dd728aa6f308ac218e17c420f6 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -238,9 +238,11 @@ public abstract class PlayerList {
@@ -272,7 +272,7 @@ index b7de39d2c50fa6ad742ee3660513cfdf9aef4e23..a437fd239089a91467d4364f3f19a569
          playerConnection.suspendFlushing();
          GameRules gameRules = level.getGameRules();
          boolean immediateRespawn = gameRules.get(GameRules.IMMEDIATE_RESPAWN);
-@@ -406,6 +408,17 @@ public abstract class PlayerList {
+@@ -407,6 +409,17 @@ public abstract class PlayerList {
              );
          }
          // Paper end - Send empty chunk

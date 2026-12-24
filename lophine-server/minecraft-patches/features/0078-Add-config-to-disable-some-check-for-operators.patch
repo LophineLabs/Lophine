@@ -5,7 +5,7 @@ Subject: [PATCH] Add config to disable some check for operators
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index e482eb0c4f0af5156b1fd08d96094ff97d7fb40f..bfd345eef1605753552c6c68069f80408d13627b 100644
+index cdb90d3170780f4c6c73ec214a173cd01e6e7f26..5f039ef928f9fef86c097893262451c5c9f394d4 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -413,7 +413,7 @@ public class ServerGamePacketListenerImpl
@@ -36,7 +36,7 @@ index e482eb0c4f0af5156b1fd08d96094ff97d7fb40f..bfd345eef1605753552c6c68069f8040
                      fail = true;
                      LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", vehicle.getPlainTextName(), this.player.getPlainTextName(), Math.sqrt(movedDist));
                  }
-@@ -1659,7 +1660,7 @@ public class ServerGamePacketListenerImpl
+@@ -1664,7 +1665,7 @@ public class ServerGamePacketListenerImpl
                              // Paper start - Add fail move event
                              io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY,
                                  targetX, targetY, targetZ, targetYRot, targetXRot, true);
@@ -45,7 +45,7 @@ index e482eb0c4f0af5156b1fd08d96094ff97d7fb40f..bfd345eef1605753552c6c68069f8040
                              if (event.getLogWarning())
                              LOGGER.warn("{} moved too quickly! {},{},{}", this.player.getPlainTextName(), xDist, yDist, zDist);
                              this.teleport(this.player.getX(), this.player.getY(), this.player.getZ(), this.player.getYRot(), this.player.getXRot());
-@@ -1726,7 +1727,7 @@ public class ServerGamePacketListenerImpl
+@@ -1731,7 +1732,7 @@ public class ServerGamePacketListenerImpl
                      // Paper start - Add fail move event
                      io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_WRONGLY,
                          targetX, targetY, targetZ, targetYRot, targetXRot, true);

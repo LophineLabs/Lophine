@@ -301,7 +301,7 @@ index e04f4b109a33801988c5e63fc5ee589f22325278..9628c421e4b5ff168c61adc77ef151a5
                  }
                  // Leaves end - skip
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8ed8085417 100644
+index 72927f2d0782d57043f20ed1fec622602522dceb..513fe6558fff4ddd6c0ccf78e3a61ece9c1a622d 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -130,6 +130,7 @@ public abstract class PlayerList {
@@ -453,7 +453,7 @@ index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8e
          this.playersByName.put(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT), player); // Spigot
          this.playersByUUID.put(player.getUUID(), player);
          this.server.invalidateConsoleCommandData(); // Paper - Console command view
-@@ -514,6 +635,7 @@ public abstract class PlayerList {
+@@ -515,6 +636,7 @@ public abstract class PlayerList {
      }
  
      protected void save(final ServerPlayer player) {
@@ -461,7 +461,7 @@ index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8e
          if (!player.getBukkitEntity().isPersistent()) return; // CraftBukkit
          player.lastSave = System.nanoTime(); // Folia - region threading - changed to nanoTime tracking
          this.playerIo.save(player);
-@@ -528,6 +650,48 @@ public abstract class PlayerList {
+@@ -529,6 +651,48 @@ public abstract class PlayerList {
          }
      }
  
@@ -510,7 +510,7 @@ index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8e
      // Lophine start - drop player when a error occurred
      private void dropOnlinePlayer(final ServerPlayer player) {
          this.players.removeIf(online -> online == player);
-@@ -617,6 +781,7 @@ public abstract class PlayerList {
+@@ -618,6 +782,7 @@ public abstract class PlayerList {
          player.getBukkitEntity().packetProcessor.close(); // Folia - region threading
          player.getAdvancements().clearTriggers();
          this.players.remove(player);
@@ -518,7 +518,7 @@ index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8e
          this.playersByName.remove(player.getScoreboardName().toLowerCase(java.util.Locale.ROOT)); // Spigot
          if (me.earthme.luminol.config.modules.misc.UsernameCheckConfig.allowOldPlayersJoin) this.playedPlayers.remove(player.getGameProfile().name()); // Leaf - Configurable vanilla username check
          this.server.invalidateConsoleCommandData(); // Paper - Console command view
-@@ -944,15 +1109,15 @@ public abstract class PlayerList {
+@@ -945,15 +1110,15 @@ public abstract class PlayerList {
      }
  
      public String[] getPlayerNamesArray() {
@@ -540,7 +540,7 @@ index 10fbbae71c4668e81f504099759734d5d788434d..20844108d98627d4a7a3fe3f4c7fae8e
          }
          // Leaves end - fakeplayer support
  
-@@ -1462,7 +1627,9 @@ public abstract class PlayerList {
+@@ -1463,7 +1628,9 @@ public abstract class PlayerList {
          //     playerAdvancements.reload(this.server.getAdvancements());
          // }
          for (ServerPlayer player : this.players) {

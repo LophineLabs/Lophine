@@ -53,7 +53,7 @@ index ca305aa6ee8476c20cbc062afd59e8cee17584d2..622f7f39bdbf7136d01c95ec1b46336d
          if (nmsEntity.level() != this.getHandle().getLevel()) {
              throw new IllegalArgumentException(entity + " wasn't created with this world, you must create the entity with the world you want to add it to.");
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 13b9364b961d74db86ba06348b662e8e0fa076a7..341f81ac9fdb4a567f2b0ad550fe690a5ca12800 100644
+index 7ec1c8951b8efcafb5ac0050008eb9a477ee98f1..e8b230aea00e919b476551e99d1d68d1e24ac507 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -291,6 +291,7 @@ public final class CraftServer implements Server {
@@ -96,7 +96,7 @@ index 13b9364b961d74db86ba06348b662e8e0fa076a7..341f81ac9fdb4a567f2b0ad550fe690a
      /**
       * Gets the TPS from the region which owns the specified location, or {@code null} if no region owns
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index b9967d5a8a3a4c0f2ea1096aeb01677adf277c25..2368949a37d876da15905e7280e5f9c3c851e211 100644
+index f0fb1b3485ee14784b6ff831d79146e35f1c14cf..857d3a39adf13dfdafdfaf1e281b1a020fc5c34c 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 @@ -249,7 +249,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
@@ -139,7 +139,7 @@ index b9967d5a8a3a4c0f2ea1096aeb01677adf277c25..2368949a37d876da15905e7280e5f9c3
              }
          } else if (emitter instanceof CraftEntity craftEntity) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index f57bcb163102fc18e6ffa4eabaf68fd0f9423880..4395217d8a04fe023494fc0606b1af4271eb8fb3 100644
+index 06b62b80bf7893dbebd3de58691d9402240754fb..2c53be1060b03032e3ac0f4633bd7560ed8fed47 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 @@ -144,6 +144,8 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
@@ -152,10 +152,10 @@ index f57bcb163102fc18e6ffa4eabaf68fd0f9423880..4395217d8a04fe023494fc0606b1af42
          if (entity instanceof EnderDragonPart complexPart) {
              if (complexPart.parentMob instanceof EnderDragon) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
-index 2cb8b139715e46337e264003e0ec44152164f9a6..d4e4ebb05c2b7938aad9926f9c9f27204a56a488 100644
+index 7ae80c669981c1b4ac80860322a6558c132f740a..a4973ff5b8c8891bcb869485ab37d0e0cd4e3a45 100644
 --- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 +++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
-@@ -1020,7 +1020,11 @@ public class CraftEventFactory {
+@@ -1022,7 +1022,11 @@ public class CraftEventFactory {
          event.setKeepInventory(keepInventory);
          event.setKeepLevel(victim.keepLevel); // SPIGOT-2222: pre-set keepLevel
          populateFields(victim, event); // Paper - make cancellable

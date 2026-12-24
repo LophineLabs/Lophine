@@ -419,10 +419,10 @@ index 3763c961abfd4f3e6fa614efa8af1c034382ebc4..e9f8622f975faa2ddd25daf2a8223716
          org.bukkit.event.player.PlayerChangedWorldEvent changeEvent = new org.bukkit.event.player.PlayerChangedWorldEvent(this.getBukkitEntity(), oldLevel.getWorld());
          this.level().getCraftServer().getPluginManager().callEvent(changeEvent);
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 808e12714c3d36711b69ffaa9004711991f49199..be5f5333b89f08d09714bf676f2e91f8a73b0c68 100644
+index 9d97ebaaf5b7157c3a6118d342e6136a547eed59..e5b4ea4c91a4b630af15669018e259e723e5f7e4 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3992,7 +3992,7 @@ public class ServerGamePacketListenerImpl
+@@ -3997,7 +3997,7 @@ public class ServerGamePacketListenerImpl
      }
  
      @Deprecated @io.papermc.paper.annotation.DoNotUse // Paper - Add PlayerLoadedWorldEvent
@@ -497,7 +497,7 @@ index fb2c627a74e37f1270274d93d87f1262547dfd59..07e755ecbf55a18b63407483f91be88b
  
      // Paper start - utility method for common conversion back to the game profile
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 1be79ebeae337951faae588892578583f29ea5c6..10fbbae71c4668e81f504099759734d5d788434d 100644
+index 9899b56137f3e06898175cc41a186ca197148f56..72927f2d0782d57043f20ed1fec622602522dceb 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -323,6 +323,19 @@ public abstract class PlayerList {
@@ -520,7 +520,7 @@ index 1be79ebeae337951faae588892578583f29ea5c6..10fbbae71c4668e81f504099759734d5
          final net.kyori.adventure.text.Component jm = playerJoinEvent.joinMessage();
  
          if (jm != null && !jm.equals(net.kyori.adventure.text.Component.empty())) { // Paper - Adventure
-@@ -825,6 +838,11 @@ public abstract class PlayerList {
+@@ -826,6 +839,11 @@ public abstract class PlayerList {
              respawnReason
          ).callEvent();
          // Paper end
@@ -532,7 +532,7 @@ index 1be79ebeae337951faae588892578583f29ea5c6..10fbbae71c4668e81f504099759734d5
  
          return player;
      }
-@@ -927,11 +945,16 @@ public abstract class PlayerList {
+@@ -928,11 +946,16 @@ public abstract class PlayerList {
  
      public String[] getPlayerNamesArray() {
          List<ServerPlayer> players = new java.util.ArrayList<>(this.players); // Folia - region threading
@@ -550,7 +550,7 @@ index 1be79ebeae337951faae588892578583f29ea5c6..10fbbae71c4668e81f504099759734d5
  
          return names;
      }
-@@ -1048,8 +1071,15 @@ public abstract class PlayerList {
+@@ -1049,8 +1072,15 @@ public abstract class PlayerList {
          return this.ops.contains(nameAndId) || this.server.isSingleplayerOwner(nameAndId) && this.server.getWorldData().isAllowCommands();
      }
  
@@ -568,7 +568,7 @@ index 1be79ebeae337951faae588892578583f29ea5c6..10fbbae71c4668e81f504099759734d5
      }
  
      public void broadcast(
-@@ -1396,7 +1426,13 @@ public abstract class PlayerList {
+@@ -1397,7 +1427,13 @@ public abstract class PlayerList {
      }
  
      public @Nullable ServerPlayer getPlayer(final UUID uuid) {
