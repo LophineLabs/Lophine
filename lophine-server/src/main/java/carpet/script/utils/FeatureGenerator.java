@@ -98,11 +98,12 @@ public class FeatureGenerator {
         Feature configuredFeature = world.registryAccess().lookupOrThrow(Registries.FEATURE).getValue(id);
         if (configuredFeature != null) {
             ThreadLocal<Boolean> checks = Vanilla.skipGenerationChecks(world);
+            boolean previous = checks.get();
             checks.set(true);
             try {
                 return configuredFeature.place(world, world.getChunkSource().getGenerator(), world.getRandom(), pos);
             } finally {
-                checks.set(false);
+                checks.set(previous);
             }
         }
         Optional<StructureType<?>> structureType = world.registryAccess().lookupOrThrow(Registries.STRUCTURE_TYPE).getOptional(id);
@@ -117,11 +118,12 @@ public class FeatureGenerator {
             Feature configuredStandard = getDefaultFeature(feature, world, pos, true);
             if (configuredStandard != null) {
                 ThreadLocal<Boolean> checks = Vanilla.skipGenerationChecks(world);
+                boolean previous = checks.get();
                 checks.set(true);
                 try {
                     return configuredStandard.place(world, world.getChunkSource().getGenerator(), world.getRandom(), pos);
                 } finally {
-                    checks.set(false);
+                    checks.set(previous);
                 }
             }
         }
@@ -161,11 +163,12 @@ public class FeatureGenerator {
     private static Thing simplePlop(Feature feature) {
         return (w, p) -> {
             ThreadLocal<Boolean> checks = Vanilla.skipGenerationChecks(w);
+            boolean previous = checks.get();
             checks.set(true);
             try {
                 return feature.place(w, w.getChunkSource().getGenerator(), w.getRandom(), p);
             } finally {
-                checks.set(false);
+                checks.set(previous);
             }
         };
     }
@@ -490,6 +493,7 @@ public class FeatureGenerator {
 
     private static boolean placePreparedStructure(Structure structure, ServerLevel world, BlockPos pos, ChunkGenerator generator, boolean wireOnly, StructureStart start) {
         ThreadLocal<Boolean> checks = Vanilla.skipGenerationChecks(world);
+        boolean previous = checks.get();
         checks.set(true);
         try {
 
@@ -531,7 +535,7 @@ public class FeatureGenerator {
             CarpetScriptServer.LOG.error("Unknown Exception while plopping structure: {}", booboo, booboo);
             return false;
         } finally {
-            checks.set(false);
+            checks.set(previous);
         }
         return true;
     }

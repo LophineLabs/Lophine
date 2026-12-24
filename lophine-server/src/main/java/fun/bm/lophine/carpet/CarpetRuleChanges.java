@@ -202,8 +202,7 @@ public final class CarpetRuleChanges {
         } catch (IllegalAccessException failure) {
             throw new IllegalStateException(failure);
         } finally {
-            if (previous == null) CHANGING.remove();
-            else CHANGING.set(previous);
+            CHANGING.set(previous);
         }
     }
 
