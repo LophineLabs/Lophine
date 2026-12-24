@@ -588,26 +588,36 @@ public class ScriptCommand {
         }
     }
 
+    static int checkedAreaVolume(BoundingBox area, int limit) {
+        long x = (long) area.maxX() - area.minX() + 1;
+        long y = (long) area.maxY() - area.minY() + 1;
+        long z = (long) area.maxZ() - area.minZ() + 1;
+        if (x <= 0 || y <= 0 || z <= 0 || x > limit || y > limit || z > limit) return -1;
+        long horizontal = x * z;
+        return horizontal > limit / y ? -1 : (int) (horizontal * y);
+    }
+
     private static int scriptScan(CommandContext<CommandSourceStack> context, BlockPos origin, BlockPos a, BlockPos b, String expr) throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
         CarpetScriptHost host = getHost(context);
         BoundingBox area = BoundingBox.fromCorners(a, b);
-        CarpetExpression cexpr = new CarpetExpression(host.main, expr, source, origin);
-        int int_1 = area.getXSpan() * area.getYSpan() * area.getZSpan(); // X Y Z
-        if (int_1 > source.getLevel().getGameRules().get(GameRules.MAX_BLOCK_MODIFICATIONS)) {
-            Carpet.Messenger_message(source, "r too many blocks to evaluate: " + int_1);
+        int limit = source.getLevel().getGameRules().get(GameRules.MAX_BLOCK_MODIFICATIONS);
+        int blockCount = checkedAreaVolume(area, limit);
+        if (blockCount < 0) {
+            Carpet.Messenger_message(source, "r too many blocks to evaluate (maximum " + limit + ")");
             return 1;
         }
+        CarpetExpression cexpr = new CarpetExpression(host.main, expr, source, origin);
         int successCount = 0;
         ThreadLocal<Boolean> skipUpdates = Carpet.getImpendingFillSkipUpdates();
         boolean previous = skipUpdates.get();
         skipUpdates.set(!Carpet.getFillUpdates());
         try {
-            for (int x = area.minX(); x <= area.maxX(); x++) {
-                for (int y = area.minY(); y <= area.maxY(); y++) {
-                    for (int z = area.minZ(); z <= area.maxZ(); z++) {
+            for (int x = 0; x < area.getXSpan(); x++) {
+                for (int y = 0; y < area.getYSpan(); y++) {
+                    for (int z = 0; z < area.getZSpan(); z++) {
                         try {
-                            if (cexpr.fillAndScanCommand(host, x, y, z)) {
+                            if (cexpr.fillAndScanCommand(host, area.minX() + x, area.minY() + y, area.minZ() + z)) {
                                 successCount++;
                             }
                         } catch (ArithmeticException ignored) {
@@ -621,7 +631,7 @@ public class ScriptCommand {
         } finally {
             skipUpdates.set(previous);
         }
-        Carpet.Messenger_message(source, "w Expression successful in " + successCount + " out of " + int_1 + " blocks");
+        Carpet.Messenger_message(source, "w Expression successful in " + successCount + " out of " + blockCount + " blocks");
         return successCount;
 
     }
@@ -632,56 +642,35 @@ public class ScriptCommand {
         CommandSourceStack source = context.getSource();
         CarpetScriptHost host = getHost(context);
         BoundingBox area = BoundingBox.fromCorners(a, b);
-        CarpetExpression cexpr = new CarpetExpression(host.main, expr, source, origin);
-        int int_1 = area.getXSpan() * area.getYSpan() * area.getZSpan();
-        if (int_1 > source.getLevel().getGameRules().get(GameRules.MAX_BLOCK_MODIFICATIONS)) {
-            Carpet.Messenger_message(source, "r too many blocks to evaluate: " + int_1);
+        int limit = source.getLevel().getGameRules().get(GameRules.MAX_BLOCK_MODIFICATIONS);
+        int blockCount = checkedAreaVolume(area, limit);
+        if (blockCount < 0) {
+            Carpet.Messenger_message(source, "r too many blocks to evaluate (maximum " + limit + ")");
             return 1;
         }
+        CarpetExpression cexpr = new CarpetExpression(host.main, expr, source, origin);
 
-        boolean[][][] volume = new boolean[area.getXSpan()][area.getYSpan()][area.getZSpan()]; //X then Y then Z got messedup
-
-        BlockPos.MutableBlockPos mbpos = origin.mutable();
+        java.util.BitSet volume = new java.util.BitSet(blockCount);
+        int xSpan = area.getXSpan(), ySpan = area.getYSpan(), zSpan = area.getZSpan();
+        int xStride = ySpan * zSpan;
         ServerLevel world = source.getLevel();
 
-        for (int x = area.minX(); x <= area.maxX(); x++) {
-            for (int y = area.minY(); y <= area.maxY(); y++) {
-                for (int z = area.minZ(); z <= area.maxZ(); z++) {
-                    try {
-                        if (cexpr.fillAndScanCommand(host, x, y, z)) {
-                            volume[x - area.minX()][y - area.minY()][z - area.minZ()] = true;
-                        }
-                    } catch (CarpetExpressionException e) {
-                        host.handleErrorWithStack("Exception while filling the area", e);
-                        return 0;
-                    } catch (ArithmeticException e) {
-                    }
+        for (int index = 0; index < blockCount; index++) {
+            int x = area.minX() + index / xStride;
+            int y = area.minY() + index / zSpan % ySpan;
+            int z = area.minZ() + index % zSpan;
+            try {
+                if (cexpr.fillAndScanCommand(host, x, y, z)) {
+                    volume.set(index);
                 }
+            } catch (CarpetExpressionException e) {
+                host.handleErrorWithStack("Exception while filling the area", e);
+                return 0;
+            } catch (ArithmeticException ignored) {
             }
         }
-        int maxx = area.getXSpan() - 1;
-        int maxy = area.getYSpan() - 1;
-        int maxz = area.getZSpan() - 1;
         if ("outline".equalsIgnoreCase(mode)) {
-            boolean[][][] newVolume = new boolean[area.getXSpan()][area.getYSpan()][area.getZSpan()];
-            for (int x = 0; x <= maxx; x++) {
-                for (int y = 0; y <= maxy; y++) {
-                    for (int z = 0; z <= maxz; z++) {
-                        if (volume[x][y][z]) {
-                            if (((x != 0 && !volume[x - 1][y][z]) ||
-                                    (x != maxx && !volume[x + 1][y][z]) ||
-                                    (y != 0 && !volume[x][y - 1][z]) ||
-                                    (y != maxy && !volume[x][y + 1][z]) ||
-                                    (z != 0 && !volume[x][y][z - 1]) ||
-                                    (z != maxz && !volume[x][y][z + 1])
-                            )) {
-                                newVolume[x][y][z] = true;
-                            }
-                        }
-                    }
-                }
-            }
-            volume = newVolume;
+            volume = outline(volume, xSpan, ySpan, zSpan);
         }
         int affected = 0;
 
@@ -689,18 +678,14 @@ public class ScriptCommand {
         boolean previous = skipUpdates.get();
         skipUpdates.set(!Carpet.getFillUpdates());
         try {
-            for (int x = 0; x <= maxx; x++) {
-                for (int y = 0; y <= maxy; y++) {
-                    for (int z = 0; z <= maxz; z++) {
-                        if (volume[x][y][z]) {
-                            mbpos.set(x + area.minX(), y + area.minY(), z + area.minZ());
-                            BlockPos position = mbpos.immutable();
-                            if (carpet.script.external.ScarpetRuntime.atBlock(world, position, () ->
-                                    (replacement == null || replacement.test(new BlockInWorld(world, position, true)))
-                                            && block.place(world, position, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS)))
-                                ++affected;
-                        }
-                    }
+            for (int index = volume.nextSetBit(0); index >= 0; index = volume.nextSetBit(index + 1)) {
+                BlockPos position = positionInArea(area, xStride, zSpan, index);
+                if (carpet.script.external.ScarpetRuntime.atBlock(world, position, () ->
+                        (replacement == null || replacement.test(new BlockInWorld(world, position, true)))
+                                && block.place(world, position, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS))) {
+                    ++affected;
+                } else {
+                    volume.clear(index);
                 }
             }
         } finally {
@@ -708,23 +693,34 @@ public class ScriptCommand {
         }
 
         if (Carpet.getFillUpdates() && block != null) {
-            for (int x = 0; x <= maxx; x++) {
-                for (int y = 0; y <= maxy; y++) {
-                    for (int z = 0; z <= maxz; z++) {
-                        if (volume[x][y][z]) {
-                            mbpos.set(x + area.minX(), y + area.minY(), z + area.minZ());
-                            BlockPos position = mbpos.immutable();
-                            carpet.script.external.ScarpetRuntime.atBlock(world, position, () -> {
-                                world.updateNeighborsAt(position, world.getBlockState(position).getBlock());
-                                return null;
-                            });
-                        }
-                    }
-                }
+            for (int index = volume.nextSetBit(0); index >= 0; index = volume.nextSetBit(index + 1)) {
+                BlockPos position = positionInArea(area, xStride, zSpan, index);
+                carpet.script.external.ScarpetRuntime.atBlock(world, position, () -> {
+                    world.updateNeighborsAt(position, world.getBlockState(position).getBlock());
+                    return null;
+                });
             }
         }
-        Carpet.Messenger_message(source, "gi Affected " + affected + " blocks in " + area.getXSpan() * area.getYSpan() * area.getZSpan() + " block volume");
+        Carpet.Messenger_message(source, "gi Affected " + affected + " blocks in " + blockCount + " block volume");
         return 1;
+    }
+
+    private static BlockPos positionInArea(BoundingBox area, int xStride, int zSpan, int index) {
+        return new BlockPos(area.minX() + index / xStride, area.minY() + index / zSpan % area.getYSpan(), area.minZ() + index % zSpan);
+    }
+
+    static java.util.BitSet outline(java.util.BitSet volume, int xSpan, int ySpan, int zSpan) {
+        int xStride = ySpan * zSpan;
+        java.util.BitSet result = new java.util.BitSet();
+        for (int index = volume.nextSetBit(0); index >= 0; index = volume.nextSetBit(index + 1)) {
+            int x = index / xStride, y = index / zSpan % ySpan, z = index % zSpan;
+            if ((x > 0 && !volume.get(index - xStride)) || (x + 1 < xSpan && !volume.get(index + xStride))
+                    || (y > 0 && !volume.get(index - zSpan)) || (y + 1 < ySpan && !volume.get(index + zSpan))
+                    || (z > 0 && !volume.get(index - 1)) || (z + 1 < zSpan && !volume.get(index + 1))) {
+                result.set(index);
+            }
+        }
+        return result;
     }
 }
 

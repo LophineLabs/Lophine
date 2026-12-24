@@ -135,7 +135,7 @@ public class CarpetEventServer {
             // ignoring target as we will be always calling self
             super(context.host.getName(), null, function, args, (CarpetScriptServer) context.scriptServer());
             this.ctx = context.duplicate();
-            this.dueTime = dueTime;
+            this.dueTime = Math.max(1L, dueTime);
         }
 
         /**
@@ -1160,7 +1160,11 @@ public class CarpetEventServer {
             }
         }
         for (ScheduledCall call : currentCalls) {
-            call.execute();
+            try {
+                call.execute();
+            } catch (RuntimeException failure) {
+                CarpetScriptServer.LOG.error("Scarpet scheduled callback failed in {}", call.host, failure);
+            }
         }
 
     }
@@ -1170,13 +1174,12 @@ public class CarpetEventServer {
     }
 
     public void runScheduledCall(BlockPos origin, CommandSourceStack source, String hostname, CarpetScriptHost host, FunctionValue udf, List<Value> argv) {
-        if (hostname != null && !scriptServer.modules.containsKey(hostname)) // well - scheduled call app got unloaded
-        {
+        if (hostname != null && !scriptServer.modules.containsKey(hostname)) {
             return;
         }
         try {
             host.callUDF(origin, source, udf, argv);
-        } catch (NullPointerException | InvalidCallbackException | IntegrityException ignored) {
+        } catch (InvalidCallbackException | IntegrityException ignored) {
         }
     }
 

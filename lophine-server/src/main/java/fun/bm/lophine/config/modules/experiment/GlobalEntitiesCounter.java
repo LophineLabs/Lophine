@@ -19,6 +19,11 @@ public class GlobalEntitiesCounter {
         return type.get().isEnabled();
     }
 
+    public static GlobalEntitiesCounterType modeFor(net.minecraft.server.level.ServerLevel level) {
+        var configured = level.luminolWorldConfig().get(type);
+        return configured != null ? configured : type.global();
+    }
+
     public static boolean isAsync() {
         return type.get().isAsync();
     }

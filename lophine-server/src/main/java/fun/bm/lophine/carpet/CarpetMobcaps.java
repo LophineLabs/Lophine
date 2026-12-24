@@ -19,7 +19,7 @@ import java.util.Map;
  * Default reads are the current region's snapshot. GlobalEntitiesCounter switches HUD and Scarpet to that module.
  */
 public final class CarpetMobcaps {
-    private static volatile Map<String, Snapshot> LEVELMAP = Map.of();
+    private static volatile Map<ServerLevel, Snapshot> LEVELMAP = Map.of();
 
     private CarpetMobcaps() {
     }
@@ -47,15 +47,11 @@ public final class CarpetMobcaps {
     }
 
     public static void globalTick(MinecraftServer server) {
-        if (GlobalEntitiesCounter.isEnabled()) {
-            LEVELMAP = snapshotsFromGlobalCounter(server);
-        }
-    }
-
-    private static Map<String, Snapshot> snapshotsFromGlobalCounter(MinecraftServer server) {
-        Map<String, Snapshot> next = new HashMap<>();
+        Map<ServerLevel, Snapshot> next = null;
         for (ServerLevel level : server.getAllLevels()) {
-            Object2IntOpenHashMap<MobCategory> map = GlobalEntitiesCounter.isDefaultModule()
+            var mode = GlobalEntitiesCounter.modeFor(level);
+            if (!mode.isEnabled()) continue;
+            Object2IntOpenHashMap<MobCategory> map = mode.isDefaultModule()
                     ? EntitiesCounterUtil.getMobsMap(level)
                     : EntitiesCounterUtil.getGlobalCounts(level);
             if (map == null) continue;
@@ -66,15 +62,16 @@ public final class CarpetMobcaps {
                 counts.put(category, map.getInt(category));
                 limits.put(category, NaturalSpawner.globalLimitForCategory(level, category, chunks));
             }
-            next.put(level.dimension().identifier().toString(), new Snapshot(chunks, counts, limits, true));
+            if (next == null) next = new HashMap<>();
+            next.put(level, new Snapshot(chunks, counts, limits, true));
         }
-        return Map.copyOf(next);
+        LEVELMAP = next == null ? Map.of() : Map.copyOf(next);
     }
 
     public static Snapshot globalOrElseLocal(ServerLevel level) {
         if (level == null) return null;
-        if (GlobalEntitiesCounter.isEnabled()) {
-            return LEVELMAP.get(level.dimension().identifier().toString());
+        if (GlobalEntitiesCounter.modeFor(level).isEnabled()) {
+            return LEVELMAP.get(level);
         }
         return localSnapshot(level);
     }

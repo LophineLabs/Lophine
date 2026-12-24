@@ -42,6 +42,10 @@ public final class OrgPages {
     private record PageCache(UUID owner, java.lang.ref.WeakReference<net.minecraft.server.MinecraftServer> server,
                              java.lang.ref.WeakReference<ServerPlayer> player, SoftReference<List<Component>> rows,
                              int pageSize) {
+        boolean expired() {
+            ServerPlayer recipient = player.get();
+            return rows.get() == null || recipient == null || recipient.isRemoved();
+        }
     }
 
     private static final carpet.script.external.WeakIdentityMap<ServerPlayer, Boolean> EXPIRED_NOTICE = new carpet.script.external.WeakIdentityMap<>();
@@ -56,7 +60,7 @@ public final class OrgPages {
             rows.forEach(row -> source.sendSuccess(() -> row, false));
             return;
         }
-        CACHES.entrySet().removeIf(entry -> entry.getValue().rows.get() == null || entry.getValue().player.get() == null || entry.getValue().player.get().isRemoved());
+        CACHES.values().removeIf(PageCache::expired);
         int id = NEXT_ID.getAndIncrement();
         PageCache cache = new PageCache(source.getPlayer().getUUID(), new java.lang.ref.WeakReference<>(source.getServer()), new java.lang.ref.WeakReference<>(source.getPlayer()), new SoftReference<>(rows.stream().map(Component::copy).map(value -> (Component) value).toList()), size);
         CACHES.put(id, cache);

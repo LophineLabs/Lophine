@@ -104,11 +104,20 @@ public final class CarpetFakePlayerPersistence {
         carpet.script.external.ScarpetNativeWork.trackNative(server, completion);
         CarpetPlayerBirths.track(server, completion, () -> {
         });
-        CarpetFakePlayer created = CarpetPlayerCommand.respawn(server.createCommandSourceStack(), profile, level, position, rotation, mode, flying, tag, actions, completion);
-        server.getCarpetFakePlayers().placementCompletion(created).whenComplete((owned, failure) -> {
-            if (failure == null) completion.complete(null);
-            else completion.completeExceptionally(failure);
-        });
+        try {
+            CarpetFakePlayer created = CarpetPlayerCommand.respawn(server.createCommandSourceStack(), profile, level, position, rotation, mode, flying, tag, actions, completion);
+            server.getCarpetFakePlayers().placementCompletion(created).whenComplete((owned, failure) -> {
+                if (failure == null) completion.complete(null);
+                else {
+                    completion.completeExceptionally(failure);
+                    MinecraftServer.LOGGER.error("Cannot finish respawning Carpet fake player {}", entry.name(), failure);
+                }
+            });
+        } catch (RuntimeException | Error failure) {
+            // Placement can throw before it returns any future, including when an identity is already reserved.
+            completion.completeExceptionally(failure);
+            throw failure;
+        }
     }
 
     private static ServerLevel world(MinecraftServer server, CompoundTag tag) {

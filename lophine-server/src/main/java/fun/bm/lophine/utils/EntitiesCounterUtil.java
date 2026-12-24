@@ -109,7 +109,8 @@ public class EntitiesCounterUtil {
     }
 
     public static void tick(ServerLevel level) {
-        if (GlobalEntitiesCounter.isDefaultModule()) {
+        var mode = GlobalEntitiesCounter.modeFor(level);
+        if (mode.isDefaultModule()) {
             Runnable task = () -> {
                 try {
                     Cache<Integer, ReferenceList<Entity>> data0 = globalLoadedEntities.get(level);
@@ -120,7 +121,7 @@ public class EntitiesCounterUtil {
 
                     for (ReferenceList<Entity> data : snapshot) {
                         if (data == null) continue;
-                        for (Entity entity : GlobalEntitiesCounter.isAsync() ? data.copy() : data) {
+                        for (Entity entity : mode.isAsync() ? data.copy() : data) {
                             if (entity == null || entity.isRemoved() || !entity.isAlive()) continue;
                             // Lophine start - Copy from net/minecraft/world/level/NaturalSpawner
                             MobCategory category = entity.getType().getCategory();
@@ -153,7 +154,7 @@ public class EntitiesCounterUtil {
                     LogUtils.getClassLogger().error("Failed to run task", e);
                 }
             };
-            if (GlobalEntitiesCounter.isAsync()) {
+            if (mode.isAsync()) {
                 tasks.put(level, CompletableFuture.runAsync(task).exceptionally(ex -> {
                     LogUtils.getClassLogger().error("Failed to run task", ex);
                     return null;

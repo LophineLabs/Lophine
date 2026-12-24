@@ -2171,10 +2171,19 @@ index c6a28b78fe1fa350081c889a241c7d891c2cbb30..29b36efda74f2f6d2448337f496bcd66
      private ShulkerBoxBlockEntity.AnimationStatus animationStatus = ShulkerBoxBlockEntity.AnimationStatus.CLOSED;
      private float progress;
 diff --git a/net/minecraft/world/level/block/entity/SignBlockEntity.java b/net/minecraft/world/level/block/entity/SignBlockEntity.java
-index 19cc33503f303c6965c02f37b81531955350706f..97deaff2aa4adccc0847ed3683db3c7ea0b0f6b8 100644
+index 19cc33503f303c6965c02f37b81531955350706f..69b37395941e9e5380968437e4a75fdc41f89c67 100644
 --- a/net/minecraft/world/level/block/entity/SignBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/SignBlockEntity.java
-@@ -208,6 +208,9 @@ public class SignBlockEntity extends BlockEntity {
+@@ -112,5 +112,8 @@ public class SignBlockEntity extends BlockEntity {
+         this.allowOpFeatures = input.getBooleanOr("allow_op_features", false);
+         this.frontText = input.read("front_text", SignText.CODEC).map(this::resolveLines).orElse(SignText.EMPTY);
+         this.backText = input.read("back_text", SignText.CODEC).map(this::resolveLines).orElse(SignText.EMPTY);
+         this.isWaxed = input.getBooleanOr("is_waxed", false);
++        if (this.level instanceof ServerLevel serverLevel) { // Lophine - index NBT edits on attached signs
++            fun.bm.lophine.carpet.ams.AmsLocationTags.signDataLoaded(serverLevel, this);
++        }
+     }
+@@ -208,6 +211,9 @@ public class SignBlockEntity extends BlockEntity {
          }
  
          this.markUpdated();

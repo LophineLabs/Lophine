@@ -1,5 +1,6 @@
 package fun.bm.lophine.protocol.tiscm;
 
+import carpet.script.external.WeakIdentityMap;
 import com.mojang.logging.LogUtils;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import io.papermc.paper.ServerBuildInfo;
@@ -20,7 +21,6 @@ import org.leavesmc.leaves.protocol.core.ProtocolUtils;
 import org.slf4j.Logger;
 
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @LeavesProtocol.Register(namespace = TISCMProtocol.PROTOCOL_ID)
@@ -30,7 +30,7 @@ public class TISCMProtocol implements LeavesProtocol {
     public static final String PROTOCOL_ID = "tiscm";
     private static final String PLATFORM_NAME = "Lophine";
     private static final String PLATFORM_VERSION = ServerBuildInfo.buildInfo().asString(ServerBuildInfo.StringRepresentation.VERSION_SIMPLE);
-    private static final Map<String, EnumSet<S2CPacket>> CLIENT_SUPPORTED_PACKETS = new ConcurrentHashMap<>();
+    private static final WeakIdentityMap<ServerPlayer, EnumSet<S2CPacket>> CLIENT_SUPPORTED_PACKETS = new WeakIdentityMap<>();
 
     @Contract("_ -> new")
     public static Identifier id(String path) {
@@ -82,7 +82,7 @@ public class TISCMProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLeave(ServerPlayer player) {
-        CLIENT_SUPPORTED_PACKETS.remove(player.getStringUUID());
+        CLIENT_SUPPORTED_PACKETS.remove(player);
         fun.bm.lophine.carpet.tis.TisSpeedTestCommand.disconnected(player);
     }
 
@@ -109,7 +109,7 @@ public class TISCMProtocol implements LeavesProtocol {
         for (int i = 0; i < listTag.size(); i++) {
             S2CPacket.fromId(listTag.getString(i).orElse("")).ifPresent(packets::add);
         }
-        CLIENT_SUPPORTED_PACKETS.put(player.getStringUUID(), packets);
+        CLIENT_SUPPORTED_PACKETS.put(player, packets);
     }
 
     public static void send(ServerPlayer player, S2CPacket packet, java.util.function.Consumer<CompoundTag> builder) {
@@ -136,7 +136,7 @@ public class TISCMProtocol implements LeavesProtocol {
             return true;
         }
 
-        EnumSet<S2CPacket> packets = CLIENT_SUPPORTED_PACKETS.get(player.getStringUUID());
+        EnumSet<S2CPacket> packets = CLIENT_SUPPORTED_PACKETS.get(player);
         return packets != null && packets.contains(packet);
     }
 

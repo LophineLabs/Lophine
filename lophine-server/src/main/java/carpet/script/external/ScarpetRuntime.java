@@ -523,6 +523,7 @@ public final class ScarpetRuntime {
 
     public static <T> T atEntity(Entity entity, Supplier<T> operation) {
         if (TickThread.isTickThreadFor(entity)) return operation.get();
+        assertMayWait();
         return await(atEntityFuture(entity, operation));
     }
 
@@ -535,26 +536,31 @@ public final class ScarpetRuntime {
         ScarpetRuntime runtime = of(MinecraftServer.getServer());
         CompletableFuture<T> future = runtime.actorFuture();
         if (future.isDone()) return future;
-        Supplier<T> inherited = inheritFlags(operation);
-        if (ScarpetNativeRemovals.isPending(entity)) {
-            ScarpetNativeRemovals.onOwnerFuture(entity, () -> future.isDone() ? null : inherited.get())
-                    .whenComplete((value, failure) -> {
-                        if (failure == null) future.complete(value);
-                        else future.completeExceptionally(failure);
-                    });
-            return future;
+        try {
+            Supplier<T> inherited = inheritFlags(operation);
+            if (ScarpetNativeRemovals.isPending(entity)) {
+                ScarpetNativeRemovals.onOwnerFuture(entity, () -> future.isDone() ? null : inherited.get())
+                        .whenComplete((value, failure) -> {
+                            if (failure == null) future.complete(value);
+                            else future.completeExceptionally(failure);
+                        });
+                return future;
+            }
+            boolean scheduled = entity.getBukkitEntity().taskScheduler.schedule(owned -> {
+                if (owned != entity || entity.isRemoved())
+                    future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation"));
+                else complete(future, inherited);
+            }, retired -> future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation")), 1L);
+            if (!scheduled) future.completeExceptionally(new InternalExpressionException("Entity scheduler retired"));
+        } catch (Throwable failure) {
+            future.completeExceptionally(failure);
         }
-        boolean scheduled = entity.getBukkitEntity().taskScheduler.schedule(owned -> {
-            if (owned != entity || entity.isRemoved())
-                future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation"));
-            else complete(future, inherited);
-        }, retired -> future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation")), 1L);
-        if (!scheduled) future.completeExceptionally(new InternalExpressionException("Entity scheduler retired"));
         return future;
     }
 
     public static <T> T atBlock(ServerLevel world, BlockPos position, Supplier<T> operation) {
         if (TickThread.isTickThreadFor(world, position)) return operation.get();
+        assertMayWait();
         return await(atBlockFuture(world, position, operation));
     }
 
@@ -566,14 +572,19 @@ public final class ScarpetRuntime {
         }
         CompletableFuture<T> future = of(world.getServer()).actorFuture();
         if (future.isDone()) return future;
-        Supplier<T> inherited = inheritFlags(operation);
-        world.getServer().server.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, world.getWorld(), position.getX() >> 4, position.getZ() >> 4,
-                () -> complete(future, inherited));
+        try {
+            Supplier<T> inherited = inheritFlags(operation);
+            world.getServer().server.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, world.getWorld(), position.getX() >> 4, position.getZ() >> 4,
+                    () -> complete(future, inherited));
+        } catch (Throwable failure) {
+            future.completeExceptionally(failure);
+        }
         return future;
     }
 
     public static <T> T atGlobal(MinecraftServer server, Supplier<T> operation) {
         if (RegionizedServer.isGlobalTickThread()) return operation.get();
+        assertMayWait();
         return await(atGlobalFuture(server, operation));
     }
 
@@ -585,8 +596,12 @@ public final class ScarpetRuntime {
         }
         CompletableFuture<T> future = of(server).actorFuture();
         if (future.isDone()) return future;
-        Supplier<T> inherited = inheritFlags(operation);
-        RegionizedServer.getInstance().addTask(() -> complete(future, inherited));
+        try {
+            Supplier<T> inherited = inheritFlags(operation);
+            RegionizedServer.getInstance().addTask(() -> complete(future, inherited));
+        } catch (Throwable failure) {
+            future.completeExceptionally(failure);
+        }
         return future;
     }
 
