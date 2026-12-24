@@ -99,8 +99,7 @@ public final class CarpetAsyncCommandResults {
             closed = true;
             if (CURRENT.get() != this) throw new IllegalStateException("Command scopes closed out of order");
             if (parent != null) parent.children.addAll(actualFutures());
-            if (parent == null) CURRENT.remove();
-            else CURRENT.set(parent);
+            CURRENT.set(parent);
         }
     }
 

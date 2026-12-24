@@ -113,8 +113,7 @@ public final class OrgHiddenBedrockSignals {
         }
 
         public void close() {
-            if (previous == null) EXECUTING.remove();
-            else EXECUTING.set(previous);
+            EXECUTING.set(previous);
         }
     }
 

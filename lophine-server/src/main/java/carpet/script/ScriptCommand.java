@@ -599,7 +599,9 @@ public class ScriptCommand {
             return 1;
         }
         int successCount = 0;
-        Carpet.getImpendingFillSkipUpdates().set(!Carpet.getFillUpdates());
+        ThreadLocal<Boolean> skipUpdates = Carpet.getImpendingFillSkipUpdates();
+        boolean previous = skipUpdates.get();
+        skipUpdates.set(!Carpet.getFillUpdates());
         try {
             for (int x = area.minX(); x <= area.maxX(); x++) {
                 for (int y = area.minY(); y <= area.maxY(); y++) {
@@ -617,7 +619,7 @@ public class ScriptCommand {
             host.handleErrorWithStack("Error while processing command", exc);
             return 0;
         } finally {
-            Carpet.getImpendingFillSkipUpdates().set(false);
+            skipUpdates.set(previous);
         }
         Carpet.Messenger_message(source, "w Expression successful in " + successCount + " out of " + int_1 + " blocks");
         return successCount;
@@ -683,22 +685,27 @@ public class ScriptCommand {
         }
         int affected = 0;
 
-        Carpet.getImpendingFillSkipUpdates().set(!Carpet.getFillUpdates());
-        for (int x = 0; x <= maxx; x++) {
-            for (int y = 0; y <= maxy; y++) {
-                for (int z = 0; z <= maxz; z++) {
-                    if (volume[x][y][z]) {
-                        mbpos.set(x + area.minX(), y + area.minY(), z + area.minZ());
-                        BlockPos position = mbpos.immutable();
-                        if (carpet.script.external.ScarpetRuntime.atBlock(world, position, () ->
-                                (replacement == null || replacement.test(new BlockInWorld(world, position, true)))
-                                        && block.place(world, position, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS)))
-                            ++affected;
+        ThreadLocal<Boolean> skipUpdates = Carpet.getImpendingFillSkipUpdates();
+        boolean previous = skipUpdates.get();
+        skipUpdates.set(!Carpet.getFillUpdates());
+        try {
+            for (int x = 0; x <= maxx; x++) {
+                for (int y = 0; y <= maxy; y++) {
+                    for (int z = 0; z <= maxz; z++) {
+                        if (volume[x][y][z]) {
+                            mbpos.set(x + area.minX(), y + area.minY(), z + area.minZ());
+                            BlockPos position = mbpos.immutable();
+                            if (carpet.script.external.ScarpetRuntime.atBlock(world, position, () ->
+                                    (replacement == null || replacement.test(new BlockInWorld(world, position, true)))
+                                            && block.place(world, position, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_BLOCK_ENTITY_SIDEEFFECTS)))
+                                ++affected;
+                        }
                     }
                 }
             }
+        } finally {
+            skipUpdates.set(previous);
         }
-        Carpet.getImpendingFillSkipUpdates().set(false);
 
         if (Carpet.getFillUpdates() && block != null) {
             for (int x = 0; x <= maxx; x++) {
