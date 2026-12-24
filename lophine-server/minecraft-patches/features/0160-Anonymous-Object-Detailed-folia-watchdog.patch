@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
-index fe1560579f9c9572082d52cf910f5916957f5601..c408e86a92ac5972974ee82719f072516508b6f0 100644
+index 8d6e9bc96e5a4263f68d36022d8a712027efede8..363124fb9734c7e20e7d40322109525d924350aa 100644
 --- a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
 +++ b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
 @@ -18,9 +18,16 @@ public final class FoliaWatchdogThread extends Thread {
@@ -53,20 +53,20 @@ index fe1560579f9c9572082d52cf910f5916957f5601..c408e86a92ac5972974ee82719f07251
                  if (tick.handle instanceof TickRegions.ConcreteRegionTickHandle region) {
 +                    // Anonymous - Reporting a stalled region must not acquire the lock being diagnosed.
                      LOGGER.error(
--                        "Tick region located in world '" + region.region.world.getWorld().getName() + "' around chunk '"
+-                        "Lophine tick region located in world '" + region.region.world.getWorld().getName() + "' around chunk '"
 -                            + region.region.region.getCenterChunk() + "' has not responded in " + totalElapsedS + "s:"
-+                        "Tick region id=" + region.region.id + " in world '" + region.region.world.getWorld().getName()
++                        "Lophine tick region id=" + region.region.id + " in world '" + region.region.world.getWorld().getName()
 +                            + "' has not responded in " + totalElapsedS + "s (phase=" + tick.getPhaseName() + "):"
                      );
                  } else {
                      // assume global
--                    LOGGER.error("Global region has not responded in " + totalElapsedS + "s:");
-+                    LOGGER.error("Global region has not responded in " + totalElapsedS + "s (phase=" + tick.getPhaseName() + "):"); // Anonymous - Detailed folia watchdog
+-                    LOGGER.error("Lophine global region has not responded in " + totalElapsedS + "s:");
++                    LOGGER.error("Lophine global region has not responded in " + totalElapsedS + "s (phase=" + tick.getPhaseName() + "):"); // Anonymous - Detailed folia watchdog
                  }
  
                  WatchdogThread.dumpThread(
 diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
-index 467b0b62acaf8f1551cb2b3f0c681d9eb10a3956..927f688343a105b2653f1cee3f1a0aea6ee9673c 100644
+index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e0593813793368 100644
 --- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
 +++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
 @@ -459,6 +459,11 @@ public final class TickRegionScheduler {

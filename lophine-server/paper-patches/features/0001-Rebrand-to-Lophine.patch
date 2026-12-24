@@ -7,6 +7,53 @@ Special thanks (Logo author):
 Helvetica Volubi <suisuroru@blue-millennium.fun>
 bdlvl <bdlvl@blendreams.cn>
 
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/PlatformHooks.java b/src/main/java/ca/spottedleaf/moonrise/common/PlatformHooks.java
+index d47b872e346cafdbbded0e4dadb079a2653db84e..a9560116c511300db4a3df6f89964c9f88bc1515 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/PlatformHooks.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/PlatformHooks.java
+@@ -32,6 +32,12 @@ public interface PlatformHooks extends ChunkSystemHooks {
+ 
+     public String getBrand();
+ 
++    // Lophine start - Separate runtime branding from JVM option names
++    public default String getConfigPrefix() {
++        return this.getBrand();
++    }
++    // Lophine end
++
+     public default boolean isModLoaded(final String modId) {
+         return false;
+     }
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseCommon.java b/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseCommon.java
+index b9f788693b0c4be48e8a923a3dec50555d135e7e..7f79f5956fa05b747310bd132441df663625901b 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseCommon.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseCommon.java
+@@ -46,7 +46,7 @@ public final class MoonriseCommon {
+         } else {
+             defaultWorkerThreads = defaultWorkerThreads / 2;
+         }
+-        defaultWorkerThreads = Integer.getInteger(PlatformHooks.get().getBrand() + ".WorkerThreadCount", Integer.valueOf(defaultWorkerThreads));
++        defaultWorkerThreads = Integer.getInteger(PlatformHooks.get().getConfigPrefix() + ".WorkerThreadCount", Integer.valueOf(defaultWorkerThreads));
+ 
+         int workerThreads = configWorkerThreads;
+ 
+diff --git a/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseConstants.java b/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseConstants.java
+index 93e1e37d519740668a841bd1f4e06fd9adb02433..5a66584916ea555795b410f6f65c9b374b1537ef 100644
+--- a/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseConstants.java
++++ b/src/main/java/ca/spottedleaf/moonrise/common/util/MoonriseConstants.java
+@@ -10,10 +10,10 @@ public final class MoonriseConstants {
+     private static final Logger LOGGER = LogUtils.getLogger();
+ 
+     // note: only allows increasing the max view distance, as lower values are smaller than the chunk generation radius
+-    public static final int MAX_VIEW_DISTANCE = Math.max(32, Integer.getInteger(PlatformHooks.get().getBrand() + ".MaxViewDistance", 32));
++    public static final int MAX_VIEW_DISTANCE = Math.max(32, Integer.getInteger(PlatformHooks.get().getConfigPrefix() + ".MaxViewDistance", 32));
+     public static final boolean NUMA_ENABLE;
+     static {
+-        final boolean numaScheduling = Boolean.getBoolean(PlatformHooks.get().getBrand() + ".NumaScheduling");
++        final boolean numaScheduling = Boolean.getBoolean(PlatformHooks.get().getConfigPrefix() + ".NumaScheduling");
+         if (!numaScheduling) {
+             NUMA_ENABLE = false;
+             if (OSNuma.getNativeInstance().isAvailable()) {
 diff --git a/src/main/java/com/destroystokyo/paper/Metrics.java b/src/main/java/com/destroystokyo/paper/Metrics.java
 index 08745a35b1ce8cc56d970472088de3cd17b9e43a..ce97076bd642bff22c9fc10212e19f81327d7c5a 100644
 --- a/src/main/java/com/destroystokyo/paper/Metrics.java
@@ -35,10 +82,10 @@ index 08745a35b1ce8cc56d970472088de3cd17b9e43a..ce97076bd642bff22c9fc10212e19f81
                  metrics.addCustomChart(new Metrics.DrilldownPie("java_version", () -> {
                      Map<String, Map<String, Integer>> map = new HashMap<>();
 diff --git a/src/main/java/com/destroystokyo/paper/PaperVersionFetcher.java b/src/main/java/com/destroystokyo/paper/PaperVersionFetcher.java
-index 30815c8970b1f1c88a3c7bb5fd36efd915f1687d..37ca11405d4f77e3acf7fc3c175d1f9ced8f0f20 100644
+index 30815c8970b1f1c88a3c7bb5fd36efd915f1687d..6012e946aff0fae423e48087b7c391f8e50455bf 100644
 --- a/src/main/java/com/destroystokyo/paper/PaperVersionFetcher.java
 +++ b/src/main/java/com/destroystokyo/paper/PaperVersionFetcher.java
-@@ -40,8 +40,8 @@ public class PaperVersionFetcher implements VersionFetcher {
+@@ -40,10 +40,10 @@ public class PaperVersionFetcher implements VersionFetcher {
      private static final ComponentLogger COMPONENT_LOGGER = ComponentLogger.logger(LogManager.getRootLogger().getName());
      private static final int DISTANCE_ERROR = -1;
      private static final int DISTANCE_UNKNOWN = -2;
@@ -47,8 +94,11 @@ index 30815c8970b1f1c88a3c7bb5fd36efd915f1687d..37ca11405d4f77e3acf7fc3c175d1f9c
 +    private static final String DOWNLOAD_PAGE = "https://github.com/LophineLabs/Lophine"; // Lophine
 +    private static final String REPOSITORY = "LophineLabs/Lophine"; // Lophine
      private static final ServerBuildInfo BUILD_INFO = ServerBuildInfo.buildInfo();
-     private static final String USER_AGENT = BUILD_INFO.brandName() + "/" + BUILD_INFO.asString(VERSION_SIMPLE) + " (https://papermc.io)";
+-    private static final String USER_AGENT = BUILD_INFO.brandName() + "/" + BUILD_INFO.asString(VERSION_SIMPLE) + " (https://papermc.io)";
++    private static final String USER_AGENT = BUILD_INFO.brandName() + "/" + BUILD_INFO.asString(VERSION_SIMPLE) + " (" + DOWNLOAD_PAGE + ")";
      private static final Gson GSON = new Gson();
+ 
+     @Override
 @@ -72,7 +72,7 @@ public class PaperVersionFetcher implements VersionFetcher {
              COMPONENT_LOGGER.warn(text("*** You are running a development version without access to version information ***"));
          } else {
@@ -67,6 +117,19 @@ index 30815c8970b1f1c88a3c7bb5fd36efd915f1687d..37ca11405d4f77e3acf7fc3c175d1f9c
              distance = fetchDistanceFromSiteApi(buildNumber.getAsInt());
          } else {
              final Optional<String> gitBranch = PaperVersionFetcher.BUILD_INFO.gitBranch();
+diff --git a/src/main/java/com/destroystokyo/paper/console/PaperConsole.java b/src/main/java/com/destroystokyo/paper/console/PaperConsole.java
+index 4dec88d3445b4de22d686a1c8f3ad19c038ee640..c61bef0c6ef00fd0e877da52ef2c00276bc2dd18 100644
+--- a/src/main/java/com/destroystokyo/paper/console/PaperConsole.java
++++ b/src/main/java/com/destroystokyo/paper/console/PaperConsole.java
+@@ -27,7 +27,7 @@ public final class PaperConsole extends SimpleTerminalConsole {
+     @Override
+     protected LineReader buildReader(LineReaderBuilder builder) {
+         builder
+-                .appName("Paper")
++                .appName("Lophine")
+                 .variable(LineReader.HISTORY_FILE, PaperCacheDir.moveFromServerRootAndGet(".console_history", "console_history"))
+                 .completer(new ConsoleCommandCompleter(this.server))
+                 .option(LineReader.Option.COMPLETE_IN_WORD, true);
 diff --git a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java b/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
 index 10a0be7a4db1a51579d113d279af7a9effe7f438..883cb95cb4ef72e40af7073f76fc2f3219a51127 100644
 --- a/src/main/java/io/papermc/paper/ServerBuildInfoImpl.java
@@ -100,20 +163,177 @@ index 10a0be7a4db1a51579d113d279af7a9effe7f438..883cb95cb4ef72e40af7073f76fc2f32
      }
  
      @Override
+diff --git a/src/main/java/io/papermc/paper/command/PaperCommand.java b/src/main/java/io/papermc/paper/command/PaperCommand.java
+index b629a9a37ce7099c8c7426a8114e29d2cea94792..2543f0b80db9837495063bbc0d26735e8e742721 100644
+--- a/src/main/java/io/papermc/paper/command/PaperCommand.java
++++ b/src/main/java/io/papermc/paper/command/PaperCommand.java
+@@ -71,7 +71,7 @@ public final class PaperCommand extends Command {
+ 
+     public PaperCommand(final String name) {
+         super(name);
+-        this.description = "Paper related commands";
++        this.description = "Lophine server administration commands";
+         this.usageMessage = "/paper [" + String.join(" | ", SUBCOMMANDS.keySet()) + "]";
+         final List<String> permissions = new ArrayList<>();
+         permissions.add("bukkit.command.paper");
+diff --git a/src/main/java/io/papermc/paper/command/subcommands/ReloadCommand.java b/src/main/java/io/papermc/paper/command/subcommands/ReloadCommand.java
+index 48a43341b17247355a531164019d5cc9c5555f26..e9735e075da90cc26377b2380f1a39127f47f909 100644
+--- a/src/main/java/io/papermc/paper/command/subcommands/ReloadCommand.java
++++ b/src/main/java/io/papermc/paper/command/subcommands/ReloadCommand.java
+@@ -30,6 +30,6 @@ public final class ReloadCommand implements PaperSubcommand {
+         server.paperConfigurations.reloadConfigs(server);
+         server.server.reloadCount++;
+ 
+-        Command.broadcastCommandMessage(sender, text("Paper config reload complete.", GREEN));
++        Command.broadcastCommandMessage(sender, text("Lophine: Paper configuration reloaded.", GREEN));
+     }
+ }
+diff --git a/src/main/java/io/papermc/paper/plugin/entrypoint/strategy/modern/LoadOrderTree.java b/src/main/java/io/papermc/paper/plugin/entrypoint/strategy/modern/LoadOrderTree.java
+index 28de97623fdcbbcb8ca9fd5e995448b5d67288d6..3ca4954331d513433e4ee4e28cd30d9adcc0da61 100644
+--- a/src/main/java/io/papermc/paper/plugin/entrypoint/strategy/modern/LoadOrderTree.java
++++ b/src/main/java/io/papermc/paper/plugin/entrypoint/strategy/modern/LoadOrderTree.java
+@@ -99,7 +99,7 @@ class LoadOrderTree {
+             }
+         }
+ 
+-        LOGGER.error("Please report this to the plugin authors of the first plugin of each loop or join the PaperMC Discord server for further help.");
++        LOGGER.error("Report each dependency loop to the affected plugin authors. For Lophine support, see https://github.com/LophineLabs/Lophine/issues.");
+         LOGGER.error("=================================");
+     }
+ 
+diff --git a/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java b/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java
+index 26422904751647a061397ce978bba752149003cd..9d717b6f7dcec93b492b8fb2657ef6e8a63d613c 100644
+--- a/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java
++++ b/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java
+@@ -71,7 +71,7 @@ public abstract class SimpleProviderStorage<T> implements ProviderStorage<T> {
+         for (String logMessage : logMessages) {
+             LOGGER.error("  {}", logMessage);
+         }
+-        LOGGER.error("Please report this to the plugin authors of the first plugin of each loop or join the PaperMC Discord server for further help.");
++        LOGGER.error("Report each dependency loop to the affected plugin authors. For Lophine support, see https://github.com/LophineLabs/Lophine/issues.");
+         LOGGER.error("If you would like to still load these plugins, acknowledging that there may be unexpected plugin loading issues, run the server with -Dpaper.useLegacyPluginLoading=true");
+ 
+         if (this.throwOnCycle()) {
+diff --git a/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaAsyncScheduler.java b/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaAsyncScheduler.java
+index 34add668cbc1d3a43d973b65f33988c58142fff0..15d5533079613d559e7dcabc8f27c195f0ff07ff 100644
+--- a/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaAsyncScheduler.java
++++ b/src/main/java/io/papermc/paper/threadedregions/scheduler/FoliaAsyncScheduler.java
+@@ -32,7 +32,7 @@ public final class FoliaAsyncScheduler implements AsyncScheduler {
+             public Thread newThread(final Runnable run) {
+                 final Thread ret = new Thread(run);
+ 
+-                ret.setName("Folia Async Scheduler Thread #" + this.idGenerator.getAndIncrement());
++                ret.setName("Lophine Async Scheduler Thread #" + this.idGenerator.getAndIncrement());
+                 ret.setPriority(Thread.NORM_PRIORITY - 1);
+                 ret.setUncaughtExceptionHandler((final Thread thread, final Throwable thr) -> {
+                     LOGGER.error("Uncaught exception in thread: " + thread.getName(), thr);
+@@ -48,7 +48,7 @@ public final class FoliaAsyncScheduler implements AsyncScheduler {
+         public Thread newThread(final Runnable run) {
+             final Thread ret = new Thread(run);
+ 
+-            ret.setName("Folia Async Scheduler Thread Timer");
++            ret.setName("Lophine Async Scheduler Timer");
+             ret.setPriority(Thread.NORM_PRIORITY + 1);
+             ret.setUncaughtExceptionHandler((final Thread thread, final Throwable thr) -> {
+                 LOGGER.error("Uncaught exception in thread: " + thread.getName(), thr);
+diff --git a/src/main/java/io/papermc/paper/util/MCUtil.java b/src/main/java/io/papermc/paper/util/MCUtil.java
+index 0ef9ddb8e409d4fbef270b3ea375c2362c5aa9ee..a0b958cd9113efb81bcf86cf92c167d9a86f1b90 100644
+--- a/src/main/java/io/papermc/paper/util/MCUtil.java
++++ b/src/main/java/io/papermc/paper/util/MCUtil.java
+@@ -70,7 +70,7 @@ public final class MCUtil {
+         }
+     };
+     public static final ExecutorService ASYNC_EXECUTOR = Executors.newFixedThreadPool(2, new ThreadFactoryBuilder()
+-        .setNameFormat("Paper Async Task Handler Thread - %1$d")
++        .setNameFormat("Lophine Async Task Handler Thread - %1$d")
+         .setUncaughtExceptionHandler(new net.minecraft.DefaultUncaughtExceptionHandlerWithName(MinecraftServer.LOGGER))
+         .build()
+     );
+diff --git a/src/main/java/org/bukkit/craftbukkit/Main.java b/src/main/java/org/bukkit/craftbukkit/Main.java
+index eb0ac87536692ea1215bdbb4646cfa6589e6fb10..011066d6f10fb5b3269d0e2d4ab7dca06be83050 100644
+--- a/src/main/java/org/bukkit/craftbukkit/Main.java
++++ b/src/main/java/org/bukkit/craftbukkit/Main.java
+@@ -2,6 +2,7 @@ package org.bukkit.craftbukkit;
+ 
+ import java.io.File;
+ import java.io.IOException;
++import java.util.Objects;
+ import java.util.logging.Level;
+ import java.util.logging.Logger;
+ import joptsimple.OptionParser;
+@@ -106,7 +107,7 @@ public class Main {
+ 
+                 this.accepts("noconsole", "Disables the console");
+ 
+-                this.acceptsAll(asList("v", "version"), "Show the CraftBukkit Version");
++                this.acceptsAll(asList("v", "version"), "Show the Lophine version");
+ 
+                 this.accepts("demo", "Demo mode");
+ 
+@@ -167,7 +168,10 @@ public class Main {
+                 Logger.getLogger(Main.class.getName()).log(Level.SEVERE, null, ex);
+             }
+         } else if (options.has("v")) {
+-            System.out.println(CraftServer.class.getPackage().getImplementationVersion());
++            // Lophine - identify the core without bootstrapping the server.
++            final Package serverPackage = CraftServer.class.getPackage();
++            System.out.println(Objects.requireNonNullElse(serverPackage.getImplementationTitle(), "Lophine") + " "
++                + Objects.requireNonNullElse(serverPackage.getImplementationVersion(), "development build"));
+         } else {
+             // Do you love Java using + and ! as string based identifiers? I sure do!
+             String path = new File(".").getAbsolutePath();
 diff --git a/src/main/java/org/spigotmc/WatchdogThread.java b/src/main/java/org/spigotmc/WatchdogThread.java
-index 5607f4cc8ca2f620461eb5e97d01d9db0d6b2303..f5462b42c8231a5cf58a24e5fc5dc77bd550eb0a 100644
+index 5607f4cc8ca2f620461eb5e97d01d9db0d6b2303..3c8f5c984d0dff86bbd969ad2a3d652ac481cbdf 100644
 --- a/src/main/java/org/spigotmc/WatchdogThread.java
 +++ b/src/main/java/org/spigotmc/WatchdogThread.java
-@@ -80,9 +80,10 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+@@ -25,7 +25,7 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+     private volatile boolean stopping;
+ 
+     private WatchdogThread(long timeoutTime, boolean restart) {
+-        super("Paper Watchdog Thread");
++        super("Lophine Server Watchdog Thread");
+         this.timeoutTime = timeoutTime;
+         this.restart = restart;
+         this.earlyWarningEvery = Math.min(GlobalConfiguration.get().watchdog.earlyWarningEvery, timeoutTime);
+@@ -75,14 +75,14 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+                 this.lastEarlyWarning = currentTime;
+                 if (isLongTimeout) {
+                     logger.log(Level.SEVERE, "------------------------------");
+-                    logger.log(Level.SEVERE, "The server has stopped responding! This is (probably) not a Paper bug."); // Paper
++                    logger.log(Level.SEVERE, "The Lophine watchdog detected that the server has stopped responding.");
+                     logger.log(Level.SEVERE, "If you see a plugin in the Server thread dump below, then please report it to that author");
                      logger.log(Level.SEVERE, "\t *Especially* if it looks like HTTP or MySQL operations are occurring");
                      logger.log(Level.SEVERE, "If you see a world save or edit, then it means you did far more than your server can handle at once");
                      logger.log(Level.SEVERE, "\t If this is the case, consider increasing timeout-time in spigot.yml but note that this will replace the crash with LARGE lag spikes");
 -                    logger.log(Level.SEVERE, "If you are unsure or still think this is a Paper bug, please report this to https://github.com/PaperMC/Paper/issues");
-+                    logger.log(Level.SEVERE, "DO NOT REPORT THIS TO PAPER!");
-+                    logger.log(Level.SEVERE, "If you are unsure or still think this is a Lophine bug, please report this to https://github.com/LophineLabs/Lophine/issues");
++                    logger.log(Level.SEVERE, "If the thread dump points to a Lophine issue, report it to https://github.com/LophineLabs/Lophine/issues");
                      logger.log(Level.SEVERE, "Be sure to include ALL relevant console errors and Minecraft crash reports");
 -                    logger.log(Level.SEVERE, "Paper version: " + Bukkit.getServer().getVersion());
-+                    logger.log(Level.SEVERE, "Server version: " + Bukkit.getServer().getVersion());
++                    logger.log(Level.SEVERE, "Lophine server version: " + Bukkit.getServer().getVersion());
  
                      if (net.minecraft.world.level.Level.lastPhysicsProblem != null) {
                          logger.log(Level.SEVERE, "------------------------------");
+@@ -102,12 +102,12 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+                     }
+                     // Paper end
+                 } else {
+-                    logger.log(Level.SEVERE, "--- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - " + Bukkit.getServer().getVersion() + " ---");
++                    logger.log(Level.SEVERE, "--- Lophine watchdog early warning - " + Bukkit.getServer().getVersion() + " ---");
+                     logger.log(Level.SEVERE, "The server has not responded for " + (currentTime - lastTick) / 1000 + " seconds! Creating thread dump");
+                 }
+                 // Paper end - Different message for short timeout
+                 logger.log(Level.SEVERE, "------------------------------");
+-                logger.log(Level.SEVERE, "Server thread dump (Look for plugins here before reporting to Paper!):"); // Paper
++                logger.log(Level.SEVERE, "Server thread dump (check for plugin code before reporting a Lophine issue):");
+                 FeatureHooks.dumpAllChunkLoadInfo(MinecraftServer.getServer(), isLongTimeout); // Paper - log detailed tick information
+                 WatchdogThread.dumpThread(ManagementFactory.getThreadMXBean().getThreadInfo(MinecraftServer.getServer().getRunningThread().threadId(), Integer.MAX_VALUE), logger);
+                 logger.log(Level.SEVERE, "------------------------------");
+@@ -120,7 +120,7 @@ public class WatchdogThread extends ca.spottedleaf.moonrise.common.util.TickThre
+                         WatchdogThread.dumpThread(thread, logger);
+                     }
+                 } else {
+-                    logger.log(Level.SEVERE, "--- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---");
++                    logger.log(Level.SEVERE, "--- End of Lophine watchdog early warning ---");
+                 }
+ 
+                 logger.log(Level.SEVERE, "------------------------------");

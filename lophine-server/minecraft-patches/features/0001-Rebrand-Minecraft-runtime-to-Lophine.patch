@@ -1,0 +1,188 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Wed, 12 Aug 2026 03:44:13 +0800
+Subject: [PATCH] Rebrand Minecraft runtime to Lophine
+
+Use the Lophine logo and branding in server startup, the GUI, and runtime diagnostics. Preserve the existing Moonrise JVM property names.
+
+Co-authored-by: Bacteriawa <A3167717663@hotmail.com>
+
+diff --git a/ca/spottedleaf/moonrise/paper/PaperHooks.java b/ca/spottedleaf/moonrise/paper/PaperHooks.java
+index da6537b74798778cfacdefa13c4f26c8ebf6c338..331a5d405bfd9237dfc633fa63b12feb243f79db 100644
+--- a/ca/spottedleaf/moonrise/paper/PaperHooks.java
++++ b/ca/spottedleaf/moonrise/paper/PaperHooks.java
+@@ -36,8 +36,15 @@ public final class PaperHooks extends BaseChunkSystemHooks implements PlatformHo
+ 
+     @Override
+     public String getBrand() {
++        return "Lophine"; // Lophine - identify the core in Moonrise diagnostics
++    }
++
++    // Lophine start - Preserve existing Moonrise JVM option names
++    @Override
++    public String getConfigPrefix() {
+         return "Paper";
+     }
++    // Lophine end
+ 
+     @Override
+     public int getLightEmission(final BlockState blockState, final BlockGetter world, final BlockPos pos) {
+diff --git a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
+index e9ca1a15049b0211d10401cb78e953b93afaf6c7..52e5ac1018f92fe7a984147ff11f928e6106434b 100644
+--- a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
++++ b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
+@@ -35,7 +35,7 @@ public final class FoliaWatchdogThread extends Thread {
+     private final LinkedHashSet<RunningTick> ticks = new LinkedHashSet<>();
+ 
+     public FoliaWatchdogThread() {
+-        super("Folia Watchdog Thread");
++        super("Lophine Region Watchdog Thread");
+         this.setDaemon(true);
+         this.setUncaughtExceptionHandler((final Thread thread, final Throwable throwable) -> {
+             LOGGER.error("Uncaught exception in thread '" + thread.getName() + "'", throwable);
+@@ -74,12 +74,12 @@ public final class FoliaWatchdogThread extends Thread {
+ 
+                 if (tick.handle instanceof TickRegions.ConcreteRegionTickHandle region) {
+                     LOGGER.error(
+-                        "Tick region located in world '" + region.region.world.getWorld().getName() + "' around chunk '"
++                        "Lophine tick region located in world '" + region.region.world.getWorld().getName() + "' around chunk '"
+                             + region.region.region.getCenterChunk() + "' has not responded in " + totalElapsedS + "s:"
+                     );
+                 } else {
+                     // assume global
+-                    LOGGER.error("Global region has not responded in " + totalElapsedS + "s:");
++                    LOGGER.error("Lophine global region has not responded in " + totalElapsedS + "s:");
+                 }
+ 
+                 WatchdogThread.dumpThread(
+diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
+index 5a72fa0d72bfdb927293abe921c57f6ae964a6ec..67ba9477fd0b8b3941e4367a430a9edf52aa1a9e 100644
+--- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
++++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
+@@ -62,11 +62,11 @@ public final class TickRegionScheduler {
+             // on Linux, thread affinity is copied from the parent thread - but we do not want that, so we need
+             // to adjust the thread affinity of child threads
+             // the group allows the numa instance to accurately collect the child threads
+-            private final ThreadGroup threadGroup = new ThreadGroup("Folia Region Scheduler ThreadGroup");
++            private final ThreadGroup threadGroup = new ThreadGroup("Lophine Region Scheduler ThreadGroup");
+ 
+             @Override
+             public Thread newThread(final Runnable run) {
+-                final Thread ret = new TickThreadRunner(this.threadGroup, run, "Folia Region Scheduler Thread #" + this.idGenerator.getAndIncrement());
++                final Thread ret = new TickThreadRunner(this.threadGroup, run, "Lophine Region Scheduler Thread #" + this.idGenerator.getAndIncrement());
+                 ret.setUncaughtExceptionHandler(TickRegionScheduler.this::uncaughtException);
+                 return ret;
+             }
+@@ -106,7 +106,7 @@ public final class TickRegionScheduler {
+                 threadAllocation = new Int2IntLinkedOpenHashMap();
+                 threadAllocation.put(0, threads);
+ 
+-                LOGGER.info("Folia is using " + threads + " tick threads");
++                LOGGER.info("Lophine is using " + threads + " tick threads");
+             } else {
+                 final int nodes = stealingScheduledThreadPool.getNuma().getTotalNumaNodes();
+ 
+@@ -117,7 +117,7 @@ public final class TickRegionScheduler {
+                     threadAllocation.put(i, threadsPerNode);
+                 }
+ 
+-                LOGGER.info("Folia is using " + threadsPerNode + " tick threads per NUMA node, with " + nodes + " NUMA nodes detected");
++                LOGGER.info("Lophine is using " + threadsPerNode + " tick threads per NUMA node, with " + nodes + " NUMA nodes detected");
+             }
+ 
+             stealingScheduledThreadPool.setThreadAllocation(threadAllocation, stealThresholdNS, taskTimeSliceNS);
+@@ -590,4 +590,4 @@ public final class TickRegionScheduler {
+             this.currentTick = value;
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
+index a6ab9cb01f4f49f5f44b6ed324fa6d51139aabb6..b200a78b98f82a0d9e6e7f95f682e3e92c45af3c 100644
+--- a/io/papermc/paper/threadedregions/TickRegions.java
++++ b/io/papermc/paper/threadedregions/TickRegions.java
+@@ -71,7 +71,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+         gridExponent = Math.min(31, gridExponent);
+         regionShift = gridExponent;
+         scheduler = new TickRegionScheduler(config.scheduler, tickThreads);
+-        LOGGER.info("Initialised " + config.scheduler + " Folia scheduler with initial " + tickThreads + " target thread(s)");
++        LOGGER.info("Initialised " + config.scheduler + " Lophine region scheduler with initial " + tickThreads + " target thread(s)");
+     }
+ 
+     public static void start() {
+diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
+index 8db0bf6c5500fab0b278a9afdf8c2c161097a5d3..dbe9c7c155661010b504508c02aaa14b2bd46140 100644
+--- a/net/minecraft/commands/Commands.java
++++ b/net/minecraft/commands/Commands.java
+@@ -507,7 +507,7 @@ public class Commands {
+         2, 2, 0, java.util.concurrent.TimeUnit.MILLISECONDS,
+         new java.util.concurrent.LinkedBlockingQueue<>(),
+         new com.google.common.util.concurrent.ThreadFactoryBuilder()
+-            .setNameFormat("Paper Async Command Builder Thread Pool - %1$d")
++            .setNameFormat("Lophine Async Command Builder Thread Pool - %1$d")
+             .setUncaughtExceptionHandler(new net.minecraft.DefaultUncaughtExceptionHandlerWithName(net.minecraft.server.MinecraftServer.LOGGER))
+             .build(),
+         new java.util.concurrent.ThreadPoolExecutor.DiscardPolicy()
+diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
+index 762822ce2ccf98952dc92be4824c48fe6bc1bacb..974f3cf7c93c4ddee897bca24801d624c90c8953 100644
+--- a/net/minecraft/server/dedicated/DedicatedServer.java
++++ b/net/minecraft/server/dedicated/DedicatedServer.java
+@@ -204,7 +204,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
+         consoleThread.setDaemon(true);
+         consoleThread.setUncaughtExceptionHandler(new DefaultUncaughtExceptionHandler(LOGGER));
+         // consoleThread.start(); // Paper - Enhance console tab completions for brigadier commands; moved down
+-        LOGGER.info("Starting minecraft server version {}", SharedConstants.getCurrentVersion().name());
++        LOGGER.info("Starting {} server for Minecraft {}", io.papermc.paper.ServerBuildInfo.buildInfo().brandName(), SharedConstants.getCurrentVersion().name()); // Lophine - show the real core brand
+         if (Runtime.getRuntime().maxMemory() / 1024L / 1024L < 512L) {
+             LOGGER.warn("To start the server with more ram, launch it as \"java -Xmx1024M -Xms1024M -jar minecraft_server.jar\"");
+         }
+diff --git a/net/minecraft/server/gui/MinecraftServerGui.java b/net/minecraft/server/gui/MinecraftServerGui.java
+index 79518cbca7760f710130509d93d27fb017d67159..0e420f6d6362e8604574171f5b7ec8575cf194c1 100644
+--- a/net/minecraft/server/gui/MinecraftServerGui.java
++++ b/net/minecraft/server/gui/MinecraftServerGui.java
+@@ -48,7 +48,7 @@ public class MinecraftServerGui extends JComponent {
+         } catch (Exception var3) {
+         }
+ 
+-        final JFrame frame = new JFrame("Minecraft server");
++        final JFrame frame = new JFrame("Lophine server");
+         final MinecraftServerGui gui = new MinecraftServerGui(server);
+         frame.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+         frame.add(gui);
+@@ -56,9 +56,9 @@ public class MinecraftServerGui extends JComponent {
+         frame.setLocationRelativeTo(null);
+         frame.setVisible(true);
+         // Paper start - Improve ServerGUI
+-        frame.setName("Minecraft server");
++        frame.setName("Lophine server");
+         try {
+-            frame.setIconImage(javax.imageio.ImageIO.read(java.util.Objects.requireNonNull(MinecraftServerGui.class.getClassLoader().getResourceAsStream("folia-logo.png"))));
++            frame.setIconImage(javax.imageio.ImageIO.read(java.util.Objects.requireNonNull(MinecraftServerGui.class.getClassLoader().getResourceAsStream("lophine-logo.png"))));
+         } catch (java.io.IOException ignore) {
+         }
+         // Paper end - Improve ServerGUI
+@@ -66,7 +66,7 @@ public class MinecraftServerGui extends JComponent {
+             @Override
+             public void windowClosing(final WindowEvent event) {
+                 if (!gui.isClosing.getAndSet(true)) {
+-                    frame.setTitle("Minecraft server - shutting down!");
++                    frame.setTitle("Lophine server - shutting down!");
+                     server.halt(true);
+                     gui.runFinalizers();
+                 }
+diff --git a/net/minecraft/server/network/ServerConnectionListener.java b/net/minecraft/server/network/ServerConnectionListener.java
+index 4fb5d1e8cf244226b37b70fa004ad0cdaa7dd56b..7c78accc22f52fd0cae557e392c96a0edbfcac8a 100644
+--- a/net/minecraft/server/network/ServerConnectionListener.java
++++ b/net/minecraft/server/network/ServerConnectionListener.java
+@@ -72,8 +72,8 @@ public class ServerConnectionListener {
+             }
+             // Paper end - Warn people with console access that HAProxy is in use.
+             // Paper start - Use Velocity cipher
+-            ServerConnectionListener.LOGGER.info("Paper: Using " + com.velocitypowered.natives.util.Natives.compress.getLoadedVariant() + " compression from Velocity.");
+-            ServerConnectionListener.LOGGER.info("Paper: Using " + com.velocitypowered.natives.util.Natives.cipher.getLoadedVariant() + " cipher from Velocity.");
++            ServerConnectionListener.LOGGER.info("Lophine: Using " + com.velocitypowered.natives.util.Natives.compress.getLoadedVariant() + " compression from Velocity.");
++            ServerConnectionListener.LOGGER.info("Lophine: Using " + com.velocitypowered.natives.util.Natives.cipher.getLoadedVariant() + " cipher from Velocity.");
+             // Paper end - Use Velocity cipher
+             this.channels
+                 .add(
