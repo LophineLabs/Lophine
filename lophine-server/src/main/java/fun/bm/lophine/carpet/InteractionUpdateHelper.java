@@ -42,7 +42,7 @@ public final class InteractionUpdateHelper {
     private static void pop() {
         int depth = SUPPRESSED_DEPTH.get();
         if (depth <= 1) {
-            SUPPRESSED_DEPTH.remove();
+            SUPPRESSED_DEPTH.set(0);
         } else {
             SUPPRESSED_DEPTH.set(depth - 1);
         }

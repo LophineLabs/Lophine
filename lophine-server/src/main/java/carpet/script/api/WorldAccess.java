@@ -59,6 +59,7 @@ import net.minecraft.world.level.saveddata.WeatherData;
 import net.minecraft.world.level.storage.TagValueInput;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 
+import java.lang.ref.WeakReference;
 import java.util.*;
 import java.util.function.BiFunction;
 import java.util.function.BiPredicate;
@@ -1250,16 +1251,18 @@ public class WorldAccess {
     private record SamplerCache(ServerLevel level, DensitySamplerSet samplers) {
     }
 
-    private static final ThreadLocal<SamplerCache> SAMPLERS = new ThreadLocal<>();
+    private static final ThreadLocal<WeakReference<SamplerCache>> SAMPLERS = new ThreadLocal<>();
 
     public static double sampleNoise(ServerLevel level, String what, BlockPos pos) {
-        SamplerCache cache = SAMPLERS.get();
+        // Neither the level nor its samplers should be pinned by a long-lived worker.
+        WeakReference<SamplerCache> reference = SAMPLERS.get();
+        SamplerCache cache = reference == null ? null : reference.get();
         if (cache == null || cache.level() != level) {
             final ServerChunkCache chunkSource = level.getChunkSource();
             final RandomState randomState = chunkSource.randomState();
             final SamplerContext samplerContext = SamplerContext.builder().enableCaches().build();
             cache = new SamplerCache(level, randomState.samplersWithContext(samplerContext));
-            SAMPLERS.set(cache);
+            SAMPLERS.set(new WeakReference<>(cache));
         }
 
         ResourceKey<DensityFunction> key = switch (what) {
