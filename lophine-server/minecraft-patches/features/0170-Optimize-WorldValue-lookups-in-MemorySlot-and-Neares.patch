@@ -1,0 +1,140 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 09:00:48 +0800
+Subject: [PATCH] Optimize WorldValue lookups in MemorySlot and
+ NearestVisibleLivingEntities
+
+
+diff --git a/net/minecraft/world/entity/ai/memory/MemorySlot.java b/net/minecraft/world/entity/ai/memory/MemorySlot.java
+index cb21039b1bf78a89a951d6fb4e1e4027678f0183..be0d15f8e1b5364f2fc7ccf249a5ec60e43ef624 100644
+--- a/net/minecraft/world/entity/ai/memory/MemorySlot.java
++++ b/net/minecraft/world/entity/ai/memory/MemorySlot.java
+@@ -22,19 +22,20 @@ public class MemorySlot<T> {
+             }
+         }
+         // Luminol start - Add config to force clean entity memory that don't belong to current tick region
+-        final net.minecraft.world.level.Level ownerLevel = owner.level();
++        final Object currentValue = this.value;
++        if (currentValue == null) {
++            return;
++        }
+ 
+-        // type: entity
+-        if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForEntity.get() && this.value instanceof net.minecraft.world.entity.Entity entity) {
+-            if ((entity.isRemoved() && entity.getBukkitEntityRaw() != null && !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity.getBukkitEntityRaw().getHandleRaw()))
+-                || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
++        if (currentValue instanceof net.minecraft.world.entity.Entity entity) {
++            if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForEntity.get()
++                && ((entity.isRemoved() && entity.getBukkitEntityRaw() != null && !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity.getBukkitEntityRaw().getHandleRaw()))
++                    || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity))) {
+                 this.clear();
+             }
+-        }
+-
+-        // type: list of entity
+-        if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForEntityList.get() && this.value instanceof java.util.List<?> list) {
+-            if (!list.isEmpty() && list.getFirst() instanceof net.minecraft.world.entity.Entity) {
++        } else if (currentValue instanceof java.util.List<?> list) {
++            if (!list.isEmpty() && list.getFirst() instanceof net.minecraft.world.entity.Entity
++                && me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForEntityList.get()) {
+                 for (Object element : list) {
+                     if (!(element instanceof net.minecraft.world.entity.Entity entity)) {
+                         continue;
+@@ -46,31 +47,23 @@ public class MemorySlot<T> {
+                     }
+                 }
+             }
+-        }
+-
+-        // type: block_pos
+-        if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForBlockPos.get() && this.value instanceof net.minecraft.core.BlockPos blockPos) {
+-            if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(ownerLevel, blockPos)) {
++        } else if (currentValue instanceof net.minecraft.core.BlockPos blockPos) {
++            if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForBlockPos.get()
++                && !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(owner.level(), blockPos)) {
+                 this.clear();
+             }
+-        }
+-
+-
+-        //type: position_tracker and walk_target
+-        if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForPositionTracker.get()) {
+-            net.minecraft.world.entity.ai.behavior.PositionTracker tracker = null;
+-
+-            if (value instanceof net.minecraft.world.entity.ai.behavior.PositionTracker positionTracker) {
+-                tracker = positionTracker;
+-            }
+-
+-            if (value instanceof net.minecraft.world.entity.ai.memory.WalkTarget walkTarget) {
+-                tracker = walkTarget.getTarget();
+-            }
+-
+-            if (tracker != null && !tracker.checkThread(owner.level())) {
++        } else if (currentValue instanceof net.minecraft.world.entity.ai.behavior.PositionTracker positionTracker) {
++            if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForPositionTracker.get()
++                && !positionTracker.checkThread(owner.level())) {
+                 this.clear();
+             }
++        } else if (currentValue instanceof net.minecraft.world.entity.ai.memory.WalkTarget walkTarget) {
++            if (me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForPositionTracker.get()) {
++                net.minecraft.world.entity.ai.behavior.PositionTracker tracker = walkTarget.getTarget();
++                if (tracker != null && !tracker.checkThread(owner.level())) {
++                    this.clear();
++                }
++            }
+         }
+         // Luminol end
+     }
+diff --git a/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java b/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
+index fa1b4740cfe2b8cc6caa5f395a1a24cf681ff730..1468b3dfaf18b88d1bd8f61e9e4a173e82a1bcde 100644
+--- a/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
++++ b/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
+@@ -38,8 +38,9 @@ public class NearestVisibleLivingEntities {
+     }
+ 
+     public Optional<LivingEntity> findClosest(final Predicate<LivingEntity> filter) {
++        final boolean checkOwned = me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForNearestLivingEntities.get();
+         for (LivingEntity nearbyEntity : this.nearbyEntities) {
+-            if (isOwnedLivingEntity(nearbyEntity) && filter.test(nearbyEntity) && this.lineOfSightTest.test(nearbyEntity)) { // Anonymous - Fix region threading with entity ai data access
++            if ((!checkOwned || isOwnedLivingEntityUnchecked(nearbyEntity)) && filter.test(nearbyEntity) && this.lineOfSightTest.test(nearbyEntity)) { // Anonymous - Fix region threading with entity ai data access
+                 return Optional.of(nearbyEntity);
+             }
+         }
+@@ -48,11 +49,13 @@ public class NearestVisibleLivingEntities {
+     }
+ 
+     public Iterable<LivingEntity> findAll(final Predicate<LivingEntity> filter) {
+-        return Iterables.filter(this.nearbyEntities, entity -> isOwnedLivingEntity(entity) && filter.test(entity) && this.lineOfSightTest.test(entity)); // Anonymous - Fix region threading with entity ai data access
++        final boolean checkOwned = me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForNearestLivingEntities.get();
++        return Iterables.filter(this.nearbyEntities, entity -> (!checkOwned || isOwnedLivingEntityUnchecked(entity)) && filter.test(entity) && this.lineOfSightTest.test(entity)); // Anonymous - Fix region threading with entity ai data access
+     }
+ 
+     public Stream<LivingEntity> find(final Predicate<LivingEntity> filter) {
+-        return this.nearbyEntities.stream().filter(entity -> isOwnedLivingEntity(entity) && filter.test(entity) && this.lineOfSightTest.test(entity)); // Anonymous - Fix region threading with entity ai data access
++        final boolean checkOwned = me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForNearestLivingEntities.get();
++        return this.nearbyEntities.stream().filter(entity -> (!checkOwned || isOwnedLivingEntityUnchecked(entity)) && filter.test(entity) && this.lineOfSightTest.test(entity)); // Anonymous - Fix region threading with entity ai data access
+     }
+ 
+     public boolean contains(final LivingEntity targetEntity) {
+@@ -60,8 +63,9 @@ public class NearestVisibleLivingEntities {
+     }
+ 
+     public boolean contains(final Predicate<LivingEntity> filter) {
++        final boolean checkOwned = me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForNearestLivingEntities.get();
+         for (LivingEntity nearbyEntity : this.nearbyEntities) {
+-            if (isOwnedLivingEntity(nearbyEntity) && filter.test(nearbyEntity) && this.lineOfSightTest.test(nearbyEntity)) { // Anonymous - Fix region threading with entity ai data access
++            if ((!checkOwned || isOwnedLivingEntityUnchecked(nearbyEntity)) && filter.test(nearbyEntity) && this.lineOfSightTest.test(nearbyEntity)) { // Anonymous - Fix region threading with entity ai data access
+                 return true;
+             }
+         }
+@@ -74,6 +78,10 @@ public class NearestVisibleLivingEntities {
+         if (!me.earthme.luminol.config.modules.fixes.ForceCleanupEntityBrainMemoryConfig.enabledForNearestLivingEntities.get()) {
+             return true;
+         }
++        return isOwnedLivingEntityUnchecked(entity);
++    }
++
++    private static boolean isOwnedLivingEntityUnchecked(final LivingEntity entity) {
+         if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
+             return false;
+         }
