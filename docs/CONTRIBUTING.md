@@ -31,78 +31,67 @@ Lophine 使用 ComfreyWeight 的多层补丁流程，基于 Folia，并继承 Pa
 | --- | --- | --- |
 | Lophine 自有实现、配置、资源及测试 | `lophine-server/src/main/`、`lophine-server/src/test/` | 直接提交文件 |
 | Lophine 新增 API 及测试 | `lophine-api/src/main/`、`lophine-api/src/test/` | 直接提交文件 |
-| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/sources/` 或 `features/` |
-| Minecraft 原版资源 | `lophine-server/src/minecraft/resources/` | `lophine-server/minecraft-patches/resources/` |
-| Paper 服务端源码、资源及测试 | `paper-server/` | `lophine-server/paper-patches/files/` 或 `features/` |
-| 现有 Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/files/` 或 `features/` |
-| Folia 自有服务端或 API 文件 | `folia-server/`、`folia-api/` | 对应模块的 `folia-patches/`，由当前配置决定 |
-| 模块构建脚本 | `lophine-*/build.gradle.kts` | 对应的 `build.gradle.kts.patch` |
+| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/features/` |
+| Minecraft 原版资源 | `lophine-server/src/minecraft/resources/` | 当前没有对应的功能补丁导出任务 |
+| Paper 服务端源码、资源及测试 | `paper-server/` | `lophine-server/paper-patches/features/` |
+| 现有 Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/features/` |
+| Folia 自有服务端或 API 文件 | `folia-server/`、`folia-api/` | 对应模块的 `folia-patches/features/`，以当前配置为准 |
+| 模块构建脚本 | `lophine-*/build.gradle.kts` | 直接维护对应模块已有的 `build.gradle.kts.patch` |
 
-`paper-*`、`folia-*`、Minecraft 源码和应用后的模块构建脚本通常被主仓库忽略，只修改这些文件不会形成持久变更，必须导出补丁。Lophine 自有新类和资源应放在直接维护的目录，无须生成补丁。
+主仓库通常忽略应用补丁后的源码和构建脚本，只改这些文件无法保留变更。Lophine 自有的类、资源和测试直接在主仓库维护，无须生成补丁。提交时记得将这些目录中的新增文件加入 Git 跟踪。
 
-生成源码有独立 Git 历史。在目标目录运行 `git rev-parse --show-toplevel`、`git status` 和 `git log --oneline`，确认操作的是哪个仓库。`base`、`file` 等引用属于该补丁层：逐文件修改汇入 File Patches 提交，后续功能提交分别导出。不能把 `base` 后的所有提交都当作独立功能补丁。
+## 功能补丁的归属与导出
 
-## 选择补丁类型与任务
+**禁止生成单文件补丁（per-file patches）**，包括小范围修改和隔离副本中的临时导出。
 
-修改现有功能时维护所属补丁。小范围上游文件修改可用逐文件补丁；需要独立说明和维护的完整功能可用 feature patch。Minecraft 原版资源使用资源补丁。功能重建任务也可能执行逐文件补丁依赖，请检查全部导出结果。
+**修复已有功能必须合并到对应的现有功能补丁（`features/*.patch`）中。** 即使只改一个上游文件，或原补丁从未涉及该文件，也必须遵守。禁止另加修复补丁或回退补丁。修复涉及多个功能时，按归属分别合入。
 
-以下完整任务名从主仓库根目录调用：
+### 修复已有功能
 
-| 修改层 | 收集逐文件修改 | 导出逐文件补丁 | 导出功能补丁 |
-| --- | --- | --- | --- |
-| Minecraft Java | `:lophine-server:fixupMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftFeaturePatches` |
-| Minecraft 资源 | `:lophine-server:fixupMinecraftResourcePatches` | `:lophine-server:rebuildMinecraftResourcePatches` | — |
-| Paper 服务端 | `:lophine-server:fixupPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFeaturePatches` |
-| Paper API | `:fixupPaperApiFilePatches` | `:rebuildPaperApiFilePatches` | `:rebuildPaperApiFeaturePatches` |
-| Folia 服务端 | `:lophine-server:fixupFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFeaturePatches` |
-| Folia API | `:fixupFoliaApiFilePatches` | `:rebuildFoliaApiFilePatches` | `:rebuildFoliaApiFeaturePatches` |
+生成源码有独立的 Git 历史。先在目标目录运行 `git rev-parse --show-toplevel` 和 `git status`，在完整应用补丁的源码上开发和验证。结合实现、调用方、`git log` 和 `git blame` 确认所属功能提交。`file` 标记该层的 File Patches 提交，使用 `file..HEAD` 查看后续功能提交。
 
-模块构建脚本使用 `:rebuildFoliaSingleFilePatches` 导出。该名称对应根构建注册的 Folia 上游，不能按模块名推导成 `rebuildLophineSingleFilePatches`。更多任务请查看：
+以下以 Minecraft 为例。将示例路径替换为相对于生成仓库的实际文件路径，将 `<target-hash>` 替换为所属功能提交的哈希。若变基会影响其他工作，先使用隔离副本。禁止在主仓库执行这次变基。
 
 ```powershell
-.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain
+git -C lophine-server/src/minecraft/java log --oneline file..HEAD
+git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
+git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
+git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
 ```
 
-### 直接维护的 Lophine 文件
+检查并保存变基计划，确保修复合入原功能提交，并保留后续提交及顺序。如有冲突，按功能归属解决后再继续。
 
-编辑、验证后，在主仓库提交选定文件即可。新增文件需要正常加入 Git 跟踪。旧指南“不要提交新增文件”的说明不适用于这些目录，也不需要运行 API 的 `fixup` 任务。
+### 新增独立功能
 
-### 新增功能补丁
-
-以 Minecraft 为例，在应用后的源码实现并验证，再在该生成仓库创建功能提交，然后从主仓库导出：
+为独立的新功能创建补丁时，先在对应的生成仓库实现并验证功能，再创建功能提交。以下仍以 Minecraft 为例。
 
 ```powershell
 git -C lophine-server/src/minecraft/java status --short
 git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
 git -C lophine-server/src/minecraft/java commit -m "Describe the feature"
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
 ```
 
-替换示例路径，按相对于生成仓库的路径逐项列出文件。Paper 服务端或 API 的功能提交在对应生成仓库创建，使用任务表中的对应任务。最后在主仓库检查并提交导出的补丁及本次直接维护的文件。
+### 导出并检查
 
-### 修改现有功能补丁
+在主仓库根目录选择对应层的命令，用 `--dry-run` 检查任务图。确认任务图中没有单文件补丁重建任务后，去掉 `--dry-run` 再执行，**保留 `-x` 及其后的完整任务名**，防止 Gradle 连带生成单文件补丁。其他层的任务可用 `.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain` 查询。
 
-在完整应用的源码 HEAD 上开发并验证，用 `git log` / `git blame` 找到所属功能提交。在该生成仓库创建 fixup，并合入原提交。将 `<target-hash>` 替换为已确认属于 Lophine 的功能提交：
+| 修改层 | 导出前检查 |
+| --- | --- |
+| Minecraft Java | `.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches -x :lophine-server:rebuildMinecraftFilePatches --dry-run` |
+| Paper 服务端 | `.\gradlew.bat :lophine-server:rebuildPaperServerFeaturePatches -x :lophine-server:rebuildPaperServerFilePatches --dry-run` |
+| Paper API | `.\gradlew.bat :rebuildPaperApiFeaturePatches -x :rebuildPaperApiFilePatches --dry-run` |
+| Folia 服务端 | `.\gradlew.bat :lophine-server:rebuildFoliaServerFeaturePatches -x :lophine-server:rebuildFoliaServerFilePatches --dry-run` |
+| Folia API | `.\gradlew.bat :rebuildFoliaApiFeaturePatches -x :rebuildFoliaApiFilePatches --dry-run` |
+
+导出后检查所有改动，包括暂存区和未跟踪文件。
 
 ```powershell
-git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
-git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
-git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
+git status --short --untracked-files=all
+git diff HEAD -- '*.patch'
+git diff --check HEAD
 ```
 
-检查变基计划并保存；遇到冲突时确认各层改动归属，再解决冲突并继续。有其他人的修改或复杂依赖时，使用隔离副本。修复所属补丁，避免追加补丁抵消前面的错误。上述变基操作针对生成仓库，不要直接用于主仓库。
-
-### 修改逐文件补丁
-
-编辑目标生成仓库中的现有上游文件，不先创建新的功能提交；按任务表先执行对应 `fixup...`，再执行 `rebuild...`。例如 Minecraft Java：
-
-```powershell
-.\gradlew.bat :lophine-server:fixupMinecraftSourcePatches --console=plain
-.\gradlew.bat :lophine-server:rebuildMinecraftSourcePatches --console=plain
-```
-
-`fixup` 收集该生成仓库已跟踪文件的修改并整理 File Patches 提交，不会替你保存主仓库新增文件。先隔离不相关的生成源码修改；存在后续功能提交时，过程可能需要处理变基冲突。
+修复已有功能时，确认只有对应的功能补丁发生变化，且没有新增补丁文件。排除无关的格式和补丁元数据变化。在隔离副本或确认没有未保存修改的生成树中重新运行 `applyAllPatches`，验证重放后的源码。
 
 ## 归属、代码风格与兼容性
 

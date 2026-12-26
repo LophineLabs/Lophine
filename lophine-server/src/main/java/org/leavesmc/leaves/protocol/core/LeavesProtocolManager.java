@@ -227,11 +227,18 @@ public class LeavesProtocolManager {
             return null;
         }
         try {
-            return codec.decode(ProtocolUtils.decorate(buf));
+            var payload = codec.decode(ProtocolUtils.decorate(buf));
+            if (!buf.isReadable()) {
+                return payload;
+            }
+            LOGGER.warn("Rejected malformed Leaves payload {} with trailing data ({} B)", location, buf.readableBytes());
         } catch (Exception e) {
-            LOGGER.warn("Rejected malformed Leaves payload {}", location, e);
-            return INVALID_PAYLOAD;
+            LOGGER.warn("Rejected malformed Leaves payload {} ({})", location, e.getClass().getSimpleName());
+            LOGGER.debug("Failed to decode Leaves payload {}", location, e);
         }
+        // A custom payload occupies the rest of this packet frame. PacketDecoder rejects any unread bytes.
+        buf.skipBytes(buf.readableBytes());
+        return INVALID_PAYLOAD;
     }
 
     public static void encode(FriendlyByteBuf buf, LeavesCustomPayload payload) {

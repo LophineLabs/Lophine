@@ -31,78 +31,67 @@ Lophine は ComfreyWeight による多層パッチ構成で、Folia、Paper、Mi
 | --- | --- | --- |
 | Lophine 独自の実装、設定、リソース、テスト | `lophine-server/src/main/`、`lophine-server/src/test/` | ファイルを直接コミット |
 | Lophine の新規 API とテスト | `lophine-api/src/main/`、`lophine-api/src/test/` | ファイルを直接コミット |
-| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/sources/` または `features/` |
-| Minecraft 標準リソース | `lophine-server/src/minecraft/resources/` | `lophine-server/minecraft-patches/resources/` |
-| Paper サーバーのソース、リソース、テスト | `paper-server/` | `lophine-server/paper-patches/files/` または `features/` |
-| 既存の Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/files/` または `features/` |
-| Folia 独自のサーバーまたは API ファイル | `folia-server/`、`folia-api/` | 対応モジュールの `folia-patches/`（現在の設定による） |
-| モジュールビルドスクリプト | `lophine-*/build.gradle.kts` | 対応する `build.gradle.kts.patch` |
+| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/features/` |
+| Minecraft 標準リソース | `lophine-server/src/minecraft/resources/` | 現在、この層には機能パッチの書き出しタスクがありません |
+| Paper サーバーのソース、リソース、テスト | `paper-server/` | `lophine-server/paper-patches/features/` |
+| 既存の Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/features/` |
+| Folia 独自のサーバーまたは API ファイル | `folia-server/`、`folia-api/` | 対応するモジュールの `folia-patches/features/`（設定されている場合） |
+| モジュールのビルドスクリプト | `lophine-*/build.gradle.kts` | 対応するモジュールの既存の `build.gradle.kts.patch` を直接編集 |
 
-`paper-*`、`folia-*`、Minecraft ソース、適用後のモジュールビルドスクリプトは通常メインリポジトリの Git 管理対象外です。変更を残すには対応するパッチへ書き出してください。Lophine 独自の新しいクラスやリソースは直接管理するディレクトリに置き、パッチ生成は行いません。
+パッチ適用後のソースやビルドスクリプトは通常、メインリポジトリの Git 管理対象外です。これらのファイルだけを編集すると、パッチの再適用時に変更が失われます。Lophine 独自のクラス、リソース、テストはパッチを生成せず、メインリポジトリで直接管理します。これらのディレクトリに追加した新規ファイルもコミットに含めてください。
 
-生成ソースは独立した Git 履歴を持ちます。対象ディレクトリで `git rev-parse --show-toplevel`、`git status`、`git log --oneline` を実行し、操作先を確認してください。`base`、`file` などの参照はその層のものです。ファイル単位の変更は File Patches コミットにまとめられ、後続の機能コミットは個別に書き出されます。`base` より後のコミットがすべて独立した機能パッチとは限りません。
+## 機能パッチの選び方と書き出し方
 
-## パッチの種類とタスク
+**ファイル単位のパッチ（per-file patches）の生成は禁止です。** 小規模な変更や、隔離した作業コピーでの一時的な書き出しにもこのルールを適用します。
 
-既存機能の変更は、その機能を所有するパッチで保守します。小規模な上流変更にはファイル単位のパッチ、独立した説明や保守が必要な機能には feature patch を使えます。Minecraft 標準リソースにはリソースパッチを使います。機能パッチの再生成タスクがファイル単位の依存タスクも実行する場合があるため、出力全体を確認してください。
+**既存機能の修正は、必ず対応する既存の機能パッチ（`features/*.patch`）に組み込んでください。** 変更対象が上流の 1 ファイルだけの場合や、そのファイルが元のパッチに含まれていなかった場合も同様です。修正や取り消しのために別のパッチを追加してはいけません。複数の機能にまたがる修正は、機能ごとに分けてそれぞれのパッチに組み込みます。
 
-次の完全なタスク名をメインリポジトリのルートから呼び出します。
+### 既存機能を修正する
 
-| 変更する層 | ファイル単位の変更を収集 | ファイル単位のパッチを書き出す | 機能パッチを書き出す |
-| --- | --- | --- | --- |
-| Minecraft Java | `:lophine-server:fixupMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftFeaturePatches` |
-| Minecraft リソース | `:lophine-server:fixupMinecraftResourcePatches` | `:lophine-server:rebuildMinecraftResourcePatches` | — |
-| Paper サーバー | `:lophine-server:fixupPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFeaturePatches` |
-| Paper API | `:fixupPaperApiFilePatches` | `:rebuildPaperApiFilePatches` | `:rebuildPaperApiFeaturePatches` |
-| Folia サーバー | `:lophine-server:fixupFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFeaturePatches` |
-| Folia API | `:fixupFoliaApiFilePatches` | `:rebuildFoliaApiFilePatches` | `:rebuildFoliaApiFeaturePatches` |
+生成されたソースには独立した Git 履歴があります。対象ディレクトリで `git rev-parse --show-toplevel` と `git status` を実行し、すべてのパッチを適用した状態で開発と検証を行います。実装と呼び出し元を調べ、`git log` と `git blame` で対象機能のコミットを特定してください。`file` タグはその層の File Patches コミットを指します。`file..HEAD` で後続の機能コミットを一覧できます。
 
-モジュールビルドスクリプトは `:rebuildFoliaSingleFilePatches` で書き出します。名前はルートで登録された Folia 上流に由来します。モジュール名から `rebuildLophineSingleFilePatches` と推測しないでください。追加のタスクは次で確認できます。
+以下は Minecraft の例です。ファイルのパスは生成リポジトリを基準とした相対パスに、`<target-hash>` は対象機能のコミットハッシュに置き換えてください。リベースが他の作業に影響する場合は、隔離した作業コピーを使います。メインリポジトリではこのリベースを実行しないでください。
 
 ```powershell
-.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain
+git -C lophine-server/src/minecraft/java log --oneline file..HEAD
+git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
+git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
+git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
 ```
 
-### 直接管理する Lophine ファイル
+リベースの実行計画を確認し、修正が元の機能コミットに統合され、後続のコミットとその順序が維持されることを確かめてから保存します。競合が発生した場合は、各変更がどの機能に属するかを確認して解決してから続行してください。
 
-編集と検証の後、選択したファイルをメインリポジトリでコミットします。新規ファイルも通常どおり Git に追加してください。旧ガイドの「新規ファイルをコミットしない」という説明はこれらのディレクトリには適用されず、API の `fixup` タスクも不要です。
+### 独立した機能を追加する
 
-### 機能パッチを追加する
-
-Minecraft の例では、適用後のソースで実装と検証を行い、その生成リポジトリで機能コミットを作成してから、メインリポジトリで書き出します。
+新しい独立した機能を追加する場合は、対応する生成リポジトリで実装と検証を行い、機能コミットを作成します。ここでも Minecraft を例にします。
 
 ```powershell
 git -C lophine-server/src/minecraft/java status --short
 git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
 git -C lophine-server/src/minecraft/java commit -m "Describe the feature"
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
 ```
 
-例のパスを生成リポジトリからの実際の相対パスに置き換え、対象ファイルを列挙してください。Paper サーバーや API の機能コミットは対応する生成リポジトリで作り、表の対応タスクを使用します。最後に、出力したパッチと直接管理する変更をメインリポジトリで確認し、コミットします。
+### 機能パッチを書き出して確認する
 
-### 既存の機能パッチを変更する
+メインリポジトリのルートで、対象の層に対応するコマンドを `--dry-run` 付きで実行し、タスクの実行計画を確認します。ファイル単位のパッチを再生成するタスクが含まれていないことを確認したら、`--dry-run` だけを外して再実行します。依存タスクによるファイル単位のパッチ生成を防ぐため、**`-x` とその直後の完全なタスク名は必ず残してください。** 他の層のタスクは `.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain` で確認できます。
 
-すべて適用済みのソース HEAD で開発と検証を行います。`git log` / `git blame` で対象機能のコミットを確認し、その生成リポジトリで fixup を作って元のコミットにまとめます。`<target-hash>` は Lophine の機能コミットであると確認したハッシュに置き換えてください。
+| 対象の層 | 書き出し前の確認 |
+| --- | --- |
+| Minecraft Java | `.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches -x :lophine-server:rebuildMinecraftFilePatches --dry-run` |
+| Paper サーバー | `.\gradlew.bat :lophine-server:rebuildPaperServerFeaturePatches -x :lophine-server:rebuildPaperServerFilePatches --dry-run` |
+| Paper API | `.\gradlew.bat :rebuildPaperApiFeaturePatches -x :rebuildPaperApiFilePatches --dry-run` |
+| Folia サーバー | `.\gradlew.bat :lophine-server:rebuildFoliaServerFeaturePatches -x :lophine-server:rebuildFoliaServerFilePatches --dry-run` |
+| Folia API | `.\gradlew.bat :rebuildFoliaApiFeaturePatches -x :rebuildFoliaApiFilePatches --dry-run` |
+
+書き出し後は、ステージ済みの変更や未追跡ファイルも含めて、すべての変更を確認します。
 
 ```powershell
-git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
-git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
-git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
+git status --short --untracked-files=all
+git diff HEAD -- '*.patch'
+git diff --check HEAD
 ```
 
-rebase の計画を確認して保存します。競合があれば各層の変更元を確認し、解決してから続行してください。他の作業や複雑な依存関係がある場合は隔離コピーを使用します。前の誤りを打ち消すパッチを追加せず、所有元のパッチを修正してください。この rebase は生成リポジトリ用であり、メインリポジトリで直接行うものではありません。
-
-### ファイル単位のパッチを変更する
-
-対象生成リポジトリ内の既存上流ファイルを編集し、新しい機能コミットは先に作りません。表の対応する `fixup...`、続いて `rebuild...` を実行します。Minecraft Java の例です。
-
-```powershell
-.\gradlew.bat :lophine-server:fixupMinecraftSourcePatches --console=plain
-.\gradlew.bat :lophine-server:rebuildMinecraftSourcePatches --console=plain
-```
-
-`fixup` は生成リポジトリの追跡済みファイルの変更を集め、File Patches コミットを更新します。メインリポジトリの新規ファイルを保存するタスクではありません。無関係な生成ソースの変更は先に分離してください。後続の機能コミットにより rebase 競合が発生する場合があります。
+既存機能の修正では、変更されたパッチが対象機能のものだけであり、新しいパッチファイルが作成されていないことを確認してください。無関係な書式やパッチのメタデータの変更は差分から除外します。隔離した作業コピーか、未保存の変更がないことを確認した生成ツリーで `applyAllPatches` を再実行し、再適用後のソースを検証してください。
 
 ## 所有元、スタイル、互換性
 

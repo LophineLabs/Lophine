@@ -18,11 +18,25 @@
 package org.leavesmc.leaves.protocol.jade.util;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.handler.codec.DecoderException;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import org.jetbrains.annotations.NotNull;
 
 public class JadeCodec {
+    public static final StreamCodec<ByteBuf, CompoundTag> REQUEST_DATA = StreamCodec.of(
+            ByteBufCodecs.COMPOUND_TAG::encode,
+            buf -> {
+                // An invalid tag ID would otherwise build a full crash report on the network thread.
+                if (!buf.isReadable() || buf.getByte(buf.readerIndex()) != Tag.TAG_COMPOUND) {
+                    throw new DecoderException("Expected a compound tag in Jade request data");
+                }
+                return ByteBufCodecs.COMPOUND_TAG.decode(buf);
+            }
+    );
+
     public static final StreamCodec<ByteBuf, Object> PRIMITIVE_STREAM_CODEC = new StreamCodec<>() {
         @Override
         public @NotNull Object decode(@NotNull ByteBuf buf) {

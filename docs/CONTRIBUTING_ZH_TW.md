@@ -31,78 +31,67 @@ Lophine 使用 ComfreyWeight 的多層修補流程，以 Folia 為基礎，並�
 | --- | --- | --- |
 | Lophine 自有實作、設定、資源及測試 | `lophine-server/src/main/`、`lophine-server/src/test/` | 直接提交檔案 |
 | Lophine 新增 API 及測試 | `lophine-api/src/main/`、`lophine-api/src/test/` | 直接提交檔案 |
-| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/sources/` 或 `features/` |
-| Minecraft 原版資源 | `lophine-server/src/minecraft/resources/` | `lophine-server/minecraft-patches/resources/` |
-| Paper 伺服器原始碼、資源及測試 | `paper-server/` | `lophine-server/paper-patches/files/` 或 `features/` |
-| 既有 Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/files/` 或 `features/` |
-| Folia 自有伺服器或 API 檔案 | `folia-server/`、`folia-api/` | 對應模組的 `folia-patches/`，依目前設定決定 |
-| 模組建置腳本 | `lophine-*/build.gradle.kts` | 對應的 `build.gradle.kts.patch` |
+| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/features/` |
+| Minecraft 原版資源 | `lophine-server/src/minecraft/resources/` | 目前沒有對應的功能修補檔匯出任務 |
+| Paper 伺服器原始碼、資源及測試 | `paper-server/` | `lophine-server/paper-patches/features/` |
+| 既有 Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/features/` |
+| Folia 自有伺服器或 API 檔案 | `folia-server/`、`folia-api/` | 對應模組的 `folia-patches/features/`，依目前設定決定 |
+| 模組建置腳本 | `lophine-*/build.gradle.kts` | 直接維護對應模組既有的 `build.gradle.kts.patch` |
 
-主儲存庫通常忽略 `paper-*`、`folia-*`、Minecraft 原始碼和套用後的模組建置腳本。只修改這些檔案不會形成持久變更，必須匯出所屬修補檔。Lophine 自有的新類別與資源應放在直接維護的目錄，不需要產生修補檔。
+主儲存庫通常會忽略套用修補檔後的原始碼與建置腳本，只修改這些檔案無法保留變更。Lophine 自有的類別、資源與測試直接在主儲存庫維護，無須產生修補檔。提交時請將這些目錄中的新增檔案加入 Git 追蹤。
 
-產生的原始碼有獨立 Git 歷史。在目標目錄執行 `git rev-parse --show-toplevel`、`git status` 和 `git log --oneline`，確認操作的是哪個儲存庫。`base`、`file` 等參照屬於該修補層：逐檔修改彙入 File Patches 提交，後續功能提交分別匯出。不能將 `base` 後的所有提交都視為獨立功能修補檔。
+## 功能修補檔的歸屬與匯出
 
-## 選擇修補類型與任務
+**禁止產生單檔修補檔（per-file patches）**，包括小範圍修改與隔離副本中的暫時匯出。
 
-修改既有功能時維護所屬修補檔。小範圍的上游修改可用逐檔修補；需要獨立說明和維護的完整功能可用 feature patch。Minecraft 原版資源使用資源修補。功能重建任務也可能執行逐檔修補相依任務，請檢查所有匯出結果。
+**修正既有功能時，必須將變更合併至對應的既有功能修補檔（`features/*.patch`）。** 即使只修改一個上游檔案，或原修補檔從未涉及該檔案，也必須遵守。禁止另加修正或還原用的修補檔。若修正涉及多個功能，依歸屬分別合併。
 
-以下完整任務名稱從主儲存庫根目錄呼叫：
+### 修正既有功能
 
-| 修改層 | 收集逐檔修改 | 匯出逐檔修補檔 | 匯出功能修補檔 |
-| --- | --- | --- | --- |
-| Minecraft Java | `:lophine-server:fixupMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftFeaturePatches` |
-| Minecraft 資源 | `:lophine-server:fixupMinecraftResourcePatches` | `:lophine-server:rebuildMinecraftResourcePatches` | — |
-| Paper 伺服器 | `:lophine-server:fixupPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFeaturePatches` |
-| Paper API | `:fixupPaperApiFilePatches` | `:rebuildPaperApiFilePatches` | `:rebuildPaperApiFeaturePatches` |
-| Folia 伺服器 | `:lophine-server:fixupFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFeaturePatches` |
-| Folia API | `:fixupFoliaApiFilePatches` | `:rebuildFoliaApiFilePatches` | `:rebuildFoliaApiFeaturePatches` |
+產生的原始碼有獨立的 Git 歷史。先在目標目錄執行 `git rev-parse --show-toplevel` 和 `git status`，在完整套用修補檔的原始碼上開發與驗證。檢查實作與呼叫端，搭配 `git log` 和 `git blame` 確認所屬的功能提交。`file` 標籤標示該層的 File Patches 提交，可用 `file..HEAD` 查看後續的功能提交。
 
-模組建置腳本以 `:rebuildFoliaSingleFilePatches` 匯出。名稱對應根建置註冊的 Folia 上游，不能依模組名推導成 `rebuildLophineSingleFilePatches`。更多任務請查看：
+以下以 Minecraft 為例。將範例路徑換成相對於產生儲存庫的實際檔案路徑，將 `<target-hash>` 換成所屬功能提交的雜湊值。若 rebase 會影響其他工作，請先使用隔離副本。禁止在主儲存庫執行這次 rebase。
 
 ```powershell
-.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain
+git -C lophine-server/src/minecraft/java log --oneline file..HEAD
+git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
+git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
+git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
 ```
 
-### 直接維護的 Lophine 檔案
+檢查並儲存 rebase 計畫，確認修正合併至原功能提交，並保留後續提交及順序。若有衝突，請依功能歸屬解決後再繼續。
 
-編輯與驗證後，在主儲存庫提交選定檔案即可。新增檔案需正常加入 Git 追蹤。舊指南「不要提交新增檔案」的說明不適用於這些目錄，也不需要執行 API 的 `fixup` 任務。
+### 新增獨立功能
 
-### 新增功能修補檔
-
-以 Minecraft 為例，在套用後的原始碼實作並驗證，再於該產生儲存庫建立功能提交，然後從主儲存庫匯出：
+為獨立的新功能建立修補檔時，先在對應的產生儲存庫實作並驗證功能，再建立功能提交。以下仍以 Minecraft 為例。
 
 ```powershell
 git -C lophine-server/src/minecraft/java status --short
 git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
 git -C lophine-server/src/minecraft/java commit -m "Describe the feature"
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
 ```
 
-替換範例路徑，以相對於產生儲存庫的路徑逐項列出檔案。Paper 伺服器或 API 的功能提交在對應產生儲存庫建立，使用任務表中的對應任務。最後在主儲存庫檢查並提交匯出的修補檔及本次直接維護的檔案。
+### 匯出與檢查
 
-### 修改既有功能修補檔
+在主儲存庫根目錄選擇對應層的指令，用 `--dry-run` 檢查任務圖。確認任務圖中沒有單檔修補檔重建任務後，移除 `--dry-run` 再執行，**保留 `-x` 及其後的完整任務名稱**，避免 Gradle 連帶產生單檔修補檔。其他層的任務可用 `.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain` 查詢。
 
-在完整套用的原始碼 HEAD 上開發與驗證，用 `git log` / `git blame` 找出所屬功能提交。在該產生儲存庫建立 fixup 並合入原提交。將 `<target-hash>` 替換為已確認屬於 Lophine 的功能提交：
+| 修改層 | 匯出前檢查 |
+| --- | --- |
+| Minecraft Java | `.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches -x :lophine-server:rebuildMinecraftFilePatches --dry-run` |
+| Paper 伺服器 | `.\gradlew.bat :lophine-server:rebuildPaperServerFeaturePatches -x :lophine-server:rebuildPaperServerFilePatches --dry-run` |
+| Paper API | `.\gradlew.bat :rebuildPaperApiFeaturePatches -x :rebuildPaperApiFilePatches --dry-run` |
+| Folia 伺服器 | `.\gradlew.bat :lophine-server:rebuildFoliaServerFeaturePatches -x :lophine-server:rebuildFoliaServerFilePatches --dry-run` |
+| Folia API | `.\gradlew.bat :rebuildFoliaApiFeaturePatches -x :rebuildFoliaApiFilePatches --dry-run` |
+
+匯出後檢查所有變更，包括暫存區和未追蹤的檔案。
 
 ```powershell
-git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
-git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
-git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
+git status --short --untracked-files=all
+git diff HEAD -- '*.patch'
+git diff --check HEAD
 ```
 
-檢查並儲存 rebase 計畫。遇到衝突時先確認各層修改歸屬，再解決衝突並繼續。有他人的修改或複雜相依關係時，使用隔離副本。修復所屬修補檔，避免追加修補檔來抵銷前面的錯誤。上述 rebase 針對產生儲存庫，不要直接用於主儲存庫。
-
-### 修改逐檔修補檔
-
-編輯目標產生儲存庫中的既有上游檔案，不先建立新的功能提交；依任務表先執行對應 `fixup...`，再執行 `rebuild...`。例如 Minecraft Java：
-
-```powershell
-.\gradlew.bat :lophine-server:fixupMinecraftSourcePatches --console=plain
-.\gradlew.bat :lophine-server:rebuildMinecraftSourcePatches --console=plain
-```
-
-`fixup` 收集該產生儲存庫已追蹤檔案的修改並整理 File Patches 提交，不會代為儲存主儲存庫新增檔案。先隔離不相關的產生原始碼修改；存在後續功能提交時，過程可能需要處理 rebase 衝突。
+修正既有功能時，確認只有對應的功能修補檔發生變更，且沒有新增修補檔。排除無關的格式及修補檔中繼資料變更。在隔離副本或確認沒有未儲存修改的產生樹中重新執行 `applyAllPatches`，驗證重新套用後的原始碼。
 
 ## 歸屬、程式碼風格與相容性
 
