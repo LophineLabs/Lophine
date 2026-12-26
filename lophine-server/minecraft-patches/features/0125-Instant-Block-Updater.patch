@@ -5,10 +5,10 @@ Subject: [PATCH] Instant Block Updater
 
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index 10252f5e475c70272302c58e2c36c14981589a9c..de25cf15b00cdb00b9283d7430d1ee7b27259b2f 100644
+index 14f5fc438a3e75b2827f4edfd4ecb8685c460c17..e82766cac3df1b863b5458fa707e68a891d71adb 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-@@ -454,7 +454,7 @@ public final class RegionizedWorldData {
+@@ -448,7 +448,7 @@ public final class RegionizedWorldData {
      public long lastMidTickExecuteFailure;
      // From Level
      public boolean populating;
@@ -17,7 +17,7 @@ index 10252f5e475c70272302c58e2c36c14981589a9c..de25cf15b00cdb00b9283d7430d1ee7b
      public boolean captureBlockStates = false;
      public boolean captureTreeGeneration = false;
      public final Map<BlockPos, CraftBlockState> capturedBlockStates = new java.util.LinkedHashMap<>(); // Paper
-@@ -509,7 +509,11 @@ public final class RegionizedWorldData {
+@@ -503,7 +503,11 @@ public final class RegionizedWorldData {
          this.world = world;
          this.blockLevelTicks = new LevelTicks<>(world::isPositionTickingWithEntitiesLoaded, world, true);
          this.fluidLevelTicks = new LevelTicks<>(world::isPositionTickingWithEntitiesLoaded, world, false);
@@ -30,7 +30,7 @@ index 10252f5e475c70272302c58e2c36c14981589a9c..de25cf15b00cdb00b9283d7430d1ee7b
          this.nearbyPlayers = new NearbyPlayers(world);
          this.wireHandler = new alternate.current.wire.WireHandler(world);
          this.turbo = new io.papermc.paper.redstone.RedstoneWireTurbo((RedstoneWireBlock)Blocks.REDSTONE_WIRE);
-@@ -848,4 +852,4 @@ public final class RegionizedWorldData {
+@@ -842,4 +846,4 @@ public final class RegionizedWorldData {
      public int getChunkCount() {
          return this.chunks.size();
      }
@@ -38,7 +38,7 @@ index 10252f5e475c70272302c58e2c36c14981589a9c..de25cf15b00cdb00b9283d7430d1ee7b
 \ No newline at end of file
 +}
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 882a2ccd7ca2d25933b1753697a917a9e3997553..a3e0ac25242d220017f690d8fb2ade0eb6d8ca74 100644
+index 1302926ea1c69f09bc0889465724e465dd66f7f9..3b4fd9d5c132c6736589677c9605ca27e3a186cc 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -997,11 +997,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

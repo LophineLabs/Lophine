@@ -17,7 +17,7 @@ index ebec3e3100da251e881ff0562308dfd333f77e9a..8dc55bb7bebd51535df255fd4eb8bd7f
              final int currentChunkX = playerPos.x();
              final int currentChunkZ = playerPos.z();
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 549191940f9c5cc32d53272bc5ae750fab278ad8..0069c90c6e710380796fa595cfc3221f878df927 100644
+index 07c164dadd6bcef187a6f98495ea2915cef9d2f0..bfbbad5788de9d271df039f467242f27037fde2f 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -350,7 +350,13 @@ public class Commands {
@@ -34,7 +34,7 @@ index 549191940f9c5cc32d53272bc5ae750fab278ad8..0069c90c6e710380796fa595cfc3221f
  
          java.util.List<CommandNode<CommandSourceStack>> carpetNodes = new java.util.ArrayList<>(this.dispatcher.getRoot().getChildren());
          carpetNodes.removeAll(minecraftNodes);
-@@ -552,6 +558,70 @@ public class Commands {
+@@ -553,6 +559,70 @@ public class Commands {
          COMMAND_SENDING_POOL.execute(() -> this.sendAsync(player, rootNode));
      }
  
@@ -106,7 +106,7 @@ index 549191940f9c5cc32d53272bc5ae750fab278ad8..0069c90c6e710380796fa595cfc3221f
      public static final java.util.concurrent.ExecutorService COMMAND_SENDING_POOL = new java.util.concurrent.ThreadPoolExecutor(
          2, 2, 0, java.util.concurrent.TimeUnit.MILLISECONDS,
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 841835235888c46cf1183d392a012cf48db87c4a..1740d6f599a2a61604a95f7018fa12e98b203ec4 100644
+index 39f892d753aeb31d4dbc36262b8a9575f8d683f6..96e89faf91d3c484d4bad1e13681bbaa2807ed52 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -631,7 +631,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -188,7 +188,7 @@ index 2f274eb98a8a46f4e95e1ed1dd1d78d1b6340487..824602c421affc4ea25fec62464f3a17
          GameRules gameRules = source.getLevel().getGameRules();
          String seralizedValue = gameRule.serialize(value);
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index 8e7029b560a99003858f09319f89a04f9c458bbb..03b4614473addb5777434657a51e4865992d7e23 100644
+index 03f47f40293edc35cd7eb978bf6d5c437e4c01a5..18f3a4e0268c3a24dbba847d9e9c0925615581e4 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -896,6 +896,9 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
@@ -202,7 +202,7 @@ index 8e7029b560a99003858f09319f89a04f9c458bbb..03b4614473addb5777434657a51e4865
      }
  
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 1d36f166592e0f83f350487a80536e670d299902..75198b08c9bb27b2568496e18e674ef56349a078 100644
+index a97a852d00a73d7113b6e23825e621c5185eb8ad..623494faa4dcf42fbda18c1f36cdc0a83c8d5ac5 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -843,6 +843,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -216,10 +216,10 @@ index 1d36f166592e0f83f350487a80536e670d299902..75198b08c9bb27b2568496e18e674ef5
          // Lophine start - Global Entities Counter
          if (fun.bm.lophine.config.modules.experiment.GlobalEntitiesCounter.isEnabled()) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 2b51a03a7a8b2169fd79de8634726607f7e533f7..a3a14f2790b218f379fe54668563217aa94856c7 100644
+index 335b543e56b6dfb8f4159573556751850d51ae9a..f38be74b3bd5bc9ed52f07642bebcd726f14ff97 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1354,6 +1354,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1377,6 +1377,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                  }
              }
          }
@@ -231,7 +231,7 @@ index 2b51a03a7a8b2169fd79de8634726607f7e533f7..a3a14f2790b218f379fe54668563217a
          if(!this.isSpectator()&&this.shouldDropLoot(this.level())) {
              this.deathDropItems=new java.util.ArrayList<>();
              var finish=carpet.script.external.ScarpetRuntime.captureNativeContinuation(()->carpet.script.external.ScarpetNativeDeathActors.target(this,()->{
-@@ -1458,6 +1463,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1481,6 +1486,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.getCombatTracker().recheckStatus();
          this.setLastDeathLocation(Optional.of(GlobalPos.of(this.level().dimension(), this.blockPosition())));
          this.connection.markClientUnloadedAfterDeath();
@@ -239,7 +239,7 @@ index 2b51a03a7a8b2169fd79de8634726607f7e533f7..a3a14f2790b218f379fe54668563217a
      }
  
      // Lophine Start - Cross Region Damage trace
-@@ -2472,6 +2478,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2509,6 +2515,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public boolean isInvulnerableTo(final ServerLevel level, final DamageSource source) {
@@ -252,7 +252,7 @@ index 2b51a03a7a8b2169fd79de8634726607f7e533f7..a3a14f2790b218f379fe54668563217a
          // Paper start - disable player cramming
          // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
          // would otherwise remain true after respawn / End return and make them permanently invulnerable.
-@@ -2921,6 +2933,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2976,6 +2988,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.setShoulderEntityRight(oldPlayer.getShoulderEntityRight());
          this.setLastDeathLocation(oldPlayer.getLastDeathLocation());
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
@@ -260,7 +260,7 @@ index 2b51a03a7a8b2169fd79de8634726607f7e533f7..a3a14f2790b218f379fe54668563217a
          // Lophine start - Carpet features
          // Lophine end - Carpet features
      }
-@@ -3110,7 +3123,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3165,7 +3178,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.sendOverlayMessage(Component.translatable("build.spawn_protection", pos.toShortString()).withStyle(ChatFormatting.RED));
      }
  
@@ -298,10 +298,10 @@ index 083a82b5200a251e85f155d1df016cd8b4f18db5..ee10694f3bc3e5e6dd83a4a56ec88b6f
      }
      // Paper end - chunk-gc config
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 79dc92ea659b62620f416e1785499fd1af2454eb..dbed65949b914fdd3f558a802e86fe99040b069e 100644
+index 8d60e77de84164571f486908e2402cc57831af6c..7a6cf7303d3bd74b1b07f60e92ca28a08199205f 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -4088,6 +4088,7 @@ public class ServerGamePacketListenerImpl
+@@ -4121,6 +4121,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleChangeGameMode(final ServerboundChangeGameModePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -380,7 +380,7 @@ index 6541fe108f60d2c55a47f0bb5ba3b17f270cd5fa..9ce50c3771e7f4c087245b500dc0432d
              return this.entityData.get(DATA_BABY_ID) ? -1 : 1;
          } else {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 1ed6cc0ff31c583012e40ae323f74783f377d56e..bca7a359fe1ff632749997fd3f49d339cddb3c4c 100644
+index c60e10314926366c9205152062be11c3ab914f20..69de6c81ffe408b7f049e4ba6719b37de558da81 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -808,7 +808,7 @@ public abstract class Entity
@@ -416,7 +416,7 @@ index 1ed6cc0ff31c583012e40ae323f74783f377d56e..bca7a359fe1ff632749997fd3f49d339
      }
  
      public @Nullable ItemEntity spawnAtLocation(final ServerLevel level, final ItemStack itemStack, final Vec3 offset) {
-@@ -4937,7 +4952,8 @@ public abstract class Entity
+@@ -4933,7 +4948,8 @@ public abstract class Entity
                                      destination, finalPos, this.getDeltaMovement(), Direction.WEST.toYRot(), 0.0f, // Kaiiju - Vanilla end teleportation
                                      false, false,
                                      /*Relative.union(Relative.DELTA, Set.of(Relative.X_ROT))*/Set.of(), // Kaiiju - Vanilla end teleportation
@@ -426,7 +426,7 @@ index 1ed6cc0ff31c583012e40ae323f74783f377d56e..bca7a359fe1ff632749997fd3f49d339
                                      org.bukkit.event.player.PlayerTeleportEvent.TeleportCause.END_PORTAL,
                                      TeleportTransition.PassengerTeleportationMode.POSITION_RIDER
                                  )
-@@ -4974,7 +4990,8 @@ public abstract class Entity
+@@ -4970,7 +4986,8 @@ public abstract class Entity
                                      destination, finalPos, this.getDeltaMovement(), 0.0f, 0.0f, // Kaiiju - Vanilla end teleportation
                                      false, false,
                                      Relative.union(Relative.DELTA, Relative.ROTATION),
@@ -473,7 +473,7 @@ index 278ff63532717d0bc34f7110a60e4a95e56642b1..8bec3de958e129e25955459cccfa1e8f
  
      default double leashElasticDistance() {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index f57c01ad3790e816f6a8662e8fb6c47e64788656..c3ddca102051c03b3fd07d1f2afa4b7155292a17 100644
+index 05a7a9821949f49a66565564fc9ef4460b60998b..a556e68cd4efdd6591dc177043994d38926197dc 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -1091,6 +1091,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -902,10 +902,10 @@ index 60c66dba6c868578a49f468da70c1abe973f64f2..ece667a12f5a29796fbdf0db6901a887
              int amount = this.getConversionProgress();
              this.villagerConversionTime -= amount;
 diff --git a/net/minecraft/world/entity/npc/villager/AbstractVillager.java b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
-index d23ac2340189982298e248a7349cf4ae4a68a743..0e94bbe9c1ef0e8053f033c0c7c63f5e1977e5e0 100644
+index 53ec7eaea05ade93439b2b41cdd9912bb9f58c37..3ec51696dcb106ad82e365c9117822889b98aa27 100644
 --- a/net/minecraft/world/entity/npc/villager/AbstractVillager.java
 +++ b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
-@@ -249,6 +249,7 @@ public abstract class AbstractVillager extends AgeableMob implements Npc, Mercha
+@@ -256,6 +256,7 @@ public abstract class AbstractVillager extends AgeableMob implements Npc, Mercha
  
      @Override
      public boolean canBeLeashed() {
@@ -914,7 +914,7 @@ index d23ac2340189982298e248a7349cf4ae4a68a743..0e94bbe9c1ef0e8053f033c0c7c63f5e
      }
  
 diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
-index 2d5a04a286e09e37ffec124096ad57d46cef76df..434b5be8d2c4fb39a87e7c504ecbdc46fd8f3a7b 100644
+index 6295cc6302daa9d04cbb63ce8c2c7d53faff9457..2d436c336ba8cedd64afafe105ad327ebcd1bfe8 100644
 --- a/net/minecraft/world/entity/npc/villager/Villager.java
 +++ b/net/minecraft/world/entity/npc/villager/Villager.java
 @@ -500,6 +500,15 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
@@ -933,7 +933,7 @@ index 2d5a04a286e09e37ffec124096ad57d46cef76df..434b5be8d2c4fb39a87e7c504ecbdc46
              this.startTrading(player);
          }
  
-@@ -1044,6 +1053,10 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+@@ -1048,6 +1057,10 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
          VillagerProfession profession = data.profession().value();
          ResourceKey<TradeSet> trades = profession.getTrades(data.level());
          if (trades != null) {
@@ -945,10 +945,10 @@ index 2d5a04a286e09e37ffec124096ad57d46cef76df..434b5be8d2c4fb39a87e7c504ecbdc46
              if (SharedConstants.DEBUG_UNLOCK_ALL_TRADES && data.level() < 5) {
                  this.increaseMerchantCareer(level);
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c4b7f31fb 100644
+index 2eca45bbb6e98a9a1209341d6abd488c93056baa..16942d3f5c611c52465539626d28bb88212c45f4 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -699,10 +699,35 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -671,10 +671,35 @@ public abstract class Player extends Avatar implements ContainerUser {
          super.dropEquipment(level);
          if (!level.getGameRules().get(GameRules.KEEP_INVENTORY)) {
              this.destroyVanishingCursedItems();
@@ -984,7 +984,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
      protected void destroyVanishingCursedItems() {
          for (int i = 0; i < this.inventory.getContainerSize(); i++) {
              ItemStack itemStack = this.inventory.getItem(i);
-@@ -726,6 +751,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -698,6 +723,7 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public float getDestroySpeed(final BlockState state) {
@@ -992,7 +992,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
          float speed = this.inventory.getSelectedItem().getDestroySpeed(state);
          if (speed > 1.0F) {
              speed += (float)this.getAttributeValue(Attributes.MINING_EFFICIENCY);
-@@ -1145,6 +1171,28 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1148,6 +1174,28 @@ public abstract class Player extends Avatar implements ContainerUser {
  
          if (playerAttackEntityEvent.callEvent() && willAttack) { // Logic moved to willAttack local variable.
          // Paper end - PlayerAttackEntityEvent
@@ -1021,7 +1021,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
              float baseDamage = this.isAutoSpinAttack() ? this.autoSpinAttackDmg : (float)this.getAttributeValue(Attributes.ATTACK_DAMAGE);
              ItemStack attackingItemStack = this.getWeaponItem();
              DamageSource damageSource = this.createAttackSource(attackingItemStack); final DamageSource dmgSourceFinal = damageSource; // Paper - damage events
-@@ -1210,7 +1258,8 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1213,7 +1261,8 @@ public abstract class Player extends Avatar implements ContainerUser {
      private record CarpetAttackDamage(float base,float magic,float total,DamageSource source,boolean full,boolean knockback,boolean critical,boolean sweep) {}
      public java.util.concurrent.CompletableFuture<Void> carpetAttackNativeAsync(final Entity entity) {
          return carpet.script.external.ScarpetLootActors.jobNative((ServerLevel)this.level(),()->
@@ -1031,7 +1031,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
                  carpet.script.external.ScarpetNativeDeathActors.entity(this,()->{
                      var event=new io.papermc.paper.event.player.PrePlayerAttackEntityEvent((org.bukkit.entity.Player)this.getBukkitEntity(),read.api(),read.allowed());
                      return event.callEvent()&&read.allowed();
-@@ -1996,6 +2045,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1999,6 +2048,9 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public void awardStat(final Stat<?> stat) {
@@ -1041,7 +1041,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
          this.awardStat(stat, 1);
      }
  
-@@ -2058,6 +2110,22 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2061,6 +2113,22 @@ public abstract class Player extends Avatar implements ContainerUser {
  
      @Override
      public float getSpeed() {
@@ -1064,7 +1064,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
          return (float)this.getAttributeValue(Attributes.MOVEMENT_SPEED);
      }
  
-@@ -2714,7 +2782,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2717,7 +2785,9 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public boolean isWithinEntityInteractionRange(final AABB aabb, final double buffer) {
@@ -1075,7 +1075,7 @@ index ef206e994602407446b8ff65f5607b1f76152131..edbf77c379f63a4adc1965c982ab6e7c
          double distanceToSq = aabb.distanceToSqr(this.getEyePosition());
          if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.antiCheatDisabled
              && maxRange * maxRange < 1024.0 && distanceToSq < 1024.0) {
-@@ -2728,7 +2798,9 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -2731,7 +2801,9 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      public boolean isWithinBlockInteractionRange(final BlockPos pos, final double buffer) {
@@ -1611,7 +1611,7 @@ index f085038a5f32db95427cdeb5877cc7c9e9d62e0f..ae9e51269c6e5cf0932c4c4cecd6e3ac
              final boolean canSpawn;
              int maxSpawns = Integer.MAX_VALUE;
 diff --git a/net/minecraft/world/level/ServerExplosion.java b/net/minecraft/world/level/ServerExplosion.java
-index 33dc2c92b3a08703b1f9bd1a9ee1524bbb2871a4..bcb28e94aaa1730f719fa4d6fdd74eeff457c295 100644
+index 4f714e88eb7434a695d4d4b3f624fa1a3d3b856f..91f1c291cc9ae201178126a60ba520bed49dfbe7 100644
 --- a/net/minecraft/world/level/ServerExplosion.java
 +++ b/net/minecraft/world/level/ServerExplosion.java
 @@ -612,7 +612,12 @@ public class ServerExplosion implements Explosion {
@@ -2097,7 +2097,7 @@ index eef5f087f88ff9188c610d94ac91f26daa517090..4d37fe65014937f1d36f50aa757ab4e0
                              }
                          }
 diff --git a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
-index 6e6ac39cb07d5fe0fb01c3cbf9d7c4af5dc6faad..6f65fb2abf6a3eceed4fafe7cd449c678e0e8cf2 100644
+index eb4add72a60844fa2016c6631fbfd91f0cf591f3..431713b3e16d38bd115be5da420dcd10fa217e73 100644
 --- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 @@ -372,7 +372,9 @@ public abstract class AbstractFurnaceBlockEntity extends BaseContainerBlockEntit
@@ -2136,7 +2136,7 @@ index 851577d45a25e221f1c4158b72d8eb15eef491d9..be3deb846821af87cfc1b5a0f0efd665
  
          for (int step = 1; step <= 4; levels = step++) {
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 8342a97427ac0dd9fd0e8d9603800de0e3a1e5e9..9c1c8af50e1d592b9eabf1d0a976f8e308ceee14 100644
+index f01a8caa3b637bd7066544d6c057110783258909..e8915ae00be357b9457fc3e7eb2f2309f144ca5c 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -237,7 +237,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen
@@ -2158,7 +2158,7 @@ index 8342a97427ac0dd9fd0e8d9603800de0e3a1e5e9..9c1c8af50e1d592b9eabf1d0a976f8e3
          }
  
 diff --git a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
-index c6a28b78fe1fa350081c889a241c7d891c2cbb30..29b36efda74f2f6d2448337f496bcd6644e487fb 100644
+index fbb062b2e7c3405f620e8b3c3d3e5e4a365ba80b..a1963205db54ee057e1ec731a3f1dac3d44c882e 100644
 --- a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
 @@ -42,7 +42,7 @@ public class ShulkerBoxBlockEntity extends RandomizableContainerBlockEntity impl
@@ -2171,11 +2171,10 @@ index c6a28b78fe1fa350081c889a241c7d891c2cbb30..29b36efda74f2f6d2448337f496bcd66
      private ShulkerBoxBlockEntity.AnimationStatus animationStatus = ShulkerBoxBlockEntity.AnimationStatus.CLOSED;
      private float progress;
 diff --git a/net/minecraft/world/level/block/entity/SignBlockEntity.java b/net/minecraft/world/level/block/entity/SignBlockEntity.java
-index 19cc33503f303c6965c02f37b81531955350706f..69b37395941e9e5380968437e4a75fdc41f89c67 100644
+index 19cc33503f303c6965c02f37b81531955350706f..6827a37732b88a7c0b3be4448c5481f759d01f44 100644
 --- a/net/minecraft/world/level/block/entity/SignBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/SignBlockEntity.java
-@@ -112,5 +112,8 @@ public class SignBlockEntity extends BlockEntity {
-         this.allowOpFeatures = input.getBooleanOr("allow_op_features", false);
+@@ -113,6 +113,9 @@ public class SignBlockEntity extends BlockEntity {
          this.frontText = input.read("front_text", SignText.CODEC).map(this::resolveLines).orElse(SignText.EMPTY);
          this.backText = input.read("back_text", SignText.CODEC).map(this::resolveLines).orElse(SignText.EMPTY);
          this.isWaxed = input.getBooleanOr("is_waxed", false);
@@ -2183,6 +2182,8 @@ index 19cc33503f303c6965c02f37b81531955350706f..69b37395941e9e5380968437e4a75fdc
 +            fun.bm.lophine.carpet.ams.AmsLocationTags.signDataLoaded(serverLevel, this);
 +        }
      }
+ 
+     private SignText resolveLines(final SignText data) {
 @@ -208,6 +211,9 @@ public class SignBlockEntity extends BlockEntity {
          }
  
@@ -2288,7 +2289,7 @@ index c716c0d5760b1dbda035f420003e83e3b61dee14..df11661c5c3d9a0e880b585b1933e9fb
              return function != null ? function.evaluate(this.asState(), pos) : Vec3.ZERO;
          }
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index b410af1f886d6b744cf05c168524cf35f689cfd7..e10a1706b22642f2dfdedffc6679441bb001f272 100644
+index 33dd23201eb1b1aa38d1abe6c947ab34680c0049..31c55104c65542c8b753a21bb0c0a7c8bc749fe8 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -606,6 +606,11 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
@@ -2313,7 +2314,7 @@ index b410af1f886d6b744cf05c168524cf35f689cfd7..e10a1706b22642f2dfdedffc6679441b
                  }
  
                  removeThis.setRemoved();
-@@ -687,6 +695,9 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
+@@ -686,6 +694,9 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
          // Paper start
          this.loadedTicketLevel = true;
          // Paper end

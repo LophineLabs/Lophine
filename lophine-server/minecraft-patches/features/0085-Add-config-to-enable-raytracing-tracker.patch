@@ -18,7 +18,7 @@ index f5601ee683c9daef74ab34c96b70d990ac6cf534..c111f18c9454f02c0a3a294b509a6e99
                      if (this.seenBy.add(player.connection)) {
                          // Paper start - entity tracking events
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 1f72d24878c7e1e9bf1465c75d71f1327f020154..f3248473521a61f0aa21214e1c80c0e3035a10d4 100644
+index 99c6368060c9dee1da271c5d87cfb5940949a557..55b183bbfb0c2bfd2595c84168ece2afaefea7af 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -30,7 +30,7 @@ index 1f72d24878c7e1e9bf1465c75d71f1327f020154..f3248473521a61f0aa21214e1c80c0e3
      // CraftBukkit start
      private static final int CURRENT_LEVEL = 2;
      static boolean isLevelAtLeast(ValueInput input, int level) {
-@@ -6831,4 +6831,48 @@ public abstract class Entity
+@@ -6826,4 +6826,48 @@ public abstract class Entity
      // Leaf end - Lithium - equipment tracking
  
      public boolean shouldTickHot() { return this.tickCount > 20 * 10 && this.isAlive(); } // KioCG
@@ -96,10 +96,10 @@ index 140866de69fb9ad894c486c96e0c4dca280bf111..b6812bc20e6f4f29bc37c39169decab3
      public EntityType(
          final EntityType.EntityFactory<T> factory,
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 2c1220ee842719d030eb47ea7b3cd2e313afeaac..a6f82c8903a7c36f03e91dce529d52e8eae055d6 100644
+index 04007f68ab8b352214f2de76e2270a607f9fbc13..ffa77b7f785bd520485681028dd2ef7303020bca 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -191,6 +191,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -193,6 +193,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          return (org.bukkit.craftbukkit.entity.CraftHumanEntity) super.getBukkitEntity();
      }
      // CraftBukkit end
@@ -107,7 +107,7 @@ index 2c1220ee842719d030eb47ea7b3cd2e313afeaac..a6f82c8903a7c36f03e91dce529d52e8
  
      public Player(final Level level, final GameProfile gameProfile) {
          super(EntityTypes.PLAYER, level);
-@@ -250,6 +251,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -252,6 +253,7 @@ public abstract class Player extends Avatar implements ContainerUser {
  
      @Override
      public void tick() {
@@ -115,7 +115,7 @@ index 2c1220ee842719d030eb47ea7b3cd2e313afeaac..a6f82c8903a7c36f03e91dce529d52e8
          this.noPhysics = this.isSpectator();
          if (this.isSpectator() || this.isPassenger()) {
              this.setOnGround(false);
-@@ -1415,6 +1417,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1424,6 +1426,7 @@ public abstract class Player extends Avatar implements ContainerUser {
          if (this.hasContainerOpen()) {
              this.doCloseContainer();
          }

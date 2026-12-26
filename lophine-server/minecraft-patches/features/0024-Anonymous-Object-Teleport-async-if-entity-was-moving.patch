@@ -13,7 +13,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 8e7b2056fa0494259799c017ef28875427bb3bbf..4fd7341921e6e4b2c8b4d38654bf2a883a307ce5 100644
+index e455c8db6106752c440177bc0d201592e28db8fc..86c37ad83972e3a6e4896a91ffea35ffe37b621c 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -1192,6 +1192,19 @@ public abstract class Entity
@@ -57,10 +57,10 @@ index 8e7b2056fa0494259799c017ef28875427bb3bbf..4fd7341921e6e4b2c8b4d38654bf2a88
              Vec3 movement = this.collide(delta);
              double movementLength = movement.lengthSqr();
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index a177d266f9eda1d29cfc7f8248faa35bc97a3809..8b48f5243ce2ee2fba269ceabcf4e3defdf78774 100644
+index 05114b4cf60cef2dc3a49e59b96de113bbf7796d..7b94adf5ddae9795c5f4538f4688921ac6007e2b 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1581,6 +1581,25 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1586,6 +1586,25 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
      public <T extends Entity> void guardEntityTick(final Consumer<T> tick, final T entity) {
          try {
              tick.accept(entity);

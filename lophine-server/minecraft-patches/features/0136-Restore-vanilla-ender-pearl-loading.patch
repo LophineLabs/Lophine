@@ -5,7 +5,7 @@ Subject: [PATCH] Restore vanilla ender pearl loading
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d47094cfd5de 100644
+index 9a492fa679dffb381a46aac7c1f4426557acec1b..db587642dc8abfb0cecbf6ca0caa86081fdad1bd 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -281,7 +281,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -17,7 +17,7 @@ index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d470
      private boolean postEffectsDirty = true;
      private long timeEntitySatOnShoulder;
      private CompoundTag shoulderEntityLeft = new CompoundTag();
-@@ -757,16 +757,17 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -770,16 +770,17 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      private void saveEnderPearls(final ValueOutput playerOutput) {
          if (!this.enderPearls.isEmpty()) {
@@ -43,7 +43,7 @@ index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d470
                  }
              }
          }
-@@ -1192,6 +1193,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1206,6 +1207,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                          );
                  }
              }
@@ -51,7 +51,7 @@ index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d470
          }
      }
  
-@@ -1467,6 +1469,18 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1481,6 +1483,18 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.gameEvent(GameEvent.ENTITY_DIE); // moved from the top of this method
          // Paper end
  
@@ -70,7 +70,7 @@ index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d470
          // SPIGOT-943 - only call if they have an inventory open
          if (this.containerMenu != this.inventoryMenu) {
              this.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.DEATH); // Paper - Inventory close reason
-@@ -2573,7 +2587,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2601,7 +2615,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
          // would otherwise remain true after respawn / End return and make them permanently invulnerable.
          return (super.isInvulnerableTo(level, source) || this.isChangingDimension() && !this.isFakePlayer() && !source.is(DamageTypes.ENDER_PEARL) || !this.connection.hasClientLoaded())
@@ -79,7 +79,7 @@ index 52b591a2a7db8d6f4f66e2cb7f428022a6d8bd21..c01ab29a987c9adc729293dc88e7d470
          // Paper end - disable player cramming
      }
  
-@@ -3806,11 +3820,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3844,11 +3858,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void registerEnderPearl(final ThrownEnderpearl enderPearl) {

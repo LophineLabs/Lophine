@@ -5,7 +5,7 @@ Subject: [PATCH] Async protocol switching optimization
 
 
 diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
-index 2cd70b595e828db9b03ec038dba76007c938b98e..c0462e5952467504b8a079737a1e7a13b71e57b1 100644
+index b7412ab3ee25bd09449b2e28202eb1a1346dfa05..8cca99c17bdb7d37f7e03237653871d031cae898 100644
 --- a/net/minecraft/network/Connection.java
 +++ b/net/minecraft/network/Connection.java
 @@ -1111,4 +1111,127 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
@@ -137,7 +137,7 @@ index 2cd70b595e828db9b03ec038dba76007c938b98e..c0462e5952467504b8a079737a1e7a13
 +
  }
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index 2d3b0243f061aeaa979ddfc89c0361ecc29edcde..e074fe9eb6a1e6cb30b7de522fcac673dcb81960 100644
+index 6db4fa3041c041de382ce26e0bb52ab571cc9ca9..1fbe6401308e11ff8349b54cb80b5bfaa1a6c090 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 @@ -197,8 +197,9 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
@@ -171,10 +171,10 @@ index 2d3b0243f061aeaa979ddfc89c0361ecc29edcde..e074fe9eb6a1e6cb30b7de522fcac673
  
      @Override
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 6791c60fa0bd27919fa6c733367c77e03187eded..57274430e5c4e422f5241f0a4fc49bb1e64199bd 100644
+index 601ac5a649d58652899b0acde1e5855877938a96..ea62a5742af148691a19e62d019e1f8b6dbe2814 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -2979,7 +2979,13 @@ public class ServerGamePacketListenerImpl
+@@ -2984,7 +2984,13 @@ public class ServerGamePacketListenerImpl
          } // Folia end - rewrite login process - move connection ownership to global region
          this.waitingForSwitchToConfig = true; // Folia - rewrite login process - fix bad ordering of this field write - moved down
          this.send(ClientboundStartConfigurationPacket.INSTANCE);
@@ -188,7 +188,7 @@ index 6791c60fa0bd27919fa6c733367c77e03187eded..57274430e5c4e422f5241f0a4fc49bb1
      }
  
      @Override
-@@ -3861,12 +3867,26 @@ public class ServerGamePacketListenerImpl
+@@ -3866,12 +3872,26 @@ public class ServerGamePacketListenerImpl
          }
  
          final ServerConfigurationPacketListenerImpl listener = new ServerConfigurationPacketListenerImpl(this.server, this.connection, this.createCookie(this.player.clientInformation())); // Paper
@@ -216,11 +216,11 @@ index 6791c60fa0bd27919fa6c733367c77e03187eded..57274430e5c4e422f5241f0a4fc49bb1
  
      @Override
 diff --git a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
-index eae5096f5ce28aa4bbe1cde689cb6de93fe53038..ea0282b3bc72200a394a5681f191914e3b55d859 100644
+index 0280c03c3ac0de50a830944915c29efb4e50a0bc..46a3f6020cb97731f1318690831bcdd67c8d99a8 100644
 --- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
-@@ -436,12 +436,30 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
-     public void handleLoginAcknowledgement(final ServerboundLoginAcknowledgedPacket packet) {
+@@ -437,12 +437,30 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
+         Validate.validState(this.state == ServerLoginPacketListenerImpl.State.PROTOCOL_SWITCHING, "Unexpected login acknowledgement packet"); // Paper - validate before handing off to main
          net.minecraft.network.protocol.PacketUtils.ensureRunningOnSameThread(packet, this, this.server.packetProcessor()); // CraftBukkit
          Validate.validState(this.state == ServerLoginPacketListenerImpl.State.PROTOCOL_SWITCHING, "Unexpected login acknowledgement packet");
 -        this.connection.setupOutboundProtocol(ConfigurationProtocols.CLIENTBOUND);

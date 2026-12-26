@@ -103,7 +103,7 @@ index 2cd24e12a545781acfae24c980d8e56fb7576a0a..5049b58adcc2ff19ed5e74996f025691
          // call init event _before_ scheduling anything
          new RegionizedServerInitEvent().callEvent();
 diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
-index 5a72fa0d72bfdb927293abe921c57f6ae964a6ec..f8344f640f119e3865f2718d1abd0ede9bdb8aa8 100644
+index 67ba9477fd0b8b3941e4367a430a9edf52aa1a9e..3ada005c27cc6e06d8fd8c42293e9f759b3cb71d 100644
 --- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
 +++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
 @@ -49,7 +49,7 @@ public final class TickRegionScheduler {
@@ -275,10 +275,10 @@ index 91f97efee397e6865e92abac9be5f23fba5ddf70..b6f8ab9f07bb81504ff5a84d97a06e90
      // CraftBukkit start
      private final ResourceKey<LevelStem> typeKey;
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 860c6c5ae1941903e7e764155de92de34cf755c4..6ddd64ea90d83890785cb3453c3a4463c6af4016 100644
+index 29c079dff7e1df1b54eadc31683ea35e3c564d0a..7c898accc6ff2715b5b097b37df63b68335904a0 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1749,7 +1749,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1763,7 +1763,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
          ServerLevel origin = this.level();
          ServerPlayer.RespawnConfig respawnConfig = this.getRespawnConfig();
@@ -310,7 +310,7 @@ index 860c6c5ae1941903e7e764155de92de34cf755c4..6ddd64ea90d83890785cb3453c3a4463
  
          // modified based off PlayerList#respawn
  
-@@ -1804,8 +1827,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1818,8 +1841,8 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      // now the respawn logic is complete
  
                      // last, call the function callback
@@ -322,7 +322,7 @@ index 860c6c5ae1941903e7e764155de92de34cf755c4..6ddd64ea90d83890785cb3453c3a4463
                  }
              );
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index 111789b4aca281dd1899dfbcc4e7e0ca36d74b51..2d3b0243f061aeaa979ddfc89c0361ecc29edcde 100644
+index b06f3806d483d7a27e2bba862d7c2ec3acd16a60..6db4fa3041c041de382ce26e0bb52ab571cc9ca9 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 @@ -219,8 +219,23 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis

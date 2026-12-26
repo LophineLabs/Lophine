@@ -111,7 +111,7 @@ index 5a1fcd0a552dfcebff351c408a0403a8017930c1..1cdb3a6292133719b2e6b824ed9f7885
      protected CipherBase(final Cipher cipher) {
          this.cipher = cipher;
 diff --git a/net/minecraft/network/chat/contents/TranslatableContents.java b/net/minecraft/network/chat/contents/TranslatableContents.java
-index b6973f9b48092676029ff58485ec8b8dece7387b..785f5c6f683ffdb73a70afabc42d6c09abb1e1d8 100644
+index c63b7a8bd1c8ce29d2867d33b473bb11fce13eda..ab376327f397a583570ab4bffbf241efb9ef2e0b 100644
 --- a/net/minecraft/network/chat/contents/TranslatableContents.java
 +++ b/net/minecraft/network/chat/contents/TranslatableContents.java
 @@ -28,7 +28,7 @@ import net.minecraft.util.ExtraCodecs;
@@ -124,10 +124,10 @@ index b6973f9b48092676029ff58485ec8b8dece7387b..785f5c6f683ffdb73a70afabc42d6c09
      private static final Codec<Object> ARG_CODEC = Codec.either(PRIMITIVE_ARG_CODEC, ComponentSerialization.CODEC)
          .xmap(
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 48eaad3bf8093d921812a126a9414b23d1fd5bf8..83edcd4c3645bd2a97636598c54dd5eb9e9f7ba4 100644
+index a2317244b127d3f450cb7fd70c0f1ac9029c4e8e..b61e9f834f5f2c04cc5ac6b50586e6e875e59406 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -440,7 +440,7 @@ public class ServerEntity {
+@@ -437,7 +437,7 @@ public class ServerEntity {
          if (this.entity instanceof LivingEntity livingEntity) {
              List<Pair<EquipmentSlot, ItemStack>> slots = Lists.newArrayList();
  
@@ -137,10 +137,10 @@ index 48eaad3bf8093d921812a126a9414b23d1fd5bf8..83edcd4c3645bd2a97636598c54dd5eb
                  if (!itemStack.isEmpty()) {
                      slots.add(Pair.of(slot, itemStack.copy()));
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 10dfe44e7298645c120cc4cd6685febe395068c7..f5679d20870a4fc63cc2331632dd221bdaf31ce0 100644
+index 1771bc0799b52542e3f4d1089e1c2d53b91ac8ef..b4f30fd19ed7ff727c407ad04cfe799b109925e4 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1430,7 +1430,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1444,7 +1444,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
                      this.getInventory().getNonEquipmentItems().set(i, net.minecraft.world.item.ItemStack.EMPTY);
                  }
              }
@@ -150,10 +150,10 @@ index 10dfe44e7298645c120cc4cd6685febe395068c7..f5679d20870a4fc63cc2331632dd221b
                      this.getInventory().equipment.set(value, net.minecraft.world.item.ItemStack.EMPTY);
                  }
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 69ed70e175e3d4602c5cbe5ec8888f9983c9521a..4c32e8e8f1c6c447e97ddb9ffb4f430dc9752e96 100644
+index 358879f44289c2668c2a9fca5f5e5704897d90f4..d8631a0461d31fb7806ed0bd4b4e51de553fa58e 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3099,7 +3099,7 @@ public class ServerGamePacketListenerImpl
+@@ -3106,7 +3106,7 @@ public class ServerGamePacketListenerImpl
                              // SPIGOT-7136 - Allays
                              if (target instanceof net.minecraft.world.entity.animal.allay.Allay || target instanceof net.minecraft.world.entity.animal.equine.AbstractHorse) { // Paper - Fix horse armor desync
                                  ServerGamePacketListenerImpl.this.send(new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(
@@ -287,10 +287,10 @@ index fa537a96eb787cb63730379ef69bae117adef8cd..0649b22b99dc1271c723855cc9d49d41
              ItemStack itemStack = this.equipment.get(slot); // Paper
              if (!itemStack.isEmpty() && !EnchantmentHelper.has(itemStack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index a0b1d00ff3de4f4d53640bf82b8625617690c516..f72fed7cdeee795c6f537c29668b30cc915511be 100644
+index 0548046da75ca351bfb22e604779f9b7b39e7075..2fa9507a46c4f71a11318133da681c8d20f88b35 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -352,7 +352,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -354,7 +354,7 @@ public abstract class Player extends Avatar implements ContainerUser {
      }
  
      private boolean isEquipped(final Item item) {
@@ -361,10 +361,10 @@ index 9c667a09fcea23b4072c0616837b685e256e0462..d170ee3c74d0352fed4044cad9a87c8b
              if (predicate.test(item)) {
                  ItemEnchantments enchantments = item.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index abddc0e17e52cf2dae4aaf2eb5a8879056755f0f..f4612741ae960ccb44e0be283899337fa69c1671 100644
+index 1c283c6fc38e1bf6ffeaa8f61c0cdb3241633a8b..45883044ca260903eb23fb5d1421c884bafa025d 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1955,7 +1955,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1960,7 +1960,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
      public org.bukkit.entity.Entity[] getChunkEntities(int chunkX, int chunkZ) {
          ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices slices = ((ServerLevel)this).moonrise$getEntityLookup().getChunk(chunkX, chunkZ);
          if (slices == null) {
@@ -373,7 +373,7 @@ index abddc0e17e52cf2dae4aaf2eb5a8879056755f0f..f4612741ae960ccb44e0be283899337f
          }
  
          List<org.bukkit.entity.Entity> ret = new java.util.ArrayList<>();
-@@ -1966,7 +1966,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1971,7 +1971,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
              }
          }
  
@@ -414,7 +414,7 @@ index 9d07ab78ce323fd4da0f73d7308be42810e4d36b..4be816c0b8f71d940b2226d8c556c07b
  
          @Override
 diff --git a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
-index 408fcdfff7359ff9e859fec08ac78f524bbfe39c..de3174fb4b2d4c53ab55aef845b339b886c713f2 100644
+index 9eb49de05848dab67b472e30d87169567efc92a8..f6b95b991232949ef582d38b43f521795148303c 100644
 --- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 @@ -49,7 +49,7 @@ public abstract class AbstractFurnaceBlockEntity extends BaseContainerBlockEntit
@@ -427,10 +427,10 @@ index 408fcdfff7359ff9e859fec08ac78f524bbfe39c..de3174fb4b2d4c53ab55aef845b339b8
      private static final int[] SLOTS_FOR_SIDES = new int[]{1};
      public static final int DATA_LIT_DURATION = 1;
 diff --git a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-index 46b879e443ab68a13ed036c48a69c515beb0e2c3..9cb2a7f8435e67cc82de82b68f769403575dbf8b 100644
+index 8efc014688fed96256ea0328fc33e8059f61876b..ba5c6e534661f60727adc684638c0620b6561f8d 100644
 --- a/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
 +++ b/net/minecraft/world/level/saveddata/maps/MapItemSavedData.java
-@@ -365,7 +365,7 @@ public class MapItemSavedData extends SavedData {
+@@ -389,7 +389,7 @@ public class MapItemSavedData extends SavedData {
      // Paper end - Rework map holder tracking
  
      private static boolean hasMapInvisibilityItemEquipped(final Player player) {

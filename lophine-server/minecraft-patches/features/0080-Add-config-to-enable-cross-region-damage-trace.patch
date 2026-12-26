@@ -5,10 +5,10 @@ Subject: [PATCH] Add config to enable cross region damage trace
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index f5679d20870a4fc63cc2331632dd221bdaf31ce0..93c0b808c80b0d95bd8606e81a81544d54ed7586 100644
+index b4f30fd19ed7ff727c407ad04cfe799b109925e4..66881ecb68dd8cd8addf5b9fb407dfdbf109ce73 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1454,6 +1454,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1468,6 +1468,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              this.awardStat(Stats.ENTITY_KILLED_BY.get(killer.getType()));
              killer.awardKillScore(this, source);
              this.createWitherRose(killer);
@@ -22,7 +22,7 @@ index f5679d20870a4fc63cc2331632dd221bdaf31ce0..93c0b808c80b0d95bd8606e81a81544d
          }
  
          this.level().broadcastEntityEvent(this, EntityEvent.DEATH);
-@@ -1468,6 +1475,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1482,6 +1489,24 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.connection.markClientUnloadedAfterDeath();
      }
  

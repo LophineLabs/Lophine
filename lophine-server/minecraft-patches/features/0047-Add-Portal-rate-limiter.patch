@@ -69,7 +69,7 @@ index d047f633c2fc8725ea8a2f6228e65d7d440df9f5..d114a410e99c1ae5ad07bf393388bc51
      // this is copy on write to allow packet processing to iterate safely
      private final CopyOnWriteArrayList<ServerPlayer> localPlayers = new CopyOnWriteArrayList<>();
 diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
-index 97c514673a454b752ab86b944fd143725ca8090d..6f03e31b24564f9b60959d40233cee3f94e2aec9 100644
+index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f32392a807a2f 100644
 --- a/io/papermc/paper/threadedregions/TickRegions.java
 +++ b/io/papermc/paper/threadedregions/TickRegions.java
 @@ -204,6 +204,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
@@ -176,7 +176,7 @@ index ba96f4f0690d3eee31c392bcdb8c9f5f732b4f56..fb07c64e86672b141b62e2f922e4ac96
              }
              // Folia end - region threading
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a49d3df5d9f6112e9386a1b7f988e4118b8b10d6..6d64478745546b4e5b9469f5cc2da1ff224a70bb 100644
+index 01ccfad36ed21631a1b65dc7188e9cddae68f84c..17272df1f2074cfb7c06abab0460addd37f22555 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -334,6 +334,7 @@ public abstract class Entity
@@ -210,7 +210,7 @@ index a49d3df5d9f6112e9386a1b7f988e4118b8b10d6..6d64478745546b4e5b9469f5cc2da1ff
                          profiler.pop();
                      }
                      // Folia end - region threading
-@@ -5089,12 +5100,58 @@ public abstract class Entity
+@@ -5086,12 +5097,58 @@ public abstract class Entity
              || !this.canPortalAsync(destination, takePassengers)) {
              return false;
          }
@@ -269,7 +269,7 @@ index a49d3df5d9f6112e9386a1b7f988e4118b8b10d6..6d64478745546b4e5b9469f5cc2da1ff
              return false;
          }
          // Luminol end
-@@ -5112,6 +5169,9 @@ public abstract class Entity
+@@ -5109,6 +5166,9 @@ public abstract class Entity
          // let's acquire read reference first
          if (!destination.levelUnloadStateLock.acquireRead()) {
              // failed, destination is under unloading process

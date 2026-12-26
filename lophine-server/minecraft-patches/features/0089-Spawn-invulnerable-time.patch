@@ -5,7 +5,7 @@ Subject: [PATCH] Spawn invulnerable time
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 93c0b808c80b0d95bd8606e81a81544d54ed7586..f794e459e3c8a2efedda35c3b723f5038874965f 100644
+index 66881ecb68dd8cd8addf5b9fb407dfdbf109ce73..687f9d05d6ab3bbcf9ced5aed8ae792590fb4ee4 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -249,6 +249,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -16,7 +16,7 @@ index 93c0b808c80b0d95bd8606e81a81544d54ed7586..f794e459e3c8a2efedda35c3b723f503
      private ChatVisiblity chatVisibility = ChatVisiblity.FULL;
      public ParticleStatus particleStatus = ParticleStatus.ALL;
      private boolean canChatColor = true;
-@@ -900,6 +901,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -913,6 +914,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.connection.tickClientLoadTimeout();
          this.gameMode.tick();
          this.wardenSpawnTracker.tick();
@@ -24,7 +24,7 @@ index 93c0b808c80b0d95bd8606e81a81544d54ed7586..f794e459e3c8a2efedda35c3b723f503
          if (this.damageCooldownTime > 0) {
              this.damageCooldownTime--;
          }
-@@ -1538,6 +1540,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1552,6 +1554,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              return false;
          }
  

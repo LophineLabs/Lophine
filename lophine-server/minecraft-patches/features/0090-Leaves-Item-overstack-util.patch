@@ -38,10 +38,10 @@ index 465268835e2fb91204b16e2d859628050022b403..8055657581041124a5ab0130f9d3b90f
          if (count > maxAllowedCount) {
              throw TOO_MANY_ITEMS.create(maxAllowedCount, prototypeItemStack.getDisplayName());
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index d4a0b80de694a73625f78b4a04b2bea5ac21faff..8bc54b1e4830e86b48eb3c6e00691004dcaaf5c1 100644
+index 435d85493eea68407191995982e3208a52018915..e085f55acf4e1955957bfed6884ff6e8597bf199 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3305,7 +3305,7 @@ public class ServerGamePacketListenerImpl
+@@ -3312,7 +3312,7 @@ public class ServerGamePacketListenerImpl
                                              } else if (slot.mayPlace(cursor)) {
                                                  if (ItemStack.isSameItemSameComponents(clickedItem, cursor)) {
                                                      int toPlace = packet.buttonNum() == 0 ? cursor.getCount() : 1;
@@ -50,7 +50,7 @@ index d4a0b80de694a73625f78b4a04b2bea5ac21faff..8bc54b1e4830e86b48eb3c6e00691004
                                                      toPlace = Math.min(toPlace, slot.container.getMaxStackSize() - clickedItem.getCount());
                                                      if (toPlace == 1) {
                                                          action = InventoryAction.PLACE_ONE;
-@@ -3341,7 +3341,7 @@ public class ServerGamePacketListenerImpl
+@@ -3348,7 +3348,7 @@ public class ServerGamePacketListenerImpl
                                                  }
                                              } else if (ItemStack.isSameItemSameComponents(cursor, clickedItem)) {
                                                  if (clickedItem.getCount() >= 0) {
@@ -59,7 +59,7 @@ index d4a0b80de694a73625f78b4a04b2bea5ac21faff..8bc54b1e4830e86b48eb3c6e00691004
                                                          // As of 1.5, this is result slots only
                                                          action = InventoryAction.PICKUP_ALL;
                                                      }
-@@ -3558,6 +3558,7 @@ public class ServerGamePacketListenerImpl
+@@ -3565,6 +3565,7 @@ public class ServerGamePacketListenerImpl
                          this.player.containerMenu.broadcastFullState();
                      } else {
                          this.player.containerMenu.broadcastChanges();
@@ -67,7 +67,7 @@ index d4a0b80de694a73625f78b4a04b2bea5ac21faff..8bc54b1e4830e86b48eb3c6e00691004
                      }
                      if (packet.buttonNum() == Inventory.SLOT_OFFHAND && this.player.containerMenu != this.player.inventoryMenu) this.player.containerSynchronizer.sendOffHandSlotChange(); // Paper - update offhand data when the player is clicking in an inventory not their own as the sychronizer does not include offhand slots
                      if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
-@@ -3669,7 +3670,7 @@ public class ServerGamePacketListenerImpl
+@@ -3676,7 +3677,7 @@ public class ServerGamePacketListenerImpl
              }
  
              boolean validSlot = packet.slotNum() >= 1 && packet.slotNum() <= 45;
@@ -76,7 +76,7 @@ index d4a0b80de694a73625f78b4a04b2bea5ac21faff..8bc54b1e4830e86b48eb3c6e00691004
              if (drop || (validSlot && !ItemStack.matches(this.player.inventoryMenu.getSlot(packet.slotNum()).getItem(), packet.itemStack()))) { // Insist on valid slot
                  // CraftBukkit start - Call click event
                  org.bukkit.inventory.InventoryView inventory = this.player.inventoryMenu.getBukkitView();
-@@ -3711,6 +3712,7 @@ public class ServerGamePacketListenerImpl
+@@ -3718,6 +3719,7 @@ public class ServerGamePacketListenerImpl
                  this.player.inventoryMenu.getSlot(packet.slotNum()).setByPlayer(itemStack);
                  this.player.inventoryMenu.setRemoteSlot(packet.slotNum(), itemStack);
                  this.player.inventoryMenu.broadcastChanges();
@@ -448,7 +448,7 @@ index 6107e6a889f2823f4cd8ee0fc874a150041cbcde..53b7a0dcf912b571773e316662d41c09
              }
          };
 diff --git a/net/minecraft/world/level/block/CrafterBlock.java b/net/minecraft/world/level/block/CrafterBlock.java
-index 35aafd51eb16a317c0fda06a7186d59cb263de30..d95ae36d4924bfb78142749d0e3bd73b52b16f1e 100644
+index afda399e9fe134ee3a7a0e57d7a1b9591393f01d..f094728ab06614a4dd39cf2c9c8829eeece332e9 100644
 --- a/net/minecraft/world/level/block/CrafterBlock.java
 +++ b/net/minecraft/world/level/block/CrafterBlock.java
 @@ -196,7 +196,7 @@ public class CrafterBlock extends BaseEntityBlock {
@@ -487,7 +487,7 @@ index d8dc1961ffa7061e9fa42ed2b7a807bc22f526b0..07ade480f65f4df115276cfcdd9cc4fe
      }
  
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index 139a12ca91fc0344beff8b54aeb4b85438f93257..fa18df91b73925ef3f0d9c4cc27530fc944c245f 100644
+index 551964b5bf604176936babeea8ae88dca02b4ad4..a559ce6ea013fd4bd22fa33d492372d46387c204 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -134,7 +134,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen

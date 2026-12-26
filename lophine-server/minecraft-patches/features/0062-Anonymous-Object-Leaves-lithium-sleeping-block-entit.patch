@@ -346,7 +346,7 @@ index 6e08d50794c4af4405f3e164a3fd46f376b3f78f..942c985ff067f163b4d4434625e71c90
  
      int getContainerSize();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 081c130b338e8a8352ff2b74ce0259b379a58a3a..cc639599ddaac1bcf7de96012e24e5d68a30d63b 100644
+index 17272df1f2074cfb7c06abab0460addd37f22555..be789a4d5f67faf40eae7cc8d68e040486b11bce 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -367,7 +367,7 @@ index 081c130b338e8a8352ff2b74ce0259b379a58a3a..cc639599ddaac1bcf7de96012e24e5d6
      private final VecDeltaCodec packetPositionCodec = new VecDeltaCodec();
      public boolean needsSync;
      public boolean syncPosition;
-@@ -6562,6 +6562,13 @@ public abstract class Entity
+@@ -6557,6 +6557,13 @@ public abstract class Entity
      @Override
      public void setLevelCallback(final EntityInLevelCallback levelCallback) {
          this.levelCallback = levelCallback;
@@ -381,7 +381,7 @@ index 081c130b338e8a8352ff2b74ce0259b379a58a3a..cc639599ddaac1bcf7de96012e24e5d6
      }
  
      @Override
-@@ -6794,6 +6801,13 @@ public abstract class Entity
+@@ -6789,6 +6796,13 @@ public abstract class Entity
          return ((ServerLevel) this.level()).isPositionEntityTicking(this.blockPosition());
      }
      // Paper end
@@ -1096,10 +1096,10 @@ index f237cb01d254b484eb60bacab111827674a7c742..4bcef8867deaf4d09f4acc70802c82c7
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 981f3a356ca9e284329da1a3250e4f9a8e260626..abddc0e17e52cf2dae4aaf2eb5a8879056755f0f 100644
+index eb3583b6a9beb52a04ec9ba332ab190082be58ab..1c283c6fc38e1bf6ffeaa8f61c0cdb3241633a8b 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -2311,4 +2311,19 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -2316,4 +2316,19 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          return this.moonrise$getEntityLookup().getEntityCount(); // Paper - rewrite chunk system
      }
      // Paper end - allow patching this logic
@@ -2074,7 +2074,7 @@ index c669d0ad531fc43bb7799bd011ed73ccf7b6244a..9256c6ba701e5a9daa524e710eef8b9d
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index bdfce5533041d609f6ee94c888a6298a138a4e92..139a12ca91fc0344beff8b54aeb4b85438f93257 100644
+index b1189f65e269344c2388c5295cc1b82380418d29..551964b5bf604176936babeea8ae88dca02b4ad4 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -28,7 +28,7 @@ import net.minecraft.world.level.storage.ValueOutput;

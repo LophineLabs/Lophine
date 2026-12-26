@@ -6,10 +6,10 @@ Subject: [PATCH] Fix riding statistics desync
 Referred to: https://github.com/CraftCanvasMC/Canvas/commit/057175b0c10d5a4d1d9059fd9d077750c32633b2
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 4a5b86d124c3931ee197a549ab868e78527d04ba..5eaaba12f891aac3077b73c23822bbd4e15923ba 100644
+index fc13074d23f0fe443df7cfcfe217c63f871562c1..29c079dff7e1df1b54eadc31683ea35e3c564d0a 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -2588,7 +2588,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2603,7 +2603,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          }
      }
  
@@ -19,7 +19,7 @@ index 4a5b86d124c3931ee197a549ab868e78527d04ba..5eaaba12f891aac3077b73c23822bbd4
              int distance = Math.round((float)Math.sqrt(dx * dx + dy * dy + dz * dz) * 100.0F);
              Entity vehicle = this.getVehicle();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index cc6a002b2d1b039c81b3d43eef361232d892775d..8e7b2056fa0494259799c017ef28875427bb3bbf 100644
+index a52beb9c885bd5c4121f69cdd1ddaf5a27007de4..e455c8db6106752c440177bc0d201592e28db8fc 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -4322,7 +4322,13 @@ public abstract class Entity

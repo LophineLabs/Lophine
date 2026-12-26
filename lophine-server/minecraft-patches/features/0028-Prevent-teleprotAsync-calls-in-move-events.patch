@@ -5,10 +5,10 @@ Subject: [PATCH] Prevent teleprotAsync calls in move events
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 2c6430edf2f112e1cfa19e510f640ad590d588c7..3a039f43ee812751725693503a947de1042d1a6a 100644
+index 914a47b780b84087274b7e925b0fdec0155a8050..be0c109f036486af42756cb67846456f02e6459a 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -741,7 +741,9 @@ public class ServerGamePacketListenerImpl
+@@ -744,7 +744,9 @@ public class ServerGamePacketListenerImpl
  
                      Location oldTo = to.clone();
                      PlayerMoveEvent event = new PlayerMoveEvent(player, from, to);
@@ -18,7 +18,7 @@ index 2c6430edf2f112e1cfa19e510f640ad590d588c7..3a039f43ee812751725693503a947de1
  
                      // If the event is cancelled we move the player back to their old location.
                      if (event.isCancelled()) {
-@@ -1778,7 +1780,9 @@ public class ServerGamePacketListenerImpl
+@@ -1783,7 +1785,9 @@ public class ServerGamePacketListenerImpl
  
                          Location oldTo = to.clone();
                          PlayerMoveEvent event = new PlayerMoveEvent(player, from, to);
@@ -29,10 +29,10 @@ index 2c6430edf2f112e1cfa19e510f640ad590d588c7..3a039f43ee812751725693503a947de1
                          // If the event is cancelled we move the player back to their old location.
                          if (event.isCancelled()) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 76c32c8cf65cbb827c6560135b4438e17d1e89dd..82dd6315c433d889be0f6021e65bbe5f417777e7 100644
+index 414eac0ad00b7b89a5b16e97bf376fbf50328a14..f5c60fbce9daf48fa5ec2be0f88bb5b489dd42c5 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -4624,12 +4624,25 @@ public abstract class Entity
+@@ -4625,12 +4625,25 @@ public abstract class Entity
              teleportTarget.cause(), teleportFlags, teleportComplete
          );
      }

@@ -8,10 +8,10 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves)
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index a54d7f0d023ab674879619b1f6a84b3f71795f9c..10252f5e475c70272302c58e2c36c14981589a9c 100644
+index cb06b1f2df45f7c51312e252cad1843e3ecd8fcc..14f5fc438a3e75b2827f4edfd4ecb8685c460c17 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-@@ -352,7 +352,7 @@ public final class RegionizedWorldData {
+@@ -346,7 +346,7 @@ public final class RegionizedWorldData {
      // Luminol end
      // connections
      private static final Connection[] EMPTY_CONNECTION_ARRAY = new Connection[0];
@@ -33,7 +33,7 @@ index b938e10fe5b5f3aae1d18ee769827535ed543a9c..7f2ff55dbcc2f8e259590d9a4d1c7eea
          Map<PlayerAdvancements.TriggerInstanceKey, T> listenersForType = advancements.getTriggerMapForType(this);
          if (listenersForType != null && !listenersForType.isEmpty()) {
 diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
-index 38dc1c6cf8011ae26b54cdb6a0c1a59cc7eb909a..75d3623705dfc5f68984966fba87fe452b2f6afa 100644
+index 52e977a598bc7e0de5ba1d936bf611b1259cd1ae..d41146619455da2dfc95ee9d09fd4526b87161e1 100644
 --- a/net/minecraft/network/Connection.java
 +++ b/net/minecraft/network/Connection.java
 @@ -73,7 +73,7 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
@@ -46,7 +46,7 @@ index 38dc1c6cf8011ae26b54cdb6a0c1a59cc7eb909a..75d3623705dfc5f68984966fba87fe45
      private final java.util.concurrent.atomic.AtomicBoolean disconnectionHandled = new java.util.concurrent.atomic.AtomicBoolean(false); // Folia - region threading - may be called concurrently during configuration stage
      private int receivedPackets;
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 65a51655e7b477768e56fd30e0cb6fc201d690aa..cb360e27aab17bc686443b07a7d87f2410b42f54 100644
+index 3d5a8fe3a63240d7042b700373b9de7ec09dc937..ab5c3a7eed850d7db8fcc0f3edbbd2c597c1b1c1 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -293,6 +293,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -254,7 +254,7 @@ index 3021b70b941ed09c5c58b98d30830a2279b8339c..d289f59475b617ae527d123239297f69
      }
  }
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index 9449442dce99538d87c06599a916b97cf1618e08..7d289b6fe9e91e4335fd6f4072dd2adbbdc38859 100644
+index 6e15644f09494d4b6a3b2044d46487b052d99470..5089e12674bf5c4c8422acd2808c0e7dadc7fdfe 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -230,6 +230,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
@@ -275,7 +275,7 @@ index 9449442dce99538d87c06599a916b97cf1618e08..7d289b6fe9e91e4335fd6f4072dd2adb
          LOGGER.info("Default game type: {}", properties.gameMode.get());
          // Paper start - Unix domain socket support
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index ef8c1e81327dd3dd3535bb86920f2522f00b0b35..8e7029b560a99003858f09319f89a04f9c458bbb 100644
+index c111f18c9454f02c0a3a294b509a6e99a51c467b..03f47f40293edc35cd7eb978bf6d5c437e4c01a5 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -971,7 +971,7 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
@@ -301,7 +301,7 @@ index ef8c1e81327dd3dd3535bb86920f2522f00b0b35..8e7029b560a99003858f09319f89a04f
                  }
              }
          }
-@@ -1442,6 +1449,13 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+@@ -1444,6 +1451,13 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
                      }
                  } else {
                      this.removePlayer(player);
@@ -316,7 +316,7 @@ index ef8c1e81327dd3dd3535bb86920f2522f00b0b35..8e7029b560a99003858f09319f89a04f
              }
          }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 3ecc92e2eee659dc56d7eadff6dc3b06dd1f1801..54cfbd686e4677cae0387e81ad10eb3e5f5ee5d0 100644
+index f29ac24dd65aba0079e9b2403f19c03c131e6267..81f057c74d75a70ce2a5b4f2ae3183205a384575 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -246,6 +246,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -360,7 +360,7 @@ index 3ecc92e2eee659dc56d7eadff6dc3b06dd1f1801..54cfbd686e4677cae0387e81ad10eb3e
                  if (player.isReceivingWaypoints()) {
                      ServerLevel.this.getWaypointManager().addPlayer(player);
                  }
-@@ -3424,6 +3437,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3423,6 +3436,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              ServerLevel.this.getChunkSource().removeEntity(entity);
              if (entity instanceof ServerPlayer player) {
                  ServerLevel.this.players.remove(player);
@@ -373,7 +373,7 @@ index 3ecc92e2eee659dc56d7eadff6dc3b06dd1f1801..54cfbd686e4677cae0387e81ad10eb3e
                  ServerLevel.this.updateSleepingPlayerList();
              }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 778ee948a58f191efb8f1f4690dd98fde8a1b173..f1962c565a7782414f5d2e2e977f3da87a18c422 100644
+index 6d764fb5f87bd694ce261dd7cf7034f8e70805ff..a8ab4c0ad3a213a17706594cdb3dcfcb46638f10 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -236,7 +236,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -397,7 +397,7 @@ index 778ee948a58f191efb8f1f4690dd98fde8a1b173..f1962c565a7782414f5d2e2e977f3da8
      private @Nullable Vec3 levitationStartPos;
      private int levitationStartTime;
      private boolean disconnected;
-@@ -1496,7 +1496,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1510,7 +1510,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
      // Lophine End - Cross Region Damage trace
  
@@ -406,7 +406,7 @@ index 778ee948a58f191efb8f1f4690dd98fde8a1b173..f1962c565a7782414f5d2e2e977f3da8
          AABB aabb = new AABB(this.blockPosition()).inflate(32.0, 10.0, 32.0);
          this.level()
              .getEntitiesOfClass(Mob.class, aabb, EntitySelector.NO_SPECTATORS)
-@@ -2205,6 +2205,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2233,6 +2233,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.lastSentHealth = -1.0F;
          this.lastSentFood = -1;
          this.teleportSpectators(transition, oldLevel);
@@ -419,10 +419,10 @@ index 778ee948a58f191efb8f1f4690dd98fde8a1b173..f1962c565a7782414f5d2e2e977f3da8
          org.bukkit.event.player.PlayerChangedWorldEvent changeEvent = new org.bukkit.event.player.PlayerChangedWorldEvent(this.getBukkitEntity(), oldLevel.getWorld());
          this.level().getCraftServer().getPluginManager().callEvent(changeEvent);
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 0a0044615af980c664e6a50eaa46d2a3a659791d..ba5c5a9cbe05bdbad51855d77b1e7e6e2ea62cc1 100644
+index 8042d7c54faa7f750c79f64d8adc418e171a7925..f296032b01a024c889a537429d64ade78ea334e3 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3981,7 +3981,7 @@ public class ServerGamePacketListenerImpl
+@@ -3996,7 +3996,7 @@ public class ServerGamePacketListenerImpl
      }
  
      @Deprecated @io.papermc.paper.annotation.DoNotUse // Paper - Add PlayerLoadedWorldEvent
@@ -584,7 +584,7 @@ index 70decf0442f7cee16547a78e3461d263f33ace5a..4d1faa20e299f125a5f59f9cdae2710d
  
      public @Nullable ServerPlayer getPlayer(final String playerName) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 06fbfe6b347a496828027d121b3c0486b296aa6c..7889127e0b89c55c6ecc32fc226f8ce95c456a70 100644
+index 55b183bbfb0c2bfd2595c84168ece2afaefea7af..1a9a6f0dad660af540a50f3c8d9684a487ecc014 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -1309,7 +1309,7 @@ public abstract class Entity
@@ -605,7 +605,7 @@ index 06fbfe6b347a496828027d121b3c0486b296aa6c..7889127e0b89c55c6ecc32fc226f8ce9
          // Paper start - optimise collisions
          final boolean xZero = movement.x == 0.0;
          final boolean yZero = movement.y == 0.0;
-@@ -6085,7 +6085,7 @@ public abstract class Entity
+@@ -6081,7 +6081,7 @@ public abstract class Entity
          return MoveSimulationType.AUTHORITATIVE_SIDE;
      }
  
@@ -670,10 +670,10 @@ index c28cdce1bf66df8dca74cbf4e4b265b9fe386b4d..05cd7c0fb6e91f5f77d543d22b535d1b
          if (!this.level().isClientSide()) {
              boolean wasUsingItem = this.isUsingItem();
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 3de1e8c6f51dbfa3f4ccadeb0cc08642398e90e0..84109460c012d23fb27bfbbd3fbe786c13052f71 100644
+index ffa77b7f785bd520485681028dd2ef7303020bca..8a336a230bb432d422a7e52fb73601e963a109a8 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
-@@ -160,7 +160,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -162,7 +162,7 @@ public abstract class Player extends Avatar implements ContainerUser {
      protected FoodData foodData = new FoodData();
      protected int jumpTriggerTime;
      public int takeXpDelay;
@@ -682,7 +682,7 @@ index 3de1e8c6f51dbfa3f4ccadeb0cc08642398e90e0..84109460c012d23fb27bfbbd3fbe786c
      protected boolean wasUnderwater;
      private final Abilities abilities = new Abilities();
      public int experienceLevel = 0;
-@@ -171,7 +171,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -173,7 +173,7 @@ public abstract class Player extends Avatar implements ContainerUser {
      private int lastLevelUpTime;
      public GameProfile gameProfile;
      private boolean reducedDebugInfo;
@@ -691,7 +691,7 @@ index 3de1e8c6f51dbfa3f4ccadeb0cc08642398e90e0..84109460c012d23fb27bfbbd3fbe786c
      private final ItemCooldowns cooldowns = this.createItemCooldowns();
      private Optional<GlobalPos> lastDeathLocation = Optional.empty();
      protected final List<Identifier> postEffects = new ArrayList<>();
-@@ -351,6 +351,12 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -316,6 +316,12 @@ public abstract class Player extends Avatar implements ContainerUser {
          this.updatePlayerPose();
      }
  
@@ -704,7 +704,7 @@ index 3de1e8c6f51dbfa3f4ccadeb0cc08642398e90e0..84109460c012d23fb27bfbbd3fbe786c
      @Override
      protected float getMaxHeadRotationRelativeToBody() {
          return this.isBlocking() ? 15.0F : super.getMaxHeadRotationRelativeToBody();
-@@ -608,7 +614,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -580,7 +586,7 @@ public abstract class Player extends Avatar implements ContainerUser {
      public void removeEntitiesOnShoulder() {
      }
  
@@ -713,7 +713,7 @@ index 3de1e8c6f51dbfa3f4ccadeb0cc08642398e90e0..84109460c012d23fb27bfbbd3fbe786c
          entity.playerTouch(this);
      }
  
-@@ -1307,7 +1313,7 @@ public abstract class Player extends Avatar implements ContainerUser {
+@@ -1279,7 +1285,7 @@ public abstract class Player extends Avatar implements ContainerUser {
              // Paper end - Configurable sprint interruption on attack
          }
  

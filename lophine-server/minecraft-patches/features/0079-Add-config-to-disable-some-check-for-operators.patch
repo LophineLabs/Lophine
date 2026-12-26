@@ -5,7 +5,7 @@ Subject: [PATCH] Add config to disable some check for operators
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 4c32e8e8f1c6c447e97ddb9ffb4f430dc9752e96..d4a0b80de694a73625f78b4a04b2bea5ac21faff 100644
+index d8631a0461d31fb7806ed0bd4b4e51de553fa58e..435d85493eea68407191995982e3208a52018915 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -411,7 +411,7 @@ public class ServerGamePacketListenerImpl
@@ -26,7 +26,7 @@ index 4c32e8e8f1c6c447e97ddb9ffb4f430dc9752e96..d4a0b80de694a73625f78b4a04b2bea5
                      // LOGGER.warn("{} was kicked for floating a vehicle too long!", this.player.getPlainTextName()); // Paper - Logging moved to net.minecraft.server.network.ServerCommonPacketListenerImpl.disconnect()
                      this.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.flyingVehicle, org.bukkit.event.player.PlayerKickEvent.Cause.FLYING_VEHICLE); // Paper - use configurable kick message & kick event cause
                      return true;
-@@ -685,7 +685,7 @@ public class ServerGamePacketListenerImpl
+@@ -689,7 +689,7 @@ public class ServerGamePacketListenerImpl
                  zDist = targetZ - vehicle.getZ();
                  movedDist = xDist * xDist + yDist * yDist + zDist * zDist;
                  boolean fail = false;
@@ -35,7 +35,7 @@ index 4c32e8e8f1c6c447e97ddb9ffb4f430dc9752e96..d4a0b80de694a73625f78b4a04b2bea5
                      fail = true;
                      LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", vehicle.getPlainTextName(), this.player.getPlainTextName(), Math.sqrt(movedDist));
                  }
-@@ -1656,7 +1656,7 @@ public class ServerGamePacketListenerImpl
+@@ -1663,7 +1663,7 @@ public class ServerGamePacketListenerImpl
                              // Paper start - Add fail move event
                              io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY,
                                  targetX, targetY, targetZ, targetYRot, targetXRot, true);
@@ -44,7 +44,7 @@ index 4c32e8e8f1c6c447e97ddb9ffb4f430dc9752e96..d4a0b80de694a73625f78b4a04b2bea5
                              if (event.getLogWarning())
                              LOGGER.warn("{} moved too quickly! {},{},{}", this.player.getPlainTextName(), xDist, yDist, zDist);
                              this.teleport(this.player.getX(), this.player.getY(), this.player.getZ(), this.player.getYRot(), this.player.getXRot());
-@@ -1723,7 +1723,7 @@ public class ServerGamePacketListenerImpl
+@@ -1730,7 +1730,7 @@ public class ServerGamePacketListenerImpl
                      // Paper start - Add fail move event
                      io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_WRONGLY,
                          targetX, targetY, targetZ, targetYRot, targetXRot, true);

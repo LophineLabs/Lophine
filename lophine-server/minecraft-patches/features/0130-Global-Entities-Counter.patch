@@ -5,10 +5,10 @@ Subject: [PATCH] Global Entities Counter
 
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index de25cf15b00cdb00b9283d7430d1ee7b27259b2f..3d86e6c37c1231410b57671e193576156176fc04 100644
+index e82766cac3df1b863b5458fa707e68a891d71adb..6359a83d34a38206e136a0103b1733c155fc7bba 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-@@ -503,6 +503,9 @@ public final class RegionizedWorldData {
+@@ -497,6 +497,9 @@ public final class RegionizedWorldData {
      // Environment attribute system
      public Reference2ObjectOpenHashMap<EnvironmentAttribute<?>, EnvironmentAttributeSystem.ValueSampler<?>> attributeSamplers;
  
@@ -18,7 +18,7 @@ index de25cf15b00cdb00b9283d7430d1ee7b27259b2f..3d86e6c37c1231410b57671e19357615
      public final TickRegions.TickRegionData regionData;
  
      public RegionizedWorldData(final ServerLevel world, final TickRegions.TickRegionData regionData) {
-@@ -519,6 +522,15 @@ public final class RegionizedWorldData {
+@@ -513,6 +516,15 @@ public final class RegionizedWorldData {
          this.turbo = new io.papermc.paper.redstone.RedstoneWireTurbo((RedstoneWireBlock)Blocks.REDSTONE_WIRE);
          this.regionData = regionData;
  
@@ -99,7 +99,7 @@ index c1ba9f45837a718099461d8e1a84c3dfc2468489..021ff2785ddd8a88376ee2f9e47f79d9
                  NaturalSpawner.spawnForChunk(this.level, chunk, spawnCookie, spawningCategories);
              }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index a3e0ac25242d220017f690d8fb2ade0eb6d8ca74..2f9c3057e0fcb93bd6eaf482efba078cf665be42 100644
+index 3b4fd9d5c132c6736589677c9605ca27e3a186cc..bb6c0ff2726bccb640a94a1b4bed0927e8817c82 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -834,6 +834,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet

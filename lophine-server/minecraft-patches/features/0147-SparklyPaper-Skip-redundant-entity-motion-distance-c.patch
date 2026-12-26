@@ -9,10 +9,10 @@ Original project: https://github.com/SparklyPower/SparklyPaper
 Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0101-SparklyPaper-Skip-distanceToSqr-call-in-ServerEntity.patch
 
 diff --git a/net/minecraft/server/level/ServerEntity.java b/net/minecraft/server/level/ServerEntity.java
-index 83edcd4c3645bd2a97636598c54dd5eb9e9f7ba4..fe69c486b5d51b310f9ee80ab2f87858b99da24c 100644
+index b61e9f834f5f2c04cc5ac6b50586e6e875e59406..394077b6f3a0ad536fabc3c972c902c7e3da2e5b 100644
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -195,7 +195,11 @@ public class ServerEntity {
+@@ -197,7 +197,11 @@ public class ServerEntity {
  
                  if (this.entity.needsSync || this.trackDelta || this.entity instanceof LivingEntity livingEntity && livingEntity.isFallFlying()) {
                      Vec3 movement = this.entity.getDeltaMovement();
