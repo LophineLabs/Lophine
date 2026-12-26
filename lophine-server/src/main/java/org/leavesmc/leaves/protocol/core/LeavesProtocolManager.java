@@ -36,6 +36,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 public class LeavesProtocolManager {
@@ -47,6 +49,7 @@ public class LeavesProtocolManager {
     private static final Map<Class<? extends LeavesCustomPayload>, Identifier> IDS = new HashMap<>();
     private static final Map<Class<? extends LeavesCustomPayload>, StreamCodec<? super RegistryFriendlyByteBuf, LeavesCustomPayload>> CODECS = new HashMap<>();
     private static final Map<Identifier, StreamCodec<? super RegistryFriendlyByteBuf, LeavesCustomPayload>> ID2CODEC = new HashMap<>();
+    private static final Map<Identifier, DecodeWarnings> DECODE_WARNINGS = new ConcurrentHashMap<>();
 
     private static final Map<String, BytebufReceiverInvokerHolder> STRICT_BYTEBUF_RECEIVERS = new HashMap<>();
     private static final Map<String, BytebufReceiverInvokerHolder> NAMESPACED_BYTEBUF_RECEIVERS = new HashMap<>();
@@ -226,19 +229,56 @@ public class LeavesProtocolManager {
         if (codec == null) {
             return null;
         }
+        int size = buf.readableBytes();
         try {
             var payload = codec.decode(ProtocolUtils.decorate(buf));
             if (!buf.isReadable()) {
                 return payload;
             }
-            LOGGER.warn("Rejected malformed Leaves payload {} with trailing data ({} B)", location, buf.readableBytes());
         } catch (Exception e) {
-            LOGGER.warn("Rejected malformed Leaves payload {} ({})", location, e.getClass().getSimpleName());
-            LOGGER.debug("Failed to decode Leaves payload {}", location, e);
+            return reject(location, buf, size, e);
         }
+        return reject(location, buf, size, null);
+    }
+
+    private static LeavesCustomPayload reject(Identifier location, FriendlyByteBuf buf, int size, Exception failure) {
         // A custom payload occupies the rest of this packet frame. PacketDecoder rejects any unread bytes.
-        buf.skipBytes(buf.readableBytes());
+        int remaining = buf.readableBytes();
+        buf.skipBytes(remaining);
+        // Only registered channels reach this point. A client may retry every overlay refresh.
+        long suppressed = DECODE_WARNINGS.computeIfAbsent(location, ignored -> new DecodeWarnings()).record(System.nanoTime());
+        if (suppressed >= 0) {
+            if (failure == null) {
+                LOGGER.warn("Rejected malformed Leaves payload {} ({} trailing bytes of {}, {} warnings suppressed)",
+                        location, remaining, size, suppressed);
+            } else {
+                StackTraceElement[] trace = failure.getStackTrace();
+                LOGGER.warn("Rejected malformed Leaves payload {} ({} at {}, read {}/{} B, {} warnings suppressed)",
+                        location, failure.getClass().getSimpleName(), trace.length == 0 ? "unknown" : trace[0],
+                        size - remaining, size, suppressed);
+            }
+        }
+        if (failure != null) LOGGER.debug("Failed to decode Leaves payload {}", location, failure);
         return INVALID_PAYLOAD;
+    }
+
+    static final class DecodeWarnings {
+        private static final long INTERVAL = TimeUnit.MINUTES.toNanos(1);
+        private long lastWarning;
+        private long suppressed;
+        private boolean logged;
+
+        synchronized long record(long now) {
+            if (logged && now - lastWarning < INTERVAL) {
+                suppressed++;
+                return -1;
+            }
+            logged = true;
+            lastWarning = now;
+            long count = suppressed;
+            suppressed = 0;
+            return count;
+        }
     }
 
     public static void encode(FriendlyByteBuf buf, LeavesCustomPayload payload) {

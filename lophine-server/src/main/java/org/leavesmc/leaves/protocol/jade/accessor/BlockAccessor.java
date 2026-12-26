@@ -127,7 +127,7 @@ public class BlockAccessor extends Accessor<BlockHitResult> {
                 SyncData::showDetails,
                 BlockHitResult.STREAM_CODEC,
                 SyncData::hit,
-                ItemStack.OPTIONAL_STREAM_CODEC,
+                JadeCodec.BLOCK_REPRESENTATION,
                 SyncData::serversideRep,
                 JadeCodec.REQUEST_DATA,
                 SyncData::data,
