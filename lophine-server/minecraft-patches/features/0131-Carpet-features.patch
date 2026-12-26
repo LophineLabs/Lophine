@@ -4232,7 +4232,7 @@ index 5f9dbdc854296041d19566ec48ab9f8ac2e3ae4b..71d184614e2ba7aa67fa757ac6ba4546
      }
  
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 56c592e2dc62d21e4a977221b00dac6046a07583..2b16ec91f536bc6b96371360510f75ac65b91655 100644
+index 56c592e2dc62d21e4a977221b00dac6046a07583..1d003706c47445b2d7ae9585f887fc105cc4c632 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -275,6 +275,9 @@ public class ServerGamePacketListenerImpl
@@ -4462,13 +4462,16 @@ index 56c592e2dc62d21e4a977221b00dac6046a07583..2b16ec91f536bc6b96371360510f75ac
          if (this.hasClientLoaded()) {
              BlockPos pos = packet.getPos();
              this.player.resetLastActionTime();
-@@ -2136,7 +2220,8 @@ public class ServerGamePacketListenerImpl
+@@ -2140,7 +2224,12 @@ public class ServerGamePacketListenerImpl
  
                      return;
                  case RELEASE_USE_ITEM:
--                    this.player.releaseUsingItem();
 +                    if (this.player.carpetActionPack.isContinuousUseActive()) return; // Lophine - Carpet owns the held use action
-+                    carpet.script.external.ScarpetNativeEvents.releaseItem(this.player);
++                    // Keep the direct call here for CraftEngine's item use hook.
++                    final InteractionHand releasedHand = this.player.getUsedItemHand();
++                    final ItemStack releasedStack = this.player.getUseItem().copy();
+                     this.player.releaseUsingItem();
++                    carpet.script.CarpetEventServer.Event.PLAYER_RELEASED_ITEM.onItemAction(this.player, releasedHand, releasedStack);
                      if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
                      return;
                  case START_DESTROY_BLOCK:
