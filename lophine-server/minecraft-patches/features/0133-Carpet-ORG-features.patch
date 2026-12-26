@@ -923,7 +923,7 @@ index c609d9c4d6b7e0670025f13cbe8d956694f3c1b5..1ded07d0477483da6489e1e603bd3565
          long carpetTotal = (long) this.getValue() * this.count + (long) orb.getValue() * orb.count;
          if (carpetCombineDifferentValues(this) && carpetTotal > Short.MAX_VALUE) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index a556e68cd4efdd6591dc177043994d38926197dc..b045868c53180694f201f695ddf5a9abe77db40d 100644
+index a556e68cd4efdd6591dc177043994d38926197dc..d3f5c47a2281d915e4bdd59a290013d7b6531c12 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -360,7 +360,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -1077,36 +1077,42 @@ index a556e68cd4efdd6591dc177043994d38926197dc..b045868c53180694f201f695ddf5a9ab
      protected int totalEatTimeTicks;
      // Paper end - lag compensate eating
      private void updatingUsingItem() {
-@@ -4547,6 +4606,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
-         if ((--this.useItemRemaining == 0 || shouldLagCompensate) && !(this instanceof org.leavesmc.leaves.bot.ServerBot) && !this.level().isClientSide() && !useItem.useOnRelease()) {
-             this.useItemRemaining = 0;
-             // Paper end - lag compensate eating
--            this.completeUsingItem();
-+            if (!(this instanceof ServerPlayer) && fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
-+                this.carpetOrgCompleteUsingItem(this::completeUsingItem);
-+            } else {
-+                this.completeUsingItem();
-+            }
-         }
-     }
-@@ -4651,6 +4714,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4651,7 +4710,34 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
          }
      }
  
-+    // Borrow around the native call so CraftEngine can still observe finishUsingItem in completeUsingItem.
++    // Lophine - Carpet ORG: only the immediate call inside the borrow may skip acquisition.
++    private boolean carpetOrgUseBorrowed;
++
 +    protected final void carpetOrgCompleteUsingItem(Runnable finish) {
 +        var stacks = this instanceof Player player
 +            ? fun.bm.lophine.carpet.org.OrgItemShadowGroups.inventory(player, player.containerMenu.slots)
 +            : fun.bm.lophine.carpet.org.OrgItemShadowGroups.equipment(this);
 +        stacks.add(this.useItem);
-+        var attempt = fun.bm.lophine.carpet.org.OrgItemShadowGroups.attempt(stacks, () -> { finish.run(); return true; });
++        var attempt = fun.bm.lophine.carpet.org.OrgItemShadowGroups.attempt(stacks, () -> {
++            this.carpetOrgUseBorrowed = true;
++            try {
++                finish.run();
++                return true;
++            } finally {
++                this.carpetOrgUseBorrowed = false;
++            }
++        });
 +        if (!attempt.completed()) this.useItemRemaining = 1; // Retry without firing consume/stop tails early.
 +    }
 +
      public void completeUsingItem() {
++        // Lophine - Keep finishUsingItem here for CraftEngine, including direct Bukkit completions.
++        if (this.carpetOrgUseBorrowed) {
++            this.carpetOrgUseBorrowed = false; // Nested calls from events must acquire their own equipment.
++        } else if (fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
++            this.carpetOrgCompleteUsingItem(this::completeUsingItem);
++            return;
++        }
          if (!this.level().isClientSide() || this.isUsingItem()) {
              InteractionHand hand = this.getUsedItemHand();
-@@ -4692,7 +4764,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+             if (!this.useItem.equals(this.getItemInHand(hand))) {
+@@ -4692,7 +4778,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                      // Paper end
                      // CraftBukkit end
                      if (result != this.useItem) {
