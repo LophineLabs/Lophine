@@ -411,7 +411,7 @@ index 418a96021e75b96c0b0156a615a9a9798103013c..fbd73db118420cc2731efc3e3880df96
  
      @Override
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index b0af6155e5583f8b90454988e4d006659eef5b0a..aeaec8534b20ccf0cc9f2e843e4af789ad15aed7 100644
+index 71a682a8b61024563b1bfa114f0b8aecf10b961d..e8b17f5dc02f66ea787432e4274dc12fef8229df 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -659,6 +659,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -562,7 +562,7 @@ index b0af6155e5583f8b90454988e4d006659eef5b0a..aeaec8534b20ccf0cc9f2e843e4af789
      }
  
      private boolean carpetHurtServerNative(final ServerLevel level, final DamageSource source, final float damage) {
-@@ -2895,6 +2957,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2915,8 +2977,36 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public void completeUsingItem() {
@@ -592,7 +592,14 @@ index b0af6155e5583f8b90454988e4d006659eef5b0a..aeaec8534b20ccf0cc9f2e843e4af789
 +        if (!approved && carpet.script.external.ScarpetNativeContinuations.finishItem(this)) return;
          if (!this.useItem.isEmpty() && this.isUsingItem()) {
              this.connection.send(new ClientboundEntityEventPacket(this, EntityEvent.USE_ITEM_COMPLETE));
-             super.completeUsingItem();
+-            super.completeUsingItem();
++            if (fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
++                this.carpetOrgCompleteUsingItem(super::completeUsingItem);
++            } else {
++                super.completeUsingItem();
++            }
+         }
+     }
 @@ -2956,6 +3042,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
          fun.bm.lophine.carpet.ams.AmsManagementCommands.onRespawn(this, restoreAll);
@@ -916,7 +923,7 @@ index c609d9c4d6b7e0670025f13cbe8d956694f3c1b5..1ded07d0477483da6489e1e603bd3565
          long carpetTotal = (long) this.getValue() * this.count + (long) orb.getValue() * orb.count;
          if (carpetCombineDifferentValues(this) && carpetTotal > Short.MAX_VALUE) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index a556e68cd4efdd6591dc177043994d38926197dc..695691dcf70f663654f8c0e5c01c4bc002f7bec6 100644
+index a556e68cd4efdd6591dc177043994d38926197dc..b045868c53180694f201f695ddf5a9abe77db40d 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -360,7 +360,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -1070,26 +1077,35 @@ index a556e68cd4efdd6591dc177043994d38926197dc..695691dcf70f663654f8c0e5c01c4bc0
      protected int totalEatTimeTicks;
      // Paper end - lag compensate eating
      private void updatingUsingItem() {
-@@ -4652,6 +4711,19 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4547,6 +4606,10 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         if ((--this.useItemRemaining == 0 || shouldLagCompensate) && !(this instanceof org.leavesmc.leaves.bot.ServerBot) && !this.level().isClientSide() && !useItem.useOnRelease()) {
+             this.useItemRemaining = 0;
+             // Paper end - lag compensate eating
+-            this.completeUsingItem();
++            if (!(this instanceof ServerPlayer) && fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
++                this.carpetOrgCompleteUsingItem(this::completeUsingItem);
++            } else {
++                this.completeUsingItem();
++            }
+         }
+     }
+@@ -4651,6 +4714,16 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         }
      }
  
-     public void completeUsingItem() {
-+        if (fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
-+            var stacks = this instanceof Player player
-+                ? fun.bm.lophine.carpet.org.OrgItemShadowGroups.inventory(player, player.containerMenu.slots)
-+                : fun.bm.lophine.carpet.org.OrgItemShadowGroups.equipment(this);
-+            stacks.add(this.useItem);
-+            var attempt = fun.bm.lophine.carpet.org.OrgItemShadowGroups.attempt(stacks, () -> { this.carpetOrgCompleteUsingItem(); return true; });
-+            if (!attempt.completed()) this.useItemRemaining = 1; // Native use tick retries without firing consume/stop tails early.
-+            return;
-+        }
-+        this.carpetOrgCompleteUsingItem();
++    // Borrow around the native call so CraftEngine can still observe finishUsingItem in completeUsingItem.
++    protected final void carpetOrgCompleteUsingItem(Runnable finish) {
++        var stacks = this instanceof Player player
++            ? fun.bm.lophine.carpet.org.OrgItemShadowGroups.inventory(player, player.containerMenu.slots)
++            : fun.bm.lophine.carpet.org.OrgItemShadowGroups.equipment(this);
++        stacks.add(this.useItem);
++        var attempt = fun.bm.lophine.carpet.org.OrgItemShadowGroups.attempt(stacks, () -> { finish.run(); return true; });
++        if (!attempt.completed()) this.useItemRemaining = 1; // Retry without firing consume/stop tails early.
 +    }
 +
-+    private void carpetOrgCompleteUsingItem() {
+     public void completeUsingItem() {
          if (!this.level().isClientSide() || this.isUsingItem()) {
              InteractionHand hand = this.getUsedItemHand();
-             if (!this.useItem.equals(this.getItemInHand(hand))) {
 @@ -4692,7 +4764,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                      // Paper end
                      // CraftBukkit end
