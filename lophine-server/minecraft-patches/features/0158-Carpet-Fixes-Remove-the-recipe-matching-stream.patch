@@ -5,6 +5,11 @@ Subject: [PATCH] Carpet-Fixes: Remove the recipe matching stream
 
 Keep the Paper reduction result and invoke matches on every recipe in the original order, including vanilla candidates after the first match. Leave recipe hints and the empty-input check in place.
 
+Folia can register recipes while another region ticks a Crafter (#266).
+Match an ordered snapshot and keep each worker's cached hits and misses
+bound to that snapshot. Discard stale recipe book refreshes. Run matches
+and player updates outside the publication lock.
+
 Original Leaf port: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0088-Carpet-Fixes-Use-optimized-RecipeManager.patch
 Original project: https://github.com/fxmorin/carpet-fixes
 Original mixin: carpetfixes/mixins/optimizations/RecipeManager_fasterMixin.java
@@ -13,23 +18,225 @@ License: MIT
 Co-authored-by: fxmorin <28154542+fxmorin@users.noreply.github.com>
 Co-authored-by: Dreeam <61569423+Dreeam-qwq@users.noreply.github.com>
 
+diff --git a/net/minecraft/world/item/crafting/RecipeCache.java b/net/minecraft/world/item/crafting/RecipeCache.java
+index 08438b48f15912cae0ae56d9d2ec2baf880efd27..13567039c83283162bdb8445742491b64c94e782 100644
+--- a/net/minecraft/world/item/crafting/RecipeCache.java
++++ b/net/minecraft/world/item/crafting/RecipeCache.java
+@@ -1,7 +1,6 @@
+ package net.minecraft.world.item.crafting;
+
+ import java.lang.ref.WeakReference;
+-import java.util.Arrays;
+ import java.util.Optional;
+ import net.minecraft.core.NonNullList;
+ import net.minecraft.server.level.ServerLevel;
+@@ -9,11 +8,14 @@ import net.minecraft.world.item.ItemStack;
+ import org.jspecify.annotations.Nullable;
+
+ public class RecipeCache {
+-    private final RecipeCache.@Nullable Entry[] entries;
+-    private WeakReference<@Nullable RecipeManager> cachedRecipeManager = new WeakReference<>(null);
++    // Lophine start - CrafterBlock shares this cache across region workers.
++    private final int capacity;
++    private final ThreadLocal<State> local = new ThreadLocal<>();
++
++    private record State(WeakReference<RecipeMap.Snapshot> recipes, RecipeCache.@Nullable Entry[] entries) {}
+
+     public RecipeCache(final int capacity) {
+-        this.entries = new RecipeCache.Entry[capacity];
++        this.capacity = capacity;
+     }
+
+     public Optional<RecipeHolder<CraftingRecipe>> get(final ServerLevel level, final CraftingInput input) {
+@@ -21,51 +23,42 @@ public class RecipeCache {
+             return Optional.empty();
+         }
+
+-        this.validateRecipeManager(level);
++        final RecipeMap.Snapshot recipes = level.recipeAccess().recipes.snapshot();
++        State state = this.local.get();
++        if (state == null || state.recipes.get() != recipes) {
++            state = new State(new WeakReference<>(recipes), new Entry[this.capacity]);
++            this.local.set(state);
++        }
+
+-        for (int i = 0; i < this.entries.length; i++) {
+-            RecipeCache.Entry entry = this.entries[i];
++        final Entry[] entries = state.entries;
++        for (int i = 0; i < entries.length; i++) {
++            RecipeCache.Entry entry = entries[i];
+             if (entry != null && entry.matches(input)) {
+-                this.moveEntryToFront(i);
++                if (i > 0) {
++                    System.arraycopy(entries, 0, entries, 1, i);
++                    entries[0] = entry;
++                }
+                 return Optional.ofNullable(entry.value());
+             }
+         }
+
+-        return this.compute(input, level);
+-    }
+-
+-    private void validateRecipeManager(final ServerLevel level) {
+-        RecipeManager recipeManager = level.recipeAccess();
+-        if (recipeManager != this.cachedRecipeManager.get()) {
+-            this.cachedRecipeManager = new WeakReference<>(recipeManager);
+-            Arrays.fill(this.entries, null);
+-        }
+-    }
+-
+-    private Optional<RecipeHolder<CraftingRecipe>> compute(final CraftingInput input, final ServerLevel level) {
+-        Optional<RecipeHolder<CraftingRecipe>> recipe = level.recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, level);
+-        this.insert(input, recipe.orElse(null));
++        // A reentrant match may switch generations. Only insert into the state captured above.
++        Optional<RecipeHolder<CraftingRecipe>> recipe = RecipeManager.match(recipes.byType(RecipeType.CRAFTING), input, level);
++        insert(entries, input, recipe.orElse(null));
+         return recipe;
+     }
+
+-    private void moveEntryToFront(final int index) {
+-        if (index > 0) {
+-            RecipeCache.Entry entry = this.entries[index];
+-            System.arraycopy(this.entries, 0, this.entries, 1, index);
+-            this.entries[0] = entry;
+-        }
+-    }
+-
+-    private void insert(final CraftingInput input, final @Nullable RecipeHolder<CraftingRecipe> recipe) {
++    private static void insert(final Entry[] entries, final CraftingInput input, final @Nullable RecipeHolder<CraftingRecipe> recipe) {
+         NonNullList<ItemStack> key = NonNullList.withSize(input.size(), ItemStack.EMPTY);
+
+         for (int i = 0; i < input.size(); i++) {
+             key.set(i, input.getItem(i).copyWithCount(1));
+         }
+
+-        System.arraycopy(this.entries, 0, this.entries, 1, this.entries.length - 1);
+-        this.entries[0] = new RecipeCache.Entry(key, input.width(), input.height(), recipe);
++        System.arraycopy(entries, 0, entries, 1, entries.length - 1);
++        entries[0] = new RecipeCache.Entry(key, input.width(), input.height(), recipe);
+     }
++    // Lophine end
+
+     private record Entry(NonNullList<ItemStack> key, int width, int height, @Nullable RecipeHolder<CraftingRecipe> value) {
+         public boolean matches(final CraftingInput input) {
 diff --git a/net/minecraft/world/item/crafting/RecipeManager.java b/net/minecraft/world/item/crafting/RecipeManager.java
-index 1481626d2d26498e1a32b8135ca08e5f623d931b..a740b6288bb7996cf1e3abb42b25f476617f3c86 100644
+index 1481626d2d26498e1a32b8135ca08e5f623d931b..a6a1da796040d0b22d9c8c964c5b5a89218fda0e 100644
 --- a/net/minecraft/world/item/crafting/RecipeManager.java
 +++ b/net/minecraft/world/item/crafting/RecipeManager.java
-@@ -262,7 +262,20 @@ public class RecipeManager implements RecipeAccess {
+@@ -51,12 +51,18 @@ public class RecipeManager implements RecipeAccess {
+         RecipePropertySet.BREWING_REAGENTS,
+         recipe -> recipe instanceof BrewingRecipe brewingRecipe ? Optional.of(brewingRecipe.getReagent().ingredient()) : Optional.empty()
+     );
+-    public RecipeMap recipes;
+-    private Map<ResourceKey<RecipePropertySet>, RecipePropertySet> propertySets = Map.of();
+-    private SelectableRecipe.SingleInputSet<StonecutterRecipe> stonecutterRecipes = SelectableRecipe.SingleInputSet.empty();
+-    private List<RecipeManager.ServerDisplayInfo> allDisplays = List.of();
+-    private Map<ResourceKey<Recipe<?>>, List<RecipeManager.ServerDisplayInfo>> recipeToDisplay = Map.of();
+-    private Collection<RecipeHolder<?>> learnableRecipes;
++    // Lophine start - publish replacement maps and completed recipe data to region threads
++    public volatile RecipeMap recipes;
++    private volatile RecipeData data = new RecipeData(Map.of(), SelectableRecipe.SingleInputSet.empty(), List.of(), Map.of());
++    private volatile Collection<RecipeHolder<?>> learnableRecipes;
++
++    private record RecipeData(
++        Map<ResourceKey<RecipePropertySet>, RecipePropertySet> propertySets,
++        SelectableRecipe.SingleInputSet<StonecutterRecipe> stonecutterRecipes,
++        List<ServerDisplayInfo> allDisplays,
++        Map<ResourceKey<Recipe<?>>, List<ServerDisplayInfo>> recipeToDisplay
++    ) {}
++    // Lophine end
+     private final Map<ResourceKey<Recipe<?>>, RecipeHolder<?>> carpetInjectedRecipes = new java.util.HashMap<>();
+     private List<Boolean> carpetRecipeOptions;
+
+@@ -192,13 +198,14 @@ public class RecipeManager implements RecipeAccess {
+         this.finalizeRecipeLoading();
      }
- 
+
+-    private FeatureFlagSet enabledFlags;
++    private volatile FeatureFlagSet enabledFlags; // Lophine
+
+     public void finalizeRecipeLoading() {
+-        this.learnableRecipes = this.recipes.values().stream().filter(r -> !r.value().isSpecial()).toList(); // Paper - refresh learnable recipes after runtime recipe changes
+-        if (this.enabledFlags != null) {
+-            this.finalizeRecipeLoading(this.enabledFlags);
+-
++        // Lophine start - Bukkit's RecipeIterator and PaperPotionBrewer can bypass RecipeMap.add/removeRecipe.
++        this.recipes.invalidateSnapshot();
++        final FeatureFlagSet flags = this.enabledFlags;
++        this.refreshRecipeData(flags);
++        if (flags != null) {
+             net.minecraft.server.MinecraftServer.getServer().getPlayerList().reloadResources();
+         }
+     }
+@@ -206,14 +213,30 @@ public class RecipeManager implements RecipeAccess {
+     public void finalizeRecipeLoading(final FeatureFlagSet enabledFlags) {
+         this.enabledFlags = enabledFlags;
+         // CraftBukkit end
++        this.refreshRecipeData(enabledFlags);
++    }
++
++    private void refreshRecipeData(final @Nullable FeatureFlagSet flags) {
++        final RecipeMap.Snapshot snapshot = this.recipes.snapshot();
++        final List<RecipeHolder<?>> learnable = snapshot.values.stream().filter(r -> !r.value().isSpecial()).toList(); // Paper - refresh learnable recipes after runtime recipe changes
++        final RecipeData prepared = flags == null ? null : prepareRecipeData(snapshot.values, flags);
++        // A newer refresh can finish first. Only serialize publication, never recipe or plugin callbacks.
++        synchronized (this) {
++            if (this.enabledFlags == flags && this.recipes.isCurrent(snapshot)) {
++                this.learnableRecipes = learnable;
++                if (prepared != null) this.data = prepared;
++            }
++        }
++    }
++
++    private static RecipeData prepareRecipeData(final List<RecipeHolder<?>> recipes, final FeatureFlagSet enabledFlags) {
++        // Lophine end
+         List<SelectableRecipe.SingleInputEntry<StonecutterRecipe>> stonecutterRecipes = new ArrayList<>();
+         List<RecipeManager.IngredientCollector> propertySetCollectors = RECIPE_PROPERTY_SETS.entrySet()
+             .stream()
+             .map(e -> new RecipeManager.IngredientCollector(e.getKey(), e.getValue()))
+             .toList();
+-        this.recipes
+-            .values()
+-            .forEach(
++        recipes.forEach(
+                 recipeHolder -> {
+                     Recipe<?> recipe = recipeHolder.value();
+                     if (!recipe.isSpecial() && recipe.placementInfo().isImpossibleToPlace()) {
+@@ -233,10 +256,12 @@ public class RecipeManager implements RecipeAccess {
+                     }
+                 }
+             );
+-        this.propertySets = propertySetCollectors.stream().collect(Collectors.toUnmodifiableMap(c -> c.key, c -> c.asPropertySet(enabledFlags)));
+-        this.stonecutterRecipes = new SelectableRecipe.SingleInputSet<>(stonecutterRecipes);
+-        this.allDisplays = unpackRecipeInfo(this.recipes.values(), enabledFlags);
+-        this.recipeToDisplay = this.allDisplays.stream().collect(Collectors.groupingBy(r -> r.parent.id(), IdentityHashMap::new, Collectors.toList()));
++        // Lophine start - build all indices from the same input before publishing them
++        final var properties = propertySetCollectors.stream().collect(Collectors.toUnmodifiableMap(c -> c.key, c -> c.asPropertySet(enabledFlags)));
++        final var displays = unpackRecipeInfo(recipes, enabledFlags);
++        final var byRecipe = displays.stream().collect(Collectors.groupingBy(r -> r.parent.id(), IdentityHashMap::new, Collectors.toList()));
++        return new RecipeData(properties, new SelectableRecipe.SingleInputSet<>(stonecutterRecipes), displays, byRecipe);
++        // Lophine end
+     }
+
+     private static List<Ingredient> filterDisabled(final FeatureFlagSet enabledFlags, final List<Ingredient> ingredients) {
+@@ -262,7 +287,24 @@ public class RecipeManager implements RecipeAccess {
+     }
+
      public <I extends RecipeInput, T extends Recipe<I>> Optional<RecipeHolder<T>> getRecipeFor(final RecipeType<T> type, final I input, final Level level) {
 -        return this.recipes.getRecipesFor(type, input, level).reduce((first, second) -> second.runtimeAddedRecipe() ? second : first); // Paper - prioritize runtime added recipes and prioritize these by insertion order.
 +        // Leaf start - Carpet-Fixes - Use optimized RecipeManager - Remove streams to be faster
-+        final RecipeMap recipes = this.recipes;
 +        if (input.isEmpty()) {
 +            return Optional.empty();
 +        }
++        return match(this.recipes.snapshot().byType(type), input, level);
++    }
 +
++    // Lophine - both the crafter cache and direct lookups match one immutable generation.
++    static <I extends RecipeInput, T extends Recipe<I>> Optional<RecipeHolder<T>> match(final List<RecipeHolder<T>> candidates, final I input, final Level level) {
 +        RecipeHolder<T> selected = null;
-+        for (RecipeHolder<T> recipe : recipes.byType(type)) {
++        for (int i = 0; i < candidates.size(); ++i) {
++            RecipeHolder<T> recipe = candidates.get(i);
 +            if (recipe.value().matches(input, level) && (selected == null || recipe.runtimeAddedRecipe())) { // Paper - prioritize runtime added recipes and prioritize these by insertion order.
 +                selected = recipe;
 +            }
@@ -37,5 +244,205 @@ index 1481626d2d26498e1a32b8135ca08e5f623d931b..a740b6288bb7996cf1e3abb42b25f476
 +        return Optional.ofNullable(selected);
 +        // Leaf end - Carpet-Fixes - Use optimized RecipeManager - Remove streams to be faster
      }
- 
+
      public Optional<RecipeHolder<?>> byKey(final ResourceKey<Recipe<?>> recipeId) {
+@@ -275,21 +317,21 @@ public class RecipeManager implements RecipeAccess {
+     }
+
+     public Map<ResourceKey<RecipePropertySet>, RecipePropertySet> getSynchronizedItemProperties() {
+-        return this.propertySets;
++        return this.data.propertySets; // Lophine
+     }
+
+     public SelectableRecipe.SingleInputSet<StonecutterRecipe> getSynchronizedStonecutterRecipes() {
+-        return this.stonecutterRecipes;
++        return this.data.stonecutterRecipes; // Lophine
+     }
+
+     @Override
+     public RecipePropertySet propertySet(final ResourceKey<RecipePropertySet> id) {
+-        return this.propertySets.getOrDefault(id, RecipePropertySet.EMPTY);
++        return this.data.propertySets.getOrDefault(id, RecipePropertySet.EMPTY); // Lophine
+     }
+
+     @Override
+     public SelectableRecipe.SingleInputSet<StonecutterRecipe> stonecutterRecipes() {
+-        return this.stonecutterRecipes;
++        return this.data.stonecutterRecipes; // Lophine
+     }
+
+     public Collection<RecipeHolder<?>> getRecipes() {
+@@ -302,11 +344,12 @@ public class RecipeManager implements RecipeAccess {
+
+     public RecipeManager.@Nullable ServerDisplayInfo getRecipeFromDisplay(final RecipeDisplayId id) {
+         int index = id.index();
+-        return index >= 0 && index < this.allDisplays.size() ? this.allDisplays.get(index) : null;
++        final List<ServerDisplayInfo> displays = this.data.allDisplays; // Lophine - check and index the same list
++        return index >= 0 && index < displays.size() ? displays.get(index) : null;
+     }
+
+     public void listDisplaysForRecipe(final ResourceKey<Recipe<?>> id, final Consumer<RecipeDisplayEntry> output) {
+-        List<RecipeManager.ServerDisplayInfo> recipes = this.recipeToDisplay.get(id);
++        List<RecipeManager.ServerDisplayInfo> recipes = this.data.recipeToDisplay.get(id); // Lophine
+         if (recipes != null) {
+             recipes.forEach(e -> output.accept(e.display));
+         }
+diff --git a/net/minecraft/world/item/crafting/RecipeMap.java b/net/minecraft/world/item/crafting/RecipeMap.java
+index b6142dc1f3b8b358965c16dcacf5a5979470b239..b80c88d8554c261a191680804c0063557164bffb 100644
+--- a/net/minecraft/world/item/crafting/RecipeMap.java
++++ b/net/minecraft/world/item/crafting/RecipeMap.java
+@@ -1,11 +1,16 @@
+ package net.minecraft.world.item.crafting;
+
++import com.google.common.base.Suppliers;
+ import com.google.common.collect.ImmutableMap;
+ import com.google.common.collect.ImmutableMultimap;
+-import com.google.common.collect.Multimap;
+ import com.google.common.collect.ImmutableMultimap.Builder;
++import com.google.common.collect.Multimap;
++import com.google.common.collect.Multimaps;
+ import java.util.Collection;
++import java.util.Collections;
++import java.util.List;
+ import java.util.Map;
++import java.util.function.Supplier;
+ import java.util.stream.Stream;
+ import net.minecraft.core.HolderLookup;
+ import net.minecraft.resources.ResourceKey;
+@@ -16,10 +21,12 @@ public class RecipeMap {
+     public static final RecipeMap EMPTY = new RecipeMap(ImmutableMultimap.of(), Map.of());
+     public final Multimap<RecipeType<?>, RecipeHolder<?>> byType;
+     public final Map<ResourceKey<Recipe<?>>, RecipeHolder<?>> byKey;
++    private volatile @Nullable Snapshot snapshot; // Lophine - publish one stable view per recipe generation
+
+     private RecipeMap(final Multimap<RecipeType<?>, RecipeHolder<?>> byType, final Map<ResourceKey<Recipe<?>>, RecipeHolder<?>> byKey) {
+-        this.byType = byType;
+-        this.byKey = byKey;
++        // Lophine - CraftBukkit also edits these indexes directly during iterator removal and brewing reset.
++        this.byType = Multimaps.synchronizedMultimap(byType);
++        this.byKey = Collections.synchronizedMap(byKey);
+     }
+
+     public static RecipeMap create(final HolderLookup<Recipe<?>> recipes) {
+@@ -31,7 +38,13 @@ public class RecipeMap {
+             byKey.put(recipe.key(), legacyRecipeHolder);
+         });
+         // CraftBukkit start - mutable
+-        return new RecipeMap(com.google.common.collect.LinkedHashMultimap.create(byType.build()), com.google.common.collect.Maps.newLinkedHashMap(byKey.build()));
++        // Lophine start - reuse the immutable registry indexes until the first runtime edit
++        final var types = byType.build();
++        final var keys = byKey.build();
++        final RecipeMap result = new RecipeMap(com.google.common.collect.LinkedHashMultimap.create(types), com.google.common.collect.Maps.newLinkedHashMap(keys));
++        result.snapshot = new Snapshot(keys, () -> types);
++        return result;
++        // Lophine end
+     }
+
+     public static RecipeMap createEmpty() {
+@@ -40,25 +53,32 @@ public class RecipeMap {
+
+     public void addRecipe(RecipeHolder<?> holder) {
+         holder = holder.asRuntimeAddedRecipe(); // Mark recipes holder as added during runtime
+-        Collection<RecipeHolder<?>> recipes = this.byType.get(holder.value().getType());
+-
+-        if (this.byKey.containsKey(holder.id())) {
+-            throw new IllegalStateException("Duplicate recipe ignored with ID " + holder.id());
+-        } else {
+-            recipes.add(holder);
++        // Lophine start - serialize recipe writes, never hold a writer lock while matching
++        final RecipeType<?> type = holder.value().getType();
++        synchronized (this.byType) {
++            if (this.byKey.containsKey(holder.id())) {
++                throw new IllegalStateException("Duplicate recipe ignored with ID " + holder.id());
++            }
++            this.byType.put(type, holder);
+             this.byKey.put(holder.id(), holder);
++            this.invalidateSnapshot();
+         }
++        // Lophine end
+     }
+     // CraftBukkit end
+
+     // Paper start - replace removeRecipe implementation
+     public boolean removeRecipe(ResourceKey<Recipe<?>> id) {
+-        final RecipeHolder<?> remove = this.byKey.remove(id);
+-        if (remove == null) {
+-            return false;
++        // Lophine start - use the same writer lock as addRecipe
++        synchronized (this.byType) {
++            final RecipeHolder<?> remove = this.byKey.remove(id);
++            if (remove == null) {
++                return false;
++            }
++            this.invalidateSnapshot();
++            return this.byType.remove(remove.value().getType(), remove);
+         }
+-        final Collection<? extends RecipeHolder<?>> recipes = this.byType(remove.value().getType());
+-        return recipes.remove(remove);
++        // Lophine end
+     }
+     // Paper end - replace removeRecipe implementation
+
+@@ -67,14 +87,59 @@ public class RecipeMap {
+     }
+
+     public Collection<RecipeHolder<?>> values() {
+-        return this.byKey.values();
++        return this.snapshot().values; // Lophine - iteration may outlive the next write
+     }
+
+     public @Nullable RecipeHolder<?> byKey(final ResourceKey<Recipe<?>> recipeId) {
+-        return this.byKey.get(recipeId);
++        // Lophine - avoid locking on frequent recipe hints or rebuilding the index mid-batch.
++        final Snapshot current = this.snapshot;
++        return (current == null ? this.byKey : current.byKey).get(recipeId);
+     }
+
+     public <I extends RecipeInput, T extends Recipe<I>> Stream<RecipeHolder<T>> getRecipesFor(final RecipeType<T> type, final I container, final Level level) {
+-        return container.isEmpty() ? Stream.empty() : this.byType(type).stream().filter(r -> r.value().matches(container, level));
++        return container.isEmpty() ? Stream.empty() : this.snapshot().byType(type).stream().filter(r -> r.value().matches(container, level)); // Lophine
++    }
++
++    // Lophine start - keep mutable Bukkit views out of region-thread recipe matching
++    void invalidateSnapshot() {
++        this.snapshot = null;
++    }
++
++    boolean isCurrent(Snapshot candidate) {
++        return this.snapshot == candidate;
++    }
++
++    Snapshot snapshot() {
++        Snapshot current = this.snapshot;
++        if (current == null) {
++            synchronized (this.byKey) {
++                current = this.snapshot;
++                if (current == null) {
++                    final var keys = ImmutableMap.copyOf(this.byKey);
++                    // The linked key index preserves order within each type. Group lazily outside the writer lock.
++                    current = new Snapshot(keys, Suppliers.memoize(() -> Multimaps.index(keys.values(), holder -> holder.value().getType())));
++                    this.snapshot = current;
++                }
++            }
++        }
++        return current;
++    }
++
++    static final class Snapshot {
++        private final ImmutableMap<ResourceKey<Recipe<?>>, RecipeHolder<?>> byKey;
++        private final Supplier<ImmutableMultimap<RecipeType<?>, RecipeHolder<?>>> byType;
++        final List<RecipeHolder<?>> values;
++
++        private Snapshot(ImmutableMap<ResourceKey<Recipe<?>>, RecipeHolder<?>> byKey, Supplier<ImmutableMultimap<RecipeType<?>, RecipeHolder<?>>> byType) {
++            this.byKey = byKey;
++            this.byType = byType;
++            this.values = byKey.values().asList();
++        }
++
++        @SuppressWarnings("unchecked")
++        <T extends Recipe<?>> List<RecipeHolder<T>> byType(RecipeType<T> type) {
++            return (List<RecipeHolder<T>>)(List<?>)this.byType.get().get(type).asList();
++        }
+     }
++    // Lophine end
+ }
