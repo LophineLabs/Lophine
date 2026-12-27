@@ -29,6 +29,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -56,11 +57,6 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
     private static final Map<UUID, Long> readingSessionKeys = new ConcurrentHashMap<>();
     private static final java.util.Set<UUID> registeredPlayers = ConcurrentHashMap.newKeySet();
 
-    @ProtocolHandler.PlayerJoin
-    public static void onPlayerJoin(ServerPlayer player) {
-        sendMetadata(player);
-    }
-
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLeave(ServerPlayer player) {
         readingSessionKeys.remove(player.getUUID());
@@ -72,6 +68,7 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
         switch (payload.packetType) {
             case PACKET_C2S_METADATA_REQUEST -> {
                 if (payload.nbt.getIntOr("version", -1) >= PROTOCOL_VERSION && ServuxProtocolConfig.entityProtocol) {
+                    // MiniHUD treats metadata as a registration acknowledgement and stops requesting it.
                     registeredPlayers.add(player.getUUID());
                     sendMetadata(player);
                 }
@@ -139,6 +136,7 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
             Entity entity = nmsEntity.level().getEntity(entityId);
             if (entity == null || !TickThread.isTickThreadFor(entity)) return;
             CompoundTag nbt = TagUtil.saveEntityWithoutId(entity);
+            nbt.putString("id", EntityType.getKey(entity.getType()).toString());
 
             if (entity instanceof ServerPlayer target && !target.getUUID().equals(nmsEntity.getUUID())) {
                 if (!ServuxProtocolConfig.nbtAllowPlayerInventory
