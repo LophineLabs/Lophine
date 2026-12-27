@@ -29,6 +29,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -54,17 +55,13 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
     public static final int PROTOCOL_VERSION = 2;
 
     private static final Map<UUID, Long> readingSessionKeys = new ConcurrentHashMap<>();
-    private static final java.util.Set<UUID> registeredPlayers = ConcurrentHashMap.newKeySet();
-
-    @ProtocolHandler.PlayerJoin
-    public static void onPlayerJoin(ServerPlayer player) {
-        sendMetadata(player);
-    }
+    // A new registration must not revive requests queued before an unregister.
+    private static final Map<UUID, Object> registrations = new ConcurrentHashMap<>();
 
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLeave(ServerPlayer player) {
         readingSessionKeys.remove(player.getUUID());
-        registeredPlayers.remove(player.getUUID());
+        registrations.remove(player.getUUID());
     }
 
     @ProtocolHandler.PayloadReceiver(payload = EntityDataPayload.class)
@@ -72,22 +69,19 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
         switch (payload.packetType) {
             case PACKET_C2S_METADATA_REQUEST -> {
                 if (payload.nbt.getIntOr("version", -1) >= PROTOCOL_VERSION && ServuxProtocolConfig.entityProtocol) {
-                    registeredPlayers.add(player.getUUID());
+                    // MiniHUD treats metadata as a registration acknowledgement and stops requesting it.
+                    registrations.computeIfAbsent(player.getUUID(), ignored -> new Object());
                     sendMetadata(player);
                 }
             }
             case PACKET_C2S_UNREGISTER_REPLY -> {
-                registeredPlayers.remove(player.getUUID());
+                registrations.remove(player.getUUID());
                 readingSessionKeys.remove(player.getUUID());
             }
-            case PACKET_C2S_BLOCK_ENTITY_REQUEST -> {
-                if (isRegistered(player)) onBlockEntityRequest(player, payload.pos);
-            }
-            case PACKET_C2S_ENTITY_REQUEST -> {
-                if (isRegistered(player)) onEntityRequest(player, payload.entityId);
-            }
+            case PACKET_C2S_BLOCK_ENTITY_REQUEST -> onBlockEntityRequest(player, payload.pos);
+            case PACKET_C2S_ENTITY_REQUEST -> onEntityRequest(player, payload.entityId);
             case PACKET_C2S_NBT_RESPONSE_DATA -> {
-                if (!isRegistered(player)) return;
+                if (!ServuxProtocolConfig.entityProtocol || !registrations.containsKey(player.getUUID())) return;
                 UUID uuid = player.getUUID();
                 long readingSessionKey = readingSessionKeys.computeIfAbsent(uuid, k -> ThreadLocalRandom.current().nextLong());
 
@@ -118,8 +112,10 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
     }
 
     public static void onBlockEntityRequest(ServerPlayer player, BlockPos pos) {
-        if (!isRegistered(player) || !ServuxProtocolConfig.entityProtocol) return;
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !ServuxProtocolConfig.entityProtocol) return;
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
+            if (nmsEntity != player || !isCurrentRegistration(player, registration)) return;
             if (!TickThread.isTickThreadFor(nmsEntity.level(), pos)) return;
             BlockEntity be = nmsEntity.level().getBlockEntity(pos);
             CompoundTag nbt = be != null ? be.saveWithFullMetadata(nmsEntity.registryAccess()) : new CompoundTag();
@@ -127,18 +123,21 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
             EntityDataPayload payload = new EntityDataPayload(EntityDataPayloadType.PACKET_S2C_BLOCK_NBT_RESPONSE_SIMPLE);
             payload.pos = pos.immutable();
             payload.nbt.merge(nbt);
-            sendPacket((ServerPlayer) nmsEntity, payload);
+            if (isCurrentRegistration(player, registration)) sendPacket(player, payload);
         }, null, 1L);
     }
 
     public static void onEntityRequest(ServerPlayer player, int entityId) {
-        if (!isRegistered(player) || !ServuxProtocolConfig.entityProtocol) return;
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !ServuxProtocolConfig.entityProtocol) return;
         final Vec3 pos = player.position();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
+            if (nmsEntity != player || !isCurrentRegistration(player, registration)) return;
             if (!TickThread.isTickThreadFor(nmsEntity.level(), pos)) return;
             Entity entity = nmsEntity.level().getEntity(entityId);
             if (entity == null || !TickThread.isTickThreadFor(entity)) return;
             CompoundTag nbt = TagUtil.saveEntityWithoutId(entity);
+            nbt.putString("id", EntityType.getKey(entity.getType()).toString());
 
             if (entity instanceof ServerPlayer target && !target.getUUID().equals(nmsEntity.getUUID())) {
                 if (!ServuxProtocolConfig.nbtAllowPlayerInventory
@@ -156,7 +155,7 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
             EntityDataPayload payload = new EntityDataPayload(EntityDataPayloadType.PACKET_S2C_ENTITY_NBT_RESPONSE_SIMPLE);
             payload.entityId = entityId;
             payload.nbt.merge(nbt);
-            sendPacket((ServerPlayer) nmsEntity, payload);
+            if (isCurrentRegistration(player, registration)) sendPacket(player, payload);
         }, null, 1L);
     }
 
@@ -170,8 +169,8 @@ public class ServuxEntityDataProtocol implements LeavesProtocol {
         }
     }
 
-    private static boolean isRegistered(ServerPlayer player) {
-        return ServuxProtocolConfig.entityProtocol && registeredPlayers.contains(player.getUUID());
+    private static boolean isCurrentRegistration(ServerPlayer player, Object registration) {
+        return ServuxProtocolConfig.entityProtocol && !player.hasDisconnected() && registrations.get(player.getUUID()) == registration;
     }
 
     private static void sendWithSplitter(ServerPlayer player, FriendlyByteBuf buf) {
