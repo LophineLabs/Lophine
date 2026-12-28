@@ -38,10 +38,10 @@ index 2dc6f27110c5bdb7425619eff2ca998949928e4f..246a9b16ee21191e66134b5529069073
          if (count > maxAllowedCount) {
              throw TOO_MANY_ITEMS.create(maxAllowedCount, prototypeItemStack.getDisplayName());
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 5f039ef928f9fef86c097893262451c5c9f394d4..7a5e82348d91c1a09afcf7f4995190e5bdebd170 100644
+index 8bb44e079a48455616454e1f2e5089f4df9e1d72..d0f0373612cf36b31751bdf0b81a2ab37cf1d8a1 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3320,7 +3320,7 @@ public class ServerGamePacketListenerImpl
+@@ -3321,7 +3321,7 @@ public class ServerGamePacketListenerImpl
                                              } else if (slot.mayPlace(cursor)) {
                                                  if (ItemStack.isSameItemSameComponents(clickedItem, cursor)) {
                                                      int toPlace = packet.buttonNum() == 0 ? cursor.getCount() : 1;
@@ -50,7 +50,7 @@ index 5f039ef928f9fef86c097893262451c5c9f394d4..7a5e82348d91c1a09afcf7f4995190e5
                                                      toPlace = Math.min(toPlace, slot.container.getMaxStackSize() - clickedItem.getCount());
                                                      if (toPlace == 1) {
                                                          action = InventoryAction.PLACE_ONE;
-@@ -3356,7 +3356,7 @@ public class ServerGamePacketListenerImpl
+@@ -3357,7 +3357,7 @@ public class ServerGamePacketListenerImpl
                                                  }
                                              } else if (ItemStack.isSameItemSameComponents(cursor, clickedItem)) {
                                                  if (clickedItem.getCount() >= 0) {
@@ -59,7 +59,7 @@ index 5f039ef928f9fef86c097893262451c5c9f394d4..7a5e82348d91c1a09afcf7f4995190e5
                                                          // As of 1.5, this is result slots only
                                                          action = InventoryAction.PICKUP_ALL;
                                                      }
-@@ -3573,6 +3573,7 @@ public class ServerGamePacketListenerImpl
+@@ -3574,6 +3574,7 @@ public class ServerGamePacketListenerImpl
                          this.player.containerMenu.broadcastFullState();
                      } else {
                          this.player.containerMenu.broadcastChanges();
@@ -67,7 +67,7 @@ index 5f039ef928f9fef86c097893262451c5c9f394d4..7a5e82348d91c1a09afcf7f4995190e5
                      }
                      if (packet.buttonNum() == Inventory.SLOT_OFFHAND && this.player.containerMenu != this.player.inventoryMenu) this.player.containerSynchronizer.sendOffHandSlotChange(); // Paper - update offhand data when the player is clicking in an inventory not their own as the sychronizer does not include offhand slots
                      if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
-@@ -3684,7 +3685,7 @@ public class ServerGamePacketListenerImpl
+@@ -3685,7 +3686,7 @@ public class ServerGamePacketListenerImpl
              }
  
              boolean validSlot = packet.slotNum() >= 1 && packet.slotNum() <= 45;
@@ -76,7 +76,7 @@ index 5f039ef928f9fef86c097893262451c5c9f394d4..7a5e82348d91c1a09afcf7f4995190e5
              if (drop || (validSlot && !ItemStack.matches(this.player.inventoryMenu.getSlot(packet.slotNum()).getItem(), packet.itemStack()))) { // Insist on valid slot
                  // CraftBukkit start - Call click event
                  org.bukkit.inventory.InventoryView inventory = this.player.inventoryMenu.getBukkitView();
-@@ -3726,6 +3727,7 @@ public class ServerGamePacketListenerImpl
+@@ -3727,6 +3728,7 @@ public class ServerGamePacketListenerImpl
                  this.player.inventoryMenu.getSlot(packet.slotNum()).setByPlayer(itemStack);
                  this.player.inventoryMenu.setRemoteSlot(packet.slotNum(), itemStack);
                  this.player.inventoryMenu.broadcastChanges();

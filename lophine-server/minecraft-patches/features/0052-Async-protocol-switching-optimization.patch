@@ -175,10 +175,10 @@ index e22ef44ab2eb4614e91e0074a0b9e4f6a49cb82c..a984f6d73178ecec4b90c19950f38a3e
  
      @Override
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index bcf434a209e954f7724288df358a05058c6fa0ba..eee8c4348bc6853c52c9863cff15ce1eb1ffac60 100644
+index 931c9a349dfd7ace2f77f18eec1841aba1a62a2b..31a00700f506eb9e600cac00c117d20f5b561c74 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -2990,7 +2990,13 @@ public class ServerGamePacketListenerImpl
+@@ -2991,7 +2991,13 @@ public class ServerGamePacketListenerImpl
          } // Folia end - rewrite login process - move connection ownership to global region
          this.waitingForSwitchToConfig = true; // Folia - rewrite login process - fix bad ordering of this field write - moved down
          this.send(ClientboundStartConfigurationPacket.INSTANCE);
@@ -192,7 +192,7 @@ index bcf434a209e954f7724288df358a05058c6fa0ba..eee8c4348bc6853c52c9863cff15ce1e
      }
  
      @Override
-@@ -3872,12 +3878,26 @@ public class ServerGamePacketListenerImpl
+@@ -3873,12 +3879,26 @@ public class ServerGamePacketListenerImpl
          }
  
          final ServerConfigurationPacketListenerImpl listener = new ServerConfigurationPacketListenerImpl(this.server, this.connection, this.createCookie(this.player.clientInformation())); // Paper
