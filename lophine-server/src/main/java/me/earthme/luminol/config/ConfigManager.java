@@ -2,6 +2,8 @@ package me.earthme.luminol.config;
 
 import com.electronwill.nightconfig.core.file.CommentedFileConfig;
 import fun.bm.lophine.carpet.CarpetConfigHooks;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import me.earthme.luminol.api.config.TransformLogic;
 import me.earthme.luminol.api.config.WorldValues;
 import me.earthme.luminol.api.config.annotation.TransformedConfig;
@@ -10,6 +12,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.lang.reflect.Method;
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,6 +20,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.function.Consumer;
 
 public class ConfigManager {
+    private static final Logger LOGGER = LoggerFactory.getLogger(ConfigManager.class);
     private static boolean initialized = false;
     private static final ConfigsInstanceBuilder builder = new ConfigsInstanceBuilder();
     private static final Map<String, ConfigsInstance> configfiles = new HashMap<>();
@@ -24,6 +28,22 @@ public class ConfigManager {
     private static final Collection<Runnable> runnableBeforeFinalLoad = new ConcurrentLinkedQueue<>();
     private static final Set<TransformingConfig> needTransformedConfigs = ConcurrentHashMap.newKeySet();
     private static final Set<Runnable> toRunLater = ConcurrentHashMap.newKeySet();
+    // night-config's AsyncFileConfig debounces save() on a shared executor that the server
+    // shuts down before the pending write runs. Its private saveNow() writes immediately on the
+    // calling thread, which is what we flush at shutdown so no modification is lost.
+    private static final Method ASYNC_SAVE_NOW = resolveAsyncSaveNow();
+
+    private static Method resolveAsyncSaveNow() {
+        try {
+            Class<?> asyncClass = Class.forName("com.electronwill.nightconfig.core.file.AsyncFileConfig");
+            Method method = asyncClass.getDeclaredMethod("saveNow");
+            method.setAccessible(true);
+            return method;
+        } catch (Throwable t) {
+            LOGGER.warn("Could not resolve night-config AsyncFileConfig.saveNow(); pending async config saves may be lost on shutdown", t);
+            return null;
+        }
+    }
 
     /**
      * Register extra {@link ConfigsInstance}s with {@link #registerConfig} before calling this,
@@ -95,6 +115,36 @@ public class ConfigManager {
         CompletableFuture<Void> future = submitForEachConfig(ConfigsInstance::saveConfigs);
         if (sync) future.join();
         saveWorldConfigs();
+    }
+
+    /**
+     * Flush any configuration save that is still pending (debounced but not yet written to disk)
+     * and block until it has hit disk. Triggered at server shutdown so modifications made just
+     * before shutdown are not dropped by the executor teardown. Does not run during normal
+     * operation.
+     */
+    public static void awaitPendingSaves() {
+        for (ConfigsInstance config : configfiles.values()) {
+            flushToDisk(config.getFileInstance());
+        }
+        for (WorldConfigHolder holder : worldHolders.values()) {
+            holder.flush();
+        }
+    }
+
+    static void flushToDisk(CommentedFileConfig file) {
+        if (file == null) {
+            return;
+        }
+        try {
+            if (ASYNC_SAVE_NOW != null && file.getClass().getSimpleName().equals("AsyncFileConfig")) {
+                ASYNC_SAVE_NOW.invoke(file);
+            } else {
+                file.save();
+            }
+        } catch (Throwable t) {
+            LOGGER.error("Failed to flush config {} to disk", file.getNioPath(), t);
+        }
     }
 
     public static WorldConfigHolder loadWorldConfigs(@NotNull String worldName, @NotNull File worldFolder) {

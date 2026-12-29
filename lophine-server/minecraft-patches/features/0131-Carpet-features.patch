@@ -646,7 +646,7 @@ index bd74604db52156505a276fc2d0b5293af4921a11..f5c80fe15ba2adab67196ac2e7f1705e
 \ No newline at end of file
 +}
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index 6359a83d34a38206e136a0103b1733c155fc7bba..d3e5999015ea518f13eae55f33bcab33904f1535 100644
+index 6646f694428c86d3cfd5cc195cf2b0d76b1a1d74..98d43f719e5d7615293ce09e7073f0add2b01dad 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 @@ -396,6 +396,7 @@ public final class RegionizedWorldData {
@@ -707,7 +707,7 @@ index 6359a83d34a38206e136a0103b1733c155fc7bba..d3e5999015ea518f13eae55f33bcab33
              ChunkHolderManager.MAX_TICKET_LEVEL,
              player.connection.disconnectTicketId
          );
-@@ -595,6 +605,9 @@ public final class RegionizedWorldData {
+@@ -600,6 +610,9 @@ public final class RegionizedWorldData {
          for (final Connection conn : connections) {
              if (!conn.isConnected()) {
                  conn.handleDisconnection();
@@ -717,7 +717,7 @@ index 6359a83d34a38206e136a0103b1733c155fc7bba..d3e5999015ea518f13eae55f33bcab33
                  // global tick thread will not remove connections not owned by it, so we need to
                  RegionizedServer.getInstance().removeConnection(conn);
                  this.connections.remove(conn);
-@@ -683,6 +696,7 @@ public final class RegionizedWorldData {
+@@ -688,6 +701,7 @@ public final class RegionizedWorldData {
      }
  
      public void forEachTickingEntity(final Consumer<Entity> action) {
@@ -725,7 +725,7 @@ index 6359a83d34a38206e136a0103b1733c155fc7bba..d3e5999015ea518f13eae55f33bcab33
          final IteratorSafeOrderedReferenceSet.Iterator<Entity> iterator = this.entityTickList.iterator();
          try {
              while (iterator.hasNext()) {
-@@ -690,9 +704,30 @@ public final class RegionizedWorldData {
+@@ -695,9 +709,30 @@ public final class RegionizedWorldData {
              }
          } finally {
              iterator.finishedIterating();
@@ -756,7 +756,7 @@ index 6359a83d34a38206e136a0103b1733c155fc7bba..d3e5999015ea518f13eae55f33bcab33
      public void addEntity(final Entity entity) {
          if (!TickThread.isTickThreadFor(this.world, entity.chunkPosition())) {
              throw new IllegalArgumentException("Entity " + entity + " is not under this region's control");
-@@ -748,7 +783,7 @@ public final class RegionizedWorldData {
+@@ -753,7 +788,7 @@ public final class RegionizedWorldData {
      // make the code easier by simply discarding it in such an event
      public void pushBlockEvent(final BlockEventData blockEventData) {
          TickThread.ensureTickThread(this.world, blockEventData.pos(), "Cannot queue block even data async");
@@ -2330,7 +2330,7 @@ index 5eb7d46bf0d84720662125711fa7b544e9299446..3fc3ee73ef31e67f7b6cd6059cd93d28
          i -> i.group(
                  ComponentSerialization.CODEC.lenientOptionalFieldOf("description", CommonComponents.EMPTY).forGetter(ServerStatus::description),
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 81724a201215bed68acff75497baa544739c1abd..39f892d753aeb31d4dbc36262b8a9575f8d683f6 100644
+index ce008090064b085bfe482788c4fcb345aeb55734..2c6a28134a37f83d4a65e01f327e1ea9f635a68e 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1043,7 +1043,20 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
