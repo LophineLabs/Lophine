@@ -118,6 +118,12 @@ public final class WorldConfigHolder {
         }
     }
 
+    void flush() {
+        for (WorldConfigInstance instance : instances) {
+            instance.flush();
+        }
+    }
+
     public void reload() {
         for (WorldConfigInstance instance : instances) {
             instance.reload();
