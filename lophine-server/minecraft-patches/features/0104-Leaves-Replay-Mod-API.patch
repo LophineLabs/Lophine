@@ -9,6 +9,22 @@ Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 This patch is Powered by ReplayMod (https://github.com/ReplayMod)
 
+diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
+index 14f5fc438a3e75b2827f4edfd4ecb8685c460c17..f78b01cb750861a9d9e820e363c9411f4d1c8cfc 100644
+--- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
++++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
+@@ -569,6 +569,11 @@ public final class RegionizedWorldData {
+         final ServerGamePacketListenerImpl gamePacketListener = player.connection;
+         gamePacketListener.resumeFlushing();
+ 
++        // Lophine - Match placeNewPhotographer after teleports. Recorders receive outgoing packets
++        // but have no client to answer keepalives on the network tick.
++        if (gamePacketListener.connection instanceof org.leavesmc.leaves.replay.Recorder) {
++            return;
++        }
+         this.connections.add(gamePacketListener.connection);
+     }
+ 
 diff --git a/net/minecraft/commands/ServerPlayerSuggestionContext.java b/net/minecraft/commands/ServerPlayerSuggestionContext.java
 index e9dffb37c736731eb26a89c4befbdf55f3155b2a..dfbbcea05921597cf240ea0bbac6455459de1a23 100644
 --- a/net/minecraft/commands/ServerPlayerSuggestionContext.java
