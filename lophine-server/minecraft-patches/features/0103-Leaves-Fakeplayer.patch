@@ -254,7 +254,7 @@ index 62718cbb0e8e33594bc28121dd9ed58508a7e549..461ca1be5a833ef09db64d1aec6cd8c6
      }
  }
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index f87d08a1078bf6cfb8469059a6562530f39496d1..d5ba99f2051ad6996d8afb778d52ae4704568b2e 100644
+index 70bebcc26f110ee284096a40b7639d54ec86a78f..6170f6872c4377ceb569516677b27d389c31fed5 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -240,6 +240,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
@@ -316,7 +316,7 @@ index 1eef5b0507d1f4b7876ddaa3d3061215ccfffe19..62eed162028f0a8ac7f0e2d2bcbd2e00
              }
          }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index a728a21894d61feeefa4ad53fe5e088c262c0bf3..e04f4b109a33801988c5e63fc5ee589f22325278 100644
+index 9aea89bc7c971b6d3233592c976f94b57ae40bf3..2afa51bbf32fad12c10ff316d07a2c6d46b7fcc7 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -246,6 +246,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -360,7 +360,7 @@ index a728a21894d61feeefa4ad53fe5e088c262c0bf3..e04f4b109a33801988c5e63fc5ee589f
                  if (player.isReceivingWaypoints()) {
                      ServerLevel.this.getWaypointManager().addPlayer(player);
                  }
-@@ -3423,6 +3436,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+@@ -3422,6 +3435,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
              ServerLevel.this.getChunkSource().removeEntity(entity);
              if (entity instanceof ServerPlayer player) {
                  ServerLevel.this.players.remove(player);
@@ -373,7 +373,7 @@ index a728a21894d61feeefa4ad53fe5e088c262c0bf3..e04f4b109a33801988c5e63fc5ee589f
                  ServerLevel.this.updateSleepingPlayerList();
              }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 3763c961abfd4f3e6fa614efa8af1c034382ebc4..e9f8622f975faa2ddd25daf2a8223716b42a04a6 100644
+index 61e80ed5f7b400f74bb213c4867fe090f338b105..c6874081098ec59c16bdd25bbede7664d7ac4758 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -240,7 +240,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -406,7 +406,7 @@ index 3763c961abfd4f3e6fa614efa8af1c034382ebc4..e9f8622f975faa2ddd25daf2a8223716
          AABB aabb = new AABB(this.blockPosition()).inflate(32.0, 10.0, 32.0);
          this.level()
              .getEntitiesOfClass(Mob.class, aabb, EntitySelector.NO_SPECTATORS)
-@@ -2267,6 +2267,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2280,6 +2280,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.lastSentHealth = -1.0F;
          this.lastSentFood = -1;
          this.teleportSpectators(transition, oldLevel);
@@ -419,10 +419,10 @@ index 3763c961abfd4f3e6fa614efa8af1c034382ebc4..e9f8622f975faa2ddd25daf2a8223716
          org.bukkit.event.player.PlayerChangedWorldEvent changeEvent = new org.bukkit.event.player.PlayerChangedWorldEvent(this.getBukkitEntity(), oldLevel.getWorld());
          this.level().getCraftServer().getPluginManager().callEvent(changeEvent);
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index f3d24aff82f631e4ecd827b64d85a80ee191b7b7..84e6b14794e19104f62926d6cc9013c420c70209 100644
+index f54d5efb7e34abc26928e973cd286dee39ddbe7c..23cf77f169a9b874251927ccedbcc465fc70a14d 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3998,7 +3998,7 @@ public class ServerGamePacketListenerImpl
+@@ -4006,7 +4006,7 @@ public class ServerGamePacketListenerImpl
      }
  
      @Deprecated @io.papermc.paper.annotation.DoNotUse // Paper - Add PlayerLoadedWorldEvent
@@ -584,7 +584,7 @@ index 9899b56137f3e06898175cc41a186ca197148f56..72927f2d0782d57043f20ed1fec62260
  
      public @Nullable ServerPlayer getPlayer(final String playerName) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 205e86363b6762e038a350c4c16b951a044e8b9f..f5e27eb46464457796a7c5e0eca5ea33982ec4cd 100644
+index 6545b8c940e529f06bc76fe484b5f74a6b441704..5304eea464f8805f8e55f3785974d900f96bcc51 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -1509,7 +1509,7 @@ public abstract class Entity
@@ -605,7 +605,7 @@ index 205e86363b6762e038a350c4c16b951a044e8b9f..f5e27eb46464457796a7c5e0eca5ea33
          // Paper start - optimise collisions
          final boolean xZero = movement.x == 0.0;
          final boolean yZero = movement.y == 0.0;
-@@ -6117,7 +6117,7 @@ public abstract class Entity
+@@ -6116,7 +6116,7 @@ public abstract class Entity
          return MoveSimulationType.AUTHORITATIVE_SIDE;
      }
  

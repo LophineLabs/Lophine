@@ -1,0 +1,91 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Thu, 24 Dec 2026 19:08:51 +0800
+Subject: [PATCH] Use regional mirrors for plugin libraries
+
+
+diff --git a/src/main/java/io/papermc/paper/plugin/loader/library/impl/MavenLibraryResolver.java b/src/main/java/io/papermc/paper/plugin/loader/library/impl/MavenLibraryResolver.java
+index 206436ea44fbac9fa488d50450aea0e5cc1341d2..49d69f5b083d18a7f7bb983fc5e7f1671536f5af 100644
+--- a/src/main/java/io/papermc/paper/plugin/loader/library/impl/MavenLibraryResolver.java
++++ b/src/main/java/io/papermc/paper/plugin/loader/library/impl/MavenLibraryResolver.java
+@@ -1,5 +1,6 @@
+ package io.papermc.paper.plugin.loader.library.impl;
+ 
++import fun.bm.lophine.internal.PluginLibraryRepositories;
+ import io.papermc.paper.plugin.loader.library.ClassPathLibrary;
+ import io.papermc.paper.plugin.loader.library.LibraryLoadingException;
+ import io.papermc.paper.plugin.loader.library.LibraryStore;
+@@ -54,8 +55,9 @@ public class MavenLibraryResolver implements ClassPathLibrary {
+      * rate limits.
+      *
+      * <p>This repository is also used by the legacy {@link org.bukkit.plugin.java.LibraryLoader}.</p>
++     * <p>Lophine may try a regional mirror first when the default URL has not been overridden.</p>
+      */
+-    public static final String MAVEN_CENTRAL_DEFAULT_MIRROR = getDefaultMavenCentralMirror();
++    public static final String MAVEN_CENTRAL_DEFAULT_MIRROR = PluginLibraryRepositories.defaultCentral(); // Lophine - regional plugin library mirrors
+     private static final List<String> MAVEN_CENTRAL_URLS = List.of(
+         "https://repo1.maven.org/maven2",
+         "http://repo1.maven.org/maven2",
+@@ -134,7 +136,8 @@ public class MavenLibraryResolver implements ClassPathLibrary {
+      */
+     @Override
+     public void register(final LibraryStore store) throws LibraryLoadingException {
+-        final List<RemoteRepository> repos = this.repository.newResolutionRepositories(this.session, this.repositories);
++        final List<RemoteRepository> repos = this.repository.newResolutionRepositories(this.session,
++            this.dependencies.isEmpty() ? this.repositories : PluginLibraryRepositories.withRegionalMirror(this.repositories)); // Lophine - regional plugin library mirrors
+ 
+         final DependencyResult result;
+         try {
+@@ -148,15 +151,4 @@ public class MavenLibraryResolver implements ClassPathLibrary {
+             store.addLibrary(file.toPath());
+         }
+     }
+-
+-    private static String getDefaultMavenCentralMirror() {
+-        String central = System.getenv("PAPER_DEFAULT_CENTRAL_REPOSITORY");
+-        if (central == null) {
+-            central = System.getProperty("org.bukkit.plugin.java.LibraryLoader.centralURL");
+-        }
+-        if (central == null) {
+-            central = "https://maven-central.storage-download.googleapis.com/maven2";
+-        }
+-        return central;
+-    }
+ }
+diff --git a/src/main/java/org/bukkit/plugin/java/LibraryLoader.java b/src/main/java/org/bukkit/plugin/java/LibraryLoader.java
+index 35b36ba0901088c2c29111ca07c752ac0fbfd32c..24af3ed8b768963788547bdf99aee3ca736a1cd9 100644
+--- a/src/main/java/org/bukkit/plugin/java/LibraryLoader.java
++++ b/src/main/java/org/bukkit/plugin/java/LibraryLoader.java
+@@ -1,5 +1,6 @@
+ package org.bukkit.plugin.java;
+ 
++import fun.bm.lophine.internal.PluginLibraryRepositories;
+ import io.papermc.paper.plugin.loader.library.impl.MavenLibraryResolver;
+ import java.io.File;
+ import java.net.MalformedURLException;
+@@ -45,7 +46,6 @@ public class LibraryLoader {
+     private final Logger logger;
+     private final RepositorySystem repository;
+     private final DefaultRepositorySystemSession session;
+-    private final List<RemoteRepository> repositories;
+     public static java.util.function.BiFunction<URL[], ClassLoader, URLClassLoader> LIBRARY_LOADER_FACTORY; // Paper - bytecode rewriting hook
+ 
+     private static List<RemoteRepository> getRepositories() {
+@@ -77,8 +77,6 @@ public class LibraryLoader {
+         // otherwise it will silently fail and not resolves the dependencies in the affected pom.
+         session.setSystemProperties(System.getProperties());
+         session.setReadOnly();
+-
+-        this.repositories = repository.newResolutionRepositories(session, getRepositories());
+     }
+ 
+     @Nullable
+@@ -111,6 +109,8 @@ public class LibraryLoader {
+             // Paper - plugin loader api
+             try
+             {
++                // Lophine - select regional mirrors only when the plugin actually declares libraries.
++                List<RemoteRepository> repositories = repository.newResolutionRepositories(session, PluginLibraryRepositories.withRegionalMirror(getRepositories()));
+                 result = repository.resolveDependencies(session, new DependencyRequest(new CollectRequest((Dependency) null, dependencies, repositories), null));
+             } catch (DependencyResolutionException ex) {
+                 throw new RuntimeException("Error resolving libraries", ex);

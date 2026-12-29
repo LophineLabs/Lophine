@@ -28,8 +28,7 @@ public final class CarriedBlockEntityPlacement {
         Pending parent = PENDING.get();
         PENDING.set(new Pending(level, pos.immutable(), entity));
         return () -> {
-            if (parent == null) PENDING.remove();
-            else PENDING.set(parent);
+            PENDING.set(parent);
         };
     }
 

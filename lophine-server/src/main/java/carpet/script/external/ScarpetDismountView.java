@@ -124,8 +124,7 @@ public final class ScarpetDismountView {
         try {
             return new Result(originalVehicleVirtual.get(), view.selected);
         } finally {
-            if (previous == null) CURRENT.remove();
-            else CURRENT.set(previous);
+            CURRENT.set(previous);
         }
     }
 

@@ -219,7 +219,7 @@ public final class CarpetProfileObserver {
             }
             for (Work work : WORK.values()) work.finish(null, System.nanoTime());
             WORK.clear();
-            CURRENT_WORK.remove();
+            CURRENT_WORK.set(null);
         }
     }
 
@@ -263,13 +263,13 @@ public final class CarpetProfileObserver {
         Thread owner = Thread.currentThread();
         Work work = WORK.get(owner);
         if (work == null) {
-            CURRENT_WORK.remove();
+            CURRENT_WORK.set(null);
             return;
         }
         if (work.id != id) return;
         work.finish(active, now);
         WORK.remove(owner, work);
-        CURRENT_WORK.remove();
+        CURRENT_WORK.set(null);
     }
 
     private static String timerName(int id) {

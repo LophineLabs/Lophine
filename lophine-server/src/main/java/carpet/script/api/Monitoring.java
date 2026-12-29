@@ -3,8 +3,12 @@ package carpet.script.api;
 import carpet.script.CarpetContext;
 import carpet.script.Expression;
 import carpet.script.exception.InternalExpressionException;
+import carpet.script.external.ScarpetRuntime;
 import carpet.script.utils.SystemInfo;
 import carpet.script.value.*;
+import fun.bm.lophine.carpet.CarpetMobcaps;
+import fun.bm.lophine.config.modules.experiment.GlobalEntitiesCounter;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.MobCategory;
 
@@ -39,7 +43,9 @@ public class Monitoring {
         {
             CarpetContext cc = (CarpetContext) c;
             ServerLevel world = cc.level();
-            var info = fun.bm.lophine.carpet.CarpetMobcaps.globalOrElseLocal(world);
+            var info = GlobalEntitiesCounter.modeFor(world).isEnabled()
+                    ? CarpetMobcaps.globalOrElseLocal(world)
+                    : ScarpetRuntime.atBlock(world, BlockPos.containing(cc.source().getPosition()), () -> CarpetMobcaps.globalOrElseLocal(world));
             if (info == null) {
                 return Value.NULL;
             }

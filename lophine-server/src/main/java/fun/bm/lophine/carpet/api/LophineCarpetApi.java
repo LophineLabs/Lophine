@@ -72,8 +72,7 @@ public final class LophineCarpetApi implements CarpetApi {
         try {
             return action.get();
         } finally {
-            if (previous == null) SOURCE.remove();
-            else SOURCE.set(previous);
+            SOURCE.set(previous);
         }
     }
 

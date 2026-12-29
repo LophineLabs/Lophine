@@ -31,78 +31,67 @@ Lophine uses ComfreyWeight for layered patching on top of Folia, Paper, and Mine
 | --- | --- | --- |
 | Lophine implementation, configuration, resources, and tests | `lophine-server/src/main/`, `lophine-server/src/test/` | Commit files directly |
 | New Lophine API and tests | `lophine-api/src/main/`, `lophine-api/src/test/` | Commit files directly |
-| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/sources/` or `features/` |
-| Vanilla Minecraft resources | `lophine-server/src/minecraft/resources/` | `lophine-server/minecraft-patches/resources/` |
-| Paper server sources, resources, and tests | `paper-server/` | `lophine-server/paper-patches/files/` or `features/` |
-| Existing Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/files/` or `features/` |
-| Folia-owned server or API files | `folia-server/`, `folia-api/` | The module's `folia-patches/`, as configured |
-| Module build scripts | `lophine-*/build.gradle.kts` | The corresponding `build.gradle.kts.patch` |
+| Minecraft Java | `lophine-server/src/minecraft/java/` | `lophine-server/minecraft-patches/features/` |
+| Vanilla Minecraft resources | `lophine-server/src/minecraft/resources/` | No feature export task is currently available for this layer |
+| Paper server sources, resources, and tests | `paper-server/` | `lophine-server/paper-patches/features/` |
+| Existing Paper/Bukkit API | `paper-api/` | `lophine-api/paper-patches/features/` |
+| Folia-owned server or API files | `folia-server/`, `folia-api/` | The module's `folia-patches/features/` directory, when configured |
+| Module build scripts | `lophine-*/build.gradle.kts` | Edit the module's existing `build.gradle.kts.patch` directly |
 
-The main repository normally ignores `paper-*`, `folia-*`, Minecraft sources, and applied module build scripts. Changes made only there must be exported to their owning patches to persist. Put new Lophine-owned classes and resources in directly maintained directories; they do not need patch generation.
+The main repository normally ignores applied sources and build scripts. Changes made only there will be lost when patches are reapplied. Maintain Lophine-owned classes, resources, and tests directly in the main repository without generating patches. Include new files in those directories in your commit.
 
-Applied sources have independent Git histories. Run `git rev-parse --show-toplevel`, `git status`, and `git log --oneline` in the target directory before editing history. References such as `base` and `file` belong to that layer: per-file changes are collected in a File Patches commit, followed by individually exported feature commits. Not every commit after `base` is a separate feature patch.
+## Feature patch ownership and export
 
-## Choose a patch type and task
+**Never generate single-file (per-file) patches.** This includes small changes and temporary exports in isolated checkouts.
 
-Maintain the owning patch when changing an existing feature. Small upstream edits can use per-file patches; a complete feature that needs separate explanation and maintenance can use a feature patch. Vanilla Minecraft resources use resource patches. Feature rebuild tasks may also run per-file dependencies, so review every exported change.
+**Merge fixes to existing features into the corresponding existing feature patches (`features/*.patch`).** This applies even if the fix touches only one upstream file or the owning patch has never touched that file before. Do not add a separate fix or revert patch. If a fix spans multiple features, fold each part into its owning patch.
 
-Invoke these fully qualified tasks from the main repository root:
+### Fix an existing feature
 
-| Layer | Collect per-file changes | Export per-file patches | Export feature patches |
-| --- | --- | --- | --- |
-| Minecraft Java | `:lophine-server:fixupMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftSourcePatches` | `:lophine-server:rebuildMinecraftFeaturePatches` |
-| Minecraft resources | `:lophine-server:fixupMinecraftResourcePatches` | `:lophine-server:rebuildMinecraftResourcePatches` | — |
-| Paper server | `:lophine-server:fixupPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFilePatches` | `:lophine-server:rebuildPaperServerFeaturePatches` |
-| Paper API | `:fixupPaperApiFilePatches` | `:rebuildPaperApiFilePatches` | `:rebuildPaperApiFeaturePatches` |
-| Folia server | `:lophine-server:fixupFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFilePatches` | `:lophine-server:rebuildFoliaServerFeaturePatches` |
-| Folia API | `:fixupFoliaApiFilePatches` | `:rebuildFoliaApiFilePatches` | `:rebuildFoliaApiFeaturePatches` |
+Applied sources have independent Git histories. Run `git rev-parse --show-toplevel` and `git status` in the target directory. Develop and validate against the fully applied source tree. Trace the implementation and its callers with `git log` and `git blame` to identify the owning feature commit. The `file` tag marks the layer's File Patches commit. Use `file..HEAD` to list the feature commits that follow it.
 
-Export module build script edits with `:rebuildFoliaSingleFilePatches`. Its name comes from the Folia upstream registered in the root build; do not infer `rebuildLophineSingleFilePatches` from the module name. Inspect additional tasks with:
+In the Minecraft example below, replace the example path with the file's path relative to the generated repository and `<target-hash>` with the owning feature commit's hash. Use an isolated copy if the rebase would affect other work. Never run this rebase in the main repository.
 
 ```powershell
-.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain
+git -C lophine-server/src/minecraft/java log --oneline file..HEAD
+git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
+git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
+git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
 ```
 
-### Directly maintained Lophine files
+Review and save the rebase plan. Verify that it folds the fix into the original feature commit and preserves later commits and their order. Resolve conflicts according to feature ownership before continuing.
 
-Edit, validate, and commit selected files in the main repository. Add new files to Git tracking normally. The old instruction to exclude new files does not apply to these directories, and API `fixup` tasks are not part of this workflow.
+### Add a new feature
 
-### Add a feature patch
-
-For Minecraft, implement and validate the change in applied sources, create a feature commit in that generated repository, and export from the main repository:
+For a new, independent feature, implement and validate it in the corresponding generated repository, then create a feature commit. This example uses Minecraft.
 
 ```powershell
 git -C lophine-server/src/minecraft/java status --short
 git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
 git -C lophine-server/src/minecraft/java commit -m "Describe the feature"
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
 ```
 
-Replace the example path with actual paths relative to the generated repository, listing each affected file. Create Paper server or API feature commits in the corresponding generated repository and use its matching task. Finally, review and commit the exported patches and directly maintained files in the main repository.
+### Export and review
 
-### Modify an existing feature patch
+From the main repository root, run the command for the affected layer with `--dry-run` to inspect the task graph. Confirm that no per-file rebuild tasks will run. Remove `--dry-run` to export, **keeping `-x` and the fully qualified task name that follows it**. This prevents Gradle from generating per-file patches as a dependency. To find tasks for other layers, run `.\gradlew.bat tasks --all :lophine-server:tasks --all --console=plain`.
 
-Develop and validate at the fully applied source HEAD. Locate the owning feature commit with `git log` / `git blame`, create a fixup in that generated repository, and fold it into the original commit. Replace `<target-hash>` with a verified Lophine feature commit:
+| Layer | Check before export |
+| --- | --- |
+| Minecraft Java | `.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches -x :lophine-server:rebuildMinecraftFilePatches --dry-run` |
+| Paper server | `.\gradlew.bat :lophine-server:rebuildPaperServerFeaturePatches -x :lophine-server:rebuildPaperServerFilePatches --dry-run` |
+| Paper API | `.\gradlew.bat :rebuildPaperApiFeaturePatches -x :rebuildPaperApiFilePatches --dry-run` |
+| Folia server | `.\gradlew.bat :lophine-server:rebuildFoliaServerFeaturePatches -x :lophine-server:rebuildFoliaServerFilePatches --dry-run` |
+| Folia API | `.\gradlew.bat :rebuildFoliaApiFeaturePatches -x :rebuildFoliaApiFilePatches --dry-run` |
+
+Review all changes after export, including staged and untracked files.
 
 ```powershell
-git -C lophine-server/src/minecraft/java add -- path/to/ChangedClass.java
-git -C lophine-server/src/minecraft/java commit --fixup=<target-hash>
-git -C lophine-server/src/minecraft/java rebase -i --autosquash '<target-hash>^'
-.\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches --console=plain
+git status --short --untracked-files=all
+git diff HEAD -- '*.patch'
+git diff --check HEAD
 ```
 
-Inspect and save the rebase plan. Resolve conflicts according to patch ownership before continuing. Use an isolated copy when other work or complex dependencies are present. Repair the owning patch instead of appending another patch to cancel an earlier mistake. Do not run this generated-history rebase in the main repository.
-
-### Modify per-file patches
-
-Edit existing upstream files in the target generated repository without first creating a new feature commit. Run the matching `fixup...` task followed by `rebuild...`. For Minecraft Java:
-
-```powershell
-.\gradlew.bat :lophine-server:fixupMinecraftSourcePatches --console=plain
-.\gradlew.bat :lophine-server:rebuildMinecraftSourcePatches --console=plain
-```
-
-`fixup` collects changes to tracked files in that generated repository and updates the File Patches commit. It does not save new main-repository files for you. Isolate unrelated applied-source changes first; later feature commits can cause rebase conflicts during this operation.
+For an existing feature fix, verify that only the owning feature patches changed and no new patch files were created. Exclude unrelated formatting and patch metadata changes. Reapply with `applyAllPatches` in an isolated checkout or a generated tree verified to have no unsaved changes, then validate the resulting source.
 
 ## Ownership, style, and compatibility
 

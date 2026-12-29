@@ -6,7 +6,7 @@ Subject: [PATCH] Restore vanilla ender pearl loading
 Distinguish destructive owner removals from logout or dimension transfer following Folia PR 556. Check legacy pearl behavior on the pearl owner before running the logout removal.
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 1ebcfeb5a52230c0ef03d5824d0ae600748d8d58..7df4c1479596b915a83b00f35099887509c0ef78 100644
+index 6ceb70b8292a2b1f8d337ade14ed12de9eb55898..08cdda716c233f6828e170c2639260d01e922745 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -285,7 +285,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -71,7 +71,7 @@ index 1ebcfeb5a52230c0ef03d5824d0ae600748d8d58..7df4c1479596b915a83b00f350998875
          // SPIGOT-943 - only call if they have an inventory open
          if (this.containerMenu != this.inventoryMenu) {
              this.closeContainer(org.bukkit.event.inventory.InventoryCloseEvent.Reason.DEATH); // Paper - Inventory close reason
-@@ -2632,7 +2646,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2645,7 +2659,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
          // would otherwise remain true after respawn / End return and make them permanently invulnerable.
          return (super.isInvulnerableTo(level, source) || this.isChangingDimension() && !this.isFakePlayer() && !source.is(DamageTypes.ENDER_PEARL) || !this.connection.hasClientLoaded())
@@ -80,7 +80,7 @@ index 1ebcfeb5a52230c0ef03d5824d0ae600748d8d58..7df4c1479596b915a83b00f350998875
          // Paper end - disable player cramming
      }
  
-@@ -3892,11 +3906,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3915,11 +3929,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void registerEnderPearl(final ThrownEnderpearl enderPearl) {

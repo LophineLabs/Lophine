@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index d0dfd148816c14d07f7f4faacc6e8575cdfe5c3e..e768ef186302dfe4265dfde42cab1ca408d81385 100644
+index a8b6a5de40c98cf59672458528c9eb01ea2c55b2..ba0e76a2ae649cdedc9fb3809433a1c48bd4bc0b 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -1040,6 +1040,11 @@ public class ServerGamePacketListenerImpl
@@ -101,7 +101,7 @@ index d0dfd148816c14d07f7f4faacc6e8575cdfe5c3e..e768ef186302dfe4265dfde42cab1ca4
              if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
                  jigsaw.generate(this.player.level(), packet.levels(), packet.keepJigsaws());
              }
-@@ -1593,6 +1623,10 @@ public class ServerGamePacketListenerImpl
+@@ -1597,6 +1627,10 @@ public class ServerGamePacketListenerImpl
              BlockPos queriedPos = packet.getPos();
              carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetTagQueries.block(this.player, queriedLevel, queriedPos, () -> {
                  if (!this.connection.isConnected()) return null;
@@ -112,7 +112,7 @@ index d0dfd148816c14d07f7f4faacc6e8575cdfe5c3e..e768ef186302dfe4265dfde42cab1ca4
                  BlockEntity blockEntity = queriedLevel.getBlockEntity(queriedPos);
                  CompoundTag tag = blockEntity != null ? blockEntity.saveWithoutMetadata(queriedLevel.registryAccess()) : null;
                  return new carpet.script.external.ScarpetTagQueries.Result(tag, null);
-@@ -3460,7 +3494,7 @@ public class ServerGamePacketListenerImpl
+@@ -3468,7 +3502,7 @@ public class ServerGamePacketListenerImpl
              if (packet.spectateEntityId().isPresent()) {
                  ServerLevel level = this.player.level();
                  Entity target = level.getEntityOrPart(packet.spectateEntityId().getAsInt());
@@ -121,7 +121,7 @@ index d0dfd148816c14d07f7f4faacc6e8575cdfe5c3e..e768ef186302dfe4265dfde42cab1ca4
                      if (this.player.isWithinEntityInteractionRange(target.getBoundingBox(), io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience
                          if (target.isPickable()) {
                              this.player.setCamera(target);
-@@ -4087,6 +4121,11 @@ public class ServerGamePacketListenerImpl
+@@ -4099,6 +4133,11 @@ public class ServerGamePacketListenerImpl
          this.player.resetLastActionTime();
          ServerLevel level = this.player.level();
          BlockPos pos = packet.pos();

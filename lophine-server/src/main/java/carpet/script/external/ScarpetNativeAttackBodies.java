@@ -45,8 +45,7 @@ public final class ScarpetNativeAttackBodies {
         try {
             operation.run();
         } finally {
-            if (previous == null) MACE.remove();
-            else MACE.set(previous);
+            MACE.set(previous);
         }
     }
 

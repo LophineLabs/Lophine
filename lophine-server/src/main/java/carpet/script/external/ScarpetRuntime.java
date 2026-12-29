@@ -62,8 +62,7 @@ public final class ScarpetRuntime {
 
         @Override
         public void close() {
-            if (previous == null) DAMAGE_CALLBACK.remove();
-            else DAMAGE_CALLBACK.set(previous);
+            DAMAGE_CALLBACK.set(previous);
         }
     }
 
@@ -87,8 +86,7 @@ public final class ScarpetRuntime {
 
         @Override
         public void close() {
-            if (previous == null) CLOSING_HOST.remove();
-            else CLOSING_HOST.set(previous);
+            CLOSING_HOST.set(previous);
         }
     }
 
@@ -347,11 +345,9 @@ public final class ScarpetRuntime {
                         boolean oldDisabled = EVENT_DISABLED.get();
                         Entity oldDamage = DAMAGE_CALLBACK.get();
                         NativeDecision oldDecision = NATIVE_DECISION.get();
-                        if (submittedDecision == null) NATIVE_DECISION.remove();
-                        else NATIVE_DECISION.set(submittedDecision);
+                        NATIVE_DECISION.set(submittedDecision);
                         EVENT_DISABLED.set(submittedDisabled);
-                        if (submittedDamage == null) DAMAGE_CALLBACK.remove();
-                        else DAMAGE_CALLBACK.set(submittedDamage);
+                        DAMAGE_CALLBACK.set(submittedDamage);
                         CURRENT.set(this);
                         try (var guestFrame = new ContextScope(submittedFrame); var closingScope = submittedFrame != null && submittedFrame.closing ? closingHost(submittedFrame.host) : new ClosingHostScope(null); var accepted = ScarpetPlayerInventoryGate.inheritAccepted(submittedAccepted)) {
                             if (submittedFrame != null) submittedFrame.validate();
@@ -367,13 +363,10 @@ public final class ScarpetRuntime {
                             ScarpetNativeWork.markGuestFailure(failure);
                             result.completeExceptionally(failure);
                         } finally {
-                            if (old == null) CURRENT.remove();
-                            else CURRENT.set(old);
+                            CURRENT.set(old);
                             EVENT_DISABLED.set(oldDisabled);
-                            if (oldDamage == null) DAMAGE_CALLBACK.remove();
-                            else DAMAGE_CALLBACK.set(oldDamage);
-                            if (oldDecision == null) NATIVE_DECISION.remove();
-                            else NATIVE_DECISION.set(oldDecision);
+                            DAMAGE_CALLBACK.set(oldDamage);
+                            NATIVE_DECISION.set(oldDecision);
                         }
                     } finally {
                         this.interpreterLock.unlock();
@@ -475,8 +468,7 @@ public final class ScarpetRuntime {
         } catch (Throwable failure) {
             result.completeExceptionally(failure);
         } finally {
-            if (previous == null) EVENT_CAPTURE.remove();
-            else EVENT_CAPTURE.set(previous);
+            EVENT_CAPTURE.set(previous);
         }
         return result;
     }
@@ -484,7 +476,7 @@ public final class ScarpetRuntime {
     public static boolean enqueueEvent(CarpetEventServer.CallbackList callbacks, List<Value> args, CommandSourceStack source) {
         captureSourcePermission(source);
         CompletableFuture<Boolean> captured = EVENT_CAPTURE.get();
-        if (captured != null) EVENT_CAPTURE.remove();
+        if (captured != null) EVENT_CAPTURE.set(null);
         of(source.getServer()).submit(() -> {
             try (var phase = fun.bm.lophine.carpet.tis.TisMicroTiming.phase(source.getLevel(), "scarpet", "event")) {
                 return callbacks.call(() -> args, () -> source);
@@ -531,6 +523,7 @@ public final class ScarpetRuntime {
 
     public static <T> T atEntity(Entity entity, Supplier<T> operation) {
         if (TickThread.isTickThreadFor(entity)) return operation.get();
+        assertMayWait();
         return await(atEntityFuture(entity, operation));
     }
 
@@ -543,26 +536,31 @@ public final class ScarpetRuntime {
         ScarpetRuntime runtime = of(MinecraftServer.getServer());
         CompletableFuture<T> future = runtime.actorFuture();
         if (future.isDone()) return future;
-        Supplier<T> inherited = inheritFlags(operation);
-        if (ScarpetNativeRemovals.isPending(entity)) {
-            ScarpetNativeRemovals.onOwnerFuture(entity, () -> future.isDone() ? null : inherited.get())
-                    .whenComplete((value, failure) -> {
-                        if (failure == null) future.complete(value);
-                        else future.completeExceptionally(failure);
-                    });
-            return future;
+        try {
+            Supplier<T> inherited = inheritFlags(operation);
+            if (ScarpetNativeRemovals.isPending(entity)) {
+                ScarpetNativeRemovals.onOwnerFuture(entity, () -> future.isDone() ? null : inherited.get())
+                        .whenComplete((value, failure) -> {
+                            if (failure == null) future.complete(value);
+                            else future.completeExceptionally(failure);
+                        });
+                return future;
+            }
+            boolean scheduled = entity.getBukkitEntity().taskScheduler.schedule(owned -> {
+                if (owned != entity || entity.isRemoved())
+                    future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation"));
+                else complete(future, inherited);
+            }, retired -> future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation")), 1L);
+            if (!scheduled) future.completeExceptionally(new InternalExpressionException("Entity scheduler retired"));
+        } catch (Throwable failure) {
+            future.completeExceptionally(failure);
         }
-        boolean scheduled = entity.getBukkitEntity().taskScheduler.schedule(owned -> {
-            if (owned != entity || entity.isRemoved())
-                future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation"));
-            else complete(future, inherited);
-        }, retired -> future.completeExceptionally(new InternalExpressionException("Entity retired before scarpet operation")), 1L);
-        if (!scheduled) future.completeExceptionally(new InternalExpressionException("Entity scheduler retired"));
         return future;
     }
 
     public static <T> T atBlock(ServerLevel world, BlockPos position, Supplier<T> operation) {
         if (TickThread.isTickThreadFor(world, position)) return operation.get();
+        assertMayWait();
         return await(atBlockFuture(world, position, operation));
     }
 
@@ -574,14 +572,19 @@ public final class ScarpetRuntime {
         }
         CompletableFuture<T> future = of(world.getServer()).actorFuture();
         if (future.isDone()) return future;
-        Supplier<T> inherited = inheritFlags(operation);
-        world.getServer().server.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, world.getWorld(), position.getX() >> 4, position.getZ() >> 4,
-                () -> complete(future, inherited));
+        try {
+            Supplier<T> inherited = inheritFlags(operation);
+            world.getServer().server.getRegionScheduler().execute(MinecraftInternalPlugin.INSTANCE, world.getWorld(), position.getX() >> 4, position.getZ() >> 4,
+                    () -> complete(future, inherited));
+        } catch (Throwable failure) {
+            future.completeExceptionally(failure);
+        }
         return future;
     }
 
     public static <T> T atGlobal(MinecraftServer server, Supplier<T> operation) {
         if (RegionizedServer.isGlobalTickThread()) return operation.get();
+        assertMayWait();
         return await(atGlobalFuture(server, operation));
     }
 
@@ -593,8 +596,12 @@ public final class ScarpetRuntime {
         }
         CompletableFuture<T> future = of(server).actorFuture();
         if (future.isDone()) return future;
-        Supplier<T> inherited = inheritFlags(operation);
-        RegionizedServer.getInstance().addTask(() -> complete(future, inherited));
+        try {
+            Supplier<T> inherited = inheritFlags(operation);
+            RegionizedServer.getInstance().addTask(() -> complete(future, inherited));
+        } catch (Throwable failure) {
+            future.completeExceptionally(failure);
+        }
         return future;
     }
 
@@ -677,21 +684,17 @@ public final class ScarpetRuntime {
         carpet.script.ScriptHost previousClosing = CLOSING_HOST.get();
         Entity previousDamage = DAMAGE_CALLBACK.get();
         NativeDecision previousDecision = NATIVE_DECISION.get();
-        CONTEXT.remove();
-        CLOSING_HOST.remove();
-        DAMAGE_CALLBACK.remove();
-        NATIVE_DECISION.remove();
+        CONTEXT.set(null);
+        CLOSING_HOST.set(null);
+        DAMAGE_CALLBACK.set(null);
+        NATIVE_DECISION.set(null);
         try (var accepted = ScarpetPlayerInventoryGate.inheritAccepted(java.util.Set.of())) {
             return fun.bm.lophine.carpet.org.OrgItemShadowGroups.withoutNativeBorrowScopes(() -> fun.bm.lophine.carpet.org.OrgGameplayHelper.withoutPhysicalRouting(() -> ScarpetNativeWork.without(() -> ScarpetAttribution.with(null, operation))));
         } finally {
-            if (previousFrame == null) CONTEXT.remove();
-            else CONTEXT.set(previousFrame);
-            if (previousClosing == null) CLOSING_HOST.remove();
-            else CLOSING_HOST.set(previousClosing);
-            if (previousDamage == null) DAMAGE_CALLBACK.remove();
-            else DAMAGE_CALLBACK.set(previousDamage);
-            if (previousDecision == null) NATIVE_DECISION.remove();
-            else NATIVE_DECISION.set(previousDecision);
+            CONTEXT.set(previousFrame);
+            CLOSING_HOST.set(previousClosing);
+            DAMAGE_CALLBACK.set(previousDamage);
+            NATIVE_DECISION.set(previousDecision);
         }
     }
 
@@ -743,8 +746,7 @@ public final class ScarpetRuntime {
         try {
             return event.get();
         } finally {
-            if (previous == null) NATIVE_DECISION.remove();
-            else NATIVE_DECISION.set(previous);
+            NATIVE_DECISION.set(previous);
         }
     }
 
@@ -754,8 +756,7 @@ public final class ScarpetRuntime {
         try {
             return event.get();
         } finally {
-            if (previous == null) NATIVE_DECISION.remove();
-            else NATIVE_DECISION.set(previous);
+            NATIVE_DECISION.set(previous);
         }
     }
 
@@ -938,7 +939,6 @@ public final class ScarpetRuntime {
             operation.run();
         } finally {
             if (added) active.remove(key);
-            if (active.isEmpty()) REPLAYING.remove();
         }
     }
 
@@ -997,8 +997,7 @@ public final class ScarpetRuntime {
             tail.completeExceptionally(failure);
             throw failure;
         } finally {
-            if (previousDecision == null) NATIVE_DECISION.remove();
-            else NATIVE_DECISION.set(previousDecision);
+            NATIVE_DECISION.set(previousDecision);
         }
         var resumeDecision = ScarpetRuntime.<Boolean, Throwable>captureNativeConsumer((cancelled, failure) -> {
             java.util.function.Consumer<Throwable> finish = problem -> {
@@ -1066,7 +1065,7 @@ public final class ScarpetRuntime {
      */
     public static boolean enqueueCallback(MinecraftServer server, Supplier<Boolean> callback) {
         CompletableFuture<Boolean> captured = EVENT_CAPTURE.get();
-        if (captured != null) EVENT_CAPTURE.remove();
+        if (captured != null) EVENT_CAPTURE.set(null);
         of(server).submit(() -> {
             try (var phase = fun.bm.lophine.carpet.tis.TisMicroTiming.phase(null, "scarpet", "callback")) {
                 return callback.get();

@@ -900,7 +900,7 @@ index 0f906eeea9435eb5ce65a50fd6a15a225ee16718..66094175b18f30b0d5c861df42dbc7c3
              player.connection.send(new ClientboundTransferPacket(hostname, port, Map.of()));
              tracker.track(player);
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index d5ba99f2051ad6996d8afb778d52ae4704568b2e..7d41bf4cd90152412a47e5e95c4df29a0f73b5ba 100644
+index 6170f6872c4377ceb569516677b27d389c31fed5..a5d30cc61dbf58a6457b60a2b5acafaa8a07c12a 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -582,6 +582,8 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
@@ -975,7 +975,7 @@ index 91e96e93deeea3e34f5b8f149c424fec12c8175b..86cbcc97485a79f7293be509b5b2636c
  
      private void getFullChunk(final long chunkKey, final Consumer<LevelChunk> output) {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 9fa9c3441d87620c4a495a59c6763ab88c0524e1..a6a5612a47b4960bb506596f7a82a533269607d6 100644
+index 5e2c35893e3c6e1c092bc00d3de0af02ecee91e7..39d56e986e11b10f7c184f3a35098bb00e2ce2b3 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -842,6 +842,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -1210,7 +1210,7 @@ index 9fa9c3441d87620c4a495a59c6763ab88c0524e1..a6a5612a47b4960bb506596f7a82a533
          Optional<Holder<PoiType>> newType = PoiTypes.forState(newState);
          if (!Objects.equals(oldType, newType)) {
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9..1ebcfeb5a52230c0ef03d5824d0ae600748d8d58 100644
+index 43db2ca62ab5bb2096c6b77e7aa39d305d46c32d..6ceb70b8292a2b1f8d337ade14ed12de9eb55898 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -268,6 +268,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -1261,7 +1261,7 @@ index 511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9..1ebcfeb5a52230c0ef03d5824d0ae600
          if (!this.wonGame) carpet.script.external.ScarpetDimensionEvents.credits(this);
          this.unRide();
          this.level().removePlayerImmediately(this, Entity.RemovalReason.CHANGED_DIMENSION);
-@@ -2299,6 +2312,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2312,6 +2325,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              if (!this.canPortalAsync(null, false)) {
                  return false;
              }
@@ -1269,7 +1269,7 @@ index 511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9..1ebcfeb5a52230c0ef03d5824d0ae600
              this.wonGame = true;
              // TODO is there a better solution to this that DOESN'T skip the credits?
              this.seenCredits = true;
-@@ -3119,6 +3133,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3142,6 +3156,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
          fun.bm.lophine.carpet.ams.AmsManagementCommands.onRespawn(this, restoreAll);
          // Lophine start - Carpet features
@@ -1279,7 +1279,7 @@ index 511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9..1ebcfeb5a52230c0ef03d5824d0ae600
          fun.bm.lophine.carpet.org.OrgNavigation.copyFrom(this, oldPlayer);
          // Lophine end - Carpet features
      }
-@@ -3309,7 +3326,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3332,7 +3349,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
      }
  
      public void sendSystemMessage(final Component rawMessage, final boolean overlay) {
@@ -1288,7 +1288,7 @@ index 511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9..1ebcfeb5a52230c0ef03d5824d0ae600
          if (this.acceptsSystemMessages(overlay)) {
              this.connection
                  .send(
-@@ -3394,6 +3411,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3417,6 +3434,11 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.particleStatus = information.particleStatus();
          this.getEntityData().set(DATA_PLAYER_MODE_CUSTOMISATION, (byte)information.modelCustomisation());
          this.getEntityData().set(DATA_PLAYER_MAIN_HAND, information.mainHand());
@@ -1352,7 +1352,7 @@ index 6a432f8e5555ea8f7de0dde66fe988da8113dfe2..431894db8de5f9028a01696c322ae297
  
      private static class Request {
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575cdfe5c3e 100644
+index c7457970634c73e51ce1f324e49f866b8c90d121..a8b6a5de40c98cf59672458528c9eb01ea2c55b2 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -327,9 +327,10 @@ public class ServerGamePacketListenerImpl
@@ -1405,7 +1405,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          this.tickCount++;
          this.knownMovePacketCount = this.receivedMovePacketCount;
          if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.antiCheatDisabled) {
-@@ -1523,7 +1534,7 @@ public class ServerGamePacketListenerImpl
+@@ -1527,7 +1538,7 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleEntityTagQuery(final ServerboundEntityTagQueryPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1414,7 +1414,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
              Entity entity = this.player.level().getEntity(packet.getEntityId());
              if (entity != null) {
                  carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetTagQueries.entity(this.player, entity,
-@@ -1577,10 +1588,15 @@ public class ServerGamePacketListenerImpl
+@@ -1581,10 +1592,15 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleBlockEntityTagQuery(final ServerboundBlockEntityTagQueryPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1434,7 +1434,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          }
      }
  
-@@ -2123,7 +2139,7 @@ public class ServerGamePacketListenerImpl
+@@ -2127,7 +2143,7 @@ public class ServerGamePacketListenerImpl
          // vanilla ACK that clears isChangingDimension / awaitingPositionFromClient never
          // arrives. Without it, ServerPlayer.isInvulnerableTo stays true after respawn or
          // any internal teleport (for example returning from the End).
@@ -1443,7 +1443,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
              this.lastGoodX = this.awaitingPositionFromClient.x;
              this.lastGoodY = this.awaitingPositionFromClient.y;
              this.lastGoodZ = this.awaitingPositionFromClient.z;
-@@ -2599,6 +2615,7 @@ public class ServerGamePacketListenerImpl
+@@ -2607,6 +2623,7 @@ public class ServerGamePacketListenerImpl
  
      @Override
      public void onDisconnect(final DisconnectionDetails details) {
@@ -1451,7 +1451,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          if (!this.waitingForSwitchToConfig) carpet.script.external.ScarpetRuntime.onLeave(this.player, details.reason());
          LOGGER.info("{} lost connection: {}", this.player.getPlainTextName(), details.reason().getString());
          // Paper start - Fix kick event leave message not being sent
-@@ -3058,7 +3075,8 @@ public class ServerGamePacketListenerImpl
+@@ -3066,7 +3083,8 @@ public class ServerGamePacketListenerImpl
  
          // CraftBukkit start - replaced with thread safe throttle
          // throttler.increment();
@@ -1461,7 +1461,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          // CraftBukkit end - replaced with thread safe throttle
              && !this.server.getPlayerList().isOp(this.player.nameAndId())
              && !this.server.isSingleplayerOwner(this.player.nameAndId())) {
-@@ -3193,7 +3211,9 @@ public class ServerGamePacketListenerImpl
+@@ -3201,7 +3219,9 @@ public class ServerGamePacketListenerImpl
          }
          // CraftBukkit end
          // Paper start - Ensure that client receives chat packets in the same order that we add into the message signature cache
@@ -1472,7 +1472,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          this.send(
              new ClientboundPlayerChatPacket(
                  this.nextChatIndex++,
-@@ -3253,7 +3273,7 @@ public class ServerGamePacketListenerImpl
+@@ -3261,7 +3281,7 @@ public class ServerGamePacketListenerImpl
          // the field write ordering is bad as it allows the client to send the response packet before the player is
          // removed from the world
          // Folia end - rewrite login process - fix bad ordering of this field write - move after removed from world
@@ -1481,7 +1481,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          this.hackSwitchingConfig = true; // Folia - rewrite login process - avoid adding logout ticket here
          this.carpetSwitchingConfigRemoval = true;
          this.player.quitReason = org.bukkit.event.player.PlayerQuitEvent.QuitReason.RECONFIGURATION; // Paper - Add API for quit reason
-@@ -4030,7 +4050,9 @@ public class ServerGamePacketListenerImpl
+@@ -4042,7 +4062,9 @@ public class ServerGamePacketListenerImpl
                  if (io.papermc.paper.configuration.GlobalConfiguration.get().unsupportedSettings.updateEquipmentOnPlayerActions) this.player.detectEquipmentUpdates(); // Paper - Force update attributes.
              } else if (drop && validData) {
                  if (this.dropSpamThrottler.isUnderThreshold()) {
@@ -1492,7 +1492,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
                      this.player.drop(itemStack, true, Prediction.PREDICTED);
                  } else {
                      LOGGER.warn("Player {} was dropping items too fast in creative mode, ignoring.", this.player.getPlainTextName());
-@@ -4135,6 +4157,9 @@ public class ServerGamePacketListenerImpl
+@@ -4147,6 +4169,9 @@ public class ServerGamePacketListenerImpl
      @Override
      public void handleChangeGameMode(final ServerboundChangeGameModePacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
@@ -1502,7 +1502,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.preventAdministratorCheat) return;
          if (!GameModeCommand.PERMISSION_CHECK.check(this.player.permissions()) && !this.player.getBukkitEntity().hasPermission("minecraft.command.gamemode")) { // Paper - add permission check
              LOGGER.warn(
-@@ -4143,6 +4168,8 @@ public class ServerGamePacketListenerImpl
+@@ -4155,6 +4180,8 @@ public class ServerGamePacketListenerImpl
                  packet.mode().getShortDisplayName().getString()
              );
          } else {
@@ -1511,7 +1511,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
              GameModeCommand.setGameMode(this.player.createCommandSourceStack(), this.player, packet.mode(), org.bukkit.event.player.PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER); // Paper - add cause
          }
      }
-@@ -4181,8 +4208,57 @@ public class ServerGamePacketListenerImpl
+@@ -4193,8 +4220,57 @@ public class ServerGamePacketListenerImpl
          }
      }
  
@@ -1569,7 +1569,7 @@ index d9c9da43707c02432f605fe9468676f18ae45a37..d0dfd148816c14d07f7f4faacc6e8575
          if (!this.waitingForSwitchToConfig) {
              throw new IllegalStateException("Client acknowledged config, but none was requested");
          }
-@@ -4270,7 +4346,8 @@ public class ServerGamePacketListenerImpl
+@@ -4282,7 +4358,8 @@ public class ServerGamePacketListenerImpl
  
      @Override
      public boolean hasInfiniteMaterials() {
@@ -1664,7 +1664,7 @@ index 2ed00a7cbf46ecdb9e295bdecabf2de412aa02fb..7b86ed8718297e5e3ca1743f340199d6
          this.age = newAge;
          if (oldAge < 0 && newAge >= 0 || oldAge >= 0 && newAge < 0) {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 58bd6aa72bd701ae593069926f9caf1b1a0f2a06..d951d55c0b024622f0f7d1ffc4044d466d723a20 100644
+index 4a082a34ecb5ded219857600bfefed98c331deef..56b33005c6d63b3e6561dbecd11e4d54d8adee47 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -263,6 +263,8 @@ public abstract class Entity
@@ -1992,7 +1992,7 @@ index 58bd6aa72bd701ae593069926f9caf1b1a0f2a06..d951d55c0b024622f0f7d1ffc4044d46
      public final boolean teleportAsync(TeleportTransition teleportTarget, long teleportFlags,
                                         java.util.function.Consumer<Entity> teleportComplete) {
          PositionMoveRotation move = PositionMoveRotation.calculateAbsolute(PositionMoveRotation.of(this), PositionMoveRotation.of(teleportTarget), teleportTarget.relatives());
-@@ -6665,6 +6783,11 @@ public abstract class Entity
+@@ -6664,6 +6782,11 @@ public abstract class Entity
              this.removeEventCause = cause; // Paper
          }
  
@@ -2107,7 +2107,7 @@ index 925a3167a5f2f4d4d6a6c3d514cea116303b4159..631f8418bcd28ee9aa4eaee02b77aa68
                  int remaining = this.repairPlayerItems(serverPlayer, this.getValue());
                  if (remaining > 0) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 703a0e6038fa8dc34da40d6a0df8858670fccaf3..1dcd4d6e47e8504d69691bc9bee27990db42175e 100644
+index 5a81c5162145eeb07d4c857f70c1037553100b70..c670dc3af68219a911cbcd1f99374963e78a00e8 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -226,7 +226,8 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

@@ -34,6 +34,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
+import org.leavesmc.leaves.protocol.jade.util.JadeCodec;
 
 import java.util.function.Supplier;
 
@@ -126,9 +127,9 @@ public class BlockAccessor extends Accessor<BlockHitResult> {
                 SyncData::showDetails,
                 BlockHitResult.STREAM_CODEC,
                 SyncData::hit,
-                ItemStack.OPTIONAL_STREAM_CODEC,
+                JadeCodec.BLOCK_REPRESENTATION,
                 SyncData::serversideRep,
-                ByteBufCodecs.COMPOUND_TAG,
+                JadeCodec.REQUEST_DATA,
                 SyncData::data,
                 SyncData::new
         );

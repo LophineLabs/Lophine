@@ -42,7 +42,7 @@ index d3e5999015ea518f13eae55f33bcab33904f1535..dc38eb307b013b0b4d38b114d53b67dc
  
          return null;
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 09513ebb400fb31633de308ed9857af9155ead70..39953ab93cc42ec01f8a7abf4a1c4f2e5ea309ce 100644
+index afb465177ecf974b414cd7a23a4fc5fea046e2ea..f1bfa45b6c23dd04135a86d2ee67ff714ba0fee7 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -335,7 +335,14 @@ public class Commands {
@@ -345,7 +345,7 @@ index f131b9537ea2826e22e6ccbe9b4000dd4dc2be1e..53c3e3d59475e2d100098623430b8ad9
  
      private static int teleportToEntity(final CommandSourceStack source, final Collection<? extends Entity> entities, final Entity destination) throws CommandSyntaxException {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 895ee3fd3acdac5e3b9a76ba04124de6e715b615..9fa9c3441d87620c4a495a59c6763ab88c0524e1 100644
+index 931a21556528f5c6585a78ac144c0fa67055f687..5e2c35893e3c6e1c092bc00d3de0af02ecee91e7 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1934,10 +1934,38 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -414,7 +414,7 @@ index 895ee3fd3acdac5e3b9a76ba04124de6e715b615..9fa9c3441d87620c4a495a59c6763ab8
  
      @Override
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 5c5790aa2fd370a8d945f32e2f5f168da46f897c..511ec48c2bb15d4af3b93a5ee54f7b5b70e5adc9 100644
+index 487cf7c96e32082508911b355643d663fd5841eb..43db2ca62ab5bb2096c6b77e7aa39d305d46c32d 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -715,6 +715,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -565,7 +565,7 @@ index 5c5790aa2fd370a8d945f32e2f5f168da46f897c..511ec48c2bb15d4af3b93a5ee54f7b5b
      }
  
      private boolean carpetHurtServerNative(final ServerLevel level, final DamageSource source, final float damage) {
-@@ -2972,6 +3034,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -2991,9 +3053,37 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public void completeUsingItem() {
@@ -595,8 +595,16 @@ index 5c5790aa2fd370a8d945f32e2f5f168da46f897c..511ec48c2bb15d4af3b93a5ee54f7b5b
 +        if (!approved && carpet.script.external.ScarpetNativeContinuations.finishItem(this)) return;
          if (!this.useItem.isEmpty() && this.isUsingItem()) {
              this.connection.send(new ClientboundEntityEventPacket(this, EntityEvent.USE_ITEM_COMPLETE));
-             super.completeUsingItem();
-@@ -3033,6 +3119,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+-            super.completeUsingItem();
++            if (fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
++                this.carpetOrgCompleteUsingItem(super::completeUsingItem);
++            } else {
++                super.completeUsingItem();
++            }
+         }
+     }
+ 
+@@ -3052,6 +3142,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          this.waypointIcon().copyFrom(oldPlayer.waypointIcon());
          fun.bm.lophine.carpet.ams.AmsManagementCommands.onRespawn(this, restoreAll);
          // Lophine start - Carpet features
@@ -604,7 +612,7 @@ index 5c5790aa2fd370a8d945f32e2f5f168da46f897c..511ec48c2bb15d4af3b93a5ee54f7b5b
          // Lophine end - Carpet features
      }
  
-@@ -3562,6 +3649,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -3581,6 +3672,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
  
      @Override
      public @Nullable ItemEntity drop(final ItemStack itemStack, final boolean thrownFromHand, final Prediction prediction, final boolean callEvent, final java.util.function.@Nullable Consumer<org.bukkit.entity.Item> entityOperation) { // Paper - Extend dropItem API
@@ -742,7 +750,7 @@ index 78939e2295e0798b89894d222e7e96d961f5812b..f97db28cf432e77890833bf44d41f727
          // Paper start - Implement click callbacks with custom click action
          final io.papermc.paper.event.player.PaperPlayerCustomClickEvent event = new io.papermc.paper.event.player.PaperPlayerCustomClickEvent(io.papermc.paper.adventure.PaperAdventure.asAdventure(packet.id()), this.getApiConnection(), packet.payload().orElse(null));
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index a55463442b42a4e29913531cabf5544cdcdf26d3..d9c9da43707c02432f605fe9468676f18ae45a37 100644
+index 6961644421965b0772be0ce76b4a3d2e805cf026..c7457970634c73e51ce1f324e49f866b8c90d121 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -907,7 +907,10 @@ public class ServerGamePacketListenerImpl
@@ -757,7 +765,7 @@ index a55463442b42a4e29913531cabf5544cdcdf26d3..d9c9da43707c02432f605fe9468676f1
      }
  
      @Override
-@@ -3957,13 +3960,14 @@ public class ServerGamePacketListenerImpl
+@@ -3969,13 +3972,14 @@ public class ServerGamePacketListenerImpl
              if (!this.player.containerMenu.stillValidWithApi(this.player)) { // Paper - InventoryViewBuilder#validator
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
              } else {
@@ -876,10 +884,10 @@ index e8daabb846dd47585fc81d312dc862ec7b5aab32..0810c90c80f1d3b1c4cadf6db2146978
              return Component.translatable("death.attack.generic", this.mob.getDisplayName());
          } else {
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a4496a34ce21bd3a01f9a5fb5ec40165c1aa8338..58bd6aa72bd701ae593069926f9caf1b1a0f2a06 100644
+index cf15608a9ed52600ce74aa2c9d3d25d1fe2ce9cd..4a082a34ecb5ded219857600bfefed98c331deef 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -6617,6 +6617,11 @@ public abstract class Entity
+@@ -6616,6 +6616,11 @@ public abstract class Entity
      }
  
      public float maxUpStep() {
@@ -891,7 +899,7 @@ index a4496a34ce21bd3a01f9a5fb5ec40165c1aa8338..58bd6aa72bd701ae593069926f9caf1b
          return 0.0F;
      }
  
-@@ -6648,6 +6653,10 @@ public abstract class Entity
+@@ -6647,6 +6652,10 @@ public abstract class Entity
          // Paper end - rewrite chunk system
          org.bukkit.craftbukkit.event.CraftEventFactory.callEntityRemoveEvent(this, cause); // CraftBukkit
          final boolean alreadyRemoved = this.removalReason != null; // Paper - Folia schedulers
@@ -919,7 +927,7 @@ index 56963c85b9489b258f4790b0255f43bf2d6cfb1b..925a3167a5f2f4d4d6a6c3d514cea116
          long carpetTotal = (long) this.getValue() * this.count + (long) orb.getValue() * orb.count;
          if (carpetCombineDifferentValues(this) && carpetTotal > Short.MAX_VALUE) {
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index f997bff32b503f9be00a24f040dd5d2a3ba702cb..703a0e6038fa8dc34da40d6a0df8858670fccaf3 100644
+index f997bff32b503f9be00a24f040dd5d2a3ba702cb..5a81c5162145eeb07d4c857f70c1037553100b70 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -358,7 +358,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -1073,27 +1081,42 @@ index f997bff32b503f9be00a24f040dd5d2a3ba702cb..703a0e6038fa8dc34da40d6a0df88586
      protected int totalEatTimeTicks;
      // Paper end - lag compensate eating
      private void updatingUsingItem() {
-@@ -4665,6 +4724,19 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4664,7 +4723,34 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+         }
      }
  
-     public void completeUsingItem() {
-+        if (fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
-+            var stacks = this instanceof Player player
-+                ? fun.bm.lophine.carpet.org.OrgItemShadowGroups.inventory(player, player.containerMenu.slots)
-+                : fun.bm.lophine.carpet.org.OrgItemShadowGroups.equipment(this);
-+            stacks.add(this.useItem);
-+            var attempt = fun.bm.lophine.carpet.org.OrgItemShadowGroups.attempt(stacks, () -> { this.carpetOrgCompleteUsingItem(); return true; });
-+            if (!attempt.completed()) this.useItemRemaining = 1; // Native use tick retries without firing consume/stop tails early.
-+            return;
-+        }
-+        this.carpetOrgCompleteUsingItem();
++    // Lophine - Carpet ORG: only the immediate call inside the borrow may skip acquisition.
++    private boolean carpetOrgUseBorrowed;
++
++    protected final void carpetOrgCompleteUsingItem(Runnable finish) {
++        var stacks = this instanceof Player player
++            ? fun.bm.lophine.carpet.org.OrgItemShadowGroups.inventory(player, player.containerMenu.slots)
++            : fun.bm.lophine.carpet.org.OrgItemShadowGroups.equipment(this);
++        stacks.add(this.useItem);
++        var attempt = fun.bm.lophine.carpet.org.OrgItemShadowGroups.attempt(stacks, () -> {
++            this.carpetOrgUseBorrowed = true;
++            try {
++                finish.run();
++                return true;
++            } finally {
++                this.carpetOrgUseBorrowed = false;
++            }
++        });
++        if (!attempt.completed()) this.useItemRemaining = 1; // Retry without firing consume/stop tails early.
 +    }
 +
-+    private void carpetOrgCompleteUsingItem() {
+     public void completeUsingItem() {
++        // Lophine - Keep finishUsingItem here for CraftEngine, including direct Bukkit completions.
++        if (this.carpetOrgUseBorrowed) {
++            this.carpetOrgUseBorrowed = false; // Nested calls from events must acquire their own equipment.
++        } else if (fun.bm.lophine.carpet.org.OrgItemShadowGroups.managed(this.useItem)) {
++            this.carpetOrgCompleteUsingItem(this::completeUsingItem);
++            return;
++        }
          if (!this.level().isClientSide() || this.isUsingItem()) {
              InteractionHand hand = this.getUsedItemHand();
              if (!this.useItem.equals(this.getItemInHand(hand))) {
-@@ -4705,7 +4777,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
+@@ -4705,7 +4791,12 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
                      // Paper end
                      // CraftBukkit end
                      if (result != this.useItem) {
@@ -1301,10 +1324,10 @@ index e3135eff77f7b258592407995f8dbaf6c2b38dd9..3fe707792b23a28abb7139227e0f2337
  
      private static boolean isAdmiringItem(final Piglin body) {
 diff --git a/net/minecraft/world/entity/npc/villager/AbstractVillager.java b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
-index d12d357ec9379f5b84ad5e55990829d4fe35e975..4187ebcf089d1b00117bc595b5a066e46dd798a5 100644
+index b967e2d2de47bf9c2672fd187a8a8832345a8c54..e1545c8194fa23f3bbc40ca5407463ab35722a98 100644
 --- a/net/minecraft/world/entity/npc/villager/AbstractVillager.java
 +++ b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
-@@ -370,6 +370,9 @@ public abstract class AbstractVillager extends AgeableMob implements Npc, Mercha
+@@ -377,6 +377,9 @@ public abstract class AbstractVillager extends AgeableMob implements Npc, Mercha
  
      @Override
      public boolean stillValid(final Player player) {
@@ -1315,7 +1338,7 @@ index d12d357ec9379f5b84ad5e55990829d4fe35e975..4187ebcf089d1b00117bc595b5a066e4
      }
  }
 diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
-index 2126cba52e6c156bd642029759ed5ef1590d3998..a0c016cb8c7c067cc948031b6e963e698882950c 100644
+index f4e28297b7b05b8a6ccd60cd56d903df9eff6374..8c1952c84364a2312475856c2f01ce687491c864 100644
 --- a/net/minecraft/world/entity/npc/villager/Villager.java
 +++ b/net/minecraft/world/entity/npc/villager/Villager.java
 @@ -425,6 +425,9 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
@@ -1581,7 +1604,7 @@ index 0caa67c2e145b2337e5891729f75bd06fbc8b12e..d44a595afed863c2b3b5a7027bf7ce2a
  
                          this.playSound(level, teleportPos);
 diff --git a/net/minecraft/world/inventory/AbstractContainerMenu.java b/net/minecraft/world/inventory/AbstractContainerMenu.java
-index 85e1c6dde08648e49c582522f12a32c9d1f1f02e..836a524266142ad0bb4099e642ad041da2b92d5c 100644
+index 85e1c6dde08648e49c582522f12a32c9d1f1f02e..085837b4e8f6ea77db945598c300ba2e191e99b3 100644
 --- a/net/minecraft/world/inventory/AbstractContainerMenu.java
 +++ b/net/minecraft/world/inventory/AbstractContainerMenu.java
 @@ -392,6 +392,22 @@ public abstract class AbstractContainerMenu {
@@ -1597,7 +1620,7 @@ index 85e1c6dde08648e49c582522f12a32c9d1f1f02e..836a524266142ad0bb4099e642ad041d
 +        this.carpetOrgClicked(slotIndex, buttonNum, containerInput, player);
 +    }
 +
-+    private void carpetOrgClicked(final int slotIndex, final int buttonNum, final ContainerInput containerInput, final Player player) {
++    protected void carpetOrgClicked(final int slotIndex, final int buttonNum, final ContainerInput containerInput, final Player player) {
 +        if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.quickShulker && slotIndex >= 0 && slotIndex < this.slots.size()
 +            && containerInput == ContainerInput.PICKUP && buttonNum == 1 && this.getCarried().isEmpty()
 +            && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer

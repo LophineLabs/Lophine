@@ -412,6 +412,16 @@ jobs:
             exit 0
           fi
 
+          # 与远端同名分支比对内容：完全一致则跳过推送，避免重复提交与 PR 更新
+          if git fetch origin "$BRANCH" 2>/dev/null; then
+            if git diff --quiet "origin/$BRANCH" -- \
+              'lophine-server/src/main/resources/assets/lophine/lang/' \
+              'lophine-server/src/main/resources/assets/lophine/markdown/'; then
+              echo "Remote branch $BRANCH already has identical content, skipping push"
+              exit 0
+            fi
+          fi
+
           git commit -m 'Crowdin translations update'
           git push origin "$BRANCH" --force
 

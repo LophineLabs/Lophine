@@ -39,8 +39,7 @@ public final class CarpetSynchronousExplosionScope {
             try {
                 return operation.get();
             } finally {
-                if (previous == null) CURRENT.remove();
-                else CURRENT.set(previous);
+                CURRENT.set(previous);
             }
         });
         ScarpetNativeWork.trackNative(world.getServer(), actual);

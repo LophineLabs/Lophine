@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -116,12 +117,16 @@ final class TisLifetimeRecorder {
         writer = null;
         state = "stopped";
         if (current == null) return;
-        current.working.set(false);
-        current.thread.interrupt();
+        current.stopAccepting();
         try {
             current.thread.join(5000L);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
+        }
+        if (current.thread.isAlive()) {
+            LOGGER.warn("Lifetime recorder is still flushing {} ({} queued records)", current.path, current.queue.size());
+            if (source != null) TisRaycastCommand.feedback(source, "Lifetime recorder is still flushing queued records");
+            return;
         }
         if (source != null) TisRaycastCommand.feedback(source, "Lifetime recording stopped: " + current.records.get()
                 + " records, " + current.bytes.get() + " bytes");
@@ -131,7 +136,7 @@ final class TisLifetimeRecorder {
         Writer current = writer;
         if (current == null || current.trackId != trackId || !current.working.get()) return;
         if (current.sampleRate < 1.0 && ThreadLocalRandom.current().nextDouble() >= current.sampleRate) return;
-        if (!current.queue.offer(json)) current.dropped.incrementAndGet();
+        current.offer(json);
     }
 
     static boolean isRecording(int trackId) {
@@ -187,7 +192,7 @@ final class TisLifetimeRecorder {
         public double sampleRate = 1;
     }
 
-    private static final class Writer {
+    static final class Writer {
         final Path path;
         final int trackId;
         final long maxRecords;
@@ -209,15 +214,24 @@ final class TisLifetimeRecorder {
             this.thread = Thread.ofVirtual().name("tiscm-lifetime-record-writer").unstarted(this::write);
         }
 
+        synchronized void offer(String json) {
+            if (working.get() && !queue.offer(json)) dropped.incrementAndGet();
+        }
+
+        synchronized void stopAccepting() {
+            working.set(false);
+        }
+
         void write() {
             byte[] newline = System.lineSeparator().getBytes(StandardCharsets.UTF_8);
             try (var output = new BufferedOutputStream(Files.newOutputStream(path))) {
-                while (working.get()) {
-                    String json = queue.take();
+                while (working.get() || !queue.isEmpty()) {
+                    String json = queue.poll(100, TimeUnit.MILLISECONDS);
+                    if (json == null) continue;
                     byte[] line = json.getBytes(StandardCharsets.UTF_8);
                     output.write(line);
                     output.write(newline);
-                    output.flush();
+                    if (queue.isEmpty()) output.flush();
                     long count = records.incrementAndGet();
                     long size = bytes.addAndGet(line.length + newline.length);
                     if (maxRecords > 0 && count >= maxRecords || maxBytes > 0 && size >= maxBytes) break;
@@ -227,7 +241,7 @@ final class TisLifetimeRecorder {
             } catch (IOException failure) {
                 LOGGER.error("Could not write lifetime records to {}", path, failure);
             } finally {
-                working.set(false);
+                stopAccepting();
                 queue.clear();
                 if (writer == this) state = "paused";
             }

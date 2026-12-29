@@ -35,8 +35,7 @@ public final class ScarpetDamageContinuations {
         try {
             return operation.getAsBoolean();
         } finally {
-            if (previous == null) INNER_RESUME.remove();
-            else INNER_RESUME.set(previous);
+            INNER_RESUME.set(previous);
         }
     }
 
@@ -193,8 +192,7 @@ public final class ScarpetDamageContinuations {
             } catch (Throwable failure) {
                 admitted.completeExceptionally(failure);
             } finally {
-                if (previous == null) PAUSED_ADMISSION.remove();
-                else PAUSED_ADMISSION.set(previous);
+                PAUSED_ADMISSION.set(previous);
             }
             return admitted;
         })).thenCompose(next -> next);

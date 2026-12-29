@@ -31,6 +31,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.leavesmc.leaves.protocol.jade.util.CommonUtil;
+import org.leavesmc.leaves.protocol.jade.util.JadeCodec;
 
 import java.util.function.Supplier;
 
@@ -106,7 +107,7 @@ public class EntityAccessor extends Accessor<EntityHitResult> {
                 SyncData::partIndex,
                 ByteBufCodecs.VECTOR3F.map(Vec3::new, Vec3::toVector3f),
                 SyncData::hitVec,
-                ByteBufCodecs.COMPOUND_TAG,
+                JadeCodec.REQUEST_DATA,
                 SyncData::data,
                 SyncData::new
         );

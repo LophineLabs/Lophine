@@ -47,8 +47,7 @@ public final class ScarpetNativeDeathActors {
         try {
             return operation.get();
         } finally {
-            if (previous == null) LOOT.remove();
-            else LOOT.set(previous);
+            LOOT.set(previous);
         }
     }
 

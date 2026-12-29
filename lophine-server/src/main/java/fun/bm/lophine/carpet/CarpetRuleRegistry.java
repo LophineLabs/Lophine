@@ -26,8 +26,7 @@ public final class CarpetRuleRegistry {
         }
         LOADING.set(Map.copyOf(requested));
         return () -> {
-            if (previous == null) LOADING.remove();
-            else LOADING.set(previous);
+            LOADING.set(previous);
         };
     }
 

@@ -104,9 +104,9 @@ public final class AmsLocationTagCommands {
     }
 
     private static int details(CommandSourceStack source, int id) {
-        var entries = AmsLocationTags.entries();
-        if (id > entries.size()) return failure(source, "missing");
-        source.sendSuccess(() -> row(source, entries.get(id - 1)), false);
+        var entry = AmsLocationTags.entries().stream().filter(candidate -> candidate.id() == id).findFirst().orElse(null);
+        if (entry == null) return failure(source, "missing");
+        source.sendSuccess(() -> row(source, entry), false);
         return 1;
     }
 

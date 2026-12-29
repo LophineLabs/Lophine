@@ -13,20 +13,15 @@ import net.minecraft.world.level.NaturalSpawner;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Region owners publish values, so readers never access another region's SpawnState.
+ * Read local spawn state only on its owning region. Scheduler threads can switch regions between ticks.
  * Default reads are the current region's snapshot. GlobalEntitiesCounter switches HUD and Scarpet to that module.
  */
 public final class CarpetMobcaps {
-    private static ThreadLocal<Snapshot> SNAPSHOT = new ThreadLocal<>();
-    private static Map<String, Snapshot> LEVELMAP = new ConcurrentHashMap<>();
+    private static volatile Map<ServerLevel, Snapshot> LEVELMAP = Map.of();
 
     private CarpetMobcaps() {
-    }
-
-    private record RegionKey(String dimension, long region) {
     }
 
     public record Snapshot(int chunks, Map<MobCategory, Integer> counts, Map<MobCategory, Integer> limits,
@@ -37,29 +32,26 @@ public final class CarpetMobcaps {
         }
     }
 
-    public static void publish(ServerLevel level, NaturalSpawner.SpawnState state) {
-        if (GlobalEntitiesCounter.isEnabled()) return; // is global count enabled, skip all process
+    private static Snapshot localSnapshot(ServerLevel level) {
         var region = TickRegionScheduler.getCurrentRegion();
-        if (region == null || state == null) return;
+        if (region == null || region.getData().world != level) return null;
+        var state = level.getChunkSource().getLastSpawnState();
+        if (state == null) return null;
         var counts = new EnumMap<MobCategory, Integer>(MobCategory.class);
         var limits = new EnumMap<MobCategory, Integer>(MobCategory.class);
         for (var category : MobCategory.values()) {
             counts.put(category, state.getMobCategoryCounts().getInt(category));
             limits.put(category, NaturalSpawner.globalLimitForCategory(level, category, state.getSpawnableChunkCount()));
         }
-        SNAPSHOT.set(new Snapshot(state.getSpawnableChunkCount(), counts, limits, fun.bm.lophine.config.modules.experiment.GlobalEntitiesCounter.isEnabled() && !level.paperConfig().entities.spawning.perPlayerMobSpawns));
+        return new Snapshot(state.getSpawnableChunkCount(), counts, limits, false);
     }
 
     public static void globalTick(MinecraftServer server) {
-        if (GlobalEntitiesCounter.isEnabled()) {
-            LEVELMAP = snapshotsFromGlobalCounter(server);
-        }
-    }
-
-    private static Map<String, Snapshot> snapshotsFromGlobalCounter(MinecraftServer server) {
-        Map<String, Snapshot> next = new HashMap<>();
+        Map<ServerLevel, Snapshot> next = null;
         for (ServerLevel level : server.getAllLevels()) {
-            Object2IntOpenHashMap<MobCategory> map = GlobalEntitiesCounter.isDefaultModule()
+            var mode = GlobalEntitiesCounter.modeFor(level);
+            if (!mode.isEnabled()) continue;
+            Object2IntOpenHashMap<MobCategory> map = mode.isDefaultModule()
                     ? EntitiesCounterUtil.getMobsMap(level)
                     : EntitiesCounterUtil.getGlobalCounts(level);
             if (map == null) continue;
@@ -70,21 +62,21 @@ public final class CarpetMobcaps {
                 counts.put(category, map.getInt(category));
                 limits.put(category, NaturalSpawner.globalLimitForCategory(level, category, chunks));
             }
-            next.put(level.dimension().identifier().toString(), new Snapshot(chunks, counts, limits, true));
+            if (next == null) next = new HashMap<>();
+            next.put(level, new Snapshot(chunks, counts, limits, true));
         }
-        return Map.copyOf(next);
+        LEVELMAP = next == null ? Map.of() : Map.copyOf(next);
     }
 
     public static Snapshot globalOrElseLocal(ServerLevel level) {
         if (level == null) return null;
-        if (GlobalEntitiesCounter.isEnabled()) {
-            return LEVELMAP.get(level.dimension().identifier().toString());
+        if (GlobalEntitiesCounter.modeFor(level).isEnabled()) {
+            return LEVELMAP.get(level);
         }
-        return SNAPSHOT.get();
+        return localSnapshot(level);
     }
 
     public static void reset() {
-        SNAPSHOT = new ThreadLocal<>();
         LEVELMAP = Map.of();
     }
 }

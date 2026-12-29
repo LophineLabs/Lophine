@@ -19,6 +19,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 public final class TisProjectileVisualizer {
     public static final String TAG = "##TISCM_VISPROJ_LOGGER##";
-    private static final ThreadLocal<Entity> CONSTRUCTING = new ThreadLocal<>();
+    private static final ThreadLocal<WeakReference<Entity>> CONSTRUCTING = new ThreadLocal<>();
     private static final Map<UUID, Marker> VISUALIZERS = new ConcurrentHashMap<>();
     private static final carpet.script.external.WeakIdentityMap<Entity, Long> MARKER_GENERATIONS = new carpet.script.external.WeakIdentityMap<>();
     private static final carpet.script.external.WeakIdentityMap<MinecraftServer, Boolean> CLOSING_SERVERS = new carpet.script.external.WeakIdentityMap<>();
@@ -39,15 +40,14 @@ public final class TisProjectileVisualizer {
     }
 
     public static void constructing(Entity entity) {
-        if (CarpetLoggerProtocol.hasSubscribers("projectiles")) CONSTRUCTING.set(entity);
-        else CONSTRUCTING.remove();
+        CONSTRUCTING.set(CarpetLoggerProtocol.hasSubscribers("projectiles") ? new WeakReference<>(entity) : null);
     }
 
     public static Entity takeEntity(String logger) {
         if (!"projectiles".equals(logger)) return null;
-        Entity entity = CONSTRUCTING.get();
-        CONSTRUCTING.remove();
-        return entity;
+        WeakReference<Entity> entity = CONSTRUCTING.get();
+        CONSTRUCTING.set(null);
+        return entity == null ? null : entity.get();
     }
 
     public static void bind(Entity entity, CarpetTrajectoryLogger logger) {
@@ -100,7 +100,7 @@ public final class TisProjectileVisualizer {
 
     public static void reset() {
         clear();
-        CONSTRUCTING.remove();
+        CONSTRUCTING.set(null);
     }
 
     /**

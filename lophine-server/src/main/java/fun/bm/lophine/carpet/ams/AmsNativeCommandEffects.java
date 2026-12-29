@@ -77,8 +77,7 @@ public final class AmsNativeCommandEffects {
                 throw new java.util.concurrent.CompletionException(failure);
             } finally {
                 ScarpetNativeWork.record(sequence.last);
-                if (previous == null) SEQUENCE.remove();
-                else SEQUENCE.set(previous);
+                SEQUENCE.set(previous);
             }
         }));
     }

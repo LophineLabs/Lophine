@@ -52,7 +52,7 @@ public final class ScarpetInteractionContinuations {
             closed = true;
             if (CURRENT.get() != this) throw new IllegalStateException("Interaction scopes closed out of order");
             if (parent == null) {
-                CURRENT.remove();
+                CURRENT.set(null);
                 plans.forEach(Plan::start);
             } else {
                 parent.plans.addAll(plans);

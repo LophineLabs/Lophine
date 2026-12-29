@@ -207,8 +207,7 @@ public final class ScarpetNativeDeaths {
         try {
             operation.run();
         } finally {
-            if (previous == null) ACTIVE_PLAN.remove();
-            else ACTIVE_PLAN.set(previous);
+            ACTIVE_PLAN.set(previous);
         }
     }
 

@@ -328,6 +328,12 @@ public final class OrgInventoryTransfers {
         }
     }
 
+    static boolean submitMenu(ServerPlayer viewer, UUID target, boolean ender, List<ItemStack> targetBefore,
+                              List<ItemStack> targetAfter, List<ItemStack> viewerBefore, List<ItemStack> viewerAfter,
+                              List<ItemStack> drops, List<OrgItemShadowGroups.Change> shadows, java.util.function.Consumer<Boolean> settled) {
+        return submit(viewer, target, ender, targetBefore, targetAfter, viewerBefore, viewerAfter, drops, shadows, null, null, settled);
+    }
+
     private static boolean submit(ServerPlayer viewer, UUID target, boolean ender, List<ItemStack> targetBefore,
                                   List<ItemStack> targetAfter, List<ItemStack> viewerBefore, List<ItemStack> viewerAfter, List<ItemStack> drops,
                                   List<OrgItemShadowGroups.Change> shadows, Runnable finished, Vault vault, java.util.function.Consumer<Boolean> settled) {
@@ -590,6 +596,7 @@ public final class OrgInventoryTransfers {
         UUID id, viewer, target;
         boolean ender;
         boolean refund;
+        boolean menuMatches;
         volatile String phase = "prepared";
         List<ItemStack> viewerBefore, viewerAfter, targetBefore, targetAfter, drops;
         List<OrgItemShadowGroups.Change> shadows = List.of();
@@ -617,6 +624,10 @@ public final class OrgInventoryTransfers {
         final AtomicBoolean vaultRunning = new AtomicBoolean();
         final CompletableFuture<Void> completed = new CompletableFuture<>(), vaultAvailable = new CompletableFuture<>();
         final ReentrantLock lock = new ReentrantLock();
+
+        boolean liveMenuTransfer() {
+            return vault == null && settled != null;
+        }
         CompoundTag durableSnapshot;
     }
 
@@ -694,7 +705,12 @@ public final class OrgInventoryTransfers {
                 save(transaction);
                 // Participant admission is already closed by UUID metadata. Actual owner
                 // snapshots drain every old effect BEFORE this transaction takes group leases.
-                dispatch(transaction.viewer);
+                // Both owners can drain old work concurrently. Only the viewer advances preparation.
+                if (transaction.liveMenuTransfer()) {
+                    requestQuiet(viewer, transaction);
+                    ServerPlayer target = online(transaction.target);
+                    if (target != null) requestQuiet(target, transaction);
+                } else dispatch(transaction.viewer);
                 watchPreparing(transaction);
                 return true;
             } catch (RuntimeException exception) {
@@ -894,8 +910,10 @@ public final class OrgInventoryTransfers {
                     }
                     transaction.phase = "prepared";
                     save(transaction);
-                    dispatch(transaction.viewer);
-                    return;
+                    if (!transaction.liveMenuTransfer()) {
+                        dispatch(transaction.viewer);
+                        return;
+                    }
                 }
                 if (transaction.phase.equals("aborted")) {
                     cancelPreparing(transaction);
@@ -959,7 +977,8 @@ public final class OrgInventoryTransfers {
                 throw new IllegalStateException("Cannot verify the viewer's reserved inventory");
             transaction.phase = "reserved";
             save(transaction);
-            viewer.containerMenu.broadcastFullState();
+            if (!transaction.liveMenuTransfer() || viewer.containerMenu != transaction.menu)
+                viewer.containerMenu.broadcastFullState();
         }
 
         private void commit(ServerPlayer target, Transaction transaction) {
@@ -1032,6 +1051,11 @@ public final class OrgInventoryTransfers {
             target.inventoryMenu.broadcastChanges();
             target.containerMenu.broadcastChanges();
             dispatch(transaction.viewer);
+            // Only a verified, exact delivery can advance the viewer's snapshot without another round trip.
+            if (transaction.liveMenuTransfer())
+                transaction.menuMatches = same(targetState(target, transaction.ender), transaction.targetAfter);
+            if (!transaction.ender && transaction.vault == null)
+                OrgPlayerInventoryMenus.notifyCommittedArmor(target, online(transaction.viewer), transaction.targetBefore, transaction.targetAfter);
         }
 
         private void targetCheckpoint(ServerPlayer target, Transaction transaction, List<ItemStack> before, List<ItemStack> after, List<ItemStack> remaining, List<ItemStack> credits) {
@@ -1098,6 +1122,7 @@ public final class OrgInventoryTransfers {
         }
 
         private void deliverOwned(ServerPlayer viewer, Transaction transaction) {
+            boolean menuSync = transaction.liveMenuTransfer() && viewer.containerMenu == transaction.menu;
             String finalToken = transaction.id + ":complete";
             if (finalToken.equals(marker(viewer, SOURCE))) {
                 if (!persist(viewer, SOURCE, finalToken))
@@ -1137,7 +1162,9 @@ public final class OrgInventoryTransfers {
                 if (!same(before, after))
                     checkpoint(viewer, transaction, before, after, remaining, credits, finalToken);
             }
-            viewer.containerMenu.broadcastFullState();
+            // A live menu publishes its committed snapshot in the settlement callback.
+            if (!menuSync || viewer.containerMenu != transaction.menu || !transaction.phase.equals("complete"))
+                viewer.containerMenu.broadcastFullState();
         }
 
         private void checkpoint(ServerPlayer viewer, Transaction transaction, List<ItemStack> before, List<ItemStack> after, List<ItemStack> remaining, List<ItemStack> credits, String finalToken) {
@@ -1331,8 +1358,18 @@ public final class OrgInventoryTransfers {
             leases.remove(transaction.viewer, transaction.id);
             leases.remove(transaction.target, transaction.id);
             OrgItemShadowGroups.forget(transaction.id, transaction.shadows);
-            transaction.completed.complete(null);
-            transaction.vaultAvailable.complete(null);
+            // Completing the gate may immediately drain queued clicks on this same thread.
+            // Publish the verified menu first, without changing vault callback ordering.
+            try {
+                if (transaction.liveMenuTransfer()) {
+                    var menu = transaction.settled;
+                    transaction.settled = null;
+                    menu.accept(!transaction.refund && transaction.menuMatches);
+                }
+            } finally {
+                transaction.completed.complete(null);
+                transaction.vaultAvailable.complete(null);
+            }
             Runnable finished = transaction.finished;
             transaction.finished = null;
             if (finished != null) finished.run();

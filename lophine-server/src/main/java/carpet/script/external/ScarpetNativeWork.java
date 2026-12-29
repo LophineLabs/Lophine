@@ -299,7 +299,7 @@ public final class ScarpetNativeWork {
     public static <T> T without(Supplier<T> operation) {
         Token previous = CURRENT.get();
         if (previous == null) return operation.get();
-        CURRENT.remove();
+        CURRENT.set(null);
         try {
             return operation.get();
         } finally {
@@ -473,8 +473,8 @@ public final class ScarpetNativeWork {
     }
 
     private static void restore(Token previous) {
-        if (previous == null) CURRENT.remove();
-        else CURRENT.set(previous);
+        // Keep this fixed key installed on region threads. A null token holds no native work.
+        CURRENT.set(previous);
     }
 
     private static Throwable unwrap(Throwable failure) {

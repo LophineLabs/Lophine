@@ -125,7 +125,7 @@ public final class CarpetSpawnReporter {
     }
 
     public static void beginCycle(ServerLevel level, NaturalSpawner.SpawnState state) {
-        CYCLE.remove();
+        CYCLE.set(null);
         Session tracking = session;
         if (tracking == null || state == null) return;
         Cycle cycle = new Cycle(tracking, level.dimension().identifier().toString());
@@ -155,7 +155,6 @@ public final class CarpetSpawnReporter {
 
     public static void finishCycle(ServerLevel level, NaturalSpawner.SpawnState state) {
         try {
-            CarpetMobcaps.publish(level, state);
             Cycle cycle = CYCLE.get();
             if (cycle == null) return;
             for (var category : MobCategory.values()) {
@@ -174,7 +173,7 @@ public final class CarpetSpawnReporter {
                 }
             }
         } finally {
-            CYCLE.remove();
+            CYCLE.set(null);
         }
     }
 
@@ -215,7 +214,7 @@ public final class CarpetSpawnReporter {
         mockSpawns = false;
         capScale = 1.0;
         resetRates();
-        CYCLE.remove();
+        CYCLE.set(null);
         CarpetMobcaps.reset();
     }
 }

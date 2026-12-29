@@ -38,24 +38,38 @@ Inspect nested Git repositories separately from the main repository.
 
 ## Patch workflow and ownership
 
+**Never generate single-file (per-file) patches.** This rule overrides the
+contribution guide's per-file workflow, including for small changes and
+temporary exports in isolated checkouts.
+
+**Fixes to existing features must be merged into the corresponding existing
+feature patches (`features/*.patch`).** This applies even if the fix touches
+only one upstream file or the owning patch has never touched that file before.
+Do not add a separate follow-up patch for a fix or revert.
+
 1. Inspect the branch, HEAD, staged changes, unstaged changes, and untracked
    files. Read the relevant applied source, callers, and existing patches.
 2. If applied sources are missing, prepare them with `applyAllPatches` when
    source preparation is within the task's scope. Preserve any existing applied
    source edits before running tasks that recreate those trees.
-3. Implement the change in its owning source or patch. For an existing feature,
-   update its existing patch rather than adding a later patch solely to undo or
-   repair it. Keep unrelated formatting and patch metadata out of the diff.
-4. Export changes from applied sources with the precise task for the affected
-   layer. Minecraft feature changes use
-   `:lophine-server:rebuildMinecraftFeaturePatches`; Paper server feature changes
-   use `:lophine-server:rebuildPaperServerFeaturePatches`. Use `tasks --all` to
-   find other layer-specific tasks. Avoid ambiguous abbreviated task names.
-   For feature history edits, fold the change into its owning generated commit
-   before export, preserving later feature commits. Use an isolated generated
-   repository when this requires rebasing history that contains other work.
-5. Review every exported file. Reapply changed patches in an isolated checkout
-   or a verified clean generated tree, then validate the resulting source.
+3. Edit directly maintained Lophine files in place. For applied upstream
+   sources, trace ownership through the implementation and Git history. Fold
+   each part of a fix into its owning generated feature commit before export.
+   Preserve later commits and isolate rebases that would affect other work.
+4. Use fully qualified feature export tasks. Check the task graph with
+   `--dry-run` and exclude per-file rebuild dependencies with `-x`. Use
+   `tasks --all` to identify the corresponding tasks for other layers.
+
+   ```powershell
+   .\gradlew.bat :lophine-server:rebuildMinecraftFeaturePatches -x :lophine-server:rebuildMinecraftFilePatches
+   .\gradlew.bat :lophine-server:rebuildPaperServerFeaturePatches -x :lophine-server:rebuildPaperServerFilePatches
+   ```
+
+5. Review every exported file, including untracked files. For an existing
+   feature fix, verify that only the owning feature patches changed and no
+   new patch files were created. Keep unrelated formatting and patch metadata
+   out of the diff. Reapply changed patches in an isolated checkout or a
+   verified clean generated tree, then validate the resulting source.
 
 Patch tasks can update local Git history inside generated repositories. Keep
 that work scoped to the patch being changed; use isolation when other edits
