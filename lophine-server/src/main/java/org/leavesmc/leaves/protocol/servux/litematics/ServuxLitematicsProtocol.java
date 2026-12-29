@@ -61,7 +61,8 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
 
     private static final CompoundTag metadata = new CompoundTag();
     private static final Map<UUID, Long> playerSession = new ConcurrentHashMap<>();
-    private static final Set<UUID> registeredPlayers = ConcurrentHashMap.newKeySet();
+    // A new registration must not revive requests queued before an unregister.
+    private static final Map<UUID, Object> registrations = new ConcurrentHashMap<>();
 
     @ProtocolHandler.Init
     public static void init() {
@@ -103,14 +104,14 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
         if (ServuxProtocolConfig.litematicsEnabled && hasPermission(player)) {
             // Clients may accept this announcement without sending a metadata request.
             // Register first so the advertised connection can handle subsequent requests.
-            registeredPlayers.add(player.getUUID());
+            registrations.computeIfAbsent(player.getUUID(), ignored -> new Object());
             sendMetaData(player);
         }
     }
 
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLeave(ServerPlayer player) {
-        registeredPlayers.remove(player.getUUID());
+        registrations.remove(player.getUUID());
         discardUpload(player);
         ServuxLitematicaTasks.onPlayerLeave(player);
         ServuxPasteManager.cancel(player);
@@ -135,26 +136,18 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
         switch (payload.packetType) {
             case PACKET_C2S_METADATA_REQUEST -> {
                 if (payload.nbt.getIntOr("version", -1) >= PROTOCOL_VERSION && ServuxProtocolConfig.litematicsEnabled) {
-                    registeredPlayers.add(player.getUUID());
+                    registrations.computeIfAbsent(player.getUUID(), ignored -> new Object());
                     sendMetaData(player);
                 }
             }
             case PACKET_C2S_UNREGISTER_REPLY -> {
-                registeredPlayers.remove(player.getUUID());
+                registrations.remove(player.getUUID());
                 discardUpload(player);
             }
 
-            case PACKET_C2S_BLOCK_ENTITY_REQUEST -> {
-                if (isRegistered(player)) onBlockEntityRequest(player, payload.getPos());
-            }
-
-            case PACKET_C2S_ENTITY_REQUEST -> {
-                if (isRegistered(player)) onEntityRequest(player, payload.getEntityId());
-            }
-
-            case PACKET_C2S_BULK_ENTITY_NBT_REQUEST -> {
-                if (isRegistered(player)) onBulkEntityRequest(player, payload.getChunkPos(), payload.getCompound());
-            }
+            case PACKET_C2S_BLOCK_ENTITY_REQUEST -> onBlockEntityRequest(player, payload.getPos());
+            case PACKET_C2S_ENTITY_REQUEST -> onEntityRequest(player, payload.getEntityId());
+            case PACKET_C2S_BULK_ENTITY_NBT_REQUEST -> onBulkEntityRequest(player, payload.getChunkPos(), payload.getCompound());
 
             case PACKET_C2S_NBT_RESPONSE_DATA -> {
                 if (!isRegistered(player)) return;
@@ -188,40 +181,46 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
     }
 
     private static boolean isRegistered(ServerPlayer player) {
-        return ServuxProtocolConfig.litematicsEnabled && registeredPlayers.contains(player.getUUID());
+        return ServuxProtocolConfig.litematicsEnabled && registrations.containsKey(player.getUUID());
+    }
+
+    private static boolean isCurrentRegistration(ServerPlayer player, Object registration) {
+        return ServuxProtocolConfig.litematicsEnabled && !player.hasDisconnected()
+                && registrations.get(player.getUUID()) == registration;
     }
 
     public static void onBlockEntityRequest(ServerPlayer player, BlockPos pos) {
-        if (!hasPermission(player)) {
-            return;
-        }
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !ServuxProtocolConfig.litematicsEnabled || !hasPermission(player)) return;
         ServerLevel world = player.level();
         io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
                 world,
                 pos.getX() >> 4,
                 pos.getZ() >> 4,
                 () -> {
+                    if (!isCurrentRegistration(player, registration)) return;
                     if (!ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(world, pos)) return;
                     BlockEntity be = world.getBlockEntity(pos);
                     CompoundTag tag = be != null ? be.saveWithFullMetadata(MinecraftServer.getServer().registryAccess()) : new CompoundTag();
                     ServuxLitematicaPayload payload = new ServuxLitematicaPayload(ServuxLitematicaPayloadType.PACKET_S2C_BLOCK_NBT_RESPONSE_SIMPLE);
                     payload.pos = pos;
                     payload.nbt = tag;
-                    encodeServerData(player, payload);
+                    if (isCurrentRegistration(player, registration)) encodeServerData(player, payload);
                 }
         );
     }
 
     public static void onEntityRequest(ServerPlayer player, int entityId) {
-        if (!hasPermission(player)) {
-            return;
-        }
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !ServuxProtocolConfig.litematicsEnabled || !hasPermission(player)) return;
+        ServerLevel world = player.level();
         io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
-                player.level(),
+                world,
                 ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkX(player.position()),
                 ca.spottedleaf.moonrise.common.util.CoordinateUtils.getChunkZ(player.position()),
                 () -> {
-                    Entity entity = player.level().getEntity(entityId);
+                    if (!isCurrentRegistration(player, registration)) return;
+                    Entity entity = world.getEntity(entityId);
                     if (entity == null || !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity)) {
                         return;
                     }
@@ -232,31 +231,30 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                         Identifier loc = EntityType.getKey(entity.getType());
                         tag = TagUtil.saveEntity(entity);
                         tag.putString("id", loc.toString());
-                        payload.nbt = tag;
-                        encodeServerData(player, payload);
-                    } else if (TagUtil.saveEntityAsPassenger(entity, tag)) {
-                        payload.nbt = tag;
-                        encodeServerData(player, payload);
+                    } else if (!TagUtil.saveEntityAsPassenger(entity, tag)) {
+                        return;
                     }
+                    payload.nbt = tag;
+                    if (isCurrentRegistration(player, registration)) encodeServerData(player, payload);
                 }
         );
     }
 
     public static void onBulkEntityRequest(ServerPlayer player, ChunkPos chunkPos, CompoundTag req) {
-        if (!isRegistered(player) || req == null || req.isEmpty()) {
-            return;
-        }
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !ServuxProtocolConfig.litematicsEnabled || req == null || req.isEmpty()) return;
 
         ServerLevel world = player.level();
         io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
                 world,
                 chunkPos.x(),
                 chunkPos.z(),
-                () -> sendBulkEntityData(player, world, chunkPos, req)
+                () -> sendBulkEntityData(player, world, chunkPos, req, registration)
         );
     }
 
-    private static void sendBulkEntityData(ServerPlayer player, ServerLevel world, ChunkPos chunkPos, CompoundTag req) {
+    private static void sendBulkEntityData(ServerPlayer player, ServerLevel world, ChunkPos chunkPos, CompoundTag req, Object registration) {
+        if (!isCurrentRegistration(player, registration)) return;
         ChunkAccess chunk = world.getChunk(chunkPos.x(), chunkPos.z(), ChunkStatus.FULL, false);
 
         if (chunk == null) {
@@ -269,7 +267,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
             ListTag tileList = new ListTag();
             ListTag entityList = new ListTag();
             int minY = Math.max(req.getIntOr("minY", world.getMinY()), world.getMinY());
-            int maxY = Math.min(req.getIntOr("maxY", world.getMaxY() - 1), world.getMaxY() - 1);
+            int maxY = Math.min(req.getIntOr("maxY", world.getMaxY()), world.getMaxY());
             if (maxY < minY) return;
             BlockPos pos1 = new BlockPos(chunkPos.getMinBlockX(), minY, chunkPos.getMinBlockZ());
             BlockPos pos2 = new BlockPos(chunkPos.getMaxBlockX(), maxY, chunkPos.getMaxBlockZ());
@@ -285,8 +283,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                 }
 
                 BlockEntity be = world.getBlockEntity(tePos);
-                CompoundTag beTag = TagUtil.saveTileWithId(be);
-                tileList.add(beTag);
+                if (be != null) tileList.add(be.saveWithFullMetadata(world.registryAccess()));
             }
 
             for (Entity entity : entities) {
@@ -310,7 +307,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
 
             ServuxLitematicaPayload send = new ServuxLitematicaPayload(ServuxLitematicaPayloadType.PACKET_S2C_NBT_RESPONSE_START);
             send.nbt.merge(output);
-            encodeServerData(player, send);
+            if (isCurrentRegistration(player, registration)) encodeServerData(player, send);
         }
     }
 
