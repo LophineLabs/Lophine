@@ -140,6 +140,23 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PayloadReceiver(payload = ServuxLitematicaPayload.class)
     public static void onPacketReceive(ServerPlayer player, ServuxLitematicaPayload payload) {
+        // Queue the entire channel in arrival order so registration changes cannot split a batch of replies.
+        boolean scheduled = player.getBukkitEntity().taskScheduler.schedule(current -> {
+            try {
+                if (current == player && !player.hasDisconnected() && ServuxProtocolConfig.litematicsEnabled) {
+                    handlePacket(player, payload);
+                }
+            } catch (RuntimeException exception) {
+                ServuxProtocol.LOGGER.warn("Rejected invalid Servux Litematica payload from {}", player.getScoreboardName(), exception);
+            } finally {
+                // The decoder owns a copy of each upload fragment. PacketSplitter copies its contents.
+                ReferenceCountUtil.release(payload.buffer);
+            }
+        }, retired -> ReferenceCountUtil.release(payload.buffer), 1L);
+        if (!scheduled) ReferenceCountUtil.release(payload.buffer);
+    }
+
+    private static void handlePacket(ServerPlayer player, ServuxLitematicaPayload payload) {
         if (payload.packetType == ServuxLitematicaPayloadType.PACKET_C2S_UNREGISTER_REPLY) {
             registrations.remove(player.getUUID());
             discardUpload(player);
