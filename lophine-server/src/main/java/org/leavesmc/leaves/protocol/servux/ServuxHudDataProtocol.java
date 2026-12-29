@@ -240,7 +240,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
             return;
         }
 
-        List<DataLogger.Type> list = new ArrayList<>();
+        EnumSet<DataLogger.Type> list = EnumSet.noneOf(DataLogger.Type.class);
 
         for (String key : nbt.keySet()) {
             DataLogger.Type type = DataLogger.Type.fromStringStatic(key);
@@ -310,8 +310,8 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
                 if (data0.isEmpty()) continue;
                 Tag data = data0.getFirst();
                 if (data != null) {
-                    nbt.put(type.getSerializedName(), data);
                     DATA.remove(type, player, data);
+                    if (isLoggerTypeEnabled(type)) nbt.put(type.getSerializedName(), data);
                 }
             }
             if (!nbt.isEmpty() && loggerPlayers.get(player) == list) {
@@ -323,7 +323,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
     public void applyData(DataLogger.Type type, ServerPlayer player, Tag tag) {
         // A region task can finish after the client changed its logger subscriptions.
         List<DataLogger.Type> list = loggerPlayers.get(player);
-        if (list != null && list.contains(type)) DATA.put(type, player, tag);
+        if (list != null && list.contains(type) && isLoggerTypeEnabled(type)) DATA.put(type, player, tag);
     }
 
     @Override

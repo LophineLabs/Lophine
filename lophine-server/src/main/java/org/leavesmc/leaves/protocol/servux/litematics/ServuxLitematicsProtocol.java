@@ -19,6 +19,7 @@ package org.leavesmc.leaves.protocol.servux.litematics;
 
 import fun.bm.lophine.config.modules.function.protocol.ServuxProtocolConfig;
 import io.netty.buffer.Unpooled;
+import io.netty.util.ReferenceCountUtil;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.minecraft.core.BlockPos;
@@ -84,11 +85,21 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
 
     public static void encodeServerData(ServerPlayer player, @NotNull ServuxLitematicaPayload packet) {
         if (packet.packetType.equals(ServuxLitematicaPayloadType.PACKET_S2C_NBT_RESPONSE_START)) {
-            FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-            ServuxDataByteBuf.write(buffer, packet.getCompound());
+            FriendlyByteBuf buffer = packet.buffer != null ? packet.buffer : encodeBulk(packet.getCompound());
             PacketSplitter.send(ServuxLitematicsProtocol::sendWithSplitter, buffer, player);
         } else {
             ProtocolUtils.sendPayloadPacket(player, packet);
+        }
+    }
+
+    private static FriendlyByteBuf encodeBulk(CompoundTag tag) {
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            ServuxDataByteBuf.write(buffer, tag);
+            return buffer;
+        } catch (RuntimeException | Error failure) {
+            buffer.release();
+            throw failure;
         }
     }
 
@@ -129,6 +140,11 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
 
     @ProtocolHandler.PayloadReceiver(payload = ServuxLitematicaPayload.class)
     public static void onPacketReceive(ServerPlayer player, ServuxLitematicaPayload payload) {
+        if (payload.packetType == ServuxLitematicaPayloadType.PACKET_C2S_UNREGISTER_REPLY) {
+            registrations.remove(player.getUUID());
+            discardUpload(player);
+            return;
+        }
         if (!hasPermission(player)) {
             return;
         }
@@ -139,10 +155,6 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                     registrations.computeIfAbsent(player.getUUID(), ignored -> new Object());
                     sendMetaData(player);
                 }
-            }
-            case PACKET_C2S_UNREGISTER_REPLY -> {
-                registrations.remove(player.getUUID());
-                discardUpload(player);
             }
 
             case PACKET_C2S_BLOCK_ENTITY_REQUEST -> onBlockEntityRequest(player, payload.getPos());
@@ -189,6 +201,23 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                 && registrations.get(player.getUUID()) == registration;
     }
 
+    private static void sendQueryReply(ServerPlayer player, ServerLevel world, Object registration, ServuxLitematicaPayload reply) {
+        if (!isCurrentRegistration(player, registration)) return;
+        // Compress on the source region. Only the player region can validate the destination and permissions.
+        if (reply.packetType == ServuxLitematicaPayloadType.PACKET_S2C_NBT_RESPONSE_START) {
+            reply.buffer = encodeBulk(reply.getCompound());
+        }
+        boolean scheduled = player.getBukkitEntity().taskScheduler.schedule(current -> {
+            if (current != player || player.level() != world || !isCurrentRegistration(player, registration) || !hasPermission(player)) {
+                ReferenceCountUtil.release(reply.buffer);
+                return;
+            }
+            // PacketSplitter takes ownership of the compressed buffer when sending starts.
+            encodeServerData(player, reply);
+        }, retired -> ReferenceCountUtil.release(reply.buffer), 1L);
+        if (!scheduled) ReferenceCountUtil.release(reply.buffer);
+    }
+
     public static void onBlockEntityRequest(ServerPlayer player, BlockPos pos) {
         final Object registration = registrations.get(player.getUUID());
         if (registration == null || !ServuxProtocolConfig.litematicsEnabled || !hasPermission(player)) return;
@@ -205,7 +234,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                     ServuxLitematicaPayload payload = new ServuxLitematicaPayload(ServuxLitematicaPayloadType.PACKET_S2C_BLOCK_NBT_RESPONSE_SIMPLE);
                     payload.pos = pos;
                     payload.nbt = tag;
-                    if (isCurrentRegistration(player, registration)) encodeServerData(player, payload);
+                    sendQueryReply(player, world, registration, payload);
                 }
         );
     }
@@ -235,7 +264,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
                         return;
                     }
                     payload.nbt = tag;
-                    if (isCurrentRegistration(player, registration)) encodeServerData(player, payload);
+                    sendQueryReply(player, world, registration, payload);
                 }
         );
     }
@@ -307,7 +336,7 @@ public class ServuxLitematicsProtocol implements LeavesProtocol {
 
             ServuxLitematicaPayload send = new ServuxLitematicaPayload(ServuxLitematicaPayloadType.PACKET_S2C_NBT_RESPONSE_START);
             send.nbt.merge(output);
-            if (isCurrentRegistration(player, registration)) encodeServerData(player, send);
+            sendQueryReply(player, world, registration, send);
         }
     }
 
