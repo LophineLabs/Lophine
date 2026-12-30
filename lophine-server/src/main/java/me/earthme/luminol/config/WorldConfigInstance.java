@@ -144,6 +144,13 @@ public class WorldConfigInstance {
         file.save();
     }
 
+    void flush() {
+        if (file == null) {
+            return;
+        }
+        ConfigManager.flushToDisk(file);
+    }
+
     public void reload() {
         overrides = null;
         closeFile();

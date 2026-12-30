@@ -155,7 +155,7 @@ index 1325182a36cf1b7ea828d8e9648dc49d4661663c..c662b345e77843bc5324ded39c5874c0
              private void cancelInternal() {
                  this.run = null;
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index dc38eb307b013b0b4d38b114d53b67dcf4f23782..961416b4eb679e7639f1f018b93b8b50dfa86d4f 100644
+index 3feec757a009277984845fef740edee123a25d64..48070adf0072a394f5ccf2655ed0df5d669be3b1 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 @@ -75,6 +75,8 @@ public final class RegionizedWorldData {
@@ -201,7 +201,7 @@ index dc38eb307b013b0b4d38b114d53b67dcf4f23782..961416b4eb679e7639f1f018b93b8b50
      public void updateTickData() {
          this.carpetUpdateNeighborUpdater();
          this.tickData = this.world.tickData;
-@@ -622,7 +637,7 @@ public final class RegionizedWorldData {
+@@ -627,7 +642,7 @@ public final class RegionizedWorldData {
              }
  
              try {
@@ -210,7 +210,7 @@ index dc38eb307b013b0b4d38b114d53b67dcf4f23782..961416b4eb679e7639f1f018b93b8b50
              } catch (final Exception exception) {
                  if (conn.isMemoryConnection()) {
                      throw new ReportedException(CrashReport.forThrowable(exception, "Ticking memory connection"));
-@@ -787,6 +802,8 @@ public final class RegionizedWorldData {
+@@ -792,6 +807,8 @@ public final class RegionizedWorldData {
          TickThread.ensureTickThread(this.world, blockEventData.pos(), "Cannot queue block even data async");
          boolean carpetMicroAccepted = this.blockEvents.add(blockEventData);
          if (carpetMicroAccepted) fun.bm.lophine.carpet.org.OrgHiddenBedrockSignals.queued(this.world,blockEventData);
@@ -438,7 +438,7 @@ index 6ba056f41a085516bcf976e203432b608ea38590..b62ee95c52b88e62a8fd48dcc507f385
          return level.getEntity(this.uuid);
      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index a43d485a6390cd4f3a7cbba8bb729c9a9359a937..63aab02f437778d3fc4c7d2855205f82f0ec07a0 100644
+index 8538c70164664bce250aeac6c6588832b6b2a4c1..251cebbbb67346912ddecee964c11ec85aad99df 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1057,6 +1057,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa

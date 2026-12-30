@@ -17,14 +17,14 @@ index bade82fe047b532d601fed11b17032c59a3f23d0..2356eb729153fc1790c95818ffffad98
              Bootstrap.bootStrap();
              Bootstrap.validate();
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index e93f23d431e0310be5236b55922f6c3e0032920a..05ed769a008cad72eb87d870ab5c2173f90be208 100644
+index e93f23d431e0310be5236b55922f6c3e0032920a..06e9d7edf14c36ed6119c5e7456b4ea03ca53aa3 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1159,6 +1159,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
              ca.spottedleaf.moonrise.common.util.MoonriseCommon.haltExecutors();
          }
          // Paper end - rewrite chunk system
-+        me.earthme.luminol.config.ConfigManager.saveConfigs(); // Luminol - Config Systems
++        me.earthme.luminol.config.ConfigManager.awaitPendingSaves(); // Luminol - Config Systems
          // Paper start - Improved watchdog support - move final shutdown items here
          Util.shutdownExecutors();
          this.onServerExit();
