@@ -1,0 +1,88 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 11:19:04 +0800
+Subject: [PATCH] Optimize entity fluid interaction hot path
+
+
+diff --git a/net/minecraft/world/entity/EntityFluidInteraction.java b/net/minecraft/world/entity/EntityFluidInteraction.java
+index b99fd8b26412801ae991ef53ce6a37efa0a9f897..56a8a92eb93e87ce85cc93270e05586baa4cdfff 100644
+--- a/net/minecraft/world/entity/EntityFluidInteraction.java
++++ b/net/minecraft/world/entity/EntityFluidInteraction.java
+@@ -26,7 +26,9 @@ public class EntityFluidInteraction {
+     private final List<EntityFluidInteraction.Tracker> fluidTrackers = new ArrayList<>();
+ 
+     public boolean update(final Entity entity, final boolean ignoreCurrent) {
+-        this.fluidTrackers.removeIf(EntityFluidInteraction.Tracker::reset);
++        if (!this.fluidTrackers.isEmpty()) {
++            this.fluidTrackers.removeIf(EntityFluidInteraction.Tracker::reset);
++        }
+         AABB box = entity.getFluidInteractionBox();
+         if (box == null) {
+             return false;
+@@ -38,7 +40,8 @@ public class EntityFluidInteraction {
+         int x1 = Mth.ceil(box.maxX) - 1;
+         int y1 = Mth.ceil(box.maxY) - 1;
+         int z1 = Mth.ceil(box.maxZ) - 1;
+-        if (!hasFluidAndLoaded(entity.level(), x0 - 1, y0, z0 - 1, x1 + 1, y1, z1 + 1)) {
++        Level actualLevel = entity.level();
++        if (!hasFluidAndLoaded(actualLevel, x0 - 1, y0, z0 - 1, x1 + 1, y1, z1 + 1)) {
+             return false;
+         }
+ 
+@@ -49,16 +52,52 @@ public class EntityFluidInteraction {
+         Holder<Fluid> lastFluidType = null;
+         EntityFluidInteraction.Tracker tracker = null;
+         EntityFluidInteraction.CurrentAccumulator current = null;
+-        BlockGetter level = entity.level();
++        BlockGetter level = actualLevel;
+         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
++        // Lophine start - cache chunk and section lookups during fluid scan
++        int lastChunkX = Integer.MIN_VALUE;
++        int lastChunkZ = Integer.MIN_VALUE;
++        ChunkAccess cachedChunk = null;
++        LevelChunkSection[] cachedSections = null;
++        int lastSectionY = Integer.MIN_VALUE;
++        LevelChunkSection cachedSection = null;
++        boolean cachedSectionHasFluid = false;
++        // Lophine end
+ 
+         for (int x = x0; x <= x1; x++) {
++            int chunkX = SectionPos.blockToSectionCoord(x);
+             for (int y = y0; y <= y1; y++) {
++                int sectionY = SectionPos.blockToSectionCoord(y);
+                 for (int z = z0; z <= z1; z++) {
+-                    mutablePos.set(x, y, z);
+-                    FluidState fluidState = level.getFluidState(mutablePos);
++                    int chunkZ = SectionPos.blockToSectionCoord(z);
++                    if (chunkX != lastChunkX || chunkZ != lastChunkZ) {
++                        lastChunkX = chunkX;
++                        lastChunkZ = chunkZ;
++                        cachedChunk = actualLevel.getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
++                        cachedSections = cachedChunk != null ? cachedChunk.getSections() : null;
++                        lastSectionY = Integer.MIN_VALUE;
++                    }
++                    if (cachedSections == null) {
++                        continue;
++                    }
++                    if (sectionY != lastSectionY) {
++                        lastSectionY = sectionY;
++                        int sectionIndex = cachedChunk.getSectionIndexFromSectionY(sectionY);
++                        if (sectionIndex >= 0 && sectionIndex < cachedSections.length) {
++                            cachedSection = cachedSections[sectionIndex];
++                            cachedSectionHasFluid = cachedSection != null && cachedSection.hasFluid();
++                        } else {
++                            cachedSection = null;
++                            cachedSectionHasFluid = false;
++                        }
++                    }
++                    if (!cachedSectionHasFluid) {
++                        continue;
++                    }
++                    FluidState fluidState = cachedSection.getFluidState(x & 15, y & 15, z & 15);
+                     if (!fluidState.isEmpty()) {
+-                        double fluidBottom = mutablePos.getY();
++                        mutablePos.set(x, y, z);
++                        double fluidBottom = y;
+                         double fluidTop = fluidBottom + fluidState.getHeight(level, mutablePos);
+                         if (!(fluidTop < box.minY)) {
+                             Holder<Fluid> fluidType = fluidState.typeHolder();
