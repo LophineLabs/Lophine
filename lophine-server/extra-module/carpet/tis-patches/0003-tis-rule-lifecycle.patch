@@ -1,0 +1,1585 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] tis-rule-lifecycle
+
+Connect the TIS extension, translations and rule index to Carpet's public settings API.
+Keep only the reviewed snow rule and its region-local tick hook in this server slice.
+
+diff --git a/src/main/java/carpettisaddition/CarpetTISAdditionServer.java b/src/main/java/carpettisaddition/CarpetTISAdditionServer.java
+index f0ed53ba9e76752649cb0ccf3548278642812d48..7724a33903a74a1005b27dd661588c3662580af9 100644
+--- a/src/main/java/carpettisaddition/CarpetTISAdditionServer.java
++++ b/src/main/java/carpettisaddition/CarpetTISAdditionServer.java
+@@ -21,58 +21,17 @@
+ package carpettisaddition;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
+ import carpet.CarpetExtension;
+ import carpet.CarpetServer;
+-import carpettisaddition.commands.CommandTreeContext;
+-import carpettisaddition.commands.lifetime.LifeTimeCommand;
+-import carpettisaddition.commands.lifetime.LifeTimeTracker;
+-import carpettisaddition.commands.manipulate.ManipulateCommand;
+-import carpettisaddition.commands.possession.PossessionCommand;
+-import carpettisaddition.commands.possession.PossessionManager;
+-import carpettisaddition.commands.raid.RaidCommand;
+-import carpettisaddition.commands.raid.RaidTracker;
+-import carpettisaddition.commands.raycast.RaycastCommand;
+-import carpettisaddition.commands.refresh.RefreshCommand;
+-import carpettisaddition.commands.removeentity.RemoveEntityCommand;
+-import carpettisaddition.commands.scounter.SupplierCounterCommand;
+-import carpettisaddition.commands.sleep.SleepCommand;
+-import carpettisaddition.commands.speedtest.SpeedTestCommand;
+-import carpettisaddition.commands.stop.StopCommandDoubleConfirmation;
+-import carpettisaddition.commands.xcounter.XpCounterCommand;
+-import carpettisaddition.helpers.rule.instantBlockUpdaterReintroduced.InstantBlockUpdaterChanger;
+-import carpettisaddition.helpers.rule.lightEngineMaxBatchSize.LightBatchSizeChanger;
+-import carpettisaddition.helpers.rule.yeetUpdateSuppressionCrash.UpdateSuppressionYeeter;
+-import carpettisaddition.logging.TISAdditionLoggerRegistry;
+-import carpettisaddition.logging.loggers.entityIdCounter.EntityIdCounterHUDLogger;
+-import carpettisaddition.logging.loggers.lightqueue.LightQueueHUDLogger;
+-import carpettisaddition.logging.loggers.microtiming.MicroTimingLoggerManager;
+-import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingMarkerManager;
+-import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingStandardCarpetLogger;
+-import carpettisaddition.logging.loggers.mobcapsLocal.MobcapsLocalLogger;
+-import carpettisaddition.logging.loggers.phantom.PhantomLogger;
+-import carpettisaddition.network.TISCMServerPacketHandler;
+ import carpettisaddition.settings.CarpetRuleRegistrar;
+ import carpettisaddition.translations.TISAdditionTranslations;
+ import carpettisaddition.translations.TranslationConstants;
+-import carpettisaddition.utils.deobfuscator.StackTraceDeobfuscator;
+-import com.google.common.collect.Lists;
+ import com.google.common.collect.Maps;
+-import com.mojang.brigadier.CommandDispatcher;
+-import net.minecraft.server.MinecraftServer;
+-import net.minecraft.commands.CommandSourceStack;
+-import net.minecraft.server.level.ServerPlayer;
+-
+-import java.util.Map;
+-
+-import net.minecraft.commands.CommandBuildContext;
+-
+ import com.mojang.logging.LogUtils;
++import net.minecraft.server.MinecraftServer;
+ import org.slf4j.Logger;
+ 
+-import carpet.script.annotation.AnnotationParser;
+-import carpettisaddition.script.Functions;
+-import carpettisaddition.script.MicroTimingEvent;
++import java.util.Map;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class CarpetTISAdditionServer implements CarpetExtension
+@@ -82,7 +41,7 @@ public class CarpetTISAdditionServer implements CarpetExtension
+ 
+ 	private static final CarpetTISAdditionServer INSTANCE = new CarpetTISAdditionServer();
+ 	public static final String compactName = CarpetTISAdditionMod.COMPACT_NAME;
+-	public static MinecraftServer minecraft_server;
++	public static volatile MinecraftServer minecraft_server;
+ 
+ 	@Override
+ 	public String version()
+@@ -95,117 +54,30 @@ public class CarpetTISAdditionServer implements CarpetExtension
+ 		return INSTANCE;
+ 	}
+ 
++	// Lophine - called by the synchronized Carpet bootstrap before settings are parsed.
+ 	public static void init()
+ 	{
+-		CarpetServer.manageExtension(INSTANCE);
++		if (CarpetServer.extensions.contains(INSTANCE)) return;
+ 		TISAdditionTranslations.loadTranslations();
+-
+-		UpdateSuppressionYeeter.noop();
+-		StopCommandDoubleConfirmation.noop();
++		CarpetServer.manageExtension(INSTANCE);
+ 	}
+ 
+ 	@Override
+ 	public void onGameStarted()
+ 	{
+-		StackTraceDeobfuscator.fetchMapping();
+-
+-		// rule description & extras depend on translation
+ 		CarpetRuleRegistrar.register(CarpetServer.settingsManager, CarpetTISAdditionSettings.class);
+-
+-		// Let's do some logging things
+-
+-		// scarpet things
+-		AnnotationParser.parseFunctionClass(Functions.class);
+-		MicroTimingEvent.noop();  //to register event properly
+ 	}
+ 
+ 	@Override
+ 	public void onServerLoaded(MinecraftServer server)
+ 	{
+ 		minecraft_server = server;
+-		CarpetTISAdditionSettings.onWorldLoadingStarted();
+-	}
+-
+-	/**
+-	 * Carpet has issue (bug) to call onServerLoadedWorlds in IntegratedServer, so just do it myself to make sure it works properly
+-	 * Only in <= 1.15.x
+-	 * In MC 1.16+ it doesn't need to inject into IntegratedServer class, but we keep our onServerLoadedWorlds hook for easier compat
+-	 */
+-	public void onServerLoadedWorlds$TISCM(MinecraftServer server)
+-	{
+-		MicroTimingLoggerManager.attachServer(server);
+-		MicroTimingMarkerManager.getInstance().clear();
+-		InstantBlockUpdaterChanger.apply();
+-		LifeTimeTracker.attachServer(server);
+-		LightBatchSizeChanger.apply();
+-		LightQueueHUDLogger.getInstance().attachServer(server);
+ 	}
+ 
+ 	@Override
+ 	public void onServerClosed(MinecraftServer server)
+ 	{
+-		LifeTimeTracker.detachServer();
+-		MicroTimingLoggerManager.detachServer();
+-		MobcapsLocalLogger.getInstance().onServerClosed();
+-		PossessionManager.getInstance().onServerClosed(server);
+-		RaidTracker.getInstance().stop();
+-		SpeedTestCommand.getInstance().onServerClosed();
+-		TISCMServerPacketHandler.getInstance().onServerClosed();
+-	}
+-
+-	@Override
+-	public void onTick(MinecraftServer server)
+-	{
+-		EntityIdCounterHUDLogger.getInstance().tick();
+-		LightQueueHUDLogger.getInstance().tick();
+-		MicroTimingMarkerManager.getInstance().tick();
+-		PhantomLogger.getInstance().tick();
+-		PossessionManager.getInstance().tick(server);
+-	}
+-
+-	public void onCarpetClientHello(ServerPlayer player)
+-	{
+-		MicroTimingStandardCarpetLogger.getInstance().onCarpetClientHello(player);
+-	}
+-
+-	@Override
+-	public void registerCommands(
+-			CommandDispatcher<CommandSourceStack> dispatcher
+-			, CommandBuildContext commandBuildContext
+-	)
+-	{
+-		CommandTreeContext.Register context = CommandTreeContext.of(
+-				dispatcher
+-				, commandBuildContext
+-		);
+-		Lists.newArrayList(
+-				LifeTimeCommand.getInstance(),
+-				ManipulateCommand.getInstance(),
+-				PossessionCommand.getInstance(),
+-				RefreshCommand.getInstance(),
+-				RaidCommand.getInstance(),
+-				RaycastCommand.getInstance(),
+-				RemoveEntityCommand.getInstance(),
+-				SleepCommand.getInstance(),
+-				SpeedTestCommand.getInstance(),
+-				SupplierCounterCommand.getInstance(),
+-				XpCounterCommand.getInstance()
+-		).forEach(command ->
+-				command.registerCommand(context)
+-		);
+-	}
+-
+-	@Override
+-	public void onPlayerLoggedOut(ServerPlayer player)
+-	{
+-		TISCMServerPacketHandler.getInstance().onPlayerDisconnected(player.connection);
+-		SpeedTestCommand.getInstance().onPlayerDisconnected(player);
+-	}
+-
+-	@Override
+-	public void registerLoggers()
+-	{
+-		TISAdditionLoggerRegistry.registerLoggers();
++		if (server == null || minecraft_server == server) minecraft_server = null;
+ 	}
+ 
+ 	@Override
+diff --git a/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java b/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
+index 5244c561923a1859c56160c924a315bc8d537f8c..2601413c3672cb4c71cdd391b92db60cecb9047d 100644
+--- a/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
++++ b/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
+@@ -21,542 +21,16 @@
+ package carpettisaddition;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
++import carpet.api.settings.Rule;
++import carpet.api.settings.Validators;
+ 
+-import carpettisaddition.commands.xcounter.HopperXpCountersRuleListener;
+-import carpettisaddition.helpers.rule.fakePlayerNameExtra.FakePlayerNameExtraValidator;
+-import carpettisaddition.helpers.rule.redstoneDustRandomUpdateOrder.RedstoneDustRandomUpdateOrderRuleListener;
+-import carpettisaddition.helpers.rule.synchronizedLightThread.LightThreadSynchronizer;
+-import carpettisaddition.helpers.rule.updateSuppressionSimulator.UpdateSuppressionSimulator;
+-import carpettisaddition.helpers.rule.voidDamageIgnorePlayer.VoidDamageIgnorePlayerValidator;
+-import carpettisaddition.logging.loggers.microtiming.enums.MicroTimingTarget;
+-import carpettisaddition.logging.loggers.microtiming.enums.TickDivision;
+-import carpettisaddition.logging.loggers.microtiming.marker.MicroTimingDyeMarkerRuleValidator;
+-import carpettisaddition.logging.loggers.microtiming.utils.MicroTimingRuleListener;
+-import carpettisaddition.settings.Rule;
+-import carpettisaddition.settings.validator.*;
+-import carpettisaddition.utils.MixinUtils;
+-import carpettisaddition.utils.ModIds;
+-import me.fallenbreath.conditionalmixin.api.annotation.Condition;
+-import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
+-import org.jetbrains.annotations.NotNull;
+-import org.jetbrains.annotations.Nullable;
++import static carpet.api.settings.RuleCategory.CREATIVE;
+ 
+-import static carpet.settings.RuleCategory.*;
+-
+-import carpettisaddition.helpers.rule.instantBlockUpdaterReintroduced.InstantBlockUpdaterReintroducedRuleListener;
+-
+-
+-@SuppressWarnings("unused")
+ @ExtendModule(module = "carpet", part = "tis")
+ public class CarpetTISAdditionSettings
+ {
+-	public static boolean isLoadingRulesFromConfig = false;
+-
+-	// ============================== TISCM Rule Categories ==============================
+-
++	// Lophine - only expose rules backed by the dedicated server Mixin list.
+ 	public static final String TIS = "TIS";
+-	public static final String TISCM_PROTOCOL = "TISCM_protocol";
+-	public static final String LOGGER = "logger";  // see carpettisaddition.mixins.carpet.tweaks.loggerRestriction.ParsedRuleMixin
+-	public static final String CARPET_MOD = "carpet_mod";  // _ cannot be replaced by space, or you can't /carpet list this
+-	public static final String PORTING = "porting";
+-
+-
+-	// ============================== TISCM Rules ==============================
+-
+-	@Rule(categories = {TIS, CREATIVE, SURVIVAL})
+-	public static boolean antiSpamDisabled = false;
+-
+-	public static final double VANILLA_BLOCK_EVENT_PACKET_RANGE = 64.0D;
+-	@Rule(
+-			validators = Validators.NonNegativeNumber.class,
+-			options = {"0", "16", "64", "128"},
+-			strict = false,
+-			categories = {TIS, OPTIMIZATION}
+-	)
+-	public static double blockEventPacketRange = VANILLA_BLOCK_EVENT_PACKET_RANGE;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean blockPlacementIgnoreEntity = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean breedingCooldownDisabled = false;
+-
+-	@Rule(categories = {TIS, BUGFIX})
+-	public static boolean cauldronBlockItemInteractFix = false;
+-
+-	@Rule(categories = {TIS, CLIENT})
+-	public static boolean chatMessageLengthLimitUnlocked = false;
+-
+-	public static final int VANILLA_CHUNK_UPDATE_PACKET_THRESHOLD = 64;
+-	public static final int MAXIMUM_CHUNK_UPDATE_PACKET_THRESHOLD = 65536;
+-	@Rule(
+-			validators = ValidateChunkUpdatePacketThreshold.class,
+-			options = {"64", "4096", "65536"},
+-			strict = false,
+-			categories = {TIS, OPTIMIZATION, EXPERIMENTAL}
+-	)
+-	public static int chunkUpdatePacketThreshold = VANILLA_CHUNK_UPDATE_PACKET_THRESHOLD;
+-
+-	private static class ValidateChunkUpdatePacketThreshold extends RangedNumberValidator<Integer>
+-	{
+-		public ValidateChunkUpdatePacketThreshold()
+-		{
+-			super(2, MAXIMUM_CHUNK_UPDATE_PACKET_THRESHOLD);
+-		}
+-	}
+-
+-
+-	@Rule(
+-			options = {"0", "1", "10", "100", "1000"},
+-			validators = Validators.NonNegativeNumber.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static int chunkTickSpeed = 1;
+-
+-	@Rule(categories = {TIS, BUGFIX})
+-	public static boolean clientSettingsLostOnRespawnFix = false;
+-
+-	@Rule(categories = {TIS, COMMAND})
+-	public static String commandLifeTime = "true";
+-
+-	@Rule(categories = {TIS, COMMAND, EXPERIMENTAL})
+-	public static String commandManipulate = "false";
+-
+-	@Rule(categories = {TIS, COMMAND, CREATIVE})
+-	public static String commandPlayerActionPerTick = "false";
+-
+-	@Rule(categories = {TIS, COMMAND})
+-	public static String commandPossession = "ops";
+-
+-	@Rule(categories = {TIS, COMMAND})
+-	public static String commandRaid = "true";
+-
+-	@Rule(categories = {TIS, COMMAND})
+-	public static String commandRaycast = "ops";
+-
+-	@Rule(categories = {TIS, COMMAND})
+-	public static String commandRefresh = "true";
+-
+-	@Rule(categories = {TIS, COMMAND, CREATIVE})
+-	public static String commandRemoveEntity = "ops";
+-
+-	@Rule(categories = {TIS, COMMAND, CREATIVE})
+-	public static String commandSleep = "ops";
+-
+-	@Rule(categories = {TIS, COMMAND, TISCM_PROTOCOL})
+-	public static String commandSpeedTest = "false";
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean creativeHitRemoveEntity = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean creativeInstantTame = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean creativeNetherWaterPlacement = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean creativeNoItemCooldown = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean creativeOpenContainerForcibly = false;
+-
+-	@Rule(categories = {TIS, CLIENT})
+-	public static boolean debugNbtQueryNoPermission = false;
+-
+-	@Rule(categories = {TIS, FEATURE})
+-	public static boolean deobfuscateCrashReportStackTrace = false;
+-
+-	@Rule(categories = {TIS, DISPENSER, CREATIVE})
+-	public static boolean dispenserNoItemCost = false;
+-
+-	@Rule(categories = {TIS, FEATURE, DISPENSER})
+-	public static boolean dispensersFireDragonBreath = false;
+-
+-	@Rule(categories = {TIS, DISPENSER, CREATIVE})
+-	public static boolean dropperNoItemCost = false;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean dustTrapdoorReintroduced = false;
+-
+-
+-	@Rule(categories = {TIS, PORTING})
+-	public static boolean elytraFireworkKeepLeashConnection = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean enchantCommandNoRestriction = false;
+-
+-
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean endPortalOpenedSoundDisabled = false;
+-
+-	@Rule(categories = {TIS, BUGFIX})
+-	public static boolean entityBrainMemoryUnfreedFix = false;
+-
+-	@Rule(categories = {TIS, BUGFIX})
+-	public static boolean entityChunkSectionIndexXOverflowFix = false;
+-
+-	@Rule(
+-			validators = Validators.PositiveNumber.class,
+-			options = {"20", "60", "100", "300", "1200"},
+-			strict = false,
+-			categories = {TIS}
+-	)
+-	public static int entityIdCounterLoggerSamplingDuration = 100;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean entityInstantDeathRemoval = false;
+-
+-	@Rule(categories = {TIS, EXPERIMENTAL})
+-	public static boolean entityMomentumLoss = true;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean entityPathNavigationStuckDetectionUseRealTimeReintroduced = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean entityPlacementIgnoreCollision = false;
+-
+-	@Rule(
+-			options = {"-1", "16", "64"},
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static int entityTrackerDistance = -1;
+-
+-	@Rule(
+-			options = {"-1", "1"},
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static int entityTrackerInterval = -1;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean explosionNoEntityInfluence = false;
+-
+-	public static final double VANILLA_EXPLOSION_PACKET_RANGE = 64.0D;  // sqrt(4096)
+-	@Rule(
+-			validators = Validators.NonNegativeNumber.class,
+-			options = {"0", "16", "64", "128", "2048"},
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static double explosionPacketRange = VANILLA_EXPLOSION_PACKET_RANGE;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean failSoftBlockStateParsing = false;
+-
+-	public static final String fakePlayerNameNoExtra = "#none";
+-	@Rule(
+-			options = {fakePlayerNameNoExtra, "bot_"},
+-			validators = FakePlayerNameExtraValidator.class,
+-			strict = false,
+-			categories = {TIS, CARPET_MOD}
+-	)
+-	public static String fakePlayerNamePrefix = fakePlayerNameNoExtra;
+-
+-	@Rule(
+-			options = {fakePlayerNameNoExtra, "_fake"},
+-			validators = FakePlayerNameExtraValidator.class,
+-			strict = false,
+-			categories = {TIS, CARPET_MOD}
+-	)
+-	public static String fakePlayerNameSuffix = fakePlayerNameNoExtra;
+-
+-	@Rule(categories = {TIS, CARPET_MOD})
+-	public static boolean fakePlayerTicksLikeRealPlayer = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD}, validators = PermissionLevelValidator.class)
+-	public static String fakePlayerRemoteSpawning = "true";
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean farmlandTrampledDisabled = false;
+-
+-	@Rule(categories = {TIS, CREATIVE, COMMAND})
+-	public static String fillCommandModeEnhance = "true";
+-
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean flattenTriangularDistribution = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean fluidDestructionDisabled = false;
+-
+-	@Rule(categories = {TIS, FEATURE})
+-	public static boolean gazeDisguiseEquipmentExtended = false;
+-
+-	@Rule(categories = {TIS, CREATIVE, CARPET_MOD})
+-	public static boolean hopperCountersUnlimitedSpeed = false;
+-
+-	@Rule(categories = {TIS, CREATIVE, COMMAND})
+-	public static boolean hopperNoItemCost = false;
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE, COMMAND},
+-			validators = HopperXpCountersRuleListener.class
+-	)
+-	public static boolean hopperXpCounters = false;
+-
+-	@Rule(
+-			options = {"1", "5", "20", "100"},
+-			validators = ValidateHUDLoggerUpdateInterval.class,
+-			strict = false,
+-			categories = {TIS, CARPET_MOD}
+-	)
+-	public static int HUDLoggerUpdateInterval = 20;
+-	private static class ValidateHUDLoggerUpdateInterval extends RangedNumberValidator<Integer>
+-	{
+-		public ValidateHUDLoggerUpdateInterval()
+-		{
+-			super(1, 1000);
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, CREATIVE, PORTING}, validators = InstantBlockUpdaterReintroducedRuleListener.class)
+-	public static boolean instantBlockUpdaterReintroduced = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean instantCommandBlock = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean itemEntitySkipMovementDisabled = false;
+-
+-	@Rule(categories = {TIS, FEATURE, EXPERIMENTAL})
+-	public static boolean keepMobInLazyChunks = false;
+-
+-	@Rule(categories = {TIS, FEATURE, EXPERIMENTAL})
+-	public static boolean largeBarrel = false;
+-
+-	@Rule(categories = {TIS, PORTING})
+-	public static boolean leaderZombieSpawnWithMaxHealthDisabled = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean lifeTimeTrackerConsidersMobcap = true;
+-
+-	/**
+-	 * Ported from fabric carpet 1.4.23 to mc <1.16
+-	 */
+-
+-	@Rule(
+-			validators = Validators.PositiveNumber.class,
+-			options = {"1", "20", "60", "100", "6000"},
+-			strict = false,
+-			categories = {TIS}
+-	)
+-	public static int lightQueueLoggerSamplingDuration = 60;
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE, EXPERIMENTAL},
+-			validators = ValidateLightUpdates.class
+-	)
+-	public static LightUpdateOptions lightUpdates = LightUpdateOptions.ON;
+-
+-	private static class ValidateLightUpdates extends AbstractCheckerValidator<LightUpdateOptions>
+-	{
+-		@Override
+-		protected boolean validateContext(ValidationContext<LightUpdateOptions> ctx)
+-		{
+-			return LightThreadSynchronizer.checkRuleSafety(ctx.source, synchronizedLightThread, ctx.inputValue);
+-		}
+-	}
+-
+-	public enum LightUpdateOptions
+-	{
+-		// Regular vanilla behavior
+-		ON(true, true),
+-		// Enqueue tasks, but never execute them. Might blocks the game forever
+-		SUPPRESSED(true, false),
+-		// Ignore all incoming tasks except ones created in method light, but already enqueued ones can be executed
+-		IGNORED(false, true),
+-		// Ignore all incoming tasks and do not execute any tasks. Might block the game forever
+-		OFF(false, false);
+-
+-		private final boolean shouldEnqueue;
+-		private final boolean shouldExecute;
+-
+-		LightUpdateOptions(boolean shouldEnqueue, boolean shouldExecute)
+-		{
+-			this.shouldEnqueue = shouldEnqueue;
+-			this.shouldExecute = shouldExecute;
+-		}
+-
+-		/**
+-		 * ON, SUPPRESSED: true
+-		 * OFF, IGNORE: false
+-		 */
+-		public boolean shouldEnqueueLightTask()
+-		{
+-			return this.shouldEnqueue;
+-		}
+-
+-		/**
+-		 * ON, IGNORE: true
+-		 * OFF, SUPPRESSED: false
+-		 */
+-		@SuppressWarnings("BooleanMethodIsAlwaysInverted")
+-		public boolean shouldExecuteLightTask()
+-		{
+-			return this.shouldExecute;
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, LOGGER})
+-	public static String loggerMovement = "ops";
+-
+-	@Rule(
+-			categories = {TIS, COMMAND, EXPERIMENTAL},
+-			validators = Validators.PositiveNumber.class,
+-			options = {"1000", "1000000", "1000000000"},
+-			strict = false
+-	)
+-	public static int manipulateBlockLimit = 1000000;
+-
+-	@Rule(categories = {TIS, CREATIVE}, validators = MicroTimingRuleListener.class)
+-	public static boolean microTiming = false;
+-
+-	@Rule(
+-			options = {"false", "true", "clear"},
+-			validators = MicroTimingDyeMarkerRuleValidator.class,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static String microTimingDyeMarker = "true";
+-
+-	@Rule(categories = {TIS, CREATIVE},  validators = ValidateMicroTimingTarget.class)
+-	public static MicroTimingTarget microTimingTarget = MicroTimingTarget.MARKER_ONLY;
+-
+-	public static class ValidateMicroTimingTarget extends RuleChangeListener<MicroTimingTarget>
+-	{
+-		@Override
+-		public void onRuleSet(ValidationContext<MicroTimingTarget> ctx, @NotNull MicroTimingTarget newValue)
+-		{
+-			if (newValue != MicroTimingTarget.MARKER_ONLY)
+-			{
+-				ctx.optionalSource().ifPresent(MicroTimingTarget::deprecatedWarning);
+-			}
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static TickDivision microTimingTickDivision = TickDivision.WORLD_TIMER;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean minecartFullDropBackport = false;
+-
+-	@Rule(categories = {TIS, CREATIVE, FEATURE})
+-	public static boolean minecartPlaceableOnGround = false;
+-
+-	public static final double VANILLA_MINECART_TAKE_PASSENGER_MIN_VELOCITY = 0.1D;  // sqrt(0.01)
+-	@Rule(
+-			options = {"0", "0.1", "NaN"},
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static double minecartTakePassengerMinVelocity = VANILLA_MINECART_TAKE_PASSENGER_MIN_VELOCITY;
+-
+-	@Rule(categories = {TIS, CARPET_MOD})
+-	public static boolean mobcapsDisplayIgnoreMisc = false;
+-
+-	@Rule(categories = {TIS, FEATURE})
+-	public static boolean moveableReinforcedDeepslate = false;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean naturalSpawningUse13Heightmap = false;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean naturalSpawningUse13HeightmapExtra = false;
+-
+-
+-	public static final int VANILLA_NETHER_PORTAL_MAX_SIZE = 21;
+-	@Rule(
+-			categories = {TIS, CREATIVE},
+-			validators = ValidateNetherPortalMaxSize.class,
+-			options = {"21", "64", "128", "384"},
+-			strict = false
+-	)
+-	public static int netherPortalMaxSize = VANILLA_NETHER_PORTAL_MAX_SIZE;
+-	private static class ValidateNetherPortalMaxSize extends RangedNumberValidator<Integer>
+-	{
+-		public ValidateNetherPortalMaxSize()
+-		{
+-			super(2, 384);
+-		}
+-	}
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE},
+-			validators = OptionalPercentValidator.class,
+-			options = {"-1", "0", "50", "100"},
+-			strict = false
+-	)
+-	public static int oakBalloonPercent = -1;
+-
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean observerNoDetection = false;
+-
+-	@Rule(categories = {TIS, SURVIVAL, COMMAND})
+-	public static boolean opPlayerNoCheat = false;
+-
+-	@Rule(categories = {TIS, OPTIMIZATION, EXPERIMENTAL})
+-	public static boolean optimizedFastEntityMovement = false;
+-
+-	@Rule(
+-			categories = {TIS, OPTIMIZATION, EXPERIMENTAL},
+-			restrictions = @Restriction(conflict = @Condition(ModIds.async))  // https://github.com/TISUnion/Carpet-TIS-Addition/issues/182
+-	)
+-	public static boolean optimizedHardHitBoxEntityCollision = false;
+-
+-	@Rule(categories = {TIS, OPTIMIZATION, EXPERIMENTAL})
+-	public static boolean optimizedTNTHighPriority = false;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean overspawningReintroduced = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean poiUpdates = true;
+-
+-	@Rule(categories = {TIS, CARPET_MOD})
+-	public static boolean persistentLoggerSubscription = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean preciseEntityPlacement = false;
+-
+-
+-	@Rule(
+-			options = {"false", "true", "none", "shuffle", "random_pos"},
+-			strict = false,
+-			validators = RedstoneDustRandomUpdateOrderRuleListener.class,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static String redstoneDustRandomUpdateOrder = "false";
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean redstoneDustRepeaterComparatorIgnoreUpwardsStateUpdate = false;
+-
+-	@Rule(categories = {TIS, FEATURE})
+-	public static boolean renewableDragonEgg = false;
+-
+-	@Rule(categories = {TIS, FEATURE})
+-	public static boolean renewableDragonHead = false;
+-
+-	@Rule(
+-			options = {"0", "0.2", "1"},
+-			validators = Validators.Probability.class,
+-			strict = false,
+-			categories = {TIS, FEATURE}
+-	)
+-	public static double renewableElytra = 0.0D;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean repeaterHalfDelay = false;
+-
+-	@Rule(categories = {TIS, BUGFIX})
+-	public static boolean sandDupingFix = false;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean shulkerBoxCCEReintroduced = false;
+-
+ 
+ 	public static final int VANILLA_SNOW_MELT_MIN_LIGHT_LEVEL = 12;
+ 	@Rule(
+@@ -565,302 +39,5 @@ public class CarpetTISAdditionSettings
+ 			validators = Validators.NonNegativeNumber.class,
+ 			categories = {TIS, CREATIVE}
+ 	)
+-	public static int snowMeltMinLightLevel = VANILLA_SNOW_MELT_MIN_LIGHT_LEVEL;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean soundSuppressionSimulator = false;
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE},
+-			validators = OptionalProbablyValidator.class,
+-			options = {"-1", "0", "0.5", "1"},
+-			strict = false
+-	)
+-	public static double spawnBabyProbably = -1;
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE},
+-			validators = OptionalProbablyValidator.class,
+-			options = {"-1", "0", "0.5", "1"},
+-			strict = false
+-	)
+-	public static double spawnJockeyProbably = -1;
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE},
+-			validators = OptionalProbablyValidator.class,
+-			options = {"-1", "0", "0.5", "1"},
+-			strict = false
+-	)
+-	public static double spawnLeaderZombieProbably = -1;
+-
+-	@Rule(
+-			options = {"10", "100", "1024", "10240"},
+-			strict = false,
+-			validators = Validators.PositiveNumber.class,
+-			categories = {TIS, COMMAND}
+-	)
+-	public static int speedTestCommandMaxTestSize = 10;
+-
+-	@Rule(categories = {TIS, COMMAND})
+-	public static boolean stopCommandDoubleConfirmation = false;
+-
+-	@Rule(categories = {TIS, CREATIVE, BUGFIX})
+-	public static boolean structureBlockDoNotPreserveFluid = false;
+-
+-	/**
+-	 * Ported from fabric carpet 1.4.25 to mc <1.16
+-	 */
+-
+-	/**
+-	 * Ported from fabric carpet 1.4.25 to mc <1.16
+-	 */
+-
+-	@Rule(
+-			categories = {TIS, CREATIVE, EXPERIMENTAL},
+-			validators = ValidateSynchronizedLightThread.class
+-	)
+-	public static boolean synchronizedLightThread = false;
+-
+-	private static class ValidateSynchronizedLightThread extends AbstractCheckerValidator<Boolean>
+-	{
+-		@Override
+-		protected boolean validateContext(ValidationContext<Boolean> ctx)
+-		{
+-			return LightThreadSynchronizer.checkRuleSafety(ctx.source, ctx.inputValue, lightUpdates);
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, TISCM_PROTOCOL})
+-	public static boolean syncServerMsptMetricsData = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND, PORTING})
+-	public static boolean tickCommandCarpetfied = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND})
+-	public static boolean tickCommandEnhance = false;
+-
+-	public static final String VANILLA_TICK_COMMAND_PERMISSION = "3";
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND})
+-	public static String tickCommandPermission = VANILLA_TICK_COMMAND_PERMISSION;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND, PORTING})
+-	public static boolean tickFreezeCommandToggleable = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND, PORTING})
+-	public static boolean tickFreezeDeepCommand = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND, PORTING})
+-	public static boolean tickProfilerCommandsReintroduced = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND, PORTING})
+-	public static boolean tickSprintZeroMeansStop = false;
+-
+-	@Rule(categories = {TIS, CARPET_MOD, COMMAND, PORTING})
+-	public static boolean tickWarpCommandAsAnAlias = false;
+-
+-	@Rule(
+-			options = {"1024", "65536", "2147483647"},
+-			validators = Validators.PositiveNumber.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static int tileTickLimit = 65536;
+-
+-	@Rule(categories = {TIS, TISCM_PROTOCOL})
+-	public static boolean tiscmNetworkProtocol = false;
+-
+-	@Rule(categories = {TIS, BUGFIX, EXPERIMENTAL})
+-	public static boolean tntDupingFix = false;
+-
+-	public static final int VANILLA_TNT_FUSE_DURATION = 80;
+-	@Rule(
+-			options = {"0", "80", "32767"},
+-			validators = ValidateTNTFuseDuration.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static int tntFuseDuration = VANILLA_TNT_FUSE_DURATION;
+-
+-	private static class ValidateTNTFuseDuration extends RangedNumberValidator<Integer>
+-	{
+-		public ValidateTNTFuseDuration()
+-		{
+-			super(0, (int)Short.MAX_VALUE);
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean tntIgnoreRedstoneSignal = false;
+-
+-	@Rule(categories = {TIS, FEATURE})
+-	public static boolean tooledTNT = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean totallyNoBlockUpdate = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean toughWitherRose = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean turtleEggTrampledDisabled = false;
+-
+-	/**
+-	 * TISCM debugging rule
+-	 * - translation: Use fabric-carpet's rule "language" as the target language when translating text for a player
+-	 * - optimizedFastEntityMovement: Apply optimizedFastEntityMovement's logic to all entities while ignoring the velocity of the entity
+-	 *   by default the rule only applies to entities travel faster than a threshold value
+-	 * - mixin_audit: Triggers MixinEnvironment.getCurrentEnvironment().audit() which force-load all mixin targeted classes
+-	 */
+-	@Rule(
+-			options = {"false"},
+-			validators = ValidateUltraSecretSetting.class,
+-			strict = false,
+-			categories = {TIS, EXPERIMENTAL}
+-	)
+-	public static String ultraSecretSetting = "false";
+-	private static class ValidateUltraSecretSetting extends AbstractValidator<String>
+-	{
+-		@Override
+-		protected @Nullable String validate(ValidationContext<String> ctx)
+-		{
+-			if (ctx.inputValue.equals("mixin_audit"))
+-			{
+-				MixinUtils.audit(ctx.source);
+-				return ctx.rule.get();
+-			}
+-			// stupid COMMAND category will add a _COMMAND_LEVEL_VALIDATOR to the rule which is bad,
+-			// so we'll rather do the command tree sync ourselves
+-			if (ctx.source != null)
+-			{
+-				carpet.utils.CommandHelper.notifyPlayersCommandsChanged(CarpetTISAdditionServer.minecraft_server);
+-			}
+-			return ctx.inputValue;
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean undeadDontBurnInSunlight = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean updateSkippingSimulator = false;
+-
+-	@Rule(
+-            categories = {TIS, CREATIVE},
+-			validators = UpdateSuppressionSimulatorValidator.class,
+-            options = {
+-		            "false",
+-		            "true",
+-		            "StackOverflowError",
+-		            "OutOfMemoryError",
+-		            "ClassCastException",
+-		            "IllegalArgumentException",
+-		            "IllegalStateException",
+-            }
+-	)
+-	public static String updateSuppressionSimulator = "false";
+-	private static class UpdateSuppressionSimulatorValidator extends AbstractCheckerValidator<String>
+-	{
+-		@Override
+-		protected boolean validateValue(String value)
+-		{
+-            return UpdateSuppressionSimulator.checkRule(value);
+-		}
+-
+-		@Override
+-		public void onRuleSet(ValidationContext<String> ctx, String newValue)
+-		{
+-			UpdateSuppressionSimulator.acceptRule(newValue);
+-		}
+-	}
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean vaultBlacklistDisabled = false;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static ViolentNetherPortalCreationOptions violentNetherPortalCreation = ViolentNetherPortalCreationOptions.FALSE;
+-
+-	public enum ViolentNetherPortalCreationOptions
+-	{
+-		FALSE, REPLACEABLE, ALL
+-	}
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean visualizeProjectileLoggerEnabled = false;
+-
+-	public static final double VANILLA_VOID_DAMAGE_AMOUNT = 4.0;
+-	@Rule(
+-			options = {"0", "4", "1000"},
+-			validators = Validators.NonNegativeNumber.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static double voidDamageAmount = VANILLA_VOID_DAMAGE_AMOUNT;
+-
+-	@Rule(
+-			options = {"false", "true", "creative", "spectator", "creative,spectator"},
+-			validators = VoidDamageIgnorePlayerValidator.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static String voidDamageIgnorePlayer = "false";
+-
+-	@Rule(
+-			options = {"-64", "-512", "-4096"},
+-			validators = Validators.NegativeNumber.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static double voidRelatedAltitude = -64.0D;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean wetExplosionReintroduced;
+-
+-	@Rule(categories = {TIS, CREATIVE})
+-	public static boolean witherSpawnedSoundDisabled = false;
+-
+-	@Rule(
+-			options = {"0", "1", "8", "32"},
+-			validators = ValidateXPTrackingDistance.class,
+-			strict = false,
+-			categories = {TIS, CREATIVE}
+-	)
+-	public static double xpTrackingDistance = 8.0F;
+-	private static class ValidateXPTrackingDistance extends RangedNumberValidator<Double>
+-	{
+-		public ValidateXPTrackingDistance()
+-		{
+-			super(0.0D, 128.0D);
+-		}
+-	}
+-
+-	@Rule(categories = {TIS})
+-	public static boolean yeetAsyncTaskExecutionDelay = false;
+-
+-	@Rule(categories = {TIS})
+-	public static boolean yeetIdleMspt = false;
+-
+-	@Rule(categories = {TIS})
+-	public static boolean yeetOutOfOrderChatKick = false;
+-
+-
+-	@Rule(categories = {TIS, BUGFIX})
+-	public static boolean yeetUpdateSuppressionCrash = false;
+-
+-	@Rule(categories = {TIS, FEATURE, PORTING})
+-	public static boolean zombifiedPiglinDropLootIfAngryReintroduced = false;
+-
+-	// ============================== TISCM Rules end ==============================
+-
+-	/**
+-	 * Some rule checks to ensure that the worlds can be loaded normally
+-	 */
+-	public static void onWorldLoadingStarted()
+-	{
+-		if (!lightUpdates.shouldExecuteLightTask())
+-		{
+-			CarpetTISAdditionMod.LOGGER.warn("The rule lightUpdates is set to {} before the worlds are loaded", lightUpdates);
+-			CarpetTISAdditionMod.LOGGER.warn("This might cause the server to be blocked indefinitely");
+-		}
+-	}
++	public static volatile int snowMeltMinLightLevel = VANILLA_SNOW_MELT_MIN_LIGHT_LEVEL;
+ }
+diff --git a/src/main/java/carpettisaddition/settings/CarpetRuleRegistrar.java b/src/main/java/carpettisaddition/settings/CarpetRuleRegistrar.java
+index 390405795e40ad47e96f2e051169538a7365648c..54ed5a2fb7b52b29831f7237e3a20734112e5165 100644
+--- a/src/main/java/carpettisaddition/settings/CarpetRuleRegistrar.java
++++ b/src/main/java/carpettisaddition/settings/CarpetRuleRegistrar.java
+@@ -21,111 +21,45 @@
+ package carpettisaddition.settings;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
+-import carpet.settings.ParsedRule;
+-import carpet.settings.SettingsManager;
+-import carpettisaddition.CarpetTISAdditionMod;
+-import carpettisaddition.CarpetTISAdditionServer;
+-import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.network.TISCMProtocolRuleListener;
+-import carpettisaddition.settings.validator.AbstractValidator;
+-import carpettisaddition.translations.TranslationConstants;
+-import com.google.common.collect.Lists;
++import carpet.api.settings.Rule;
++import carpet.api.settings.SettingsManager;
+ 
+ import java.lang.reflect.Field;
+-import java.util.Arrays;
++import java.util.ArrayList;
+ import java.util.List;
+ 
+-import java.lang.reflect.Constructor;
+-
+ @ExtendModule(module = "carpet", part = "tis")
+ public class CarpetRuleRegistrar
+ {
+-	private static boolean hasRegistered = false;
+-
+-	private final SettingsManager settingsManager;
+-	private final List<TISCMRule> rules = Lists.newArrayList();
+-
+-	private CarpetRuleRegistrar(SettingsManager settingsManager)
+-	{
+-		this.settingsManager = settingsManager;
+-	}
++	private static SettingsManager registeredManager;
+ 
++	// Lophine - let Carpet parse its public annotations instead of accessing private constructors.
+ 	public static void register(SettingsManager settingsManager, Class<?> settingsClass)
+ 	{
+-		if (hasRegistered)
+-		{
+-			throw new IllegalStateException("Already registered");
+-		}
++		if (registeredManager == settingsManager) return;
+ 
+-		CarpetRuleRegistrar registrar = new CarpetRuleRegistrar(settingsManager);
+-		registrar.parseSettingsClass(settingsClass);
+-		registrar.registerToCarpet();
+-		TISCMRules.store(registrar.rules);
+-		hasRegistered = true;
+-	}
+-
+-	public void parseSettingsClass(Class<?> settingsClass)
+-	{
++		List<String> names = new ArrayList<>();
+ 		for (Field field : settingsClass.getDeclaredFields())
+ 		{
+-			Rule rule = field.getAnnotation(Rule.class);
+-			if (rule != null)
++			if (field.isAnnotationPresent(Rule.class))
+ 			{
+-				this.parseRule(field, rule);
++				String name = field.getName();
++				if (settingsManager.getCarpetRule(name) != null)
++				{
++					throw new IllegalStateException("Duplicate TIS rule: " + name);
++				}
++				names.add(name);
+ 			}
+ 		}
+-	}
+-
+-	@SuppressWarnings({"unchecked", "rawtypes"})
+-	private static Class<? extends AbstractValidator>[] extractValidators(Rule rule)
+-	{
+-		List<Class<? extends AbstractValidator>> validators = Lists.newArrayList(rule.validators());
+-		if (Arrays.asList(rule.categories()).contains(CarpetTISAdditionSettings.TISCM_PROTOCOL))
+-		{
+-			validators.add(TISCMProtocolRuleListener.class);
+-		}
+-		return validators.toArray(new Class[0]);
+-	}
+-
+-	@SuppressWarnings("rawtypes")
+-	private void parseRule(Field field, Rule rule)
+-	{
+-		Class<? extends AbstractValidator>[] validators = extractValidators(rule);
+-
+-		CarpetRule<?> carpetRule = null;
+-		try
+-		{
+-			Class<?> ruleAnnotationClass = Class.forName("carpet.settings.ParsedRule$RuleAnnotation");
+-			Constructor<?> ctr1 = ruleAnnotationClass.getDeclaredConstructors()[0];
+-			ctr1.setAccessible(true);
+-			Object ruleAnnotation = ctr1.newInstance(false, null, null, null, rule.categories(), rule.options(), rule.strict(), "", validators);
+-
+-			Class<?> parsedRuleClass = Class.forName("carpet.settings.ParsedRule");
+-			Constructor<?> ctr2 = parsedRuleClass.getDeclaredConstructors()[0];
+-			ctr2.setAccessible(true);
+-			carpetRule = (CarpetRule<?>)ctr2.newInstance(field, ruleAnnotation, this.settingsManager);
+-		}
+-		catch (Exception e)
+-		{
+-			throw new RuntimeException(e);
+-		}
+-
+-		this.rules.add(new TISCMRule(rule, field, carpetRule));
+-	}
+ 
+-	public void registerToCarpet()
+-	{
+-		for (TISCMRule rule : this.rules)
++		settingsManager.parseSettingsClass(settingsClass);
++		List<TISCMRule> rules = new ArrayList<>();
++		for (String name : names)
+ 		{
+-			try
+-			{
+-				this.settingsManager.addCarpetRule(rule.getCarpetRule());
+-			}
+-			catch (UnsupportedOperationException e)
+-			{
+-				CarpetTISAdditionServer.LOGGER.warn("[TISCM] Failed to register rule {} to fabric carpet: {}", rule.getName(), e);
+-			}
++			var rule = settingsManager.getCarpetRule(name);
++			if (rule != null) rules.add(new TISCMRule(rule));
+ 		}
++		TISCMRules.store(rules);
++		registeredManager = settingsManager;
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/settings/TISCMRule.java b/src/main/java/carpettisaddition/settings/TISCMRule.java
+index ddf58a442f1d82060a86269ddac1c848a284be00..4534af221de1ad0dc77c83d6298435c95aff4242 100644
+--- a/src/main/java/carpettisaddition/settings/TISCMRule.java
++++ b/src/main/java/carpettisaddition/settings/TISCMRule.java
+@@ -21,119 +21,26 @@
+ package carpettisaddition.settings;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
+-import carpet.settings.ParsedRule;
+-import carpettisaddition.utils.ModIds;
+-import com.google.common.collect.ImmutableList;
+-import com.google.common.collect.Lists;
+-import me.fallenbreath.conditionalmixin.api.annotation.Condition;
+-import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
+-import me.fallenbreath.conditionalmixin.api.util.VersionChecker;
+-
+-import java.lang.reflect.Field;
+-import java.util.Arrays;
+-import java.util.List;
+-import java.util.function.Predicate;
+-import java.util.stream.Collectors;
++import carpet.api.settings.CarpetRule;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class TISCMRule
+ {
+-	private final Field field;
+-	private final ParsedRule<?> carpetRule;
+-	private final ParsedRestrictions allRestrictions;
+-	private final ParsedRestrictions mcRestrictions;
+-
+-	private static class ParsedRestrictions
+-	{
+-		public final boolean satisfied;
+-		public final List<String> badReasons;
+-
+-		public ParsedRestrictions(Restriction[] restrictions, Predicate<Condition> filter)
+-		{
+-			List<String> badReasons = Lists.newArrayList();
+-			boolean ok = restrictions.length == 0;
+-			for (Restriction r : restrictions)
+-			{
+-				List<Condition> badR = Arrays.stream(r.require()).
+-						filter(filter).
+-						filter(c -> !checkCondition(c)).
+-						collect(Collectors.toList());
+-				List<Condition> badC = Arrays.stream(r.conflict()).
+-						filter(filter).
+-						filter(ParsedRestrictions::checkCondition).
+-						collect(Collectors.toList());
+-				ok |= badR.isEmpty() && badC.isEmpty();
+-				if (!badR.isEmpty())
+-				{
+-					String s = badR.stream().map(ParsedRestrictions::formatCondition).collect(Collectors.joining(", "));
+-					badReasons.add("requirement " + s + " unmet");
+-				}
+-				if (!badC.isEmpty())
+-				{
+-					String s = badC.stream().map(ParsedRestrictions::formatCondition).collect(Collectors.joining(", "));
+-					badReasons.add("conflict " + s + " found");
+-				}
+-			}
+-			this.satisfied = ok;
+-			this.badReasons = ImmutableList.copyOf(badReasons);
+-		}
++	// Lophine - Carpet evaluates conditions before a rule enters the TIS index.
++	private final CarpetRule<?> carpetRule;
+ 
+-		private static boolean checkCondition(Condition c)
+-		{
+-			if (c.type() != Condition.Type.MOD)
+-			{
+-				throw new IllegalArgumentException("Only conditions of type MOD are supported");
+-			}
+-			return VersionChecker.doesModVersionSatisfyPredicate(c.value(), Arrays.asList(c.versionPredicates()));
+-		}
+-
+-		private static String formatCondition(Condition c)
+-		{
+-			String s = c.value();
+-			if (c.versionPredicates().length > 0)
+-			{
+-				s += " " + String.join("||", c.versionPredicates());
+-			}
+-			return "'" + s + "'";
+-		}
+-	}
+-
+-	public TISCMRule(Rule annotation, Field field, ParsedRule<?> carpetRule)
++	public TISCMRule(CarpetRule<?> carpetRule)
+ 	{
+-		this.field = field;
+ 		this.carpetRule = carpetRule;
+-		this.allRestrictions = new ParsedRestrictions(annotation.restrictions(), c -> true);
+-		this.mcRestrictions = new ParsedRestrictions(annotation.restrictions(), c -> c.value().equals(ModIds.minecraft));
+ 	}
+ 
+-	public ParsedRule<?> getCarpetRule()
++	public CarpetRule<?> getCarpetRule()
+ 	{
+ 		return this.carpetRule;
+ 	}
+ 
+ 	public String getName()
+ 	{
+-		return this.field.getName();
+-	}
+-
+-	public boolean allRestrictionsSatisfied()
+-	{
+-		return this.allRestrictions.satisfied;
+-	}
+-
+-	public List<String> getAllRestrictionsFailReasons()
+-	{
+-		return this.allRestrictions.badReasons;
+-	}
+-
+-	public boolean worksForCurrentMCVersion()
+-	{
+-		return this.mcRestrictions.satisfied;
+-	}
+-
+-	public List<String> getMCVersionFailReasons()
+-	{
+-		return this.allRestrictions.badReasons;
++		return this.carpetRule.name();
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/settings/TISCMRules.java b/src/main/java/carpettisaddition/settings/TISCMRules.java
+index 07805683b8a44d19cc2e63c71f1105f19328c727..a91bb8bfeb58d0b1bc90d2c6dcae881950b88af9 100644
+--- a/src/main/java/carpettisaddition/settings/TISCMRules.java
++++ b/src/main/java/carpettisaddition/settings/TISCMRules.java
+@@ -21,9 +21,7 @@
+ package carpettisaddition.settings;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
+-import carpet.settings.ParsedRule;
+-import carpettisaddition.CarpetTISAdditionMod;
++import carpet.api.settings.CarpetRule;
+ import com.google.common.collect.Maps;
+ 
+ import java.util.List;
+@@ -34,20 +32,16 @@ import java.util.Optional;
+ public class TISCMRules
+ {
+ 	private static final Map<String, TISCMRule> RULES_BY_NAME = Maps.newLinkedHashMap();
+-	private static final Map<ParsedRule<?>, TISCMRule> RULES_BY_CM_RULE = Maps.newLinkedHashMap();
++	private static final Map<CarpetRule<?>, TISCMRule> RULES_BY_CM_RULE = Maps.newLinkedHashMap();
+ 
+ 	static void store(List<TISCMRule> rules)
+ 	{
++		RULES_BY_NAME.clear();
++		RULES_BY_CM_RULE.clear();
+ 		for (TISCMRule rule : rules)
+ 		{
+ 			RULES_BY_NAME.put(rule.getName(), rule);
+ 			RULES_BY_CM_RULE.put(rule.getCarpetRule(), rule);
+-
+-			if (rule.worksForCurrentMCVersion() && !rule.allRestrictionsSatisfied())
+-			{
+-				String reasons = String.join("; ", rule.getAllRestrictionsFailReasons());
+-				CarpetTISAdditionMod.LOGGER.warn("Rule {} is disabled by mod restriction: {}", rule.getName(), reasons);
+-			}
+ 		}
+ 	}
+ 
+@@ -56,7 +50,7 @@ public class TISCMRules
+ 		return Optional.ofNullable(RULES_BY_NAME.get(ruleName));
+ 	}
+ 
+-	public static Optional<TISCMRule> get(ParsedRule<?> carpetRule)
++	public static Optional<TISCMRule> get(CarpetRule<?> carpetRule)
+ 	{
+ 		return Optional.ofNullable(RULES_BY_CM_RULE.get(carpetRule));
+ 	}
+diff --git a/src/main/java/carpettisaddition/translations/TISAdditionTranslations.java b/src/main/java/carpettisaddition/translations/TISAdditionTranslations.java
+index c54bcf8d05ba15a951f9b1981cfdcadd0262b097..3151f224cc63a5234ef941496abc5e228fc72db7 100644
+--- a/src/main/java/carpettisaddition/translations/TISAdditionTranslations.java
++++ b/src/main/java/carpettisaddition/translations/TISAdditionTranslations.java
+@@ -21,31 +21,17 @@
+ package carpettisaddition.translations;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
+ import carpet.CarpetSettings;
+-
+-import carpettisaddition.CarpetTISAdditionServer;
+-import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.commands.possession.PossessionAccess;
+-import carpettisaddition.mixins.translations.StyleAccessor;
+-import carpettisaddition.utils.Messenger;
+ import com.google.common.collect.Maps;
+-import net.minecraft.server.level.ServerPlayer;
+-import net.minecraft.network.chat.MutableComponent;
+-import net.minecraft.network.chat.HoverEvent;
+-import net.minecraft.network.chat.Component;
+-import net.minecraft.network.chat.TranslatableComponent;
+-import net.minecraft.util.Util;
+ import org.jetbrains.annotations.NotNull;
+ import org.jetbrains.annotations.Nullable;
+ 
+ import java.util.Collection;
+ import java.util.Collections;
+-import java.util.List;
+ import java.util.Locale;
+ import java.util.Map;
+ 
+-import static carpettisaddition.translations.TranslationConstants.*;
++import static carpettisaddition.translations.TranslationConstants.DEFAULT_LANGUAGE;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class TISAdditionTranslations
+@@ -72,7 +58,7 @@ public class TISAdditionTranslations
+ 	@NotNull
+ 	public static Map<String, String> getTranslations(String lang)
+ 	{
+-		return translationStorage.getOrDefault(lang, Collections.emptyMap());
++		return translationStorage.getOrDefault(lang.toLowerCase(Locale.ROOT), Collections.emptyMap());
+ 	}
+ 
+ 	public static String getServerLanguage()
+@@ -86,165 +72,11 @@ public class TISAdditionTranslations
+ 	@Nullable
+ 	public static String getTranslationString(String lang, String key)
+ 	{
+-		return getTranslations(lang.toLowerCase(Locale.ROOT)).get(key);
++		return getTranslations(lang).get(key);
+ 	}
+ 
+ 	public static boolean hasTranslation(String key)
+ 	{
+ 		return getTranslationString(DEFAULT_LANGUAGE, key) != null;
+ 	}
+-
+-	// please ensure that this text is a TranslatableComponent
+-	public static boolean hasTranslation(MutableComponent text)
+-	{
+-		return hasTranslation(((TranslatableContents)text.getContents()).getKey());
+-	}
+-
+-	public static MutableComponent translate(MutableComponent text, String lang)
+-	{
+-		return translateText(text, lang);
+-	}
+-
+-	public static MutableComponent translate(MutableComponent text)
+-	{
+-		return translate(text, getServerLanguage());
+-	}
+-
+-	public static MutableComponent translate(MutableComponent text, ServerPlayer player)
+-	{
+-		if (CarpetTISAdditionSettings.ultraSecretSetting.equals("translation"))
+-		{
+-			return translate(text);
+-		}
+-		ServerPlayer account = PossessionAccess.getAccountPlayer(player);
+-		return translate(text, ((ServerPlayerEntityWithClientLanguage)account).getClientLanguage$TISCM());
+-	}
+-
+-	private static MutableComponent translateText(MutableComponent text, @NotNull String lang)
+-	{
+-		// quick scan to check if any required translation exists
+-		boolean[] translationRequired = new boolean[]{false};
+-		forEachTISCMTranslationText(text, lang, (txt, msgKeyString) -> {
+-			translationRequired[0] = true;
+-			return txt;
+-		});
+-		if (!translationRequired[0])
+-		{
+-			return text;
+-		}
+-
+-		// make a copy of the text, and apply translation
+-		return forEachTISCMTranslationText(Messenger.copy(text), lang, (txt, msgKeyString) -> {
+-
+-			TranslatableContents content = (TranslatableContents)txt.getContents();
+-			String txtKey = content.getKey();
+-			Object[] txtArgs = content.getArgs();
+-
+-			if (msgKeyString == null)
+-			{
+-				CarpetTISAdditionServer.LOGGER.warn("TISCM: Unknown translation key {}", txtKey);
+-				return txt;
+-			}
+-
+-			MutableComponent newText;
+-			try
+-			{
+-				newText = Messenger.format(msgKeyString, txtArgs);
+-			}
+-			catch (IllegalArgumentException e)
+-			{
+-				newText = Messenger.s(msgKeyString);
+-			}
+-
+-			// migrating text data
+-			newText.getSiblings().addAll(txt.getSiblings());
+-			newText.setStyle(txt.getStyle());
+-
+-			return newText;
+-		});
+-	}
+-
+-	private static MutableComponent forEachTISCMTranslationText(MutableComponent text, @NotNull String lang, TextModifier modifier)
+-	{
+-		if (
+-				text.getContents() instanceof TranslatableContents
+-		)
+-		{
+-			TranslatableContents translatableText = (TranslatableContents)text.getContents();
+-
+-			// translate arguments
+-			Object[] args = translatableText.getArgs();
+-			for (int i = 0; i < args.length; i++)
+-			{
+-				Object arg = args[i];
+-				if (arg instanceof MutableComponent)
+-				{
+-					MutableComponent newText = forEachTISCMTranslationText((MutableComponent)arg, lang, modifier);
+-					if (newText != arg)
+-					{
+-						args[i] = newText;
+-					}
+-				}
+-			}
+-
+-			// do translation logic
+-			if (translatableText.getKey().startsWith(TRANSLATION_KEY_PREFIX))
+-			{
+-				String msgKeyString = getTranslationString(lang, translatableText.getKey());
+-				if (msgKeyString == null && !lang.equals(DEFAULT_LANGUAGE))
+-				{
+-					msgKeyString = getTranslationString(DEFAULT_LANGUAGE, translatableText.getKey());
+-				}
+-				text = modifier.apply(
+-						text,
+-						msgKeyString
+-				);
+-			}
+-		}
+-
+-		// translate hover text
+-		@SuppressWarnings("RedundantCast")  // in mc1.21.9+, Style is a final class, so we need to cast it to Object first
+-		HoverEvent hoverEvent = ((StyleAccessor)(Object)text.getStyle()).getHoverEvent$TISCM();
+-		if (hoverEvent != null)
+-		{
+-			MutableComponent oldHoverText = Util.make(() -> {
+-				if (hoverEvent instanceof HoverEvent.ShowText(Component hoverEventText) && hoverEventText instanceof MutableComponent)
+-				{
+-					return (MutableComponent)hoverEventText;
+-				}
+-				return null;
+-			});
+-
+-			if (oldHoverText != null)
+-			{
+-				MutableComponent newHoverText = forEachTISCMTranslationText(oldHoverText, lang, modifier);
+-				if (newHoverText != oldHoverText)
+-				{
+-					Messenger.hover(text, newHoverText);
+-				}
+-			}
+-		}
+-
+-		// translate sibling texts
+-		List<Component> siblings = text.getSiblings();
+-		for (int i = 0; i < siblings.size(); i++)
+-		{
+-			Component sibling = siblings.get(i);
+-			MutableComponent newText = forEachTISCMTranslationText((MutableComponent)sibling, lang, modifier);
+-			if (newText != sibling)
+-			{
+-				siblings.set(i, newText);
+-			}
+-		}
+-		return text;
+-	}
+-
+-	@FunctionalInterface
+-	private interface TextModifier
+-	{
+-		MutableComponent apply(
+-				MutableComponent translatableText,
+-				@Nullable String msgKeyString
+-		);
+-	}
+ }

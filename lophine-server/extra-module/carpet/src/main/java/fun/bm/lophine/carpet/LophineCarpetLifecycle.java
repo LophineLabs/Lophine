@@ -4,6 +4,7 @@ import carpet.CarpetServer;
 import carpet.CarpetSettings;
 import carpet.logging.HUDController;
 import carpet.script.CarpetEventServer;
+import carpettisaddition.CarpetTISAdditionServer;
 import fun.bm.morninggloryclip.annotation.ExtendModule;
 import io.papermc.paper.threadedregions.RegionizedServer;
 import net.minecraft.server.MinecraftServer;
@@ -23,6 +24,7 @@ public final class LophineCarpetLifecycle {
         if (gameStarted) {
             return;
         }
+        CarpetTISAdditionServer.init();
         CarpetServer.onGameStarted();
         gameStarted = true;
     }

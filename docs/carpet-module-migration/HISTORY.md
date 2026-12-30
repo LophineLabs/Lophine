@@ -465,3 +465,34 @@ Patches 0010 through 0013 add 60 regular rules and eight optional rules to the p
 - The support test isolated shape updates from neighbor notifications. With `simpleUpdateSkipper` enabled, all three redstone components survived the shape update alone. Normal glass removal still dropped them. A complete update skipper machine, sustained relog memory use and concurrent multi-region load remain unverified.
 
 Keep `forceRestock`, `autoSyncPlayerStatus`, `experienceOrbMerge` and `noToolBreak` unregistered pending separate inventory, synchronization, experience and durability checks.
+
+## TIS Addition server integration and first five rules (2026-12-30)
+
+The Carpet module imports TIS Addition 1.85.0 at `65721de8` as part `tis`.
+Patch 0001 replays the 26.3 preprocessing against the redirected source tree.
+Patches 0002 and 0003 adapt server startup, translations and rule registration.
+The Full build compiles 17 selected sources and generates English and Simplified
+Chinese resources. One lifecycle Mixin binds the server before Carpet reads its
+configuration. The existing Carpet lifecycle handles shutdown.
+
+The five gameplay Mixins run on the owning region. Volatile settings make rule
+changes visible across Folia threads. Patch 0004 adjusts two mapped class names
+and restores the four boolean declarations. The injection bodies remain upstream.
+
+| Rule | Default | Local verification |
+| --- | --- | --- |
+| `snowMeltMinLightLevel` | 12 | At block light 12 and 10, only the brighter snow layer melted. With threshold 10 both melted. |
+| `toughWitherRose` | false | With the rule enabled, placement succeeded on stone as well as dirt. The probe checked item consumption. |
+| `undeadDontBurnInSunlight` | false | An unhelmeted zombie ignited at sky light 15 only with the rule off. Direct ignition still worked. |
+| `breedingCooldownDisabled` | false | Adult cows bred repeatedly with zero cooldown. Cancelling the breed event prevented offspring. |
+| `farmlandTrampledDisabled` | false | Landing kept farmland intact with the rule on. The probe checked fall damage, event cancellation and other conversions to dirt. |
+
+### Verification
+
+- JDK 25 and ComfreyWeight 1.0.6.1 applied all four patches. Full, Base, Paperclip and `verifyLangFiles` passed with cached inputs. Base excluded TIS. Each generated language had 1,184 keys.
+- The same launcher passed initial startup, Carpet-disabled isolation, saved settings and restored defaults. An external Minecraft Services public-key timeout on the first isolation run cleared on retry. Regression probes exercised permissions, translations, cancelled events, ORG command registration and ten N3 checks.
+- A player verified both settings at all five stations on a local Folia server. The snow fixture triggered a block random tick at each measured light level. The server saved worlds and players and exited normally.
+
+The allowlist covers five of 144 rule declarations in the preprocessed source.
+Other TIS commands, loggers and protocol features remain outside this batch.
+Mixed rule combinations and concurrent multi-region load remain untested.

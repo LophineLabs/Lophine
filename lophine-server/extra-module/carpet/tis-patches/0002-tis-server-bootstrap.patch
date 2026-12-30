@@ -1,0 +1,286 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] tis-server-bootstrap
+
+Use the dedicated server classpath for TIS metadata and translations.
+Keep global tasks on Folia's global tick and use its ticker accessors.
+Extension registration remains separate from the Fabric entrypoints.
+
+diff --git a/src/main/java/carpettisaddition/CarpetTISAdditionMod.java b/src/main/java/carpettisaddition/CarpetTISAdditionMod.java
+index 3347c0f9bfaebe14e91a5eb244bb0bf466e7da40..576fa8e2c26367e47a1ba158634e643e35e1c5e7 100644
+--- a/src/main/java/carpettisaddition/CarpetTISAdditionMod.java
++++ b/src/main/java/carpettisaddition/CarpetTISAdditionMod.java
+@@ -21,30 +21,32 @@
+ package carpettisaddition;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
+-import net.fabricmc.api.ModInitializer;
+-import net.fabricmc.loader.api.FabricLoader;
+-
+ import com.mojang.logging.LogUtils;
+ import org.slf4j.Logger;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+-public class CarpetTISAdditionMod implements ModInitializer
++public class CarpetTISAdditionMod
+ {
+ 	public static final String MOD_ID = "carpet-tis-addition";
+ 	public static final String MOD_NAME = "Carpet TIS Addition";
+ 	public static final String COMPACT_NAME = MOD_ID.replace("-","");  // carpettisaddition
+-	private static String version;
++	private static final String version = readVersion();
+ 
+ 	public static final Logger LOGGER =
+ 			LogUtils.getLogger();
+ 
+-	@Override
+-	public void onInitialize()
++	// Lophine - use the pinned upstream version without invoking Fabric's entrypoint.
++	private static String readVersion()
+ 	{
+-		version = FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(RuntimeException::new).getMetadata().getVersion().getFriendlyString();
+-
+-		CarpetTISAdditionServer.init();
++		try (var stream = CarpetTISAdditionMod.class.getResourceAsStream("/assets/" + COMPACT_NAME + "/version.txt"))
++		{
++			if (stream == null) throw new IllegalStateException("Missing TIS version");
++			return new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
++		}
++		catch (java.io.IOException e)
++		{
++			throw new java.io.UncheckedIOException(e);
++		}
+ 	}
+ 
+ 	public static String getVersion()
+diff --git a/src/main/java/carpettisaddition/CarpetTISAdditionPreLaunch.java b/src/main/java/carpettisaddition/CarpetTISAdditionPreLaunch.java
+index 60ea373985623adbd6ef737340ab46a458667c54..b3ebfe206b5da741fa40c32b47b50ffa48633531 100644
+--- a/src/main/java/carpettisaddition/CarpetTISAdditionPreLaunch.java
++++ b/src/main/java/carpettisaddition/CarpetTISAdditionPreLaunch.java
+@@ -23,12 +23,11 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import com.llamalad7.mixinextras.MixinExtrasBootstrap;
+-import net.fabricmc.loader.api.entrypoint.PreLaunchEntrypoint;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+-public class CarpetTISAdditionPreLaunch implements PreLaunchEntrypoint
++public class CarpetTISAdditionPreLaunch
+ {
+-	@Override
++	// Lophine - Clip initializes MixinExtras before loading module configurations.
+ 	public void onPreLaunch()
+ 	{
+ 		MixinExtrasBootstrap.init();
+diff --git a/src/main/java/carpettisaddition/translations/TranslationLoader.java b/src/main/java/carpettisaddition/translations/TranslationLoader.java
+index c501ca48f6ec3b3fef0575ac76cbfdec0bc1ca94..c375b278b990310949ab1e0948201120b0c5b708 100644
+--- a/src/main/java/carpettisaddition/translations/TranslationLoader.java
++++ b/src/main/java/carpettisaddition/translations/TranslationLoader.java
+@@ -22,19 +22,29 @@ package carpettisaddition.translations;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+-import carpettisaddition.CarpetTISAdditionServer;
+-import carpettisaddition.utils.FileUtils;
++import carpettisaddition.CarpetTISAdditionMod;
+ import com.google.gson.Gson;
+-import net.fabricmc.loader.api.FabricLoader;
++import net.minecraft.SharedConstants;
+ 
++import java.io.IOException;
++import java.io.InputStreamReader;
++import java.nio.charset.StandardCharsets;
+ import java.util.*;
+ 
+-import static carpettisaddition.translations.TranslationConstants.TRANSLATION_NAMESPACE;
+-
+ @ExtendModule(module = "carpet", part = "tis")
+ public class TranslationLoader
+ {
+-	private static final String RESOURCE_DIR = String.format("assets/%s/lang", TRANSLATION_NAMESPACE);
++	private static final String RESOURCE_DIR = String.format("assets/%s/lang", CarpetTISAdditionMod.COMPACT_NAME);
++
++	// Lophine - read the generated language resources from the server classpath.
++	private static <T> T readJson(String path, Class<T> type) throws IOException
++	{
++		try (var stream = TranslationLoader.class.getResourceAsStream("/" + path))
++		{
++			if (stream == null) throw new IOException("Missing TIS resource " + path);
++			return Objects.requireNonNull(new Gson().fromJson(new InputStreamReader(stream, StandardCharsets.UTF_8), type), path);
++		}
++	}
+ 
+ 	public static void loadTranslations(Map<String, Map<String, String>> translationStorage)
+ 	{
+@@ -42,12 +52,11 @@ public class TranslationLoader
+ 
+ 		try
+ 		{
+-			String fileContent = FileUtils.readResourceFileAsString(RESOURCE_DIR + "/meta/languages.json");
+-			languageList = new Gson().fromJson(fileContent, LanguageList.class);
++			languageList = readJson(RESOURCE_DIR + "/meta/languages.json", LanguageList.class);
+ 		}
+ 		catch (Exception e)
+ 		{
+-			CarpetTISAdditionServer.LOGGER.error("Failed to read language list", e);
++			CarpetTISAdditionMod.LOGGER.error("Failed to read language list", e);
+ 			return;
+ 		}
+ 
+@@ -60,14 +69,13 @@ public class TranslationLoader
+ 	{
+ 		try
+ 		{
+-			String fileContent = FileUtils.readResourceFileAsString(String.format("%s/%s.json", RESOURCE_DIR, lang));
+-			return new Gson().fromJson(fileContent, TranslationMapping.class);
++			return readJson(String.format("%s/%s.json", RESOURCE_DIR, lang), TranslationMapping.class);
+ 		}
+ 		catch (Exception e)
+ 		{
+ 			String message = "Failed to load translation of language " + lang;
+-			CarpetTISAdditionServer.LOGGER.error(message, e);
+-			if (FabricLoader.getInstance().isDevelopmentEnvironment())
++			CarpetTISAdditionMod.LOGGER.error(message, e);
++			if (SharedConstants.IS_RUNNING_IN_IDE)
+ 			{
+ 				throw new RuntimeException(message, e);
+ 			}
+diff --git a/src/main/java/carpettisaddition/utils/GameUtils.java b/src/main/java/carpettisaddition/utils/GameUtils.java
+index dbb10030112900ae7a441fe9f2c9136c975b7ab8..2951e518890f02bd89bb14239231bbb7788e3b5b 100644
+--- a/src/main/java/carpettisaddition/utils/GameUtils.java
++++ b/src/main/java/carpettisaddition/utils/GameUtils.java
+@@ -22,17 +22,12 @@ package carpettisaddition.utils;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+-import carpettisaddition.CarpetTISAdditionServer;
+-import carpettisaddition.mixins.utils.BlockableEventLoopAccessor;
+-import carpettisaddition.utils.compat.DimensionWrapper;
++import carpet.CarpetServer;
++import io.papermc.paper.threadedregions.RegionizedServer;
++import net.minecraft.resources.ResourceKey;
+ import com.google.common.collect.ImmutableList;
+ import com.google.common.collect.Lists;
+-import net.fabricmc.api.EnvType;
+-import net.fabricmc.loader.api.FabricLoader;
+-import net.minecraft.client.Minecraft;
+-import net.minecraft.server.TickTask;
+ import net.minecraft.server.level.ServerLevel;
+-import net.minecraft.util.thread.BlockableEventLoop;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.Mob;
+ import net.minecraft.world.entity.player.Player;
+@@ -44,8 +39,6 @@ import org.jetbrains.annotations.Nullable;
+ import java.util.List;
+ import java.util.Objects;
+ 
+-import carpettisaddition.mixins.utils.DirectBlockEntityTickInvokerAccessor;
+-import carpettisaddition.mixins.utils.WrappedBlockEntityTickInvokerAccessor;
+ import net.minecraft.world.level.block.entity.BlockEntity;
+ import net.minecraft.world.level.block.entity.TickingBlockEntity;
+ 
+@@ -61,18 +54,18 @@ public class GameUtils
+ 
+ 	public static Level getOverworld()
+ 	{
+-		return getOverworld(CarpetTISAdditionServer.minecraft_server);
++		return getOverworld(CarpetServer.minecraft_server);
+ 	}
+ 
+-	private static final List<DimensionWrapper> COMMON_DIMENSIONS = ImmutableList.of(DimensionWrapper.OVERWORLD, DimensionWrapper.THE_NETHER, DimensionWrapper.THE_END);
++	private static final List<ResourceKey<Level>> COMMON_DIMENSIONS = ImmutableList.of(Level.OVERWORLD, Level.NETHER, Level.END);
+ 
+ 	// list worlds in a nice and consistent order: overworld, the nether, the end
+ 	public static List<ServerLevel> listWorlds(MinecraftServer server)
+ 	{
+ 		List<ServerLevel> levels = Lists.newArrayList();
+-		for (DimensionWrapper dimension : COMMON_DIMENSIONS)
++		for (ResourceKey<Level> dimension : COMMON_DIMENSIONS)
+ 		{
+-			ServerLevel level = server.getLevel(dimension.getValue());
++			ServerLevel level = server.getLevel(dimension);
+ 			if (level != null)
+ 			{
+ 				levels.add(level);
+@@ -80,7 +73,7 @@ public class GameUtils
+ 		}
+ 		for (ServerLevel level : server.getAllLevels())
+ 		{
+-			if (!COMMON_DIMENSIONS.contains(DimensionWrapper.of(level)))
++			if (!COMMON_DIMENSIONS.contains(level.dimension()))
+ 			{
+ 				levels.add(level);
+ 			}
+@@ -90,27 +83,28 @@ public class GameUtils
+ 
+ 	public static long getGameTime()
+ 	{
+-		return WorldUtils.getWorldTime(Objects.requireNonNull(getOverworld()));
++		return Objects.requireNonNull(getOverworld()).getLevelData().getGameTime();
+ 	}
+ 
+ 	public static boolean isOnServerThread()
+ 	{
+-		return CarpetTISAdditionServer.minecraft_server != null && CarpetTISAdditionServer.minecraft_server.isSameThread();
++		MinecraftServer server = CarpetServer.minecraft_server;
++		return server != null && server.isSameThread();
+ 	}
+ 
+ 	public static boolean isOnClientThread()
+ 	{
+-		return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT && MinecraftClientAccess.isOnClientThread();
+-	}
+-
+-	private static <R extends Runnable> void scheduleOnBlockableEventLoop(BlockableEventLoop<R> eventLoop, Runnable runnable)
+-	{
+-		eventLoop.schedule(eventLoop.wrapRunnable(runnable));
++		return false; // Lophine - dedicated server
+ 	}
+ 
++	// Lophine - global work only. Entity and block access requires the owning region.
+ 	public static void scheduleOnServerThread(MinecraftServer server, Runnable runnable)
+ 	{
+-		scheduleOnBlockableEventLoop(server, runnable);
++		Objects.requireNonNull(runnable);
++		if (server == null || server != CarpetServer.minecraft_server || server.isStopped()) return;
++		RegionizedServer.getInstance().addTask(() -> {
++			if (server == CarpetServer.minecraft_server && !server.isStopped()) runnable.run();
++		});
+ 	}
+ 
+ 	/**
+@@ -139,7 +133,8 @@ public class GameUtils
+ 	@Nullable
+ 	public static Player getPlayerFromName(String playerName)
+ 	{
+-		return CarpetTISAdditionServer.minecraft_server.getPlayerList().getPlayerByName(playerName);
++		MinecraftServer server = CarpetServer.minecraft_server;
++		return server == null ? null : server.getPlayerList().getPlayerByName(playerName);
+ 	}
+ 
+ 	/**
+@@ -148,22 +143,7 @@ public class GameUtils
+ 	@Nullable
+ 	public static BlockEntity getBlockEntityFromTickInvoker(TickingBlockEntity blockEntityTickInvoker)
+ 	{
+-		if (blockEntityTickInvoker instanceof DirectBlockEntityTickInvokerAccessor)
+-		{
+-			return ((DirectBlockEntityTickInvokerAccessor<?>) blockEntityTickInvoker).getBlockEntity();
+-		}
+-		else if (blockEntityTickInvoker instanceof WrappedBlockEntityTickInvokerAccessor)
+-		{
+-			return getBlockEntityFromTickInvoker(((WrappedBlockEntityTickInvokerAccessor<?>)blockEntityTickInvoker).getWrapped());
+-		}
+-		return null;
+-	}
+-
+-	private static class MinecraftClientAccess
+-	{
+-		public static boolean isOnClientThread()
+-		{
+-			return Minecraft.getInstance().isSameThread();
+-		}
++		// Lophine - Folia exposes the underlying block entity on both ticker types.
++		return blockEntityTickInvoker == null ? null : blockEntityTickInvoker.getTileEntity();
+ 	}
+ }

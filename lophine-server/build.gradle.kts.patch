@@ -1,10 +1,15 @@
 --- a/folia-server/build.gradle.kts
 +++ b/folia-server/build.gradle.kts
-@@ -3,20 +_,48 @@
+@@ -3,20 +_,58 @@
  import io.papermc.paperweight.util.*
  import java.time.Instant
  
 +// Lophine start - imports
++import groovy.json.JsonOutput
++import java.util.Properties
++import org.yaml.snakeyaml.LoaderOptions
++import org.yaml.snakeyaml.Yaml
++import org.yaml.snakeyaml.constructor.SafeConstructor
 +import java.net.URI
 +import java.net.http.HttpClient
 +import java.net.http.HttpRequest
@@ -24,6 +29,11 @@
 +import java.util.zip.ZipInputStream
 +import java.util.zip.ZipOutputStream
 +// Lophine end
++
++buildscript {
++    repositories { mavenCentral { content { includeModule("org.yaml", "snakeyaml") } } }
++    dependencies { classpath("org.yaml:snakeyaml:2.2") }
++}
 +
  plugins {
      `java-library`
@@ -94,7 +104,7 @@
      )
  }
  
-@@ -112,10 +_,39 @@
+@@ -112,10 +_,92 @@
      main {
          java { srcDir("../paper-server/src/main/java") }
          resources { srcDir("../paper-server/src/main/resources") }
@@ -108,6 +118,59 @@
 +            resources.srcDir(file("extra-module/carpet/src/main/resources"))
 +            java.srcDir("../extra-module/carpet-org-addition/src/main/java")
 +            resources.srcDir("../extra-module/carpet-org-addition/src/main/resources")
++            // Lophine - only compile ported TIS sources and explicitly listed server Mixins.
++            val tis = layout.projectDirectory.dir("../extra-module/carpet-tis-addition")
++            java.source(objects.sourceDirectorySet("tis", "TIS dedicated server").apply {
++                srcDir(tis.dir("src/main/java"))
++                include("carpettisaddition/CarpetTISAdditionMod.java", "carpettisaddition/CarpetTISAdditionPreLaunch.java",
++                    "carpettisaddition/CarpetTISAdditionServer.java", "carpettisaddition/CarpetTISAdditionSettings.java",
++                    "carpettisaddition/settings/CarpetRuleRegistrar.java", "carpettisaddition/settings/TISCMRule.java",
++                    "carpettisaddition/settings/TISCMRules.java", "carpettisaddition/translations/TranslationConstants.java",
++                    "carpettisaddition/translations/TISAdditionTranslations.java", "carpettisaddition/translations/TranslationLoader.java",
++                    "carpettisaddition/utils/GameUtils.java", "carpettisaddition/mixins/carpet/hooks/CarpetServerMixin.java",
++                    "carpettisaddition/mixins/rule/snowMeltMinLightLevel/SnowBlockMixin.java",
++                    "carpettisaddition/mixins/rule/breedingCooldownDisabled/PassiveEntityMixin.java",
++                    "carpettisaddition/mixins/rule/farmlandTrampledDisabled/FarmLandBlockMixin.java",
++                    "carpettisaddition/mixins/rule/toughWitherRose/WitherRoseBlockMixin.java",
++                    "carpettisaddition/mixins/rule/undeadDontBurnInSunlight/MobEntityMixin.java")
++            })
++
++            val tisLanguages = tis.dir("src/main/resources/assets/carpettisaddition/lang")
++            val tisProperties = tis.file("gradle.properties")
++            val tisResources = layout.buildDirectory.dir("generated/tis-resources")
++            resources.srcDir(tasks.register("generateTisResources") {
++                dependsOn("importExtendRepos")
++                inputs.dir(tisLanguages)
++                inputs.file(tisProperties)
++                outputs.dir(tisResources)
++                doLast {
++                    val assets = tisResources.get().dir("assets/carpettisaddition").asFile
++                    val lang = assets.resolve("lang")
++                    lang.resolve("meta").mkdirs()
++                    val properties = Properties()
++                    tisProperties.asFile.inputStream().use { properties.load(it) }
++                    assets.resolve("version.txt").writeText(properties.getProperty("mod_version"))
++                    tisLanguages.file("meta/languages.json").asFile.copyTo(lang.resolve("meta/languages.json"), overwrite = true)
++
++                    // TIS uses Yamlang to turn nested YAML into dotted translation keys.
++                    val yaml = Yaml(SafeConstructor(LoaderOptions().apply { isAllowDuplicateKeys = false }))
++                    for (locale in listOf("en_us", "zh_cn")) {
++                        val translations = linkedMapOf<String, String>()
++                        fun flatten(key: String, value: Any?) {
++                            when (value) {
++                                is Map<*, *> -> value.forEach { (k, v) -> flatten(if (key.isEmpty()) k.toString() else "$key.$k", v) }
++                                is List<*> -> value.forEachIndexed { i, v -> flatten("$key.$i", v) }
++                                else -> check(translations.put(key, requireNotNull(value).toString()) == null) { "Duplicate TIS key $key" }
++                            }
++                        }
++                        flatten("", yaml.load<Any>(tisLanguages.file("$locale.yml").asFile.readText()))
++                        // Both upstream locales use the rule id instead of "name" for this entry.
++                        val limit = "carpettisaddition.carpet_translations.rule.manipulateBlockLimit"
++                        translations["$limit.manipulateBlockLimit"]?.let { translations.putIfAbsent("$limit.name", it) }
++                        lang.resolve("$locale.json").writeText(JsonOutput.toJson(translations))
++                    }
++                }
++            })
 +            resources.exclude("carpet-org-addition.mixins.json", "carpet-org-addition.accesswidener")
 +            resources.exclude("fabric.mod.json", "carpet.mixins.json", "carpet.accesswidener")
 +        }

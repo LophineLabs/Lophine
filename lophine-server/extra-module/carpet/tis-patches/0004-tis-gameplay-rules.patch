@@ -1,0 +1,72 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] Enable four region-local TIS gameplay rules
+
+Restore the native categories and defaults. Publish changes to Folia region
+threads via volatile fields. Use the 26.3 names for AgeableMob and
+FarmlandBlock while keeping the upstream injection points and conditions.
+
+diff --git a/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java b/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
+index 2601413c3672cb4c71cdd391b92db60cecb9047d..ae655c0bd931d675bca17bea6635756a373930d1 100644
+--- a/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
++++ b/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
+@@ -40,4 +40,16 @@ public class CarpetTISAdditionSettings
+ 			categories = {TIS, CREATIVE}
+ 	)
+ 	public static volatile int snowMeltMinLightLevel = VANILLA_SNOW_MELT_MIN_LIGHT_LEVEL;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean breedingCooldownDisabled = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean farmlandTrampledDisabled = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean toughWitherRose = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean undeadDontBurnInSunlight = false;
+ }
+diff --git a/src/main/java/carpettisaddition/mixins/rule/breedingCooldownDisabled/PassiveEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/breedingCooldownDisabled/PassiveEntityMixin.java
+index 92278713c9dd0a93d67af91b3b11dccc8410b89d..abeae6e103705d4a917e6c7519b9b8f1e1216191 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/breedingCooldownDisabled/PassiveEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/breedingCooldownDisabled/PassiveEntityMixin.java
+@@ -24,7 +24,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+ import com.llamalad7.mixinextras.sugar.Local;
+-import net.minecraft.world.entity.AgableMob;
++import net.minecraft.world.entity.AgeableMob;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.Shadow;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -32,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+-@Mixin(AgableMob.class)
++@Mixin(AgeableMob.class)
+ public abstract class PassiveEntityMixin
+ {
+ 	@Shadow
+diff --git a/src/main/java/carpettisaddition/mixins/rule/farmlandTrampledDisabled/FarmLandBlockMixin.java b/src/main/java/carpettisaddition/mixins/rule/farmlandTrampledDisabled/FarmLandBlockMixin.java
+index 89e188c54d001015e76e594df61e2d41203982c6..c96f1d230d3e6ab5e8dad098e073196524d2574d 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/farmlandTrampledDisabled/FarmLandBlockMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/farmlandTrampledDisabled/FarmLandBlockMixin.java
+@@ -25,7 +25,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import carpettisaddition.CarpetTISAdditionSettings;
+ import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+ import net.minecraft.world.level.block.state.BlockState;
+-import net.minecraft.world.level.block.FarmBlock;
++import net.minecraft.world.level.block.FarmlandBlock;
+ import net.minecraft.core.BlockPos;
+ import net.minecraft.world.level.Level;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -34,7 +34,7 @@ import org.spongepowered.asm.mixin.injection.At;
+ import net.minecraft.world.entity.Entity;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+-@Mixin(FarmBlock.class)
++@Mixin(FarmlandBlock.class)
+ public abstract class FarmLandBlockMixin
+ {
+ 	@WrapWithCondition(
