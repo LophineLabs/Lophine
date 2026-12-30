@@ -40,7 +40,6 @@ import org.leavesmc.leaves.util.TagUtil;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -50,11 +49,12 @@ import java.util.concurrent.ConcurrentHashMap;
 @LeavesProtocol.Register(namespace = "servux")
 public class ServuxTweaksDataProtocol implements LeavesProtocol {
     public static final int PROTOCOL_VERSION = 2;
-    private static final Set<UUID> registeredPlayers = ConcurrentHashMap.newKeySet();
+    // A new registration must not revive requests queued before an unregister.
+    private static final Map<UUID, Object> registrations = new ConcurrentHashMap<>();
 
     @ProtocolHandler.PlayerLeave
     public static void onPlayerLeave(ServerPlayer player) {
-        registeredPlayers.remove(player.getUUID());
+        registrations.remove(player.getUUID());
     }
 
     @ProtocolHandler.PayloadReceiver(payload = TweaksDataPayload.class)
@@ -63,17 +63,13 @@ public class ServuxTweaksDataProtocol implements LeavesProtocol {
             case PACKET_C2S_METADATA_REQUEST -> {
                 if (payload.nbt.getIntOr("version", -1) >= PROTOCOL_VERSION
                         && hasPermission(player)) {
-                    registeredPlayers.add(player.getUUID());
+                    registrations.computeIfAbsent(player.getUUID(), ignored -> new Object());
                     sendMetadata(player);
                 }
             }
-            case PACKET_C2S_UNREGISTER_REPLY -> registeredPlayers.remove(player.getUUID());
-            case PACKET_C2S_BLOCK_ENTITY_REQUEST -> {
-                if (isRegistered(player)) onBlockEntityRequest(player, payload.pos);
-            }
-            case PACKET_C2S_ENTITY_REQUEST -> {
-                if (isRegistered(player)) onEntityRequest(player, payload.entityId);
-            }
+            case PACKET_C2S_UNREGISTER_REPLY -> registrations.remove(player.getUUID());
+            case PACKET_C2S_BLOCK_ENTITY_REQUEST -> onBlockEntityRequest(player, payload.pos);
+            case PACKET_C2S_ENTITY_REQUEST -> onEntityRequest(player, payload.entityId);
             case PACKET_C2S_NBT_RESPONSE_DATA -> {
                 if (payload.buffer != null && payload.buffer.refCnt() > 0) {
                     payload.buffer.release();
@@ -89,8 +85,8 @@ public class ServuxTweaksDataProtocol implements LeavesProtocol {
                 && ServuxProtocol.hasPermissionLevel(player, ServuxProtocolConfig.tweaksPermissionLevel);
     }
 
-    private static boolean isRegistered(ServerPlayer player) {
-        return hasPermission(player) && registeredPlayers.contains(player.getUUID());
+    private static boolean isCurrentRegistration(ServerPlayer player, Object registration) {
+        return !player.hasDisconnected() && registrations.get(player.getUUID()) == registration && hasPermission(player);
     }
 
     private static void sendMetadata(ServerPlayer player) {
@@ -103,19 +99,26 @@ public class ServuxTweaksDataProtocol implements LeavesProtocol {
     }
 
     private static void onBlockEntityRequest(ServerPlayer player, BlockPos pos) {
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !hasPermission(player)) return;
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity taskOwner) -> {
+            if (taskOwner != player || !isCurrentRegistration(player, registration)) return;
             if (!TickThread.isTickThreadFor(taskOwner.level(), pos)) return;
             BlockEntity blockEntity = taskOwner.level().getBlockEntity(pos);
             if (blockEntity == null) return;
 
             CompoundTag nbt = blockEntity.saveWithFullMetadata(taskOwner.registryAccess());
+            if (!isCurrentRegistration(player, registration)) return;
             sendPacket(player, new TweaksDataPayload(TweaksDataPayloadType.PACKET_S2C_BLOCK_NBT_RESPONSE_SIMPLE, pos, nbt));
         }, null, 1L);
     }
 
     private static void onEntityRequest(ServerPlayer player, int entityId) {
+        final Object registration = registrations.get(player.getUUID());
+        if (registration == null || !hasPermission(player)) return;
         Vec3 position = player.position();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity taskOwner) -> {
+            if (taskOwner != player || !isCurrentRegistration(player, registration)) return;
             if (!TickThread.isTickThreadFor(taskOwner.level(), position)) return;
             Entity entity = taskOwner.level().getEntity(entityId);
             if (entity == null || !TickThread.isTickThreadFor(entity)) return;
@@ -135,6 +138,7 @@ public class ServuxTweaksDataProtocol implements LeavesProtocol {
                 }
             }
             nbt.putString("id", entityType.toString());
+            if (!isCurrentRegistration(player, registration)) return;
             sendPacket(player, new TweaksDataPayload(TweaksDataPayloadType.PACKET_S2C_ENTITY_NBT_RESPONSE_SIMPLE, entityId, nbt));
         }, null, 1L);
     }

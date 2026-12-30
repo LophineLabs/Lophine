@@ -240,7 +240,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
             return;
         }
 
-        List<DataLogger.Type> list = new ArrayList<>();
+        EnumSet<DataLogger.Type> list = EnumSet.noneOf(DataLogger.Type.class);
 
         for (String key : nbt.keySet()) {
             DataLogger.Type type = DataLogger.Type.fromStringStatic(key);
@@ -254,6 +254,7 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
         } else {
             loggerPlayers.remove(player);
         }
+        DATA.clearXZ(player);
     }
 
     private static boolean isLoggerTypeEnabled(DataLogger.Type type) {
@@ -283,24 +284,22 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
 
     @ProtocolHandler.Ticker(tickerId = "logger")
     public void loggerTick() {
-        if (!ServuxProtocolConfig.hudLoggerProtocol) {
+        if (!ServuxProtocolConfig.hudLoggerProtocol || loggerPlayers.isEmpty()) {
             return;
         }
 
         long currentTime = System.currentTimeMillis() / 50;
-
-        if (currentTime % ServuxProtocolConfig.hudUpdateInterval == 0) {
+        if (currentTime % Math.max(1, ServuxProtocolConfig.hudUpdateInterval) == 0) {
             MinecraftServer server = MinecraftServer.getServer();
-            LOGGERS.forEach((type, logger) -> {
-                if (!isLoggerTypeEnabled(type)) {
-                    return;
-                }
-                players.keySet().forEach(player -> {
+            loggerPlayers.forEach((player, list) -> {
+                for (DataLogger.Type type : list) {
+                    DataLogger<?> logger = LOGGERS.get(type);
+                    if (logger == null || !isLoggerTypeEnabled(type)) continue;
                     Tag ret = logger.getResult(server, this, player);
                     if (ret != null) {
-                        DATA.put(type, player, ret);
+                        applyData(type, player, ret);
                     }
-                });
+                }
             });
         }
 
@@ -311,18 +310,20 @@ public class ServuxHudDataProtocol implements LeavesProtocol {
                 if (data0.isEmpty()) continue;
                 Tag data = data0.getFirst();
                 if (data != null) {
-                    nbt.put(type.getSerializedName(), data);
                     DATA.remove(type, player, data);
+                    if (isLoggerTypeEnabled(type)) nbt.put(type.getSerializedName(), data);
                 }
             }
-            if (!nbt.isEmpty()) {
+            if (!nbt.isEmpty() && loggerPlayers.get(player) == list) {
                 sendPacket(player, new HudDataPayload(HudDataPayloadType.PACKET_S2C_DATA_LOGGER_TICK, nbt));
             }
         });
     }
 
     public void applyData(DataLogger.Type type, ServerPlayer player, Tag tag) {
-        DATA.put(type, player, tag);
+        // A region task can finish after the client changed its logger subscriptions.
+        List<DataLogger.Type> list = loggerPlayers.get(player);
+        if (list != null && list.contains(type) && isLoggerTypeEnabled(type)) DATA.put(type, player, tag);
     }
 
     @Override

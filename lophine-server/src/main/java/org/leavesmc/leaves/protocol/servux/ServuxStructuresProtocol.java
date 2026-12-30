@@ -121,7 +121,7 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
         Identifier dimension = player.level().dimension().identifier();
         Identifier previousDimension = playerDimensions.put(player.getUUID(), dimension);
         if (previousDimension != null && !previousDimension.equals(dimension)) {
-            initialSyncStructures(player, player.moonrise$getViewDistanceHolder().getViewDistances().sendViewDistance() + 2, tickCounter);
+            initialSyncStructures(player, initialScanRadius(player), tickCounter);
         } else {
             refreshTrackedChunks(player, tickCounter);
         }
@@ -152,7 +152,13 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
         }
 
         sendMetaData(player);
-        initialSyncStructures(player, player.moonrise$getViewDistanceHolder().getViewDistances().sendViewDistance() + 2, System.currentTimeMillis() / 50);
+        initialSyncStructures(player, initialScanRadius(player), System.currentTimeMillis() / 50);
+    }
+
+    private static int initialScanRadius(ServerPlayer player) {
+        // The raw player override is -1 when the send distance is inherited.
+        int distance = player.getBukkitEntity().getSendViewDistance();
+        return (distance > 0 ? distance : player.getBukkitEntity().getWorld().getViewDistance()) + 2;
     }
 
     private static void sendMetaData(ServerPlayer player) {

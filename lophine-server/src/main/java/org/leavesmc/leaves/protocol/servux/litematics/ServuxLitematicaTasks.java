@@ -196,7 +196,7 @@ public final class ServuxLitematicaTasks {
         BlockPos min = box.min();
         BlockPos max = box.max();
         return min.getY() >= world.getMinY()
-                && max.getY() < world.getMaxY()
+                && max.getY() <= world.getMaxY()
                 && min.getX() >= -MAX_BLOCK_COORDINATE
                 && max.getX() <= MAX_BLOCK_COORDINATE
                 && min.getZ() >= -MAX_BLOCK_COORDINATE
