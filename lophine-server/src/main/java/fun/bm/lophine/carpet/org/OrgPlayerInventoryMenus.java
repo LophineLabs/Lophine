@@ -54,6 +54,13 @@ public final class OrgPlayerInventoryMenus {
     }
 
     private static java.util.concurrent.CompletableFuture<Boolean> openOnlineCommand(ServerPlayer viewer, ServerPlayer target, boolean ender) {
+        // A close can still be queued on the viewer after the inventory gate reopens.
+        if (viewer.containerMenu instanceof RemoteMenu previous && previous.target == target) {
+            return ScarpetPlayerInventoryGate.enqueuePaused(viewer, () ->
+                    viewer.containerMenu == previous || viewer.containerMenu == viewer.inventoryMenu
+                            ? openOnlineAsync(viewer, target, ender, true)
+                            : java.util.concurrent.CompletableFuture.completedFuture(false));
+        }
         return openOnlineAsync(viewer, target, ender, true);
     }
 
@@ -409,7 +416,10 @@ public final class OrgPlayerInventoryMenus {
         @Override
         public void broadcastFullState() {
             if (waitingForCommit()) resyncAfterCommit = true;
-            else super.broadcastFullState();
+            else {
+                resyncAfterCommit = false;
+                super.broadcastFullState();
+            }
         }
 
         @Override
@@ -417,6 +427,11 @@ public final class OrgPlayerInventoryMenus {
             if (waitingForCommit()) return;
             if (viewer != null && !pending && !refreshing && viewer.containerMenu == this) {
                 long tick = viewer.level().getGameTime();
+                // Coalesce full corrections until queued clicks have had time to settle.
+                if (resyncAfterCommit && tick - lastRefresh >= 3L) {
+                    broadcastFullState();
+                    return;
+                }
                 if (tick - lastRefresh >= 10L) {
                     lastRefresh = tick;
                     refresh();
@@ -553,17 +568,24 @@ public final class OrgPlayerInventoryMenus {
                 return;
             }
             pendingSince = viewer.level().getGameTime();
-            resyncAfterCommit = false;
+            // Q and outside clicks use the same escrow. A swap that spills items still needs a full check.
+            boolean directDrop = (input == ContainerInput.THROW && index >= 0)
+                    || (input == ContainerInput.PICKUP && index == SLOT_CLICKED_OUTSIDE);
+            boolean slotTransfer = !baseline.ender && bridge.boxSlot < 0 && (directDrop
+                    || (drops.isEmpty() && index >= 0 && (input == ContainerInput.PICKUP
+                    || input == ContainerInput.QUICK_MOVE || input == ContainerInput.SWAP)));
             pending = OrgInventoryTransfers.submitMenu(viewer, baseline.target, baseline.ender, baseline.items, targetAfter, before, after, drops, shadows,
-                    exact -> OrgFakePlayerActions.owned(viewer, () -> {
+                    slotTransfer,
+                    committed -> OrgFakePlayerActions.owned(viewer, () -> {
                         pending = false;
                         if (viewer.containerMenu != this) return null;
-                        if (exact && bridge.snapshot == baseline && shadows.isEmpty()) {
-                            bridge.update(new RemoteSnapshot(baseline.target, baseline.ender, baseline.gca, targetAfter, baseline.buttons, baseline.title));
+                        if (committed != null && bridge.snapshot == baseline && shadows.isEmpty()) {
+                            bridge.update(new RemoteSnapshot(baseline.target, baseline.ender, baseline.gca, committed, baseline.buttons, baseline.title));
                             lastRefresh = viewer.level().getGameTime();
-                            // Keep the client's predicted slots for a burst of Shift clicks. Vanilla
+                            // Keep the client's predicted slots for a burst of clicks. Vanilla
                             // compares each slot and the cursor and corrects any differing prediction.
-                            if (input == ContainerInput.QUICK_MOVE && !resyncAfterCommit && OrgInventoryTransfers.same(OrgInventoryTransfers.viewerState(viewer), after)) {
+                            if ((slotTransfer || (input == ContainerInput.QUICK_MOVE && !resyncAfterCommit))
+                                    && OrgInventoryTransfers.same(OrgInventoryTransfers.viewerState(viewer), after)) {
                                 super.broadcastChanges();
                                 return null;
                             }
