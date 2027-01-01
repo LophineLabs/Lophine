@@ -330,13 +330,22 @@ public final class OrgInventoryTransfers {
 
     static boolean submitMenu(ServerPlayer viewer, UUID target, boolean ender, List<ItemStack> targetBefore,
                               List<ItemStack> targetAfter, List<ItemStack> viewerBefore, List<ItemStack> viewerAfter,
-                              List<ItemStack> drops, List<OrgItemShadowGroups.Change> shadows, java.util.function.Consumer<Boolean> settled) {
-        return submit(viewer, target, ender, targetBefore, targetAfter, viewerBefore, viewerAfter, drops, shadows, null, null, settled);
+                              List<ItemStack> drops, List<OrgItemShadowGroups.Change> shadows, boolean slotTransfer, java.util.function.Consumer<List<ItemStack>> settled) {
+        Transaction transaction = new Transaction();
+        transaction.checkChangedSlots = slotTransfer && shadows.isEmpty();
+        return submit(viewer, target, ender, targetBefore, targetAfter, viewerBefore, viewerAfter, drops, shadows, null, null,
+                exact -> settled.accept(exact ? transaction.committedMenuItems : null), transaction);
     }
 
     private static boolean submit(ServerPlayer viewer, UUID target, boolean ender, List<ItemStack> targetBefore,
                                   List<ItemStack> targetAfter, List<ItemStack> viewerBefore, List<ItemStack> viewerAfter, List<ItemStack> drops,
                                   List<OrgItemShadowGroups.Change> shadows, Runnable finished, Vault vault, java.util.function.Consumer<Boolean> settled) {
+        return submit(viewer, target, ender, targetBefore, targetAfter, viewerBefore, viewerAfter, drops, shadows, finished, vault, settled, new Transaction());
+    }
+
+    private static boolean submit(ServerPlayer viewer, UUID target, boolean ender, List<ItemStack> targetBefore,
+                                  List<ItemStack> targetAfter, List<ItemStack> viewerBefore, List<ItemStack> viewerAfter, List<ItemStack> drops,
+                                  List<OrgItemShadowGroups.Change> shadows, Runnable finished, Vault vault, java.util.function.Consumer<Boolean> settled, Transaction transaction) {
         requireOwner(viewer);
         if (viewer.getUUID().equals(target))
             throw new IllegalArgumentException("Self menus use the local inventory path");
@@ -348,7 +357,6 @@ public final class OrgInventoryTransfers {
             report(exception);
             return false;
         }
-        Transaction transaction = new Transaction();
         transaction.id = UUID.randomUUID();
         transaction.viewer = viewer.getUUID();
         transaction.target = target;
@@ -596,7 +604,8 @@ public final class OrgInventoryTransfers {
         UUID id, viewer, target;
         boolean ender;
         boolean refund;
-        boolean menuMatches;
+        boolean checkChangedSlots;
+        List<ItemStack> committedMenuItems;
         volatile String phase = "prepared";
         List<ItemStack> viewerBefore, viewerAfter, targetBefore, targetAfter, drops;
         List<OrgItemShadowGroups.Change> shadows = List.of();
@@ -627,6 +636,15 @@ public final class OrgInventoryTransfers {
 
         boolean liveMenuTransfer() {
             return vault == null && settled != null;
+        }
+
+        boolean matchesTarget(List<ItemStack> actual, List<ItemStack> expected) {
+            if (!checkChangedSlots) return same(actual, expected);
+            // The transfer only reserves the slots it changes. A fake player may use an unrelated stack.
+            if (actual.size() != expected.size()) return false;
+            for (int slot : changed(targetBefore, targetAfter))
+                if (!same(actual.get(slot), expected.get(slot))) return false;
+            return true;
         }
         CompoundTag durableSnapshot;
     }
@@ -775,9 +793,10 @@ public final class OrgInventoryTransfers {
                             throw new IllegalStateException("Inventory participant retired while its previous native work terminated");
                         }
                         if (transaction.phase.equals("preparing")) {
-                            List<ItemStack> actual = player.getUUID().equals(transaction.viewer) ? viewerState(player) : targetState(player, transaction.ender);
-                            List<ItemStack> expected = player.getUUID().equals(transaction.viewer) ? transaction.viewerBefore : transaction.targetBefore;
-                            if (!same(actual, expected)) {
+                            boolean matches = player.getUUID().equals(transaction.viewer)
+                                    ? same(viewerState(player), transaction.viewerBefore)
+                                    : transaction.matchesTarget(targetState(player, transaction.ender), transaction.targetBefore);
+                            if (!matches) {
                                 cancelPreparing(transaction);
                                 return transaction.completed;
                             }
@@ -794,6 +813,8 @@ public final class OrgInventoryTransfers {
                             if (failure == null) requested.complete(null);
                             else requested.completeExceptionally(failure);
                         });
+                        if (transaction.checkChangedSlots && !transaction.drops.isEmpty() && transaction.phase.equals("preparing"))
+                            advanceLocalDrop(transaction);
                     });
                 } catch (Throwable failure) {
                     requested.completeExceptionally(failure);
@@ -813,6 +834,19 @@ public final class OrgInventoryTransfers {
             });
         }
 
+        // Both owners may already be idle on this region. Keep the normal gates and
+        // durable checkpoints, and leave scheduled handoffs in place for deferred work.
+        private void advanceLocalDrop(Transaction transaction) {
+            ServerPlayer viewer = transaction.quietOwners.get(transaction.viewer);
+            ServerPlayer target = transaction.quietOwners.get(transaction.target);
+            if (viewer == null || target == null || !TickThread.isTickThreadFor(viewer) || !TickThread.isTickThreadFor(target)) return;
+            if (viewer != online(transaction.viewer) || target != online(transaction.target)) return;
+            process(viewer);
+            if (!transaction.phase.equals("reserved") || ownerOperations.containsKey(transaction.viewer)) return;
+            process(target);
+            if (transaction.phase.equals("committed") && !ownerOperations.containsKey(transaction.target)) process(viewer);
+        }
+
         private void cancelPreparing(Transaction transaction) {
             if (!transaction.lock.tryLock()) {
                 CompletableFuture.runAsync(() -> cancelPreparing(transaction), CompletableFuture.delayedExecutor(50, java.util.concurrent.TimeUnit.MILLISECONDS, fileActors));
@@ -829,9 +863,12 @@ public final class OrgInventoryTransfers {
                 leases.remove(transaction.target, transaction.id);
                 transaction.completed.complete(null);
                 transaction.vaultAvailable.complete(null);
+                boolean liveMenu = transaction.liveMenuTransfer();
                 var settled = transaction.settled;
                 transaction.settled = null;
-                if (settled != null) settled.accept(false);
+                // The viewer's resync can run after the target's inventory snapshot scope ends.
+                if (liveMenu) carpet.script.external.ScarpetNativeWork.without(() -> settled.accept(false));
+                else if (settled != null) settled.accept(false);
                 if (transaction.finished != null) {
                     var finished = transaction.finished;
                     transaction.finished = null;
@@ -998,7 +1035,7 @@ public final class OrgInventoryTransfers {
             Container inventory = transaction.ender ? target.getEnderChestInventory() : target.getInventory();
             String custody = transaction.id + ":target_reserved";
             if (!custody.equals(marker(target, TARGET))) {
-                if (target.isRemoved() || target.isDeadOrDying() || !same(targetState(target, transaction.ender), transaction.targetBefore)) {
+                if (target.isRemoved() || target.isDeadOrDying() || !transaction.matchesTarget(targetState(target, transaction.ender), transaction.targetBefore)) {
                     transaction.phase = "cancelled";
                     save(transaction);
                     dispatch(transaction.viewer);
@@ -1051,9 +1088,11 @@ public final class OrgInventoryTransfers {
             target.inventoryMenu.broadcastChanges();
             target.containerMenu.broadcastChanges();
             dispatch(transaction.viewer);
-            // Only a verified, exact delivery can advance the viewer's snapshot without another round trip.
-            if (transaction.liveMenuTransfer())
-                transaction.menuMatches = same(targetState(target, transaction.ender), transaction.targetAfter);
+            // Publish the verified inventory, including unrelated changes since the preview.
+            if (transaction.liveMenuTransfer()) {
+                List<ItemStack> actual = targetState(target, transaction.ender);
+                if (transaction.matchesTarget(actual, transaction.targetAfter)) transaction.committedMenuItems = actual;
+            }
             if (!transaction.ender && transaction.vault == null)
                 OrgPlayerInventoryMenus.notifyCommittedArmor(target, online(transaction.viewer), transaction.targetBefore, transaction.targetAfter);
         }
@@ -1364,7 +1403,7 @@ public final class OrgInventoryTransfers {
                 if (transaction.liveMenuTransfer()) {
                     var menu = transaction.settled;
                     transaction.settled = null;
-                    menu.accept(!transaction.refund && transaction.menuMatches);
+                    menu.accept(!transaction.refund && transaction.committedMenuItems != null);
                 }
             } finally {
                 transaction.completed.complete(null);
