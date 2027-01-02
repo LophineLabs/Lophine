@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Wed, 30 Dec 2026 19:55:08 +0800
+Subject: [PATCH] Anonymous Object: Use correct locking for map view
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+index 17dba46661030d1deb57680b05314182b95badc8..9e550483dea99e40d1ca780baabbbf073801a83a 100644
+--- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
++++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
+@@ -81,7 +81,6 @@ import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
+ import net.minecraft.network.protocol.game.ClientboundHurtAnimationPacket;
+ import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
+ import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+-import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
+ import net.minecraft.network.protocol.game.ClientboundOpenBookPacket;
+ import net.minecraft.network.protocol.game.ClientboundOpenSignEditorPacket;
+ import net.minecraft.network.protocol.game.ClientboundPlayerInfoRemovePacket;
+@@ -134,9 +133,6 @@ import net.minecraft.world.level.block.entity.SignBlockEntity;
+ import net.minecraft.world.level.block.entity.SignText;
+ import net.minecraft.world.level.block.entity.SignTextSlot;
+ import net.minecraft.world.level.border.BorderChangeListener;
+-import net.minecraft.world.level.saveddata.maps.MapDecoration;
+-import net.minecraft.world.level.saveddata.maps.MapId;
+-import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+ import net.minecraft.world.level.storage.LevelData;
+ import net.minecraft.world.level.storage.TagValueInput;
+ import net.minecraft.world.level.storage.ValueInput;
+@@ -193,9 +189,7 @@ import org.bukkit.craftbukkit.block.sign.CraftSignSide;
+ import org.bukkit.craftbukkit.conversations.ConversationTracker;
+ import org.bukkit.craftbukkit.event.CraftEventFactory;
+ import org.bukkit.craftbukkit.inventory.CraftItemStack;
+-import org.bukkit.craftbukkit.map.CraftMapCursor;
+ import org.bukkit.craftbukkit.map.CraftMapView;
+-import org.bukkit.craftbukkit.map.RenderData;
+ import org.bukkit.craftbukkit.potion.CraftPotionEffectType;
+ import org.bukkit.craftbukkit.potion.CraftPotionUtil;
+ import org.bukkit.craftbukkit.scoreboard.CraftScoreboard;
+@@ -215,7 +209,6 @@ import org.bukkit.inventory.EquipmentSlot;
+ import org.bukkit.inventory.InventoryView.Property;
+ import org.bukkit.inventory.ItemStack;
+ import org.bukkit.inventory.ItemType;
+-import org.bukkit.map.MapCursor;
+ import org.bukkit.map.MapView;
+ import org.bukkit.metadata.MetadataValue;
+ import org.bukkit.plugin.Plugin;
+@@ -1243,16 +1236,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
+     public void sendMap(MapView map) {
+         if (this.getHandle().connection == null) return;
+
+-        RenderData data = ((CraftMapView) map).render(this);
+-        Collection<MapDecoration> icons = new ArrayList<MapDecoration>();
+-        for (MapCursor cursor : data.cursors) {
+-            if (cursor.isVisible()) {
+-                icons.add(new MapDecoration(CraftMapCursor.CraftType.bukkitToMinecraftHolder(cursor.getType()), cursor.getX(), cursor.getY(), cursor.getDirection(), CraftChatMessage.fromStringOrOptional(cursor.getCaption())));
+-            }
+-        }
+-
+-        ClientboundMapItemDataPacket packet = new ClientboundMapItemDataPacket(new MapId(map.getId()), map.getScale().getValue(), map.isLocked(), icons, new MapItemSavedData.MapPatch(0, 0, 128, 128, data.buffer));
+-        this.getHandle().connection.send(packet);
++        this.getHandle().connection.send(((CraftMapView) map).createMapPacket(this)); // Anonymous - snapshot map data under the map's lock
+     }
+
+     @Override
+diff --git a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
+index 040d2cbb6e9a732fecebddd91d431b213fead0e8..47134d0c770b75a7f1157c6410f1151c68b98a33 100644
+--- a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
++++ b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
+@@ -8,14 +8,18 @@ import java.util.List;
+ import java.util.Map;
+ import java.util.WeakHashMap;
+ import java.util.logging.Level;
++import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
+ import net.minecraft.resources.ResourceKey;
+ import net.minecraft.server.MinecraftServer;
+ import net.minecraft.server.level.ServerLevel;
++import net.minecraft.world.level.saveddata.maps.MapDecoration;
+ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+ import org.bukkit.Bukkit;
+ import org.bukkit.World;
+ import org.bukkit.craftbukkit.CraftWorld;
+ import org.bukkit.craftbukkit.entity.CraftPlayer;
++import org.bukkit.craftbukkit.util.CraftChatMessage;
++import org.bukkit.map.MapCursor;
+ import org.bukkit.map.MapRenderer;
+ import org.bukkit.map.MapView;
+
+@@ -185,6 +189,23 @@ public final class CraftMapView implements MapView {
+         return false;
+     }
+
++    // Anonymous start - Snapshot map data under the map's lock
++    public ClientboundMapItemDataPacket createMapPacket(CraftPlayer player) {
++        synchronized (this.worldMap) {
++            RenderData data = this.render(player);
++            List<MapDecoration> icons = new ArrayList<>();
++            for (MapCursor cursor : data.cursors) {
++                if (cursor.isVisible()) {
++                    icons.add(new MapDecoration(CraftMapCursor.CraftType.bukkitToMinecraftHolder(cursor.getType()),
++                        cursor.getX(), cursor.getY(), cursor.getDirection(), CraftChatMessage.fromStringOrOptional(cursor.getCaption())));
++                }
++            }
++            return new ClientboundMapItemDataPacket(this.worldMap.id, this.worldMap.scale, this.worldMap.locked, icons,
++                new MapItemSavedData.MapPatch(0, 0, 128, 128, data.buffer.clone()));
++        }
++    }
++    // Anonymous end - Snapshot map data under the map's lock
++
+     public RenderData render(CraftPlayer player) {
+         synchronized (this.worldMap) { // Folia - region threading
+         boolean context = this.isContextual();

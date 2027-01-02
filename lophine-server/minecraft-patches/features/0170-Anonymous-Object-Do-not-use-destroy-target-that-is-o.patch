@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Mon, 28 Dec 2026 22:58:41 +0800
+Subject: [PATCH] Anonymous Object: Do not use destroy target that is off
+ region
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/level/block/entity/ConduitBlockEntity.java b/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
+index ca7b1802bfdeae9774be855f87d08127a058bc81..a4388f13f124b10a7676a0197261ef08be93acc5 100644
+--- a/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
+@@ -201,7 +201,7 @@ public class ConduitBlockEntity extends BlockEntity {
+         // CraftBukkit end - add "damageTarget" boolean
+         EntityReference<LivingEntity> newDestroyTarget = updateDestroyTarget(entity.destroyTarget, level, worldPosition, isActive);
+         LivingEntity targetEntity = EntityReference.getLivingEntity(newDestroyTarget, level);
+-        if (damageTarget && targetEntity != null) { // CraftBukkit
++        if (damageTarget && targetEntity != null && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(targetEntity)) { // CraftBukkit // Anonymous - require the target's owning region
+             DamageSource source = level.damageSources().magic().eventBlockDamager(level, worldPosition);
+             var before = carpet.script.external.ScarpetDamageContinuations.pendingResult(targetEntity);
+             boolean hurt = targetEntity.hurtServer(level, source, 4.0F); // CraftBukkit - move up
+@@ -238,12 +238,17 @@ public class ConduitBlockEntity extends BlockEntity {
+         }
+
+         LivingEntity targetEntity = EntityReference.getLivingEntity(target, level);
++        // Anonymous start - Require the target's owning region
++        if (targetEntity != null && !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(targetEntity)) {
++            return selectNewTarget(level, pos);
++        }
++        // Anonymous end - Require the target's owning region
+         return targetEntity != null && targetEntity.isAlive() && pos.closerThan(targetEntity.blockPosition(), 8.0) ? target : null;
+     }
+
+     private static @Nullable EntityReference<LivingEntity> selectNewTarget(final ServerLevel level, final BlockPos pos) {
+         List<LivingEntity> candidates = level.getEntitiesOfClass(
+-            LivingEntity.class, getDestroyRangeAABB(pos), input -> input instanceof Enemy && input.isInWaterOrRain()
++            LivingEntity.class, getDestroyRangeAABB(pos), input -> input instanceof Enemy && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(input) && input.isInWaterOrRain() // Anonymous - require the target's owning region
+         );
+         return candidates.isEmpty() ? null : EntityReference.of(Util.getRandom(candidates, level.getRandom()));
+     }

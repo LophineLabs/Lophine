@@ -864,28 +864,45 @@ public class BufferedLinearRegionFile implements io.anonymous.anonymous.data.Reg
     }
 
     public static class ByteBufferInputStream extends InputStream {
-        protected final ByteBuffer internal;
+        protected @Nullable ByteBuffer internal;
 
         public ByteBufferInputStream(ByteBuffer buf) {
             this.internal = buf;
         }
 
         @Override
-        public int available() {
-            return this.internal.remaining();
+        public void close() {
+            this.internal = null;
+        }
+
+        @Override
+        public int available() throws IOException {
+            return this.requireOpen().remaining();
         }
 
         @Override
         public int read() throws IOException {
-            return this.internal.hasRemaining() ? (this.internal.get() & 0xFF) : -1;
+            final ByteBuffer buffer = this.requireOpen();
+            return buffer.hasRemaining() ? buffer.get() & 0xFF : -1;
         }
 
         @Override
         public int read(byte @NotNull [] bytes, int off, int len) throws IOException {
-            if (!this.internal.hasRemaining()) return -1;
-            len = Math.min(len, this.internal.remaining());
-            this.internal.get(bytes, off, len);
-            return len;
+            java.util.Objects.checkFromIndexSize(off, len, bytes.length);
+            final ByteBuffer buffer = this.requireOpen();
+            if (len == 0) return 0;
+            if (!buffer.hasRemaining()) return -1;
+            final int read = Math.min(len, buffer.remaining());
+            buffer.get(bytes, off, read);
+            return read;
+        }
+
+        private ByteBuffer requireOpen() throws IOException {
+            final ByteBuffer buffer = this.internal;
+            if (buffer == null) {
+                throw new IOException("Chunk input stream is closed");
+            }
+            return buffer;
         }
     }
 

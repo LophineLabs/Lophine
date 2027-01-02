@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Thu, 31 Dec 2026 19:23:01 +0800
+Subject: [PATCH] Anonymous Object: Cache structure references view
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/level/chunk/ChunkAccess.java b/net/minecraft/world/level/chunk/ChunkAccess.java
+index 428baa0965878b3e395af6dd7eeed6ab78f90645..463c73aec9b6358b89294541ed8731a74a0ec8b1 100644
+--- a/net/minecraft/world/level/chunk/ChunkAccess.java
++++ b/net/minecraft/world/level/chunk/ChunkAccess.java
+@@ -73,6 +73,7 @@ public abstract class ChunkAccess implements LightChunk, StructureAccess, BiomeR
+     // Paper - rewrite chunk system
+     private final Map<Structure, StructureStart> structureStarts = new HashMap<>();
+     private final Map<Structure, LongSet> structureReferences = new HashMap<>();
++    private final Map<Structure, LongSet> structureReferencesView = Collections.unmodifiableMap(this.structureReferences); // Anonymous - Cache structure references view
+     protected final Map<BlockPos, CompoundTag> pendingBlockEntities = new HashMap<>();
+     public final Map<BlockPos, BlockEntity> blockEntities = new Object2ObjectOpenHashMap<>();
+     protected final LevelHeightAccessor levelHeightAccessor;
+@@ -337,7 +338,7 @@ public abstract class ChunkAccess implements LightChunk, StructureAccess, BiomeR
+
+     @Override
+     public Map<Structure, LongSet> getAllReferences() {
+-        return Collections.unmodifiableMap(this.structureReferences);
++        return this.structureReferencesView; // Anonymous - Cache structure references view
+     }
+
+     @Override

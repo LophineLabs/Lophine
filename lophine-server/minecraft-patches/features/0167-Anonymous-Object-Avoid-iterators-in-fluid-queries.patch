@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Thu, 31 Dec 2026 19:22:54 +0800
+Subject: [PATCH] Anonymous Object: Avoid iterators in fluid queries
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/EntityFluidInteraction.java b/net/minecraft/world/entity/EntityFluidInteraction.java
+index b99fd8b26412801ae991ef53ce6a37efa0a9f897..127abe252711d20be3b1a4cbcef920d235e5b14b 100644
+--- a/net/minecraft/world/entity/EntityFluidInteraction.java
++++ b/net/minecraft/world/entity/EntityFluidInteraction.java
+@@ -182,7 +182,10 @@ public class EntityFluidInteraction {
+     public double getFluidHeight(final TagKey<Fluid> fluid) {
+         double height = 0.0;
+
+-        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
++        // Anonymous start - Avoid iterators in fluid queries
++        for (int i = 0, len = this.fluidTrackers.size(); i < len; ++i) {
++            final EntityFluidInteraction.Tracker tracker = this.fluidTrackers.get(i);
++        // Anonymous end - Avoid iterators in fluid queries
+             if (tracker.height > height && tracker.fluidType.is(fluid)) {
+                 height = tracker.height;
+             }
+@@ -223,7 +226,10 @@ public class EntityFluidInteraction {
+     }
+
+     public boolean isEyeInFluid(final TagKey<Fluid> fluid) {
+-        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
++        // Anonymous start - Avoid iterators in fluid queries
++        for (int i = 0, len = this.fluidTrackers.size(); i < len; ++i) {
++            final EntityFluidInteraction.Tracker tracker = this.fluidTrackers.get(i);
++        // Anonymous end - Avoid iterators in fluid queries
+             if (tracker.eyesInside && tracker.fluidType.is(fluid)) {
+                 return true;
+             }

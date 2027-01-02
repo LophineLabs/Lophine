@@ -8,8 +8,14 @@ This is a part of lithium(https://github.com/CaffeineMC/lithium/blob/c42972b6e9d
 
 Original license: https://github.com/CaffeineMC/lithium/blob/c42972b6e9d21c8ff45559df6b271802050a22e2/LICENSE.md
 
+Anonymous contribution
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
 diff --git a/net/minecraft/util/random/WeightedList.java b/net/minecraft/util/random/WeightedList.java
-index 99ed1908e6396f73ce2c80e48cd7ac454de29e04..7aaa109f2d590ea6fd31d46eacf270e4d5421ccf 100644
+index 99ed1908e6396f73ce2c80e48cd7ac454de29e04..b187ffc6723bbea15bc46af5b6f0ac4c3bab6a49 100644
 --- a/net/minecraft/util/random/WeightedList.java
 +++ b/net/minecraft/util/random/WeightedList.java
 @@ -23,7 +23,11 @@ public class WeightedList<E> { // Paper - non-final
@@ -25,13 +31,17 @@ index 99ed1908e6396f73ce2c80e48cd7ac454de29e04..7aaa109f2d590ea6fd31d46eacf270e4
          this.totalWeight = WeightedRandom.getTotalWeight(items, Weighted::weight);
          if (this.totalWeight == 0) {
              this.selector = null;
-@@ -129,6 +133,9 @@ public class WeightedList<E> { // Paper - non-final
+@@ -129,8 +133,11 @@ public class WeightedList<E> { // Paper - non-final
      }
  
      public boolean contains(final E value) {
+-        for (Weighted<E> item : this.items) {
+-            if (item.value().equals(value)) {
 +        if (this.items instanceof net.caffeinemc.mods.lithium.common.util.collections.HashedList<?, ?> indexed) {
 +            return indexed.containsMappedKey(value); // Lophine - Lithium
 +        }
-         for (Weighted<E> item : this.items) {
-             if (item.value().equals(value)) {
++        for (int i = 0, size = this.items.size(); i < size; ++i) { // Anonymous - avoid a fallback lookup iterator
++            if (this.items.get(i).value().equals(value)) {
                  return true;
+             }
+         }

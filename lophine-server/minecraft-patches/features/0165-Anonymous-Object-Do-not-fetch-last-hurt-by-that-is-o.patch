@@ -32,3 +32,28 @@ index c670dc3af68219a911cbcd1f99374963e78a00e8..452286896de9b92b69340afc21124d0c
  
      @Override
      public LivingEntity getLastAttacker() {
+diff --git a/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java b/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
+index dfd92c98b09d118199aa3c7b5d46f354cc8b8b01..3707f6cb203f42570f2610f44d40fc75cd0fb67d 100644
+--- a/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
++++ b/net/minecraft/world/entity/ai/goal/target/OwnerHurtByTargetGoal.java
+@@ -24,6 +24,7 @@ public class OwnerHurtByTargetGoal extends TargetGoal {
+         if (this.tameAnimal.isTame() && !this.tameAnimal.isOrderedToSit()) {
+             LivingEntity owner = this.tameAnimal.getOwner();
+             if (owner == null) {
++                this.ownerLastHurtBy = null; // Anonymous - Clear owner last hurt by in OwnerHurtByTargetGoal
+                 return false;
+             } else {
+                 DamageSource lastDamageSource = owner.getLastDamageSource(100);
+@@ -34,10 +35,12 @@ public class OwnerHurtByTargetGoal extends TargetGoal {
+                         && this.canAttack(this.ownerLastHurtBy, TargetingConditions.DEFAULT)
+                         && this.tameAnimal.wantsToAttack(this.ownerLastHurtBy, owner);
+                 } else {
++                    this.ownerLastHurtBy = null; // Anonymous - Clear owner last hurt by in OwnerHurtByTargetGoal
+                     return false;
+                 }
+             }
+         } else {
++            this.ownerLastHurtBy = null; // Anonymous - Clear owner last hurt by in OwnerHurtByTargetGoal
+             return false;
+         }
+     }

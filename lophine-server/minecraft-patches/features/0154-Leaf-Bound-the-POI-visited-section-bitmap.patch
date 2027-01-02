@@ -19,8 +19,14 @@ Original patch by HaHaWTH <102713261+HaHaWTH@users.noreply.github.com>, co-autho
 
 Co-authored-by: MrlingXD <90316914+wling-art@users.noreply.github.com>
 
+Anonymous contribution
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
 diff --git a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
-index 638f5cdd62c03edc6333e973a3875444dad8f8da..44a0a6eecd1f6da576e86f15ad5e275e26bd9ff2 100644
+index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb2ab7a185 100644
 --- a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
 +++ b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
 @@ -31,6 +31,69 @@ public final class PoiAccess {
@@ -113,23 +119,186 @@ index 638f5cdd62c03edc6333e973a3875444dad8f8da..44a0a6eecd1f6da576e86f15ad5e275e
                              queue.enqueue(neighbourKey);
                          }
                      }
-@@ -360,8 +423,8 @@ public final class PoiAccess {
-         final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
+@@ -329,6 +392,77 @@ public final class PoiAccess {
+         return ret.isEmpty() ? null : ret.get(0);
+     }
  
-         final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
++    // Anonymous start - Precompute village POI search traversal
++    private static final class VillageSearch {
++        private static final int RANGE = 48;
++        private static final int RADIUS = RANGE >> 4;
++        private static final int MAX_LAYER = 7;
++        private static final int[] OFFSETS;
++        private static final int[] LAYER_END = new int[MAX_LAYER + 1];
++        private static final short[] MIN_DISTANCE_SQUARED = new short[8 * 8 * 8 * MAX_LAYER];
++
++        static {
++            // Preserve the FIFO neighbour order: AcquirePoi's retry predicate consumes random numbers.
++            final int[][] directions = {{0, 0, -1}, {-1, 0, 0}, {0, -1, 0}, {0, 1, 0}, {1, 0, 0}, {0, 0, 1}};
++            final int[] queue = new int[7 * 7 * 7];
++            final boolean[] seen = new boolean[8 * 8 * 8];
++            queue[0] = pack(0, 0, 0);
++            seen[queue[0]] = true;
++            java.util.Arrays.fill(MIN_DISTANCE_SQUARED, Short.MAX_VALUE);
++
++            int size = 1;
++            for (int i = 0; i < size; ++i) {
++                final int offset = queue[i];
++                final int x = (offset & 7) - RADIUS;
++                final int y = ((offset >>> 3) & 7) - RADIUS;
++                final int z = (offset >>> 6) - RADIUS;
++                final int layer = Math.abs(x) + Math.abs(y) + Math.abs(z);
++                LAYER_END[layer] = i + 1;
++
++                for (final int[] direction : directions) {
++                    final int dx = x + direction[0];
++                    final int dy = y + direction[1];
++                    final int dz = z + direction[2];
++                    // The difference between two section-local block coordinates is in [-15, 15].
++                    if (getSmallestDistanceSquared(-15, -15, -15, 15, 15, 15, dx << 4, dy << 4, dz << 4) > RANGE * RANGE) {
++                        continue;
++                    }
++
++                    final int neighbour = pack(dx, dy, dz);
++                    if (!seen[neighbour]) {
++                        seen[neighbour] = true;
++                        queue[size++] = neighbour;
++                    }
++                }
++
++                if (layer == 0) {
++                    continue;
++                }
++
++                // Each layer is symmetric about all three axes. Clipping to world height can only raise its minimum.
++                for (int phase = 0; phase < 8 * 8 * 8; ++phase) {
++                    final int index = phase * MAX_LAYER + layer - 1;
++                    final double distanceSquared = getSmallestDistanceSquared(
++                            x << 4, y << 4, z << 4, (x << 4) | 15, (y << 4) | 15, (z << 4) | 15,
++                            phase >>> 6, (phase >>> 3) & 7, phase & 7
++                    );
++                    MIN_DISTANCE_SQUARED[index] = (short)Math.min(MIN_DISTANCE_SQUARED[index], distanceSquared);
++                }
++            }
++            OFFSETS = java.util.Arrays.copyOf(queue, size);
++        }
++
++        private static int pack(final int x, final int y, final int z) {
++            return (x + RADIUS) | ((y + RADIUS) << 3) | ((z + RADIUS) << 6);
++        }
++
++        private static int fold(final int coordinate) {
++            final int local = coordinate & 15;
++            return Math.min(local, 15 - local);
++        }
++    }
++    // Anonymous end - Precompute village POI search traversal
++
+     // finds the closest `max` poi entries.
+     public static void findNearestPoiRecords(final PoiManager poiStorage,
+                                              final Predicate<Holder<PoiType>> villagePlaceType,
+@@ -357,18 +491,52 @@ public final class PoiAccess {
+         final int centerX = sourcePosition.getX() >> 4;
+         final int centerY = Math.clamp(sourcePosition.getY() >> 4, lowerY, upperY);
+         final int centerZ = sourcePosition.getZ() >> 4;
+-        final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
+-
+-        final LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
 -        final LongOpenHashSet seen = new LongOpenHashSet();
 -        seen.add(centerKey);
-+        final SectionVisitSet seen = new SectionVisitSet(lowerX, lowerY, lowerZ, upperX, upperY, upperZ, centerX, centerY, centerZ); // Leaf - Optimize PoiAccess visited section tracking
-+        seen.add(centerX, centerY, centerZ, centerKey);
-         queue.enqueue(centerKey);
+-        queue.enqueue(centerKey);
++        // Anonymous start - Precompute village POI search traversal
++        final boolean useOrder = range == VillageSearch.RANGE && maxDistanceSquared == VillageSearch.RANGE * VillageSearch.RANGE
++                && load && max == 5 && centerY == (sourcePosition.getY() >> 4);
++        final LongArrayFIFOQueue queue;
++        final SectionVisitSet seen;
++        final int minBase;
++        if (useOrder) {
++            queue = null;
++            seen = null;
++            final int phase = (VillageSearch.fold(sourcePosition.getX()) << 6)
++                    | (VillageSearch.fold(sourcePosition.getY()) << 3) | VillageSearch.fold(sourcePosition.getZ());
++            minBase = phase * VillageSearch.MAX_LAYER;
++        } else {
++            minBase = 0;
++            queue = new LongArrayFIFOQueue();
++            seen = new SectionVisitSet(lowerX, lowerY, lowerZ, upperX, upperY, upperZ, centerX, centerY, centerZ);
++            final long centerKey = CoordinateUtils.getChunkSectionKey(centerX, centerY, centerZ);
++            seen.add(centerX, centerY, centerZ, centerKey);
++            queue.enqueue(centerKey);
++        }
++        int cursor = 0;
++        int layer = 0;
++        while (useOrder ? cursor < VillageSearch.OFFSETS.length : !queue.isEmpty()) {
++            final long key;
++            final int sectionX, sectionY, sectionZ;
++            if (useOrder) {
++                // Every shortest-path predecessor is at least as close, so layer minima cannot decrease.
++                if (cursor == VillageSearch.LAYER_END[layer]) {
++                    if (VillageSearch.MIN_DISTANCE_SQUARED[minBase + layer] > (totalRecords >= max ? furthestDistanceSquared : maxDistanceSquared)) {
++                        break;
++                    }
++                    ++layer;
++                }
  
-         while (!queue.isEmpty()) {
-@@ -404,7 +467,7 @@ public final class PoiAccess {
-                         final int neighbourZ = sectionZ + dz;
+-        while (!queue.isEmpty()) {
+-            final long key = queue.dequeueLong();
+-            final int sectionX = CoordinateUtils.getChunkSectionX(key);
+-            final int sectionY = CoordinateUtils.getChunkSectionY(key);
+-            final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
++                final int offset = VillageSearch.OFFSETS[cursor++];
++                sectionX = centerX + (offset & 7) - VillageSearch.RADIUS;
++                sectionY = centerY + ((offset >>> 3) & 7) - VillageSearch.RADIUS;
++                sectionZ = centerZ + (offset >>> 6) - VillageSearch.RADIUS;
++                key = CoordinateUtils.getChunkSectionKey(sectionX, sectionY, sectionZ);
++            } else {
++                key = queue.dequeueLong();
++                sectionX = CoordinateUtils.getChunkSectionX(key);
++                sectionY = CoordinateUtils.getChunkSectionY(key);
++                sectionZ = CoordinateUtils.getChunkSectionZ(key);
++            }
++            // Anonymous end - Precompute village POI search traversal
  
-                         final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
+             if (sectionX < lowerX || sectionX > upperX || sectionY < lowerY || sectionY > upperY || sectionZ < lowerZ || sectionZ > upperZ) {
+                 // out of bound chunk
+@@ -389,23 +557,25 @@ public final class PoiAccess {
+                 continue;
+             }
+
+-            // queue all neighbours
+-            for (int dz = -1; dz <= 1; ++dz) {
+-                for (int dx = -1; dx <= 1; ++dx) {
+-                    for (int dy = -1; dy <= 1; ++dy) {
+-                        // -1 and 1 have the 1st bit set. so just add up the first bits, and it will tell us how many
+-                        // values are set. we only care about cardinal neighbours, so, we only care if one value is set
+-                        if ((dx & 1) + (dy & 1) + (dz & 1) != 1) {
+-                            continue;
+-                        }
++            if (!useOrder) {
++                // queue all neighbours
++                for (int dz = -1; dz <= 1; ++dz) {
++                    for (int dx = -1; dx <= 1; ++dx) {
++                        for (int dy = -1; dy <= 1; ++dy) {
++                            // -1 and 1 have the 1st bit set. so just add up the first bits, and it will tell us how many
++                            // values are set. we only care about cardinal neighbours, so, we only care if one value is set
++                            if ((dx & 1) + (dy & 1) + (dz & 1) != 1) {
++                                continue;
++                            }
+
+-                        final int neighbourX = sectionX + dx;
+-                        final int neighbourY = sectionY + dy;
+-                        final int neighbourZ = sectionZ + dz;
++                            final int neighbourX = sectionX + dx;
++                            final int neighbourY = sectionY + dy;
++                            final int neighbourZ = sectionZ + dz;
+
+-                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
 -                        if (seen.add(neighbourKey)) {
-+                        if (seen.add(neighbourX, neighbourY, neighbourZ, neighbourKey)) { // Leaf - Optimize PoiAccess visited section tracking
-                             queue.enqueue(neighbourKey);
+-                            queue.enqueue(neighbourKey);
++                            final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
++                            if (seen.add(neighbourX, neighbourY, neighbourZ, neighbourKey)) { // Leaf - Optimize PoiAccess visited section tracking
++                                queue.enqueue(neighbourKey);
++                            }
                          }
                      }
+                 }

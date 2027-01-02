@@ -8,8 +8,14 @@ Track whether any before, effect, or after handler was recorded for the current 
 Original Lithium patch: https://github.com/CaffeineMC/lithium/commit/ccb7e7f433a5eaecd312cd16c63d7aaf3ce6c7c2
 License: LGPL-3.0-only (https://www.gnu.org/licenses/lgpl-3.0.html)
 
+Anonymous contribution
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
 diff --git a/net/minecraft/world/entity/InsideBlockEffectApplier.java b/net/minecraft/world/entity/InsideBlockEffectApplier.java
-index c2f124383be06ae777c1ee7f0820c959c8359f87..5ce69c2217fe5b33075c06bef5e2c310aa360bf9 100644
+index c2f124383be06ae777c1ee7f0820c959c8359f87..8a950c2b1be2d10ceb2616cce262503045d272da 100644
 --- a/net/minecraft/world/entity/InsideBlockEffectApplier.java
 +++ b/net/minecraft/world/entity/InsideBlockEffectApplier.java
 @@ -41,6 +41,7 @@ public interface InsideBlockEffectApplier {
@@ -20,7 +26,7 @@ index c2f124383be06ae777c1ee7f0820c959c8359f87..5ce69c2217fe5b33075c06bef5e2c310
  
          public void advanceStep(final int step, net.minecraft.core.BlockPos pos) { // Paper - track position inside effect was triggered on
              this.currentBlockPos = pos; // Paper - track position inside effect was triggered on
-@@ -66,6 +67,9 @@ public interface InsideBlockEffectApplier {
+@@ -66,33 +67,46 @@ public interface InsideBlockEffectApplier {
          }
  
          private void flushStep() {
@@ -29,9 +35,22 @@ index c2f124383be06ae777c1ee7f0820c959c8359f87..5ce69c2217fe5b33075c06bef5e2c310
 +            }
              for (InsideBlockEffectType type : APPLY_ORDER) {
                  List<Consumer<Entity>> beforeEffects = this.beforeEffectsInStep.get(type);
-                 this.finalEffects.addAll(beforeEffects);
-@@ -78,21 +82,25 @@ public interface InsideBlockEffectApplier {
-                 this.finalEffects.addAll(afterEffects);
+-                this.finalEffects.addAll(beforeEffects);
++                // Anonymous - avoid allocating a temporary array in addAll
++                for (int i = 0, size = beforeEffects.size(); i < size; ++i) {
++                    this.finalEffects.add(beforeEffects.get(i));
++                }
+                 beforeEffects.clear();
+                 if (this.effectsInStep.remove(type) instanceof final Consumer<Entity> recordedEffect) { // Paper - track position inside effect was triggered on - better than null check to avoid diff.
+                     this.finalEffects.add(recordedEffect); // Paper - track position inside effect was triggered on
+                 }
+
+                 List<Consumer<Entity>> afterEffects = this.afterEffectsInStep.get(type);
+-                this.finalEffects.addAll(afterEffects);
++                // Anonymous - avoid allocating a temporary array in addAll
++                for (int i = 0, size = afterEffects.size(); i < size; ++i) {
++                    this.finalEffects.add(afterEffects.get(i));
++                }
                  afterEffects.clear();
              }
 +            this.hasEffectsInStep = false; // Lithium - skip empty block effect steps

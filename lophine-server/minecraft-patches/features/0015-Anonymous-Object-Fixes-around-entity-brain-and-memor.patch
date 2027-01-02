@@ -473,6 +473,57 @@ index a330c34ec41f1505dcc7374a928e76bb7ce9aabd..6ea75f11a8d0693ba166abd9c2ed2417
 +    }
 +    // Anonymous end - Fix region threading with entity ai data access
  }
+diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
+index 78beec854efd9c0059e452f74ef46d333da6e629..fc3b114408fb3528c78c886b4b348f6d801c3793 100644
+--- a/net/minecraft/world/entity/npc/villager/Villager.java
++++ b/net/minecraft/world/entity/npc/villager/Villager.java
+@@ -167,16 +167,21 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+             return activities;
+         }
+     );
+-    public static final Map<MemoryModuleType<GlobalPos>, BiPredicate<Villager, Holder<PoiType>>> POI_MEMORIES = ImmutableMap.of(
++    // Anonymous start - Fix off region poi release using incorrect poi ref
++    private static final Map<MemoryModuleType<GlobalPos>, java.util.function.Function<Villager, java.util.function.Predicate<Holder<PoiType>>>> POI_RELEASE_PREDICATES = ImmutableMap.of(
+         MemoryModuleType.HOME,
+-        (villager, poiType) -> poiType.is(PoiTypeIds.HOME),
++        villager -> poiType -> poiType.is(PoiTypeIds.HOME),
+         MemoryModuleType.JOB_SITE,
+-        (villager, poiType) -> villager.getVillagerData().profession().value().heldJobSite().test(poiType),
++        villager -> villager.getVillagerData().profession().value().heldJobSite(),
+         MemoryModuleType.POTENTIAL_JOB_SITE,
+-        (villager, poiType) -> VillagerProfession.ALL_ACQUIRABLE_JOBS.test(poiType),
++        villager -> VillagerProfession.ALL_ACQUIRABLE_JOBS,
+         MemoryModuleType.MEETING_POINT,
+-        (villager, poiType) -> poiType.is(PoiTypeIds.MEETING)
++        villager -> poiType -> poiType.is(PoiTypeIds.MEETING)
+     );
++    public static final Map<MemoryModuleType<GlobalPos>, BiPredicate<Villager, Holder<PoiType>>> POI_MEMORIES =
++        ImmutableMap.copyOf(com.google.common.collect.Maps.transformValues(POI_RELEASE_PREDICATES,
++            factory -> (villager, poiType) -> factory.apply(villager).test(poiType)));
++    // Anonymous end - Fix off region poi release using incorrect poi ref
+
+     public Villager(final EntityType<? extends Villager> entityType, final Level level) {
+         super(entityType, level);
+@@ -655,15 +660,17 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+             this.brain.getMemory(memoryType).ifPresent(memory -> {
+                 ServerLevel poiLevel = server.getLevel(memory.dimension());
+                 if (poiLevel != null) {
++                    // Anonymous start - Fix off region poi release using incorrect poi ref
++                    final java.util.function.Predicate<Holder<PoiType>> poiTypePredicate = POI_RELEASE_PREDICATES.get(memoryType).apply(this);
+                     io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueOrExecuteTickTask(poiLevel, memory.pos().getX() >> 4, memory.pos().getZ() >> 4, () -> { // Folia - region threading
+                     PoiManager poiManager = poiLevel.getPoiManager();
+                     Optional<Holder<PoiType>> type = poiManager.getType(memory.pos());
+-                    BiPredicate<Villager, Holder<PoiType>> poiTypePredicate = POI_MEMORIES.get(memoryType);
+-                    if (type.isPresent() && poiTypePredicate.test(this, type.get())) {
++                    if (type.isPresent() && poiTypePredicate.test(type.get())) {
+                         poiManager.release(memory.pos());
+                         poiLevel.debugSynchronizers().updatePoi(memory.pos());
+                     }
+                     }); // Folia - region threading
++                    // Anonymous end  - Fix off region poi release using incorrect poi ref
+                 }
+             });
+         }
 diff --git a/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java b/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java
 index 6824ba4f2d489cfe3293a7c35c95865598f551e1..55ddfee1a456ba61050d377ffbdb05b71dc7bc4b 100644
 --- a/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java

@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Thu, 31 Dec 2026 20:59:11 +0800
+Subject: [PATCH] Anonymous Object: Optimize passenger desync checks
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
+index a9f1d11c6c487fb0ae35f8bdbb73beba9b9a0115..5942912cc6a5631efde0d51db935be2176229d25 100644
+--- a/net/minecraft/world/entity/Entity.java
++++ b/net/minecraft/world/entity/Entity.java
+@@ -5483,24 +5483,18 @@ public abstract class Entity
+         }
+
+         List<Entity> indirectPassengers = (List<Entity>)this.getIndirectPassengers();
+-        List<ChunkPos> positions = new java.util.ArrayList<>(indirectPassengers.size() + 1);
+-        positions.add(this.chunkPosition);
+-        for (Entity passenger : this.getIndirectPassengers()) {
+-            positions.add(passenger.chunkPosition);
+-        }
+-        int maxDistance = Integer.MIN_VALUE;
+-        for (int i = 0; i < positions.size(); ++i) {
+-            for (int j = i + 1; j < positions.size(); ++j) {
+-                ChunkPos from = positions.get(i);
+-                ChunkPos to = positions.get(j);
+-
+-                int diffX = to.x() - from.x();
+-                int diffZ = to.z() - from.z();
+-
+-                int dist = Math.max(Math.abs(diffX), Math.abs(diffZ));
+-                maxDistance = Math.max(maxDistance, dist);
+-            }
+-        }
++        // Anonymous start - Optimize passenger desync checks
++        int minX = this.chunkPosition.x(), maxX = minX;
++        int minZ = this.chunkPosition.z(), maxZ = minZ;
++        for (int i = 0, len = indirectPassengers.size(); i < len; ++i) {
++            final ChunkPos pos = indirectPassengers.get(i).chunkPosition;
++            minX = Math.min(minX, pos.x());
++            maxX = Math.max(maxX, pos.x());
++            minZ = Math.min(minZ, pos.z());
++            maxZ = Math.max(maxZ, pos.z());
++        }
++        final int maxDistance = Math.max(maxX - minX, maxZ - minZ);
++        // Anonymous end - Optimize passenger desync checks
+
+         if (maxDistance <= 1) {
+             return;

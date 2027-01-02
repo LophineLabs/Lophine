@@ -14,6 +14,12 @@ Original project: https://github.com/Yive/Pluto
 Co-authored-by: 2No2Name <2No2Name@web.de>
 Co-authored-by: Yive <6853318+Yive@users.noreply.github.com>
 
+Anonymous contribution
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
 diff --git a/alternate/current/wire/WireHandler.java b/alternate/current/wire/WireHandler.java
 index 259b301b2c8b64cb7974a235afb260e0e991af54..2c3dcd7e21f5e79ec12c9ffff3cd3c7f9da28b73 100644
 --- a/alternate/current/wire/WireHandler.java
@@ -36,6 +42,27 @@ index 259b301b2c8b64cb7974a235afb260e0e991af54..2c3dcd7e21f5e79ec12c9ffff3cd3c7f
      }
  
      /**
+diff --git a/net/minecraft/world/entity/monster/Shulker.java b/net/minecraft/world/entity/monster/Shulker.java
+index 789a7c4993ff738b92512aee8691c01fb24aea9e..5a100f08e77bda59d650ad23d15a32ee26f37577 100644
+--- a/net/minecraft/world/entity/monster/Shulker.java
++++ b/net/minecraft/world/entity/monster/Shulker.java
+@@ -66,6 +66,7 @@ import org.joml.Vector3fc;
+ import org.jspecify.annotations.Nullable;
+
+ public class Shulker extends AbstractGolem implements Enemy {
++    private static final Direction[] DIRECTIONS = Direction.values(); // Anonymous - reuse direction arrays
+     private static final Identifier COVERED_ARMOR_MODIFIER_ID = Identifier.withDefaultNamespace("covered");
+     private static final AttributeModifier COVERED_ARMOR_MODIFIER = new AttributeModifier(
+         COVERED_ARMOR_MODIFIER_ID, 20.0, AttributeModifier.Operation.ADD_VALUE
+@@ -360,7 +361,7 @@ public class Shulker extends AbstractGolem implements Enemy {
+     }
+
+     protected @Nullable Direction findAttachableSurface(final BlockPos target) {
+-        for (Direction direction : Direction.values()) {
++        for (Direction direction : DIRECTIONS) { // Anonymous - reuse direction arrays
+             if (this.canStayAt(target, direction)) {
+                 return direction;
+             }
 diff --git a/net/minecraft/world/level/block/RedstoneWireBlock.java b/net/minecraft/world/level/block/RedstoneWireBlock.java
 index 1ec417e64c14c1c5558a5c9bde0bedd2665ae9a0..3a4d3cea064f6628b56f41f524712151ce252c8a 100644
 --- a/net/minecraft/world/level/block/RedstoneWireBlock.java
@@ -117,3 +144,24 @@ index fe92535675101af3228eba54734c7fc2ea52dada..ebf99f1ef6d429f30c16004b48193d03
              if (direction.getAxis() != this.pushDirection.getAxis()) {
                  BlockPos neighbourPos = fromPos.relative(direction);
                  if (!this.carpetOwns(neighbourPos)) return false;
+diff --git a/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java b/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
+index 84ce71d5ec94f990c430dde06bdab0739111192b..60be0e069a621c5ff258fdd0d491ceb3f223a8c3 100644
+--- a/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
++++ b/net/minecraft/world/level/pathfinder/AmphibiousNodeEvaluator.java
+@@ -8,6 +8,7 @@ import net.minecraft.world.level.PathNavigationRegion;
+ import org.jspecify.annotations.Nullable;
+
+ public class AmphibiousNodeEvaluator extends WalkNodeEvaluator {
++    private static final Direction[] DIRECTIONS = Direction.values(); // Anonymous - reuse direction arrays
+     private final boolean prefersShallowSwimming;
+     private float oldWalkableCost;
+     private float oldWaterBorderCost;
+@@ -97,7 +98,7 @@ public class AmphibiousNodeEvaluator extends WalkNodeEvaluator {
+         if (blockPathType == PathType.WATER) {
+             BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
+
+-            for (Direction direction : Direction.values()) {
++            for (Direction direction : DIRECTIONS) { // Anonymous - reuse direction arrays
+                 reusablePos.set(x, y, z).move(direction);
+                 PathType pathType = context.getPathTypeFromState(reusablePos.getX(), reusablePos.getY(), reusablePos.getZ());
+                 if (pathType == PathType.BLOCKED) {

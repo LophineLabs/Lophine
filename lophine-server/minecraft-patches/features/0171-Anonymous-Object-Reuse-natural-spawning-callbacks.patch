@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Thu, 31 Dec 2026 21:15:51 +0800
+Subject: [PATCH] Anonymous Object: Reuse natural spawning callbacks
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
+index e16833f0778e73c28eaddc692a088e79a38c6cb7..135a255c25148acb03c13b265d644c06ba3d1909 100644
+--- a/net/minecraft/server/level/ChunkMap.java
++++ b/net/minecraft/server/level/ChunkMap.java
+@@ -226,6 +226,8 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
+     }
+
+     // Paper start - Optional per player mob spawns
++    public final Consumer<Entity> playerMobTypeUpdater = this::updatePlayerMobTypeMap; // Anonymous - Reuse natural spawning callbacks
++
+     public void updatePlayerMobTypeMap(final Entity entity) {
+         if (!this.level.paperConfig().entities.spawning.perPlayerMobSpawns) {
+             return;
+diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
+index b55d4d56e4aabeed3e29c4f27cc4fb764a445014..759cad96cfcd6832cbb987f063627673c2664892 100644
+--- a/net/minecraft/world/level/NaturalSpawner.java
++++ b/net/minecraft/world/level/NaturalSpawner.java
+@@ -195,11 +195,11 @@ public final class NaturalSpawner {
+             if (canSpawn || fun.bm.lophine.carpet.CarpetSpawnReporter.mockSpawns) {
+                 fun.bm.lophine.carpet.CarpetSpawnReporter.attempted(mobCategory);
+                 for (int carpetRound = 0; carpetRound < fun.bm.lophine.carpet.CarpetSpawnReporter.rounds(mobCategory); carpetRound++) {
+-                spawnCategoryForChunk(mobCategory, level, chunk, state::canSpawn,
+-                    fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.overspawningReintroduced ? (entity, spawnedChunk) -> {} : state::afterSpawn,
++                spawnCategoryForChunk(mobCategory, level, chunk, state.spawnPredicate,
++                    fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.overspawningReintroduced ? (entity, spawnedChunk) -> {} : state.afterSpawnCallback,
+                     fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.overspawningReintroduced || fun.bm.lophine.carpet.CarpetSpawnReporter.mockSpawns ? Integer.MAX_VALUE : maxSpawns,
+                     !fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.overspawningReintroduced && level.paperConfig().entities.spawning.perPlayerMobSpawns
+-                        ? level.getChunkSource().chunkMap::updatePlayerMobTypeMap : null);
++                        ? level.getChunkSource().chunkMap.playerMobTypeUpdater : null);
+                 }
+                 // Paper end - Optional per player mob spawns
+             }
+@@ -692,6 +692,10 @@ public final class NaturalSpawner {
+     }
+
+     public static class SpawnState {
++        // Anonymous start - Reuse natural spawning callbacks
++        private final SpawnPredicate spawnPredicate = this::canSpawn;
++        private final AfterSpawnCallback afterSpawnCallback = this::afterSpawn;
++        // Anonymous end - Reuse natural spawning callbacks
+         private final int spawnableChunkCount;
+         private final Object2IntOpenHashMap<MobCategory> mobCategoryCounts;
+         private final PotentialCalculator spawnPotential;

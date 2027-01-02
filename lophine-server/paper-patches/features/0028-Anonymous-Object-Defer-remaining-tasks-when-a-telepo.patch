@@ -1,0 +1,23 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Wed, 30 Dec 2026 20:25:41 +0800
+Subject: [PATCH] Anonymous Object: Defer remaining tasks when a teleport
+ replaces the entity handle
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/src/main/java/io/papermc/paper/threadedregions/EntityScheduler.java b/src/main/java/io/papermc/paper/threadedregions/EntityScheduler.java
+index 9012d664958c433478ecb774241d7555d8c1a35e..ef5e547ccc34cc99b3492ba0e42c1e80f4ba6695 100644
+--- a/src/main/java/io/papermc/paper/threadedregions/EntityScheduler.java
++++ b/src/main/java/io/papermc/paper/threadedregions/EntityScheduler.java
+@@ -263,7 +263,7 @@ public final class EntityScheduler {
+
+         // Note: It is allowed for the tasks executed to retire the entity in a given task.
+         for (int i = 0, len = this.currentlyExecuting.size(); i < len; ++i) {
+-            if (!TickThread.isTickThreadFor(thisEntity)) {
++            if (this.entity.getHandleRaw() != thisEntity || !TickThread.isTickThreadFor(thisEntity)) { // Anonymous - Defer remaining tasks when a teleport replaces the entity handle
+                 // tp has been queued sync by one of the tasks
+                 // in this case, we need to delay the tasks for next tick
+                 break;

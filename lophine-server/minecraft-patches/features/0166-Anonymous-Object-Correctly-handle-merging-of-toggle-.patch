@@ -1,0 +1,66 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Wed, 30 Dec 2026 00:26:27 +0800
+Subject: [PATCH] Anonymous Object: Correctly handle merging of toggle data of
+ redstone torch
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
+index 48070adf0072a394f5ccf2655ed0df5d669be3b1..985fa13c783aef678409a95fe3e751357c828249 100644
+--- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
++++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
+@@ -145,13 +145,12 @@ public final class RegionizedWorldData {
+             }
+             // redstone torches
+             if (from.redstoneUpdateInfos != null && !from.redstoneUpdateInfos.isEmpty()) {
+-                if (into.redstoneUpdateInfos == null) {
+-                    into.redstoneUpdateInfos = new ArrayDeque<>();
+-                }
+-                for (final net.minecraft.world.level.block.RedstoneTorchBlock.Toggle info : from.redstoneUpdateInfos) {
+-                    info.offsetTime(fromRedstoneTimeOffset);
+-                    into.redstoneUpdateInfos.add(info);
+-                }
++                // Anonymous start - Correctly handle merging of toggle data of redstone torch
++                into.redstoneUpdateInfos = net.minecraft.world.level.block.RedstoneTorchBlock.Toggle.merge(
++                    from.redstoneUpdateInfos, into.redstoneUpdateInfos, fromRedstoneTimeOffset
++                );
++                from.redstoneUpdateInfos = null;
++                // Anonymous end - Correctly handle merging of toggle data of redstone torch
+             }
+             // mob spawning
+             into.catSpawnerNextTick = Math.max(from.catSpawnerNextTick, into.catSpawnerNextTick);
+diff --git a/net/minecraft/world/level/block/RedstoneTorchBlock.java b/net/minecraft/world/level/block/RedstoneTorchBlock.java
+index 253c5fbd724c03e379a3f215182963590ad817c3..6939370c90d1569eacc42f9c68488cd19956031f 100644
+--- a/net/minecraft/world/level/block/RedstoneTorchBlock.java
++++ b/net/minecraft/world/level/block/RedstoneTorchBlock.java
+@@ -190,5 +190,27 @@ public class RedstoneTorchBlock extends BaseTorchBlock {
+             this.when += offset;
+         }
+         // Folia end - region ticking
++
++        // Anonymous start - Correctly handle merging of toggle data of redstone torch
++        public static java.util.ArrayDeque<Toggle> merge(final java.util.ArrayDeque<Toggle> from, final java.util.@Nullable ArrayDeque<Toggle> into, final long offset) {
++            if (into == null || into.isEmpty()) {
++                for (final Toggle info : from) {
++                    info.offsetTime(offset);
++                }
++                return from;
++            }
++
++            final java.util.ArrayDeque<Toggle> merged = new java.util.ArrayDeque<>(from.size() + into.size());
++            for (final Toggle info : from) {
++                info.offsetTime(offset);
++                while (!into.isEmpty() && into.getFirst().when <= info.when) {
++                    merged.addLast(into.removeFirst());
++                }
++                merged.addLast(info);
++            }
++            merged.addAll(into);
++            return merged;
++        }
++        // Anonymous end - Correctly handle merging of toggle data of redstone torch
+     }
+ }

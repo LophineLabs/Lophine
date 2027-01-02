@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Bacteriawa <A3167717663@hotmail.com>
+Date: Sun, 27 Dec 2026 15:54:36 +0800
+Subject: [PATCH] Anonymous Object: Keep world clocks and client time in sync
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
+diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
+index e4ac582c23db2c1f6ad6b8932a03cd9660856a16..d137e93deff1f72c33ed1d89b6489d6a51fd3c45 100644
+--- a/io/papermc/paper/threadedregions/RegionizedServer.java
++++ b/io/papermc/paper/threadedregions/RegionizedServer.java
+@@ -286,7 +286,7 @@ public final class RegionizedServer {
+         }
+
+         // clock tick
+-        this.tickClocks();
++        this.tickClocks(tickCount); // Anonymous - Keep world clocks in sync
+
+         // commands
+         try (var carpetProfilePhase = fun.bm.lophine.carpet.CarpetProfileObserver.global("Console Commands")) {
+@@ -504,14 +504,20 @@ public final class RegionizedServer {
+         }
+     }
+
+-    private void tickClocks() {
++    private void tickClocks(final long tickCount) { // Anonymous - Keep world clocks in sync
++        if (fun.bm.lophine.carpet.config.modules.GeneralCompatConfig.tickCommandEnabled()
++            && !MinecraftServer.getServer().tickRateManager().runsNormally()) {
++            return;
++        }
+         try (var carpetProfilePhase = fun.bm.lophine.carpet.CarpetProfileObserver.global("Clocks")) {
+         // Paper start - per-world time
+         if (io.papermc.paper.configuration.GlobalConfiguration.get().time.affectsAllWorlds) {
+-            MinecraftServer.getServer().clockManager().tick();
++            MinecraftServer.getServer().clockManager().tick(tickCount); // Anonymous - Keep world clocks in sync
+         } else {
+             for (ServerLevel level : this.worlds) {
+-                level.clockManager().tick();
++                if (level.tickTime) { // Anonymous - Keep world clocks in sync
++                    level.clockManager().tick(tickCount);
++                }
+             }
+         }
+         // Paper end - per-world time
+@@ -542,5 +548,11 @@ public final class RegionizedServer {
+         }
+     }
+
+-    public static final record WorldLevelData(ServerLevel world, long nonRedstoneGameTime) {}
++    // Anonymous start - Publish the clock state and game time together
++    public static final record WorldLevelData(ServerLevel world, net.minecraft.network.protocol.game.ClientboundSetTimePacket timePacket) {
++        public long nonRedstoneGameTime() {
++            return this.timePacket.gameTime();
++        }
++    }
++    // Anonymous end - Publish the clock state and game time together
+ }
+diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
+index 96203558af3ec12b04371c3790427fd024885ed0..4dd51cb1e0e85dc5c2b23e759314bdf2f4e47d27 100644
+--- a/net/minecraft/server/MinecraftServer.java
++++ b/net/minecraft/server/MinecraftServer.java
+@@ -2150,10 +2150,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+         profiler.push("timeSync");
+         // Folia start - region threading
+         final io.papermc.paper.threadedregions.RegionizedWorldData worldData = io.papermc.paper.threadedregions.TickRegionScheduler.getCurrentRegionizedWorldData();
+-        ClientboundSetTimePacket timePacket = new ClientboundSetTimePacket(worldData.world.getGameTime(), Map.of());
++        final ClientboundSetTimePacket timePacket = worldData.getTickData().timePacket(); // Anonymous - Keep world clocks in sync
+         for (ServerPlayer player : worldData.getLocalPlayers()) {
+             if ((io.papermc.paper.threadedregions.RegionizedServer.getCurrentTick() + player.getId()) % 20 == 0) {
+-                player.connection.send(timePacket);
++                player.connection.send(ServerClockManager.forPlayer(timePacket, player)); // Anonymous - Keep world clocks in sync
+             }
+         }
+         // Folia end - region threading
+diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
+index f71a825c2a6f1490e5cb6395405a2a79366670e7..4b087b41c0032643a309390268c26ffbbf09743e 100644
+--- a/net/minecraft/server/level/ServerLevel.java
++++ b/net/minecraft/server/level/ServerLevel.java
+@@ -730,7 +730,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+         // Paper end - rewrite chunk system
+         this.getCraftServer().addWorld(this.getWorld()); // CraftBukkit
+         this.realPlayers = new java.util.ArrayList<>(); // Leaves - skip
+-        this.updateTickData(); // Folia - region threading - make sure it is initialised before ticked
++        // Anonymous - The shared clock manager may be unavailable during world construction.
++        this.tickData = new io.papermc.paper.threadedregions.RegionizedServer.WorldLevelData(this,
++            new net.minecraft.network.protocol.game.ClientboundSetTimePacket(this.serverLevelData.getGameTime(), java.util.Map.of()));
+     }
+
+     // Folia start - region threading
+@@ -782,7 +784,9 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
+     // Folia end - region threading
+     // Folia start - region threading
+     public void updateTickData() {
+-        this.tickData = new io.papermc.paper.threadedregions.RegionizedServer.WorldLevelData(this, this.serverLevelData.getGameTime());
++        // Anonymous - Shared clocks still need the receiving world's game time.
++        this.tickData = new io.papermc.paper.threadedregions.RegionizedServer.WorldLevelData(this,
++            this.clockManager().createFullSyncPacket(this.serverLevelData.getGameTime()));
+     }
+     // Folia end - region threading
+
+diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
+index 8b73bd2463594d38ccd21b203eac3b00528c8b4b..5939cee1f50683cbd436af34cce6f8dee5d9c890 100644
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -4044,14 +4044,17 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+     public boolean relativeTime = true;
+
+     public long getPlayerTime() {
++        return this.getPlayerTime(this.level().getDefaultClockTime()); // Anonymous - Keep world clocks in sync
++    }
++
++    // Anonymous start - Use the clock value from the same packet snapshot
++    public long getPlayerTime(final long clockTime) {
+         if (this.relativeTime) {
+-            // Adds timeOffset to the current server time.
+-            return this.level().getDefaultClockTime() + this.timeOffset;
+-        } else {
+-            // Adds timeOffset to the beginning of this day.
+-            return this.level().getDefaultClockTime() - (this.level().getDefaultClockTime() % net.minecraft.SharedConstants.TICKS_PER_GAME_DAY) + this.timeOffset;
++            return clockTime + this.timeOffset;
+         }
++        return clockTime - (clockTime % net.minecraft.SharedConstants.TICKS_PER_GAME_DAY) + this.timeOffset;
+     }
++    // Anonymous end - Use the clock value from the same packet snapshot
+
+     public org.bukkit.@Nullable WeatherType weatherType = null;
+
+diff --git a/net/minecraft/world/clock/ServerClockManager.java b/net/minecraft/world/clock/ServerClockManager.java
+index 60adf82ee5b5a71d7d54fe51728dba052eba1e82..9490b4ebd16cefbdac8a85837aa7893976dc1db2 100644
+--- a/net/minecraft/world/clock/ServerClockManager.java
++++ b/net/minecraft/world/clock/ServerClockManager.java
+@@ -68,12 +68,19 @@ public class ServerClockManager extends SavedData implements ClockManager {
+     }
+
+     public void tick() {
+-        boolean advanceTime = this.advanceTime(); // Paper - per-world time
+-        if (advanceTime) {
+-            this.clocks.values().forEach(ServerClockManager.ServerClockInstance::tick);
++        this.tick(1L); // Anonymous - Keep world clocks in sync
++    }
++
++    // Anonymous start - Advance clocks by the same elapsed ticks as the world
++    public void tick(final long elapsedTicks) {
++        if (this.advanceTime()) { // Paper - per-world time
++            for (ServerClockManager.ServerClockInstance clock : this.clocks.values()) {
++                clock.tick(elapsedTicks);
++            }
+             this.setDirty();
+         }
+     }
++    // Anonymous end - Advance clocks by the same elapsed ticks as the world
+
+     @Override
+     public ServerClockManager.ServerClockInstance getInstance(final Holder<WorldClock> definition) {
+@@ -155,6 +162,29 @@ public class ServerClockManager extends SavedData implements ClockManager {
+         // Paper end - per-world time
+     }
+
++    // Anonymous start - Keep world clocks in sync
++    public ClientboundSetTimePacket createFullSyncPacket(final long gameTime) {
++        final boolean advanceTime = this.advanceTime();
++        final var updates = com.google.common.collect.ImmutableMap.<Holder<WorldClock>, ClockNetworkState>builderWithExpectedSize(this.clocks.size());
++        this.clocks.forEach((clock, instance) -> updates.put(clock, instance.packNetworkState(advanceTime)));
++        return new ClientboundSetTimePacket(gameTime, updates.build());
++    }
++
++    public static ClientboundSetTimePacket forPlayer(final ClientboundSetTimePacket packet, final net.minecraft.server.level.ServerPlayer player) {
++        if (player.relativeTime && player.timeOffset == 0L) {
++            return packet;
++        }
++        final Holder<WorldClock> clock = player.level().dimensionType().defaultClock().orElse(null);
++        final ClockNetworkState state = clock == null ? null : packet.clockUpdates().get(clock);
++        if (state == null) {
++            return packet;
++        }
++        final var updates = new HashMap<>(packet.clockUpdates());
++        updates.put(clock, new ClockNetworkState(player.getPlayerTime(state.totalTicks()), state.partialTick(), player.relativeTime ? state.rate() : 0.0F));
++        return new ClientboundSetTimePacket(packet.gameTime(), updates);
++    }
++    // Anonymous end - Keep world clocks in sync
++
+     public ClientboundSetTimePacket createFullSyncPacket() {
+         // Paper start - per-player time
+         return this.createFullSyncPacket(null);
+@@ -230,10 +260,15 @@ public class ServerClockManager extends SavedData implements ClockManager {
+         }
+
+         public void tick() {
++            this.tick(1L); // Anonymous - Keep world clocks in sync
++        }
++
++        public void tick(final long elapsedTicks) {
+             if (!this.paused) {
+-                this.partialTick = this.partialTick + this.rate;
+-                int fullTicks = Mth.floor(this.partialTick);
+-                this.partialTick -= fullTicks;
++                // Anonymous - Match client extrapolation without looping over missed ticks.
++                final double ticks = this.partialTick + (double) this.rate * elapsedTicks;
++                final long fullTicks = Mth.lfloor(ticks);
++                this.partialTick = (float) (ticks - fullTicks);
+                 this.totalTicks += fullTicks;
+             }
+         }

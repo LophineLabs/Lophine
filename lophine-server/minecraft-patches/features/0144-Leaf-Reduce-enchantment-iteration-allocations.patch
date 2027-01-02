@@ -7,8 +7,14 @@ Iterate the same ordered entries in the two internal enchantment visitor paths. 
 
 Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0266-reduce-enchantment-allocations.patch
 
+Anonymous contribution
+
+As requested by the original author, this patch will be anonymous and hide the original commit address.
+This patch is used with permission from the original author.
+Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
+
 diff --git a/net/minecraft/world/item/enchantment/EnchantmentHelper.java b/net/minecraft/world/item/enchantment/EnchantmentHelper.java
-index 50c7bd1a65532b43e301d5bf9e750c4f34f17380..83af7596a97a1e93c97f5f70e819997e7d62a268 100644
+index 50c7bd1a65532b43e301d5bf9e750c4f34f17380..a1ac38e393ea0e1e74f065b63348e01b82f4ef6a 100644
 --- a/net/minecraft/world/item/enchantment/EnchantmentHelper.java
 +++ b/net/minecraft/world/item/enchantment/EnchantmentHelper.java
 @@ -131,7 +131,7 @@ public class EnchantmentHelper {
@@ -29,6 +35,28 @@ index 50c7bd1a65532b43e301d5bf9e750c4f34f17380..83af7596a97a1e93c97f5f70e819997e
                      Holder<Enchantment> enchantment = entry.getKey();
                      if (enchantment.value().matchingSlot(slot)) {
                          method.accept(enchantment, entry.getIntValue(), itemInUse);
+@@ -498,13 +498,15 @@ public class EnchantmentHelper {
+             return false;
+         }
+         // Lophine end - Carpet features
+-        MutableBoolean found = new MutableBoolean(false);
+-        runIterationOnItem(item, (enchantment, level) -> {
+-            if (enchantment.value().effects().has(effectType)) {
+-                found.setTrue();
++        // Anonymous start - Short-circuit enchantment effect lookups
++        final ItemEnchantments enchantments = item.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
++        for (Entry<Holder<Enchantment>> entry : enchantments.entriesForIteration()) {
++            if (entry.getKey().value().effects().has(effectType)) {
++                return true;
+             }
+-        });
+-        return found.booleanValue();
++        }
++        return false;
++        // Anonymous end - Short-circuit enchantment effect lookups
+     }
+
+     public static <T> Optional<T> pickHighestLevel(final ItemStack itemStack, final DataComponentType<List<T>> componentType) {
 diff --git a/net/minecraft/world/item/enchantment/ItemEnchantments.java b/net/minecraft/world/item/enchantment/ItemEnchantments.java
 index 6d2d9b0718368760977fdb8c072e8cbafdf6fe2e..b5852cedb5f13f98c1d3a282eede17d1b301fa8c 100644
 --- a/net/minecraft/world/item/enchantment/ItemEnchantments.java
