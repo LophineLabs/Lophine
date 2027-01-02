@@ -62,10 +62,10 @@ index 5b7ed8e5067683143c99473a126e17baa531903c..2b29b3593ae8f355803122381b9e42ed
  
          final Entity[] entities = this.entities.getRawData();
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-index ff6d0b83db376e7cfe0d2a5e61270b76a4c73c49..509f2e6870f5488931e07340434d1180e49b477c 100644
+index cc9874e6e0f56e63e19828577ddccf1967d3ea72..f1e342d7c126b6e0630b2791a084ce5968186c9a 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-@@ -531,7 +531,7 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -537,7 +537,7 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
          }
      }
  
@@ -74,7 +74,7 @@ index ff6d0b83db376e7cfe0d2a5e61270b76a4c73c49..509f2e6870f5488931e07340434d1180
          // ensure we own the entity
          this.checkThread(entity, "Cannot move entity off-main");
  
-@@ -564,6 +564,12 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -570,6 +570,12 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
              LOGGER.warn("Could not add entity " + entity + " to its new chunk section (" + newSectionX + "," + newSectionY + "," + newSectionZ + ") as it is already contained in the section");
          }
  
@@ -87,7 +87,7 @@ index ff6d0b83db376e7cfe0d2a5e61270b76a4c73c49..509f2e6870f5488931e07340434d1180
          ((ChunkSystemEntity)entity).moonrise$setSectionX(newSectionX);
          ((ChunkSystemEntity)entity).moonrise$setSectionY(newSectionY);
          ((ChunkSystemEntity)entity).moonrise$setSectionZ(newSectionZ);
-@@ -880,11 +886,13 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -886,11 +892,13 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
              } else {
                  this.addChunk(chunkX, chunkZ, slices);
              }
@@ -101,7 +101,7 @@ index ff6d0b83db376e7cfe0d2a5e61270b76a4c73c49..509f2e6870f5488931e07340434d1180
          this.removeChunk(chunkX, chunkZ);
      }
  
-@@ -971,33 +979,43 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -977,33 +985,43 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
          }
      }
  
@@ -147,7 +147,7 @@ index ff6d0b83db376e7cfe0d2a5e61270b76a4c73c49..509f2e6870f5488931e07340434d1180
              final Visibility tickingState = EntityLookup.getEntityStatus(entity);
  
              EntityLookup.this.removeEntity(entity);
-@@ -1011,9 +1029,24 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
+@@ -1017,9 +1035,24 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
              // only AFTER full removal callbacks, so that thread checking will work. // Folia - region threading
              EntityLookup.this.world.getCurrentWorldData().removeEntity(entity); // Folia - region threading
          }
@@ -1096,10 +1096,10 @@ index f237cb01d254b484eb60bacab111827674a7c742..4bcef8867deaf4d09f4acc70802c82c7
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index eb3583b6a9beb52a04ec9ba332ab190082be58ab..1c283c6fc38e1bf6ffeaa8f61c0cdb3241633a8b 100644
+index 3839104b0b71ea0cf4e71fbed292ce33ea5b2816..ad34abdad01078f7a216dbef0fc220d0191dfc7e 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -2316,4 +2316,19 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -2320,4 +2320,19 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
          return this.moonrise$getEntityLookup().getEntityCount(); // Paper - rewrite chunk system
      }
      // Paper end - allow patching this logic

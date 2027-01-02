@@ -411,7 +411,7 @@ index 623494faa4dcf42fbda18c1f36cdc0a83c8d5ac5..96859ccf56e4020739f6eb3cccbb9c84
  
      @Override
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index f38be74b3bd5bc9ed52f07642bebcd726f14ff97..26b458de585c9ad647aa4503b97f29ccefbc8dfe 100644
+index 72eb47181ce3aed470960deb4108ae28f304104c..b4981a13a9706f420503588efafbe3824076edd7 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -672,6 +672,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -618,7 +618,7 @@ index f38be74b3bd5bc9ed52f07642bebcd726f14ff97..26b458de585c9ad647aa4503b97f29cc
          if (thrownFromHand) {
              ItemStack droppedItemStack = entity != null ? entity.getItem() : ItemStack.EMPTY;
 diff --git a/net/minecraft/server/level/ServerPlayerGameMode.java b/net/minecraft/server/level/ServerPlayerGameMode.java
-index 5e92f86c65ff7d46e4d34b0c4dee36b75697e328..01b26f88d3550d115047be9c4f661f505e7eb8da 100644
+index ccd82e1574e7c40ba0c0964275e1d670a9360416..13857edfb79f1b64985341b5f873bc8c3d7a9de9 100644
 --- a/net/minecraft/server/level/ServerPlayerGameMode.java
 +++ b/net/minecraft/server/level/ServerPlayerGameMode.java
 @@ -132,6 +132,10 @@ public class ServerPlayerGameMode {
@@ -747,10 +747,10 @@ index 84d8aad81e925124e81b295e504f330a37b79312..22f6660cacb47d0623250bb72e4d782f
          // Paper start - Implement click callbacks with custom click action
          final io.papermc.paper.event.player.PaperPlayerCustomClickEvent event = new io.papermc.paper.event.player.PaperPlayerCustomClickEvent(io.papermc.paper.adventure.PaperAdventure.asAdventure(packet.id()), this.getApiConnection(), packet.payload().orElse(null));
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 7a6cf7303d3bd74b1b07f60e92ca28a08199205f..dd3bb7510c1b55042e3268a1d07f0808137ff5ef 100644
+index f689127ff8d1c7c809ac7258580b717f156bb510..692bf636a71ecf3844c26686d20a8bae835e9256 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -896,7 +896,10 @@ public class ServerGamePacketListenerImpl
+@@ -893,7 +893,10 @@ public class ServerGamePacketListenerImpl
      public void handleBundleItemSelectedPacket(final ServerboundSelectBundleItemPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          CraftEventFactory.callPlayerBundleItemSelectEvent(this.player, packet.slotId(), packet.selectedItemIndex()); // Paper - PlayerBundleItemSelectEvent
@@ -762,7 +762,7 @@ index 7a6cf7303d3bd74b1b07f60e92ca28a08199205f..dd3bb7510c1b55042e3268a1d07f0808
      }
  
      @Override
-@@ -3947,13 +3950,14 @@ public class ServerGamePacketListenerImpl
+@@ -3945,13 +3948,14 @@ public class ServerGamePacketListenerImpl
              if (!this.player.containerMenu.stillValid(this.player)) {
                  LOGGER.debug("Player {} interacted with invalid menu {}", this.player, this.player.containerMenu);
              } else {
@@ -2278,10 +2278,10 @@ index 9c6ad3bfb1a467ae52c09e9c9aaf96d913a9dc46..4508f410859a6305aa6a49069233d3a0
      }
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 4f81fa0f2bff47cdda47a56ea2ebd844325d027a..c8a8ba4a086d82e0c1d63707113e1b58226a089e 100644
+index 4adb5dab60c6aef7f9cbc565142ea3e6e4222a84..8d659ffe868056762118f2ec9c8305ab720a2e87 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -2108,15 +2108,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -2112,15 +2112,16 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
      }
  
      public boolean canHaveWeather() {

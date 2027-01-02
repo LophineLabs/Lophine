@@ -5,7 +5,7 @@ Subject: [PATCH] Restore vanilla ender pearl loading
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 9a492fa679dffb381a46aac7c1f4426557acec1b..db587642dc8abfb0cecbf6ca0caa86081fdad1bd 100644
+index 36c1e423ccea197be3bba637eeae0ddcd44feb11..ea58eeb6d188918909988df08764ee72e324e33b 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -281,7 +281,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -73,7 +73,7 @@ index 9a492fa679dffb381a46aac7c1f4426557acec1b..db587642dc8abfb0cecbf6ca0caa8608
 @@ -2601,7 +2615,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
          // Lophine - Carpet features: fake players never send teleport ACKs, so isChangingDimension
          // would otherwise remain true after respawn / End return and make them permanently invulnerable.
-         return (super.isInvulnerableTo(level, source) || this.isChangingDimension() && !this.isFakePlayer() && !source.is(DamageTypes.ENDER_PEARL) || !this.connection.hasClientLoaded())
+         return (super.isInvulnerableTo(level, source) || !this.isFakePlayer() || !this.connection.hasClientLoaded())
 -            || (!this.level().paperConfig().collisions.allowPlayerCrammingDamage && source.is(DamageTypes.CRAMMING));
 +            || (!fun.bm.lophine.config.modules.fixes.VanillaLikeExperienceConfig.enabled.get() && !this.level().paperConfig().collisions.allowPlayerCrammingDamage && source.is(DamageTypes.CRAMMING)); // Lophine - Vanilla-like experience
          // Paper end - disable player cramming

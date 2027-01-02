@@ -135,11 +135,11 @@ index df4f74ccedd50fe50c857128d1cf73b92a64cda1..8b229f0e0d8eda2d8719b361c7057e4d
          AdvancementProgress progress = this.getOrStartProgress(holder);
          boolean wasDone = progress.isDone();
 diff --git a/net/minecraft/server/commands/BanIpCommands.java b/net/minecraft/server/commands/BanIpCommands.java
-index dee5e12db878c13392083a46496de88d0b5924c3..922afd5e0fad3519ff2d7dc692574e5f65f119d6 100644
+index 639e66ded9e0bfb714a808e449af9ec1f6a71dc4..a86f4b805b8e1f92526ea5914b92b33b291d84e4 100644
 --- a/net/minecraft/server/commands/BanIpCommands.java
 +++ b/net/minecraft/server/commands/BanIpCommands.java
 @@ -40,6 +40,12 @@ public class BanIpCommands {
-             return banIp(source, target, reason);
+             return banIp(source, InetAddresses.toAddrString(InetAddresses.forString(target)), reason); // Paper - Fix IPv6 bans
          } else {
              ServerPlayer player = source.getServer().getPlayerList().getPlayerByName(target);
 +            // Leaves start - disable ban
@@ -373,7 +373,7 @@ index f29ac24dd65aba0079e9b2403f19c03c131e6267..81f057c74d75a70ce2a5b4f2ae318320
                  ServerLevel.this.updateSleepingPlayerList();
              }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 6d764fb5f87bd694ce261dd7cf7034f8e70805ff..a8ab4c0ad3a213a17706594cdb3dcfcb46638f10 100644
+index 9513c0c330e6446ff47cb5d724ad31e90b67d95f..90822ca839a226526ffd044bba6ba8df1fe5b44b 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -236,7 +236,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -419,10 +419,10 @@ index 6d764fb5f87bd694ce261dd7cf7034f8e70805ff..a8ab4c0ad3a213a17706594cdb3dcfcb
          org.bukkit.event.player.PlayerChangedWorldEvent changeEvent = new org.bukkit.event.player.PlayerChangedWorldEvent(this.getBukkitEntity(), oldLevel.getWorld());
          this.level().getCraftServer().getPluginManager().callEvent(changeEvent);
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 8042d7c54faa7f750c79f64d8adc418e171a7925..f296032b01a024c889a537429d64ade78ea334e3 100644
+index fb835a8f3de3003274adc0ef290dd24861c4408c..f446c404505b5949199cb8ede234e918d5cd335b 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3996,7 +3996,7 @@ public class ServerGamePacketListenerImpl
+@@ -3994,7 +3994,7 @@ public class ServerGamePacketListenerImpl
      }
  
      @Deprecated @io.papermc.paper.annotation.DoNotUse // Paper - Add PlayerLoadedWorldEvent

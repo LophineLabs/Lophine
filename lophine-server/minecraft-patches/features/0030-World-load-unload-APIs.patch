@@ -275,7 +275,7 @@ index 91f97efee397e6865e92abac9be5f23fba5ddf70..b6f8ab9f07bb81504ff5a84d97a06e90
      // CraftBukkit start
      private final ResourceKey<LevelStem> typeKey;
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 29c079dff7e1df1b54eadc31683ea35e3c564d0a..7c898accc6ff2715b5b097b37df63b68335904a0 100644
+index 08c275a59d6525940a2a2912e14a0499bf3e5a15..81053be49fc4b6c90acfa14010ece5761e1f1c24 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -1763,7 +1763,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -322,10 +322,10 @@ index 29c079dff7e1df1b54eadc31683ea35e3c564d0a..7c898accc6ff2715b5b097b37df63b68
                  }
              );
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index b06f3806d483d7a27e2bba862d7c2ec3acd16a60..6db4fa3041c041de382ce26e0bb52ab571cc9ca9 100644
+index ae35024b6578e0fa064f7e6b229eb42a2130b9ef..39b0665530d0caf0d01db57c2e28a72cd90b8ac2 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-@@ -219,8 +219,23 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
+@@ -226,8 +226,23 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
  
              this.switchToMain = serverPlayer;
              // now the connection responsibility is transferred to the region
@@ -350,7 +350,7 @@ index b06f3806d483d7a27e2bba862d7c2ec3acd16a60..6db4fa3041c041de382ce26e0bb52ab5
              world.moonrise$getChunkTaskScheduler().scheduleTickingState(
                      chunkPos.x(), chunkPos.z(), net.minecraft.server.level.FullChunkStatus.ENTITY_TICKING, true,
                      ca.spottedleaf.concurrentutil.util.Priority.HIGHER,
-@@ -232,9 +247,15 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
+@@ -239,9 +254,15 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
                          );
                          io.papermc.paper.threadedregions.RegionizedServer.getInstance().taskQueue.queueTickTaskQueue(
                                  world, chunkPos.x(), chunkPos.z(), () -> {

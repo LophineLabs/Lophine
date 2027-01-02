@@ -5,10 +5,10 @@ Subject: [PATCH] Prevent teleprotAsync calls in move events
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 914a47b780b84087274b7e925b0fdec0155a8050..be0c109f036486af42756cb67846456f02e6459a 100644
+index 1e9729df4c09f51bed1aa425e32a92d165589892..2db5c635fff6fccfaae5f337291ed84ebacea39b 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -744,7 +744,9 @@ public class ServerGamePacketListenerImpl
+@@ -740,7 +740,9 @@ public class ServerGamePacketListenerImpl
  
                      Location oldTo = to.clone();
                      PlayerMoveEvent event = new PlayerMoveEvent(player, from, to);
@@ -18,7 +18,7 @@ index 914a47b780b84087274b7e925b0fdec0155a8050..be0c109f036486af42756cb67846456f
  
                      // If the event is cancelled we move the player back to their old location.
                      if (event.isCancelled()) {
-@@ -1783,7 +1785,9 @@ public class ServerGamePacketListenerImpl
+@@ -1777,7 +1779,9 @@ public class ServerGamePacketListenerImpl
  
                          Location oldTo = to.clone();
                          PlayerMoveEvent event = new PlayerMoveEvent(player, from, to);

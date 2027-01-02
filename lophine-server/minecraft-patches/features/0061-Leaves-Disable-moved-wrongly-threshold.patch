@@ -5,23 +5,22 @@ Subject: [PATCH] Leaves: Disable moved wrongly threshold
 
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 5645b2a4addb8796681bcae0386fd580c0b68008..358879f44289c2668c2a9fca5f5e5704897d90f4 100644
+index 7b7b04bb32bfd2660cec700e9337c5b7b07036a9..3d2dde290f197c4acb09c4b67a614db821609024 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -656,9 +656,10 @@ public class ServerGamePacketListenerImpl
-                     return;
+@@ -653,8 +653,9 @@ public class ServerGamePacketListenerImpl
                  }
                  // Paper end - Prevent moving into unloaded chunks
--                if ((movedDist - expectedDist > Math.max(100.0, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * (float) i * speed))
-+                if (((movedDist - expectedDist > Math.max(100.0, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * (float) i * speed))
-                     || singleMoveDist - expectedDist > Math.max(100.0, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * Math.min(i, 5) * speed))) // Paper - don't scale single moves with saved up packets
+                 final double maxDist = Math.max(100.0, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * speed)); // Paper
+-                if ((movedDist - expectedDist > maxDist * i || singleMoveDist - expectedDist > maxDist) // Paper - don't scale single moves with saved up packets
 -                    && !this.isSingleplayerOwner()) {
++                if (((movedDist - expectedDist > maxDist * i || singleMoveDist - expectedDist > maxDist) // Paper - don't scale single moves with saved up packets
 +                    && !this.isSingleplayerOwner())
 +                        && !me.earthme.luminol.config.modules.misc.DisableWarningConfig.disableMovedWronglyThresholdWarning) { // Leaves - disable can
                      // CraftBukkit end
                      LOGGER.warn(
                          "{} (vehicle of {}) moved too quickly! {},{},{}", vehicle.getPlainTextName(), this.player.getPlainTextName(), xDist, yDist, zDist
-@@ -688,7 +689,7 @@ public class ServerGamePacketListenerImpl
+@@ -684,7 +685,7 @@ public class ServerGamePacketListenerImpl
                  zDist = targetZ - vehicle.getZ();
                  movedDist = xDist * xDist + yDist * yDist + zDist * zDist;
                  boolean fail = false;
@@ -30,19 +29,17 @@ index 5645b2a4addb8796681bcae0386fd580c0b68008..358879f44289c2668c2a9fca5f5e5704
                      fail = true;
                      LOGGER.warn("{} (vehicle of {}) moved wrongly! {}", vehicle.getPlainTextName(), this.player.getPlainTextName(), Math.sqrt(movedDist));
                  }
-@@ -1656,8 +1657,9 @@ public class ServerGamePacketListenerImpl
- 
+@@ -1651,7 +1652,8 @@ public class ServerGamePacketListenerImpl
                      if (this.shouldCheckPlayerMovement(isFallFlying)) {
                          float metersPerTick = isFallFlying ? 300.0F : 100.0F;
--                        if (movedDist - expectedDist > Math.max(metersPerTick, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * (float) deltaPackets * speed)) // CraftBukkit - moved to quickly multiplier
--                            || singleMoveDist - expectedDist > Math.max(metersPerTick, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * Math.min(deltaPackets, 5) * speed))) { // Paper - don't scale single moves with saved up packets
-+                        if ((movedDist - expectedDist > Math.max(metersPerTick, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * (float) deltaPackets * speed)) // CraftBukkit - moved to quickly multiplier
-+                            || singleMoveDist - expectedDist > Math.max(metersPerTick, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * Math.min(deltaPackets, 5) * speed)))
-+                            && !me.earthme.luminol.config.modules.misc.DisableWarningConfig.disableMovedWronglyThresholdWarning) { // Paper - don't scale single moves with saved up packets // Leaves - disable can
+                         final double maxDist = Math.max(metersPerTick, Mth.square(org.spigotmc.SpigotConfig.movedTooQuicklyMultiplier * speed)); // CraftBukkit - moved to quickly multiplier
+-                        if (movedDist - expectedDist > Math.max(maxDist * deltaPackets, Mth.square(4.0 * deltaPackets)) || singleMoveDist - expectedDist > maxDist) { // Paper - don't scale single moves with saved up packets, allow for falling at terminal velocity
++                        if ((movedDist - expectedDist > Math.max(maxDist * deltaPackets, Mth.square(4.0 * deltaPackets)) || singleMoveDist - expectedDist > maxDist) // Paper - don't scale single moves with saved up packets, allow for falling at terminal velocity
++                            && !me.earthme.luminol.config.modules.misc.DisableWarningConfig.disableMovedWronglyThresholdWarning) {
                              // Paper start - Add fail move event
                              io.papermc.paper.event.player.PlayerFailMoveEvent event = fireFailMove(io.papermc.paper.event.player.PlayerFailMoveEvent.FailReason.MOVED_TOO_QUICKLY,
                                  targetX, targetY, targetZ, targetYRot, targetXRot, true);
-@@ -1718,7 +1720,8 @@ public class ServerGamePacketListenerImpl
+@@ -1712,7 +1714,8 @@ public class ServerGamePacketListenerImpl
                  zDist = targetZ - this.player.getZ();
                  movedDist = xDist * xDist + yDist * yDist + zDist * zDist;
                  boolean movedWrongly = false; // Paper - Add fail move event; rename

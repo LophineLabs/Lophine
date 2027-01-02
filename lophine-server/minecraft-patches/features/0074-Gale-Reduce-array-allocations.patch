@@ -111,7 +111,7 @@ index 5a1fcd0a552dfcebff351c408a0403a8017930c1..1cdb3a6292133719b2e6b824ed9f7885
      protected CipherBase(final Cipher cipher) {
          this.cipher = cipher;
 diff --git a/net/minecraft/network/chat/contents/TranslatableContents.java b/net/minecraft/network/chat/contents/TranslatableContents.java
-index c63b7a8bd1c8ce29d2867d33b473bb11fce13eda..ab376327f397a583570ab4bffbf241efb9ef2e0b 100644
+index 317245af9bd5bc10091673003f89b415f6dd2042..bacf530b40aae4fcc62cd34d4adf56183d1066a2 100644
 --- a/net/minecraft/network/chat/contents/TranslatableContents.java
 +++ b/net/minecraft/network/chat/contents/TranslatableContents.java
 @@ -28,7 +28,7 @@ import net.minecraft.util.ExtraCodecs;
@@ -137,7 +137,7 @@ index a2317244b127d3f450cb7fd70c0f1ac9029c4e8e..b61e9f834f5f2c04cc5ac6b50586e6e8
                  if (!itemStack.isEmpty()) {
                      slots.add(Pair.of(slot, itemStack.copy()));
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 1771bc0799b52542e3f4d1089e1c2d53b91ac8ef..b4f30fd19ed7ff727c407ad04cfe799b109925e4 100644
+index a1ad94f30638c602e7eb51f1be30e8a65981f838..0a6ddcaa93b4491558f2b9298309fa5f3512a827 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -1444,7 +1444,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -150,10 +150,10 @@ index 1771bc0799b52542e3f4d1089e1c2d53b91ac8ef..b4f30fd19ed7ff727c407ad04cfe799b
                      this.getInventory().equipment.set(value, net.minecraft.world.item.ItemStack.EMPTY);
                  }
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 358879f44289c2668c2a9fca5f5e5704897d90f4..d8631a0461d31fb7806ed0bd4b4e51de553fa58e 100644
+index 3d2dde290f197c4acb09c4b67a614db821609024..95db8b7549585ea215b5ad78a79e59b7be6b3c18 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -3106,7 +3106,7 @@ public class ServerGamePacketListenerImpl
+@@ -3102,7 +3102,7 @@ public class ServerGamePacketListenerImpl
                              // SPIGOT-7136 - Allays
                              if (target instanceof net.minecraft.world.entity.animal.allay.Allay || target instanceof net.minecraft.world.entity.animal.equine.AbstractHorse) { // Paper - Fix horse armor desync
                                  ServerGamePacketListenerImpl.this.send(new net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket(
@@ -361,10 +361,10 @@ index 9c667a09fcea23b4072c0616837b685e256e0462..d170ee3c74d0352fed4044cad9a87c8b
              if (predicate.test(item)) {
                  ItemEnchantments enchantments = item.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 1c283c6fc38e1bf6ffeaa8f61c0cdb3241633a8b..45883044ca260903eb23fb5d1421c884bafa025d 100644
+index ad34abdad01078f7a216dbef0fc220d0191dfc7e..8a16a8349b31bd363c0f84e6303ea2ae434d2f5c 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
-@@ -1960,7 +1960,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1964,7 +1964,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
      public org.bukkit.entity.Entity[] getChunkEntities(int chunkX, int chunkZ) {
          ca.spottedleaf.moonrise.patches.chunk_system.level.entity.ChunkEntitySlices slices = ((ServerLevel)this).moonrise$getEntityLookup().getChunk(chunkX, chunkZ);
          if (slices == null) {
@@ -373,7 +373,7 @@ index 1c283c6fc38e1bf6ffeaa8f61c0cdb3241633a8b..45883044ca260903eb23fb5d1421c884
          }
  
          List<org.bukkit.entity.Entity> ret = new java.util.ArrayList<>();
-@@ -1971,7 +1971,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
+@@ -1975,7 +1975,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
              }
          }
  

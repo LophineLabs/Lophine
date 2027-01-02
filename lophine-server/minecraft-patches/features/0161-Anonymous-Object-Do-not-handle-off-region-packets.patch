@@ -8,10 +8,10 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f41032723c03 100644
+index b31f7ae9c95202163630f5da6004a4093412c7e6..d92f4098190f2df01a726c45f69a96ced4007377 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-@@ -1029,6 +1029,11 @@ public class ServerGamePacketListenerImpl
+@@ -1026,6 +1026,11 @@ public class ServerGamePacketListenerImpl
              BaseCommandBlock commandBlock = null;
              CommandBlockEntity autoCommandBlock = null;
              BlockPos blockPos = packet.getPos();
@@ -23,7 +23,7 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
              BlockEntity blockEntity = this.player.level().getBlockEntity(blockPos);
              if (blockEntity instanceof CommandBlockEntity commandBlockEntity) {
                  autoCommandBlock = commandBlockEntity;
-@@ -1115,7 +1120,7 @@ public class ServerGamePacketListenerImpl
+@@ -1112,7 +1117,7 @@ public class ServerGamePacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, level);
          BlockPos pos = packet.pos();
          if (this.player.isWithinBlockInteractionRange(pos, 1.0)) {
@@ -32,16 +32,16 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
                  BlockState blockState = level.getBlockState(pos);
                  boolean includeData = this.player.hasInfiniteMaterials() && packet.includeData();
                  ItemStack itemStack = blockState.getCloneItemStack(level, pos, includeData);
-@@ -1148,7 +1153,7 @@ public class ServerGamePacketListenerImpl
-         ServerLevel level = this.player.level();
+@@ -1146,7 +1151,7 @@ public class ServerGamePacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, level);
          Entity entity = level.getEntityOrPart(packet.id());
+         if (entity != null && !this.player.getBukkitEntity().canSee(entity.getBukkitEntity())) return; // Paper - ignore hidden entities
 -        if (entity != null && this.player.isWithinEntityInteractionRange(entity, 3.0)) {
 +        if (entity != null && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(entity) && this.player.isWithinEntityInteractionRange(entity, 3.0)) { // Anonymous - Do not handle off region packets
              ItemStack itemStack = entity.getPickResult();
              if (itemStack != null && !itemStack.isEmpty()) {
                  this.tryPickItem(itemStack, null, entity, packet.includeData()); // Paper - Extend PlayerPickItemEvent API
-@@ -1265,6 +1270,11 @@ public class ServerGamePacketListenerImpl
+@@ -1263,6 +1268,11 @@ public class ServerGamePacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.canUseGameMasterBlocks()) {
              BlockPos blockPos = packet.getPos();
@@ -53,7 +53,7 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
              BlockState state = this.player.level().getBlockState(blockPos);
              if (this.player.level().getBlockEntity(blockPos) instanceof StructureBlockEntity structure) {
                  structure.setMode(packet.getMode());
-@@ -1318,6 +1328,11 @@ public class ServerGamePacketListenerImpl
+@@ -1316,6 +1326,11 @@ public class ServerGamePacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.canUseGameMasterBlocks()) {
              BlockPos blockPos = packet.position();
@@ -65,7 +65,7 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
              BlockState initialState = this.player.level().getBlockState(blockPos);
              if (this.player.level().getBlockEntity(blockPos) instanceof TestBlockEntity testBlock) {
                  testBlock.setMode(packet.mode());
-@@ -1332,6 +1347,11 @@ public class ServerGamePacketListenerImpl
+@@ -1330,6 +1345,11 @@ public class ServerGamePacketListenerImpl
      public void handleTestInstanceBlockAction(final ServerboundTestInstanceBlockActionPacket packet) {
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          BlockPos pos = packet.pos();
@@ -77,7 +77,7 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
          if (this.player.canUseGameMasterBlocks() && this.player.level().getBlockEntity(pos) instanceof TestInstanceBlockEntity blockEntity) {
              if (packet.action() != ServerboundTestInstanceBlockActionPacket.Action.QUERY
                  && packet.action() != ServerboundTestInstanceBlockActionPacket.Action.INIT) {
-@@ -1377,6 +1397,11 @@ public class ServerGamePacketListenerImpl
+@@ -1375,6 +1395,11 @@ public class ServerGamePacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.canUseGameMasterBlocks()) {
              BlockPos blockPos = packet.getPos();
@@ -89,7 +89,7 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
              BlockState state = this.player.level().getBlockState(blockPos);
              if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
                  jigsaw.setName(packet.getName());
-@@ -1397,6 +1422,11 @@ public class ServerGamePacketListenerImpl
+@@ -1395,6 +1420,11 @@ public class ServerGamePacketListenerImpl
          PacketUtils.ensureRunningOnSameThread(packet, this, this.player.level());
          if (this.player.canUseGameMasterBlocks()) {
              BlockPos blockPos = packet.getPos();
@@ -101,7 +101,7 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
              if (this.player.level().getBlockEntity(blockPos) instanceof JigsawBlockEntity jigsaw) {
                  jigsaw.generate(this.player.level(), packet.levels(), packet.keepJigsaws());
              }
-@@ -1591,6 +1621,10 @@ public class ServerGamePacketListenerImpl
+@@ -1589,6 +1619,10 @@ public class ServerGamePacketListenerImpl
              BlockPos queriedPos = packet.getPos();
              carpet.script.external.ScarpetNativeWork.record(carpet.script.external.ScarpetTagQueries.block(this.player, queriedLevel, queriedPos, () -> {
                  if (!this.connection.isConnected()) return null;
@@ -112,16 +112,16 @@ index f289fb40645d6e2d89a60b58f2f007417a101e26..8b885ce396a824215e0a75164fb6f410
                  BlockEntity blockEntity = queriedLevel.getBlockEntity(queriedPos);
                  CompoundTag tag = blockEntity != null ? blockEntity.saveWithoutMetadata(queriedLevel.registryAccess()) : null;
                  return new carpet.script.external.ScarpetTagQueries.Result(tag, null);
-@@ -3446,7 +3480,7 @@ public class ServerGamePacketListenerImpl
-             if (packet.spectateEntityId().isPresent()) {
+@@ -3443,7 +3477,7 @@ public class ServerGamePacketListenerImpl
                  ServerLevel level = this.player.level();
                  Entity target = level.getEntityOrPart(packet.spectateEntityId().getAsInt());
+                 if (target != null && !this.player.getBukkitEntity().canSee(target.getBukkitEntity())) return; // Paper - ignore hidden entities
 -                if (target != null && level.getWorldBorder().isWithinBounds(target.blockPosition())) {
 +                if (target != null && ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(target) && level.getWorldBorder().isWithinBounds(target.blockPosition())) { // Anonymous - Do not handle off region packets
                      if (this.player.isWithinEntityInteractionRange(target.getBoundingBox(), io.papermc.paper.configuration.GlobalConfiguration.get().misc.clientInteractionLeniencyDistance.or(3.0))) { // Paper - configurable lenience
                          if (target.isPickable()) {
                              this.player.setCamera(target);
-@@ -4077,6 +4111,11 @@ public class ServerGamePacketListenerImpl
+@@ -4075,6 +4109,11 @@ public class ServerGamePacketListenerImpl
          this.player.resetLastActionTime();
          ServerLevel level = this.player.level();
          BlockPos pos = packet.pos();
