@@ -17,3 +17,18 @@ index 2a64a5b2cf049661fe3f5a22ddfa39979624f5ec..335e9775e0d9a61f0e9641aba691a3bd
                              cause, teleportFlags, onComplete
                          );
                      },
+diff --git a/net/minecraft/server/commands/TeleportCommand.java b/net/minecraft/server/commands/TeleportCommand.java
+index a3257b552c7e76269a00cc7416f630e41cf2b3c5..338dd21d6315c78e4f9087ec56c63c9542546a18 100644
+--- a/net/minecraft/server/commands/TeleportCommand.java
++++ b/net/minecraft/server/commands/TeleportCommand.java
+@@ -235,8 +235,8 @@ public class TeleportCommand {
+         // Folia start - region threading
+         if (true) {
+             Vec3 posFinal = new Vec3(x, y, z);
+-            Float yawFinal = Float.valueOf(newYRot);
+-            Float pitchFinal = Float.valueOf(newXRot);
++            Float yawFinal = Float.valueOf(Mth.wrapDegrees(yRot)); // Lophine - teleportAsync expects absolute rotation
++            Float pitchFinal = Float.valueOf(Mth.wrapDegrees(xRot)); // Lophine - teleportAsync expects absolute rotation
+             victim.getBukkitEntity().taskScheduler.schedule((Entity nmsEntity) -> {
+                 nmsEntity.stopRiding();
+                 nmsEntity.teleportAsync(
