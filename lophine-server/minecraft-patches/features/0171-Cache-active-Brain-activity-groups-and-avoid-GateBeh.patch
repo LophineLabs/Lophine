@@ -1,0 +1,292 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roberta001 <Roberta001@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 09:00:49 +0800
+Subject: [PATCH] Cache active Brain activity groups and avoid GateBehavior
+ streams
+
+
+diff --git a/net/minecraft/world/entity/ai/Brain.java b/net/minecraft/world/entity/ai/Brain.java
+index 16a13913176a6815d6997d2e2bdadc858608d5c2..5ddd30f5bb1304fd019a4e6597b642d79d8241f8 100644
+--- a/net/minecraft/world/entity/ai/Brain.java
++++ b/net/minecraft/world/entity/ai/Brain.java
+@@ -46,6 +46,11 @@ public class Brain<E extends LivingEntity> {
+     private Set<Activity> coreActivities = Set.of();
+     private final Set<Activity> activeActivities = new it.unimi.dsi.fastutil.objects.ObjectOpenHashSet<>();
+     private @Nullable List<BehaviorGroup<E>> behaviorGroups;
++    private @Nullable List<BehaviorGroup<E>> activeBehaviorGroups;
++    private int activeActivitiesVersion;
++    private final ObjectArrayList<BehaviorControl<? super E>> runningBehaviors = new ObjectArrayList<>();
++    private final it.unimi.dsi.fastutil.ints.IntArrayList runningBehaviorIndices = new it.unimi.dsi.fastutil.ints.IntArrayList();
++    private boolean runningBehaviorsDirty;
+     private @Nullable ObjectArrayList<BehaviorControl<? super E>> tickBuffer;
+     // Leaf end - Replace brain maps with optimized collections
+     private Activity defaultActivity = Activity.IDLE;
+@@ -275,28 +280,97 @@ public class Brain<E extends LivingEntity> {
+     }
+ 
+     // Leaf start - cache the ordered groups, not a live behavior status or a fixed-width activity mask.
+-    private record BehaviorGroup<T extends LivingEntity>(Activity activity, List<BehaviorControl<? super T>> behaviors) {}
++    private record BehaviorGroup<T extends LivingEntity>(int groupIndex, int baseBehaviorIndex, Activity activity, List<BehaviorControl<? super T>> behaviors) {}
+ 
+     private List<BehaviorGroup<E>> orderedBehaviors() {
+         if (this.behaviorGroups != null) return this.behaviorGroups;
+         if (this.availableBehaviorsByPriority.isEmpty()) return List.of();
+         var groups = new ObjectArrayList<BehaviorGroup<E>>();
++        int groupIdx = 0;
++        int behaviorIdx = 0;
+         for (var byActivity : this.availableBehaviorsByPriority.values()) {
+             for (var entry : byActivity.entrySet()) {
+-                groups.add(new BehaviorGroup<E>(entry.getKey(), List.copyOf(entry.getValue())));
++                var list = List.copyOf(entry.getValue());
++                groups.add(new BehaviorGroup<E>(groupIdx++, behaviorIdx, entry.getKey(), list));
++                behaviorIdx += list.size();
+             }
+         }
+         return this.behaviorGroups = groups;
+     }
+ 
+-    private void collectRunningBehaviors(List<BehaviorControl<? super E>> result) {
++    private List<BehaviorGroup<E>> activeBehaviorGroups() {
++        if (this.activeBehaviorGroups != null) return this.activeBehaviorGroups;
+         var groups = this.orderedBehaviors();
+-        for (int i = 0; i < groups.size(); i++) {
+-            var behaviors = groups.get(i).behaviors();
+-            for (int j = 0; j < behaviors.size(); j++) {
+-                var behavior = behaviors.get(j);
+-                if (behavior.getStatus() == Behavior.Status.RUNNING) result.add(behavior);
++        if (groups.isEmpty() || this.activeActivities.isEmpty()) {
++            return this.activeBehaviorGroups = List.of();
++        }
++        var active = new ObjectArrayList<BehaviorGroup<E>>();
++        for (int i = 0, len = groups.size(); i < len; i++) {
++            var group = groups.get(i);
++            if (this.activeActivities.contains(group.activity())) {
++                active.add(group);
++            }
++        }
++        return this.activeBehaviorGroups = active;
++    }
++
++    private void trackRunningBehavior(final BehaviorControl<? super E> behavior, final int flatIndex) {
++        if (this.runningBehaviorsDirty) {
++            return;
++        }
++        final int size = this.runningBehaviors.size();
++        int insertPos = size;
++        while (insertPos > 0) {
++            final int existingIdx = this.runningBehaviorIndices.getInt(insertPos - 1);
++            if (existingIdx == flatIndex) {
++                return;
++            }
++            if (existingIdx < flatIndex) {
++                break;
+             }
++            insertPos--;
++        }
++        this.runningBehaviors.add(insertPos, behavior);
++        this.runningBehaviorIndices.add(insertPos, flatIndex);
++    }
++
++    private void collectRunningBehaviors(List<BehaviorControl<? super E>> result) {
++        if (this.runningBehaviorsDirty) {
++            this.runningBehaviors.clear();
++            this.runningBehaviorIndices.clear();
++            var groups = this.orderedBehaviors();
++            for (int i = 0, glen = groups.size(); i < glen; i++) {
++                var group = groups.get(i);
++                var behaviors = group.behaviors();
++                final int baseIdx = group.baseBehaviorIndex();
++                for (int j = 0, blen = behaviors.size(); j < blen; j++) {
++                    var behavior = behaviors.get(j);
++                    if (behavior.getStatus() == Behavior.Status.RUNNING) {
++                        this.runningBehaviors.add(behavior);
++                        this.runningBehaviorIndices.add(baseIdx + j);
++                        result.add(behavior);
++                    }
++                }
++            }
++            this.runningBehaviorsDirty = false;
++            return;
++        }
++        int write = 0;
++        final int size = this.runningBehaviors.size();
++        for (int i = 0; i < size; i++) {
++            var behavior = this.runningBehaviors.get(i);
++            if (behavior.getStatus() == Behavior.Status.RUNNING) {
++                result.add(behavior);
++                if (write != i) {
++                    this.runningBehaviors.set(write, behavior);
++                    this.runningBehaviorIndices.set(write, this.runningBehaviorIndices.getInt(i));
++                }
++                write++;
++            }
++        }
++        if (write < size) {
++            this.runningBehaviors.size(write);
++            this.runningBehaviorIndices.size(write);
+         }
+     }
+     // Leaf end - cache the ordered groups
+@@ -329,6 +403,8 @@ public class Brain<E extends LivingEntity> {
+             this.activeActivities.clear();
+             this.activeActivities.addAll(this.coreActivities);
+             this.activeActivities.add(activity);
++            this.activeBehaviorGroups = null;
++            this.activeActivitiesVersion++;
+         }
+     }
+ 
+@@ -375,6 +451,8 @@ public class Brain<E extends LivingEntity> {
+         final Set<MemoryModuleType<?>> memoriesToEraseWhenStopped
+     ) {
+         this.behaviorGroups = null; // Leaf - an existing priority can gain a new behavior
++        this.activeBehaviorGroups = null;
++        this.runningBehaviorsDirty = true;
+         this.activityRequirements.put(activity, conditions);
+         if (!memoriesToEraseWhenStopped.isEmpty()) {
+             this.activityMemoriesToEraseWhenStopped.put(activity, memoriesToEraseWhenStopped);
+@@ -398,6 +476,10 @@ public class Brain<E extends LivingEntity> {
+     public void removeAllBehaviors() {
+         this.availableBehaviorsByPriority.clear();
+         this.behaviorGroups = null; // Leaf - invalidate cached behavior groups
++        this.activeBehaviorGroups = null;
++        this.runningBehaviors.clear();
++        this.runningBehaviorIndices.clear();
++        this.runningBehaviorsDirty = false;
+     }
+ 
+     public boolean isActive(final Activity activity) {
+@@ -440,18 +522,52 @@ public class Brain<E extends LivingEntity> {
+     private void startEachNonRunningBehavior(final ServerLevel level, final E body) {
+         long time = level.getGameTime();
+ 
+-        // Leaf start - preserve activity changes made by earlier behaviors in this tick.
+-        var groups = this.orderedBehaviors();
+-        for (int i = 0; i < groups.size(); i++) {
+-            var group = groups.get(i);
+-            if (!this.activeActivities.contains(group.activity())) continue;
++        // Lophine start - iterate cached active activity groups with mid-tick fallback and track running behaviors
++        final int startVersion = this.activeActivitiesVersion;
++        var initialGroups = this.orderedBehaviors();
++        var activeGroups = this.activeBehaviorGroups();
++        for (int i = 0, len = activeGroups.size(); i < len; i++) {
++            var group = activeGroups.get(i);
+             var behaviors = group.behaviors();
+-            for (int j = 0; j < behaviors.size(); j++) {
++            final int baseIdx = group.baseBehaviorIndex();
++            for (int j = 0, blen = behaviors.size(); j < blen; j++) {
+                 var behavior = behaviors.get(j);
+-                if (behavior.getStatus() == Behavior.Status.STOPPED) behavior.tryStart(level, body, time);
++                if (behavior.getStatus() == Behavior.Status.STOPPED) {
++                    behavior.tryStart(level, body, time);
++                    if (behavior.getStatus() == Behavior.Status.RUNNING) {
++                        this.trackRunningBehavior(behavior, baseIdx + j);
++                    }
++                }
++                if (this.activeActivitiesVersion != startVersion) {
++                    for (int k = j + 1; k < blen; k++) {
++                        var remBehavior = behaviors.get(k);
++                        if (remBehavior.getStatus() == Behavior.Status.STOPPED) {
++                            remBehavior.tryStart(level, body, time);
++                            if (remBehavior.getStatus() == Behavior.Status.RUNNING) {
++                                this.trackRunningBehavior(remBehavior, baseIdx + k);
++                            }
++                        }
++                    }
++                    for (int g = group.groupIndex() + 1, glen = initialGroups.size(); g < glen; g++) {
++                        var remGroup = initialGroups.get(g);
++                        if (!this.activeActivities.contains(remGroup.activity())) continue;
++                        var remBehaviors = remGroup.behaviors();
++                        final int remBase = remGroup.baseBehaviorIndex();
++                        for (int k = 0, rlen = remBehaviors.size(); k < rlen; k++) {
++                            var remBehavior = remBehaviors.get(k);
++                            if (remBehavior.getStatus() == Behavior.Status.STOPPED) {
++                                remBehavior.tryStart(level, body, time);
++                                if (remBehavior.getStatus() == Behavior.Status.RUNNING) {
++                                    this.trackRunningBehavior(remBehavior, remBase + k);
++                                }
++                            }
++                        }
++                    }
++                    return;
++                }
+             }
+         }
+-        // Leaf end - cache the ordered groups
++        // Lophine end
+     }
+ 
+     private void tickEachRunningBehavior(final ServerLevel level, final E body) {
+diff --git a/net/minecraft/world/entity/ai/behavior/GateBehavior.java b/net/minecraft/world/entity/ai/behavior/GateBehavior.java
+index 3adfb334068d3722329f91011c41d5e59b1956c9..f7e53bc27b1b9737ffb6c2547dae2fca69dce2b6 100644
+--- a/net/minecraft/world/entity/ai/behavior/GateBehavior.java
++++ b/net/minecraft/world/entity/ai/behavior/GateBehavior.java
+@@ -78,23 +78,31 @@ public class GateBehavior<E extends LivingEntity> implements BehaviorControl<E>
+ 
+     @Override
+     public final void tickOrStop(final ServerLevel level, final E body, final long timestamp) {
+-        // Paper start - Perf: Remove streams from hot code
+-        for (final BehaviorControl<? super E> behavior : this.behaviors) {
++        // Lophine start - zero-allocation indexed traversal and single-pass running check
++        final List<ShufflingList.WeightedEntry<BehaviorControl<? super E>>> entries = this.behaviors.entries;
++        boolean anyRunning = false;
++        for (int i = 0, len = entries.size(); i < len; i++) {
++            final BehaviorControl<? super E> behavior = entries.get(i).getData();
+             if (behavior.getStatus() == Behavior.Status.RUNNING) {
+                 behavior.tickOrStop(level, body, timestamp);
++                if (behavior.getStatus() == Behavior.Status.RUNNING) {
++                    anyRunning = true;
++                }
+             }
+         }
+-        // Paper end - Perf: Remove streams from hot code
+-        if (this.behaviors.stream().noneMatch(behavior -> behavior.getStatus() == Behavior.Status.RUNNING)) {
++        if (!anyRunning) {
+             this.doStop(level, body, timestamp);
+         }
++        // Lophine end
+     }
+ 
+     @Override
+     public final void doStop(final ServerLevel level, final E body, final long timestamp) {
+         this.status = Behavior.Status.STOPPED;
+-        // Paper start - Perf: Remove streams from hot code
+-        for (final BehaviorControl<? super E> behavior : this.behaviors) {
++        // Lophine start - zero-allocation indexed traversal
++        final List<ShufflingList.WeightedEntry<BehaviorControl<? super E>>> entries = this.behaviors.entries;
++        for (int i = 0, len = entries.size(); i < len; i++) {
++            final BehaviorControl<? super E> behavior = entries.get(i).getData();
+             if (behavior.getStatus() == Behavior.Status.RUNNING) {
+                 behavior.doStop(level, body, timestamp);
+             }
+@@ -102,7 +110,7 @@ public class GateBehavior<E extends LivingEntity> implements BehaviorControl<E>
+         for (final MemoryModuleType<?> exitErasedMemory : this.exitErasedMemories) {
+             body.getBrain().eraseMemory(exitErasedMemory);
+         }
+-        // Paper end - Perf: Remove streams from hot code
++        // Lophine end
+     }
+ 
+     @Override
+@@ -137,7 +145,9 @@ public class GateBehavior<E extends LivingEntity> implements BehaviorControl<E>
+             public <E extends LivingEntity> void apply(
+                 final ShufflingList<BehaviorControl<? super E>> behaviors, final ServerLevel level, final E body, final long timestamp
+             ) {
+-                for (final BehaviorControl<? super E> behavior : behaviors) {
++                final List<ShufflingList.WeightedEntry<BehaviorControl<? super E>>> entries = behaviors.entries;
++                for (int i = 0, len = entries.size(); i < len; i++) {
++                    final BehaviorControl<? super E> behavior = entries.get(i).getData();
+                     if (behavior.getStatus() == Behavior.Status.STOPPED && behavior.tryStart(level, body, timestamp)) {
+                         break;
+                     }
+@@ -151,7 +161,9 @@ public class GateBehavior<E extends LivingEntity> implements BehaviorControl<E>
+             public <E extends LivingEntity> void apply(
+                 final ShufflingList<BehaviorControl<? super E>> behaviors, final ServerLevel level, final E body, final long timestamp
+             ) {
+-                for (final BehaviorControl<? super E> behavior : behaviors) {
++                final List<ShufflingList.WeightedEntry<BehaviorControl<? super E>>> entries = behaviors.entries;
++                for (int i = 0, len = entries.size(); i < len; i++) {
++                    final BehaviorControl<? super E> behavior = entries.get(i).getData();
+                     if (behavior.getStatus() == Behavior.Status.STOPPED) {
+                         behavior.tryStart(level, body, timestamp);
+                     }
