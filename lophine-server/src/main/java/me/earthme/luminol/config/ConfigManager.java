@@ -253,7 +253,9 @@ public class ConfigManager {
     }
 
     public static void reloadComments() {
-        runForEachConfig(config -> config.reload(false, false));
+        for (ConfigsInstance config : Set.copyOf(configfiles.values())) {
+            config.refreshComments();
+        }
     }
 
     /**

@@ -169,7 +169,7 @@ public class ConfigsInstance implements LuminolConfigsInstance {
      * Run unload tasks for all modules
      */
     public void runUnloadTasks() {
-        for (Object module : allInstanced.keySet()) {
+        for (Object module : Set.copyOf(allInstanced.keySet())) {
             invokeNeedRunMethods(module, EnumRunnableType.ON_UNLOAD, null);
         }
     }
@@ -178,7 +178,10 @@ public class ConfigsInstance implements LuminolConfigsInstance {
      * Finalize configuration loading by calling @NeedRun(ON_LOADED) methods for all modules
      */
     public void finalizeLoadConfig() {
-        for (Map.Entry<Object, Set<Exception>> entry : allInstanced.entrySet()) {
+        // Snapshot before iterating: an ON_LOADED hook may legitimately trigger another reload
+        // of this same instance (e.g. the language config reloads localized comments), which
+        // would otherwise mutate this map while it is being iterated.
+        for (Map.Entry<Object, Set<Exception>> entry : Set.copyOf(allInstanced.entrySet())) {
             invokeNeedRunMethods(entry.getKey(), EnumRunnableType.ON_LOADED, entry.getValue());
         }
         // if the config load with exceptions but allowed, remove exceptions from the map
