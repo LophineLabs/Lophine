@@ -226,7 +226,8 @@ public class ServuxStructuresProtocol implements LeavesProtocol {
         ChunkAccess chunk = world.getChunkIfLoadedImmediately(chunkX, chunkZ);
         if (chunk == null) return;
         chunk.getAllReferences().forEach((structure, starts) -> {
-            if (!starts.isEmpty()) references.computeIfAbsent(structure, ignored -> new LongOpenHashSet()).addAll(starts);
+            if (!starts.isEmpty())
+                references.computeIfAbsent(structure, ignored -> new LongOpenHashSet()).addAll(starts);
         });
     }
 

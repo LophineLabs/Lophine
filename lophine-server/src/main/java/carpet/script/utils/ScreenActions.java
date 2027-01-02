@@ -3,59 +3,38 @@
 package carpet.script.utils;
 
 import carpet.script.CarpetEventServer;
+import carpet.script.exception.InternalExpressionException;
 import carpet.script.external.ScarpetNativeContinuations;
 import carpet.script.external.ScarpetNativeWork;
 import carpet.script.external.ScarpetPlayerInventoryGate;
 import carpet.script.external.ScarpetRuntime;
+import carpet.script.value.*;
 import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.game.ServerboundContainerButtonClickPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
 import net.minecraft.network.protocol.game.ServerboundPlaceRecipePacket;
 import net.minecraft.network.protocol.game.ServerboundSelectTradePacket;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Supplier;
-import carpet.script.exception.InternalExpressionException;
-import carpet.script.value.BooleanValue;
-import carpet.script.value.ListValue;
-import carpet.script.value.MapValue;
-import carpet.script.value.NumericValue;
-import carpet.script.value.ScreenValue;
-import carpet.script.value.StringValue;
-import carpet.script.value.Value;
-import carpet.script.value.ValueConversions;
-import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.AbstractCraftingMenu;
-import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.BeaconMenu;
-import net.minecraft.world.inventory.ContainerInput;
-import net.minecraft.world.inventory.LoomMenu;
-import net.minecraft.world.inventory.MerchantMenu;
-import net.minecraft.world.inventory.RecipeBookMenu;
-import net.minecraft.world.inventory.StonecutterMenu;
+import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.display.RecipeDisplayEntry;
 import net.minecraft.world.item.crafting.display.SlotDisplayContext;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
-public final class ScreenActions
-{
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+
+public final class ScreenActions {
     private static final Map<String, ContainerInput> SLOT_ACTIONS = Map.of(
             "pickup", ContainerInput.PICKUP, "quick_move", ContainerInput.QUICK_MOVE,
             "swap", ContainerInput.SWAP, "clone", ContainerInput.CLONE, "throw", ContainerInput.THROW,
@@ -73,7 +52,8 @@ public final class ScreenActions
         }
     }
 
-    private ScreenActions() {}
+    private ScreenActions() {
+    }
 
     // These hooks report Paper event outcomes only for the current synthetic action.
     public static void cancel(AbstractContainerMenu menu) {
@@ -170,7 +150,8 @@ public final class ScreenActions
                 integer(buttonValue, "button", 0, 40);
         switch (action) {
             case SWAP -> {
-                if (button > 8 && button != 40) throw new InternalExpressionException("'swap' button must be 0..8 or 40 for the offhand");
+                if (button > 8 && button != 40)
+                    throw new InternalExpressionException("'swap' button must be 0..8 or 40 for the offhand");
             }
             case CLONE -> {
                 if (button != 2) throw new InternalExpressionException("'clone' button must be 2");
@@ -178,9 +159,11 @@ public final class ScreenActions
             }
             case QUICK_CRAFT -> {
                 if (button > 2) throw new InternalExpressionException("'quick_craft' button must be 0, 1 or 2");
-                if (!AbstractContainerMenu.isValidQuickcraftType(button, player)) return rejected(screen, "not_allowed");
+                if (!AbstractContainerMenu.isValidQuickcraftType(button, player))
+                    return rejected(screen, "not_allowed");
                 int stage = integer(required(data, "quick_craft_stage"), "quick_craft_stage", 0, 2);
-                if (stage == 1 && slotValue.isNull()) throw new InternalExpressionException("Adding a drag slot requires a slot index");
+                if (stage == 1 && slotValue.isNull())
+                    throw new InternalExpressionException("Adding a drag slot requires a slot index");
                 button = AbstractContainerMenu.getQuickcraftMask(stage, button);
             }
             default -> {
@@ -217,7 +200,8 @@ public final class ScreenActions
             case "select_recipe" -> selectRecipe(screen, string(required(data, "recipe"), "recipe"),
                     data.get(StringValue.of("craft_all")).getBoolean());
             case "select_trade" -> {
-                if (!(menu instanceof MerchantMenu merchant)) throw new InternalExpressionException("'select_trade' requires a merchant menu");
+                if (!(menu instanceof MerchantMenu merchant))
+                    throw new InternalExpressionException("'select_trade' requires a merchant menu");
                 int trade = integer(required(data, "trade"), "trade", 0, merchant.getOffers().size() - 1);
                 var packet = new ServerboundSelectTradePacket(trade);
                 for (var listener : menu.carpetScreenListeners())
@@ -229,9 +213,11 @@ public final class ScreenActions
                 });
             }
             case "rename" -> {
-                if (!(menu instanceof AnvilMenu anvil)) throw new InternalExpressionException("'rename' requires an anvil menu");
+                if (!(menu instanceof AnvilMenu anvil))
+                    throw new InternalExpressionException("'rename' requires an anvil menu");
                 String itemName = string(required(data, "name"), "name");
-                if (itemName.length() > AnvilMenu.MAX_NAME_LENGTH) throw new InternalExpressionException("Anvil name is too long");
+                if (itemName.length() > AnvilMenu.MAX_NAME_LENGTH)
+                    throw new InternalExpressionException("Anvil name is too long");
                 for (var listener : menu.carpetScreenListeners())
                     callbacks.add(() -> listener.onAction(player, name, renameData(itemName)));
                 yield act(screen, callbacks, () -> {
@@ -240,7 +226,8 @@ public final class ScreenActions
                 });
             }
             case "beacon_effects" -> {
-                if (!(menu instanceof BeaconMenu beacon)) throw new InternalExpressionException("'beacon_effects' requires a beacon menu");
+                if (!(menu instanceof BeaconMenu beacon))
+                    throw new InternalExpressionException("'beacon_effects' requires a beacon menu");
                 Optional<Holder<MobEffect>> primary = effect(player, data.get(StringValue.of("primary")));
                 Optional<Holder<MobEffect>> secondary = effect(player, data.get(StringValue.of("secondary")));
                 for (var listener : menu.carpetScreenListeners())
@@ -259,7 +246,8 @@ public final class ScreenActions
         var manager = player.level().getServer().getRecipeManager();
         var id = ResourceKey.create(Registries.RECIPE, InputValidator.identifierOf(name));
         RecipeHolder<?> recipe = manager.byKey(id).orElseThrow(() -> new InternalExpressionException("Unknown recipe: " + name));
-        if (!player.getRecipeBook().contains(id) || !supportsRecipe(menu, recipe.value())) return rejected(screen, "not_allowed");
+        if (!player.getRecipeBook().contains(id) || !supportsRecipe(menu, recipe.value()))
+            return rejected(screen, "not_allowed");
         List<RecipeDisplayEntry> displays = new ArrayList<>();
         manager.listDisplaysForRecipe(id, displays::add);
         if (displays.isEmpty()) return rejected(screen, "not_allowed");
@@ -270,7 +258,8 @@ public final class ScreenActions
             callbacks.add(() -> listener.onSelectRecipe(player, recipe, craftAll));
         var packet = new ServerboundPlaceRecipePacket(menu.containerId, displays.getFirst().id(), craftAll);
         return act(screen, callbacks, () -> {
-            if (manager != player.level().getServer().getRecipeManager() || !player.getRecipeBook().contains(id)) return false;
+            if (manager != player.level().getServer().getRecipeManager() || !player.getRecipeBook().contains(id))
+                return false;
             ScarpetRuntime.runReplaying(packet, () -> player.connection.handlePlaceRecipe(packet));
             return true;
         });
@@ -308,8 +297,7 @@ public final class ScreenActions
                         StringValue.of("result"), ListValue.wrap(recipe.optionDisplay().resolveForStacks(context).stream()
                                 .map(stack -> ValueConversions.of(stack, player.registryAccess()))))));
             }
-        }
-        else if (menu instanceof RecipeBookMenu book) {
+        } else if (menu instanceof RecipeBookMenu book) {
             player.level().getServer().getRecipeManager().getLearnableRecipes().stream()
                     .filter(recipe -> player.getRecipeBook().contains(recipe.id()) && supportsRecipe(book, recipe.value()))
                     .sorted(java.util.Comparator.comparing(recipe -> recipe.id().identifier().toString()))
@@ -319,8 +307,7 @@ public final class ScreenActions
                             StringValue.of("result"), ListValue.wrap(recipe.value().display().stream()
                                     .flatMap(display -> display.result().resolveForStacks(context).stream())
                                     .map(stack -> ValueConversions.of(stack, player.registryAccess())))))));
-        }
-        else {
+        } else {
             throw new InternalExpressionException("'recipes' requires a recipe-book or stonecutter menu");
         }
         return ListValue.wrap(result);
@@ -386,7 +373,8 @@ public final class ScreenActions
     }
 
     private static String string(Value value, String name) {
-        if (!(value instanceof StringValue)) throw new InternalExpressionException("Screen action parameter '" + name + "' must be a string");
+        if (!(value instanceof StringValue))
+            throw new InternalExpressionException("Screen action parameter '" + name + "' must be a string");
         return value.getString();
     }
 

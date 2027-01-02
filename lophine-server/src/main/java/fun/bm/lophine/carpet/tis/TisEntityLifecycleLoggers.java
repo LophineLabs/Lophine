@@ -38,7 +38,8 @@ public final class TisEntityLifecycleLoggers {
 
     private static void logEntity(Entity entity, String option, String event) {
         String logger = entity instanceof ItemEntity ? "item" : entity instanceof ExperienceOrb ? "xporb" : null;
-        if (logger == null || !CarpetLoggerProtocol.hasSubscribers(logger, selected -> accepts(selected, option))) return;
+        if (logger == null || !CarpetLoggerProtocol.hasSubscribers(logger, selected -> accepts(selected, option)))
+            return;
         Component label = entity instanceof ItemEntity item ? item.getItem().getDisplayName()
                 : Component.translatable(entity.getType().getDescriptionId()).append(" (" + ((ExperienceOrb) entity).getValue() + " XP)");
         Component line = Component.literal("[" + logger + "] ").append(label).append(" " + event + " @ ")

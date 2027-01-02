@@ -18,9 +18,9 @@ import fun.bm.lophine.carpet.org.OrgCommandNativeEffects;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.commands.arguments.blocks.BlockPredicateArgument;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -36,7 +36,8 @@ public final class AmsBlockLoaderCommands {
     private static final String HELP_URL = "https://carpet.mcams.club/Commands/";
     private static final String PREFIX = "command.blockChunkloader.";
 
-    private AmsBlockLoaderCommands() {}
+    private AmsBlockLoaderCommands() {
+    }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext access) {
         var root = Commands.literal("blockChunkloader")
@@ -57,7 +58,7 @@ public final class AmsBlockLoaderCommands {
                     .then(Commands.literal("time").then(Commands.argument("time", IntegerArgumentType.integer(1, 300))
                             .executes(context -> edit(context, type, config -> config.time = IntegerArgumentType.getInteger(context, "time")))))
                     .then(Commands.literal("range").then(word("range").suggests((context, builder) ->
-                            SuggestionContext.suggest(AmsBlockLoaderConfig.RANGES, builder))
+                                    SuggestionContext.suggest(AmsBlockLoaderConfig.RANGES, builder))
                             .executes(context -> edit(context, type, config -> config.range = StringArgumentType.getString(context, "range")))))
                     .then(Commands.literal("reset").executes(context -> edit(context, type, config -> {
                         var defaults = new Config();

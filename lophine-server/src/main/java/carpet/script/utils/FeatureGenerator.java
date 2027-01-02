@@ -1,10 +1,9 @@
 package carpet.script.utils;
 
-import carpet.script.value.Value;
-import carpet.script.value.ValueConversions;
-
 import carpet.script.CarpetScriptServer;
 import carpet.script.external.Vanilla;
+import carpet.script.value.Value;
+import carpet.script.value.ValueConversions;
 import com.google.common.collect.ImmutableList;
 import com.mojang.datafixers.util.Pair;
 import net.minecraft.core.*;

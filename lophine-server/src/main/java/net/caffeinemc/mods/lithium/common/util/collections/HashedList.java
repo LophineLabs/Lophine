@@ -20,13 +20,10 @@ package net.caffeinemc.mods.lithium.common.util.collections;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
-import java.util.AbstractList;
-import java.util.Collection;
-import java.util.Iterator;
-import java.util.List;
-import java.util.ListIterator;
-import java.util.function.Function;
 import org.jspecify.annotations.NonNull;
+
+import java.util.*;
+import java.util.function.Function;
 
 /**
  * Wraps a {@link List} and keeps a hash table for O(1) lookups by mapped key.

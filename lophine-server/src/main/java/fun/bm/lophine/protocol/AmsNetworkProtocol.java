@@ -2,10 +2,10 @@
 // AMSP v1 from 75031017 and v2 from bdb2464f / 66b8c3b0.
 package fun.bm.lophine.protocol;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import fun.bm.lophine.carpet.ams.AmsManagementSettings;
 import fun.bm.lophine.carpet.ams.AmsTranslations;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
-import ca.spottedleaf.moonrise.common.util.TickThread;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -244,7 +244,8 @@ public final class AmsNetworkProtocol implements LeavesProtocol {
                 if (wire == Wire.V2 && GeneralCompatConfig.blockHardnessSyncProtocol && connectionClient(connectionPlayer, wire) != null) {
                     BlockPos pos = buffer.readBlockPos();
                     float clientHardness = buffer.readFloat();
-                    if (!buffer.isReadable() && Float.isFinite(clientHardness)) syncPositionHardness(connectionPlayer, pos, clientHardness);
+                    if (!buffer.isReadable() && Float.isFinite(clientHardness))
+                        syncPositionHardness(connectionPlayer, pos, clientHardness);
                 }
             }
             default -> buffer.skipBytes(buffer.readableBytes());
@@ -264,11 +265,13 @@ public final class AmsNetworkProtocol implements LeavesProtocol {
     public static void requestHandshake(ServerPlayer player) {
         Client client = CLIENTS.get(player.getUUID());
         Wire wire = client != null && client.connectionPlayer() == player ? client.wire() : Wire.V2;
-        sendPacket(player, "request_handshake_s2c", wire, (buffer, ignored) -> {});
+        sendPacket(player, "request_handshake_s2c", wire, (buffer, ignored) -> {
+        });
         if (client == null || client.connectionPlayer() != player) {
             var fallback = fun.bm.lophine.carpet.ams.AmsNativeCommandEffects.then(
                     fun.bm.lophine.carpet.ams.AmsNativeCommandEffects.pause(player.carpetSpawnServer(), 1500L), ignored ->
-                            sendPacket(player, "request_handshake_s2c", Wire.V1, (buffer, unused) -> {}));
+                            sendPacket(player, "request_handshake_s2c", Wire.V1, (buffer, unused) -> {
+                            }));
             carpet.script.external.ScarpetNativeWork.record(fallback);
         }
     }
@@ -276,7 +279,8 @@ public final class AmsNetworkProtocol implements LeavesProtocol {
     private static void syncPositionHardness(ServerPlayer player, BlockPos pos, float clientHardness) {
         var actual = fun.bm.lophine.carpet.ams.AmsNativeCommandEffects.owned(player, () -> {
             if (!GeneralCompatConfig.blockHardnessSyncProtocol || connectionClient(player, Wire.V2) == null
-                    || !player.isWithinBlockInteractionRange(pos, 0.0D) || !TickThread.isTickThreadFor(player.level(), pos)) return null;
+                    || !player.isWithinBlockInteractionRange(pos, 0.0D) || !TickThread.isTickThreadFor(player.level(), pos))
+                return null;
             var state = player.level().getBlockStateIfLoaded(pos);
             if (state != null) {
                 float hardness = state.getDestroySpeed(player.level(), pos);
@@ -410,7 +414,7 @@ public final class AmsNetworkProtocol implements LeavesProtocol {
     }
 
     private static java.util.concurrent.CompletableFuture<Void> sendPacket(ServerPlayer player, String packet, Wire handshakeWire,
-                                                                            java.util.function.BiConsumer<FriendlyByteBuf, Wire> data) {
+                                                                           java.util.function.BiConsumer<FriendlyByteBuf, Wire> data) {
         var actual = fun.bm.lophine.carpet.ams.AmsNativeCommandEffects.owned(player, () -> {
             ServerPlayer scheduled = player;
             if (!GeneralCompatConfig.amsNetworkProtocol || scheduled.hasDisconnected()) return (Void) null;

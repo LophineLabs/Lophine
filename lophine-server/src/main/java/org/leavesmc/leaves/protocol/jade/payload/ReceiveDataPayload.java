@@ -17,7 +17,6 @@
 
 package org.leavesmc.leaves.protocol.jade.payload;
 
-import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -29,6 +28,8 @@ import org.jspecify.annotations.Nullable;
 import org.leavesmc.leaves.protocol.core.LeavesCustomPayload;
 import org.leavesmc.leaves.protocol.core.ProtocolUtils;
 import org.leavesmc.leaves.protocol.jade.JadeProtocol;
+
+import java.util.Set;
 
 public record ReceiveDataPayload(CompoundTag tag) implements LeavesCustomPayload {
     private static final int MAX_SIZE = 16 * 1024;

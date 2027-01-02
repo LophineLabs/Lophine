@@ -128,7 +128,9 @@ public final class CullTask {
         return false;
     }
 
-    /** Include up to five ticks of travel, capped at ten blocks in each direction. */
+    /**
+     * Include up to five ticks of travel, capped at ten blocks in each direction.
+     */
     static boolean project(AABB box, Vec3 velocity, Vec3d min, Vec3d max) {
         double dx = Math.clamp(velocity.x * 5.0, -10.0, 10.0);
         double dy = Math.clamp(velocity.y * 5.0, -10.0, 10.0);
@@ -145,11 +147,29 @@ public final class CullTask {
     private enum Uncached implements OcclusionCache {
         INSTANCE;
 
-        @Override public void resetCache() {}
-        @Override public void setVisible(int x, int y, int z) {}
-        @Override public void setHidden(int x, int y, int z) {}
-        @Override public int getState(int x, int y, int z) { return 0; }
-        @Override public void setLastHidden() {}
-        @Override public void setLastVisible() {}
+        @Override
+        public void resetCache() {
+        }
+
+        @Override
+        public void setVisible(int x, int y, int z) {
+        }
+
+        @Override
+        public void setHidden(int x, int y, int z) {
+        }
+
+        @Override
+        public int getState(int x, int y, int z) {
+            return 0;
+        }
+
+        @Override
+        public void setLastHidden() {
+        }
+
+        @Override
+        public void setLastVisible() {
+        }
     }
 }

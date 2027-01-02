@@ -20,7 +20,8 @@ import java.util.List;
 import java.util.Set;
 
 public final class OrgFinderByNameProtocol {
-    private OrgFinderByNameProtocol() {}
+    private OrgFinderByNameProtocol() {
+    }
 
     record Request(String type, String name, int range, List<Identifier> ids) {
     }

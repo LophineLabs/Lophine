@@ -10,9 +10,9 @@ import net.minecraft.core.registries.Registries;
 
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
-import static net.minecraft.commands.suggestions.SuggestionContext.suggest;
 import static net.minecraft.commands.arguments.ResourceArgument.getSummonableEntityType;
 import static net.minecraft.commands.arguments.ResourceArgument.resource;
+import static net.minecraft.commands.suggestions.SuggestionContext.suggest;
 
 public class CarpetMobAICommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, final CommandBuildContext commandBuildContext) {

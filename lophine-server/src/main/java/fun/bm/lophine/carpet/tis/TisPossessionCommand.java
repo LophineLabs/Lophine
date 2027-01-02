@@ -80,6 +80,7 @@ public final class TisPossessionCommand {
             source.sendFailure(message("error.target_must_be_fake", "The target must be an online Carpet fake player"));
             return 0;
         }
-        return TisCommandContinuations.complete(source, 1, () -> TisPossession.attach(source, account, fake), null, () -> {});
+        return TisCommandContinuations.complete(source, 1, () -> TisPossession.attach(source, account, fake), null, () -> {
+        });
     }
 }

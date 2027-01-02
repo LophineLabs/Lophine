@@ -3,7 +3,9 @@ package carpet.script.external;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.exception.InternalExpressionException;
+import carpet.script.utils.Tracer;
 import carpet.script.value.*;
+import fun.bm.lophine.carpet.CarpetRegionLease;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -20,8 +22,6 @@ import net.minecraft.world.phys.shapes.EntityCollisionContext;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import carpet.script.utils.Tracer;
-import fun.bm.lophine.carpet.CarpetRegionLease;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -87,7 +87,8 @@ public final class ScarpetTrace {
 
     record AimRequest(Value target, double reach, Vec3 preferred) {
         static AimRequest parse(Value argument) {
-            if (argument == null) throw new InternalExpressionException("'aim_target' requires a positioned block or an entity");
+            if (argument == null)
+                throw new InternalExpressionException("'aim_target' requires a positioned block or an entity");
             List<Value> args = argument instanceof ListValue list ? list.getItems() : List.of(argument);
             if (args.isEmpty() || args.size() > 3)
                 throw new InternalExpressionException("'aim_target' expects a target, optional reach and optional preferred point");
@@ -113,7 +114,8 @@ public final class ScarpetTrace {
         }
     }
 
-    private record AimBounds(ServerLevel world, Vec3 eye, AABB box) {}
+    private record AimBounds(ServerLevel world, Vec3 eye, AABB box) {
+    }
 
     public static Value aim(Entity source, Value argument) {
         AimRequest request = AimRequest.parse(argument);

@@ -142,9 +142,11 @@ public final class CarpetRuleRegistry {
                          "violentNetherPortalCreation",
                          "noteBlockChunkLoader", "pistonBlockChunkLoader", "fakePlayerKeepInventoryCondition",
                          "openPlayerInventory", "amsUpdateSuppressionCrashFix", "blueSkullController",
-                         "itemAntiExplosion", "channelingIgnoreConditions", "renewableCoral", "thickFungusGrowth", "redstoneDustRandomUpdateOrder",
+                         "itemAntiExplosion", "channelingIgnoreConditions", "renewableCoral", "thickFungusGrowth",
+                         "redstoneDustRandomUpdateOrder",
                          "chainStone",
-                         "forceOpenContainer", "carpetCommandPermissionLevel", "recordServerCommand", "microTimingDyeMarker",
+                         "forceOpenContainer", "carpetCommandPermissionLevel", "recordServerCommand",
+                         "microTimingDyeMarker",
                          "microTimingTarget", "microTimingTickDivision" -> lower;
                     default ->
                             enumValue || upstream.project().equals("Carpet Org Addition") || (this.name.startsWith("command") || this.name.startsWith("playerCommand") || this.name.equals("loggerMovement") || this.name.equals("fakePlayerRemoteSpawning")) && Set.of("true", "false", "ops", "0", "1", "2", "3", "4").contains(lower) ? lower : text;
@@ -176,7 +178,8 @@ public final class CarpetRuleRegistry {
             case "recordServerCommand" -> Set.of("false", "all", "only_player");
             case "carpetCommandPermissionLevel" -> Set.of("ops", "2", "4");
             case "commandDistance", "commandLog", "commandRemoveEntity", "commandSleep", "commandRefresh",
-                 "commandRaycast", "commandPossession", "fillCommandModeEnhance", "commandPlayerChunkLoadController", "commandHere",
+                 "commandRaycast", "commandPossession", "fillCommandModeEnhance", "commandPlayerChunkLoadController",
+                 "commandHere",
                  "commandWhere", "commandGoto", "commandGetPlayerSkull", "commandGetHeldItemID",
                  "commandGetSaveSize", "commandGetSystemInfo", "commandKillMe", "commandRuleSearch", "commandSpectator",
                  "commandCreeper",

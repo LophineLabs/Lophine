@@ -26,7 +26,8 @@ public final class ScarpetExplosionPackets {
 
     private static final long REMOTE_PACKET_TIMEOUT_MILLIS = 5_000L;
 
-    private record Packet(ServerLevel world, Vec3 center, float radius, int count, double range, double rangeSquared, boolean audible,
+    private record Packet(ServerLevel world, Vec3 center, float radius, int count, double range, double rangeSquared,
+                          boolean audible,
                           ParticleOptions particle, Holder<SoundEvent> sound,
                           WeightedList<ExplosionParticleInfo> blockParticles) {
     }

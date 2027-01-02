@@ -186,7 +186,8 @@ public final class TisSpeedTestCommand {
 
     private static void tell(CommandSourceStack source, Component message, boolean actionBar) {
         ServerPlayer recipient = source.getPlayer();
-        if (recipient == null) source.sendSuccess(() -> TisTranslations.translateText(message, TisTranslations.serverLanguage()), false);
+        if (recipient == null)
+            source.sendSuccess(() -> TisTranslations.translateText(message, TisTranslations.serverLanguage()), false);
         else recipient.getBukkitEntity().taskScheduler.schedule(entity -> ((ServerPlayer) entity)
                 .sendSystemMessage(message, actionBar), null, 1L);
     }

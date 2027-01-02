@@ -42,7 +42,9 @@ final class PossessionSync {
                 player.createCommonSpawnInfo(level), server.usesAuthentication(), server.enforceSecureProfile());
     }
 
-    /** Runs only on the recipient body's region, following PlayerList's play initialization order. */
+    /**
+     * Runs only on the recipient body's region, following PlayerList's play initialization order.
+     */
     static void resend(MinecraftServer server, ServerPlayer player, LevelBasedPermissionSet permissions) {
         var connection = player.connection;
         var level = player.level();

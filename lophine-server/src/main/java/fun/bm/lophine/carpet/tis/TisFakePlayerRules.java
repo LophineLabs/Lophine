@@ -4,8 +4,8 @@ package fun.bm.lophine.carpet.tis;
 
 import fun.bm.lophine.carpet.CarpetCommandPermissions;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;

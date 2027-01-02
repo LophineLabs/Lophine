@@ -125,7 +125,8 @@ final class TisLifetimeRecorder {
         }
         if (current.thread.isAlive()) {
             LOGGER.warn("Lifetime recorder is still flushing {} ({} queued records)", current.path, current.queue.size());
-            if (source != null) TisRaycastCommand.feedback(source, "Lifetime recorder is still flushing queued records");
+            if (source != null)
+                TisRaycastCommand.feedback(source, "Lifetime recorder is still flushing queued records");
             return;
         }
         if (source != null) TisRaycastCommand.feedback(source, "Lifetime recording stopped: " + current.records.get()

@@ -37,7 +37,8 @@ public final class ScarpetNativeContinuations {
     private static final WeakIdentityMap<ServerPlayerGameMode, Map<Operation, CompletableFuture<Boolean>>> BLOCK_RESULTS = new WeakIdentityMap<>();
     private static final WeakIdentityMap<ServerPlayerGameMode, Map<Operation, CompletableFuture<Boolean>>> PAUSED_BLOCK_RESULTS = new WeakIdentityMap<>();
 
-    private record MenuSnapshot(AbstractContainerMenu menu, long generation, int state, List<ItemStack> slots, ItemStack carried) {
+    private record MenuSnapshot(AbstractContainerMenu menu, long generation, int state, List<ItemStack> slots,
+                                ItemStack carried) {
         static MenuSnapshot capture(ServerPlayer player) {
             AbstractContainerMenu menu = player.containerMenu;
             return new MenuSnapshot(menu, player.carpetMenuGeneration(), menu.getStateId(), menu.slots.stream().map(slot -> slot.getItem().copy()).toList(), menu.getCarried().copy());
@@ -62,7 +63,8 @@ public final class ScarpetNativeContinuations {
     public static boolean menuAction(ServerGamePacketListenerImpl connection, Object packet, String action,
                                      Supplier<Map<carpet.script.value.Value, carpet.script.value.Value>> data, Runnable replay) {
         ServerPlayer player = connection.player;
-        if (ScarpetRuntime.isReplaying(packet) || player.isSpectator() || !player.containerMenu.stillValidWithApi(player)) return false;
+        if (ScarpetRuntime.isReplaying(packet) || player.isSpectator() || !player.containerMenu.stillValidWithApi(player))
+            return false;
         var listeners = player.containerMenu.carpetScreenListeners();
         if (listeners.isEmpty()) return false;
         var args = data.get();

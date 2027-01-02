@@ -1,7 +1,7 @@
 package fun.bm.lophine.carpet;
 
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.CommandSourceStack;
 
 import java.util.Locale;
 
