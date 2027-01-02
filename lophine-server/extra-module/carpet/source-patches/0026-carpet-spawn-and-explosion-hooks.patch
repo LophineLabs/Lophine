@@ -1,11 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Lophine Local Build <local-build@localhost>
-Date: Fri, 18 Dec 2026 18:30:00 +0800
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Sat, 2 Jan 2027 20:53:38 +0800
 Subject: [PATCH] carpet-spawn-and-explosion-hooks
 
-Scope spawn tracking to Folia region ticks and preserve Paper's spawn budget.
-Keep the per-explosion ray cache, plugin events and entity knockback path.
-Fold the existing primer motion rules into the native TNT mixin.
 
 diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
 index 327e113bcdbe6a6058e335b2ee06a8f3bcdd5470..dd58ba6c8dffb58caee078d2a880ffc0fe11ba59 100644
@@ -13,47 +10,47 @@ index 327e113bcdbe6a6058e335b2ee06a8f3bcdd5470..dd58ba6c8dffb58caee078d2a880ffc0
 +++ b/src/main/java/carpet/CarpetSettings.java
 @@ -227,7 +227,7 @@ public class CarpetSettings
      public static volatile int shulkerBoxStackSize = 1; // Referenced from Carpet extra
-
+ 
      @Rule( desc = "Explosions won't destroy blocks", category = {CREATIVE, TNT} )
 -    public static boolean explosionNoBlockDamage = false;
 +    public static volatile boolean explosionNoBlockDamage = false;
-
+ 
      @Rule( desc = "Experience will drop from all experience barring blocks with any explosion type", category = {SURVIVAL, FEATURE})
      public static boolean xpFromExplosions = false;
 @@ -236,7 +236,7 @@ public class CarpetSettings
      public static volatile boolean tntPrimerMomentumRemoved = false;
-
+ 
      @Rule( desc = "TNT causes less lag when exploding in the same spot and in liquids", category = TNT)
 -    public static boolean optimizedTNT = false;
 +    public static volatile boolean optimizedTNT = false;
-
+ 
      private static class CheckOptimizedTntEnabledValidator<T> extends Validator<T>
      {
 @@ -253,7 +253,7 @@ public class CarpetSettings
-
+ 
      @Rule( desc = "Sets the tnt random explosion range to a fixed value", category = TNT, options = "-1", strict = false,
              validate = {CheckOptimizedTntEnabledValidator.class, TNTRandomRangeValidator.class}, extra = "Set to -1 for default behavior")
 -    public static double tntRandomRange = -1;
 +    public static volatile double tntRandomRange = -1;
-
+ 
      private static class TNTRandomRangeValidator extends Validator<Double> {
          @Override
 @@ -284,7 +284,7 @@ public class CarpetSettings
      }
-
+ 
      @Rule( desc = "Merges stationary primed TNT entities", category = TNT )
 -    public static boolean mergeTNT = false;
 +    public static volatile boolean mergeTNT = false;
-
+ 
      @Rule(
              desc = "Lag optimizations for redstone dust",
 @@ -836,7 +836,7 @@ public class CarpetSettings
      public static volatile boolean placementRotationFix = false;
-
+ 
      @Rule(desc = "Spawning requires much less CPU and Memory", category = OPTIMIZATION)
 -    public static boolean lagFreeSpawning = false;
 +    public static volatile boolean lagFreeSpawning = false;
-
+ 
      @Rule(
              desc = "Increases for testing purposes number of blue skulls shot by the wither",
 diff --git a/src/main/java/carpet/commands/SpawnCommand.java b/src/main/java/carpet/commands/SpawnCommand.java
@@ -61,7 +58,7 @@ index 97a28781cf179519534e67469e7ea8a92177d967..9486a087ffc58cc6984c35e8caa01909
 --- a/src/main/java/carpet/commands/SpawnCommand.java
 +++ b/src/main/java/carpet/commands/SpawnCommand.java
 @@ -213,10 +213,7 @@ public class SpawnCommand
-
+ 
      private static int resetSpawnRates(CommandSourceStack source)
      {
 -        for (MobCategory s: SpawnReporter.spawn_tries.keySet())
@@ -70,7 +67,7 @@ index 97a28781cf179519534e67469e7ea8a92177d967..9486a087ffc58cc6984c35e8caa01909
 -        }
 +        SpawnReporter.setRounds(null, 1); // Lophine - publish all round counts together
          Messenger.m(source, "gi Spawn rates brought to 1 round per tick for all groups.");
-
+ 
          return 1;
 @@ -225,7 +222,7 @@ public class SpawnCommand
      private static int setSpawnRates(CommandSourceStack source, String mobtype, int rounds) throws CommandSyntaxException
@@ -86,15 +83,15 @@ index a10c22e8f0eaa258e98cf1a4e247d195eb0b9c51..112b7325ad6553ed41bc29c39bffb0aa
 --- a/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java
 +++ b/src/main/java/carpet/logging/logHelpers/ExplosionLogHelper.java
 @@ -32,7 +32,6 @@ public class ExplosionLogHelper
-
+ 
      private static long lastGametime = 0;
      private static int explosionCountInCurrentGT = 0;
 -    private static boolean newTick;
-
+ 
      public ExplosionLogHelper(double x, double y, double z, float power, boolean createFire, Explosion.BlockInteraction blockDestructionType, RegistryAccess regs) {
          this.power = power;
 @@ -49,24 +48,28 @@ public class ExplosionLogHelper
-
+ 
      public void onExplosionDone(long gametime)
      {
 -        newTick = false;
@@ -178,7 +175,7 @@ index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629
 +import ca.spottedleaf.moonrise.patches.collisions.ExplosionBlockCache;
 +import org.spongepowered.asm.mixin.Unique;
 +import java.util.ArrayList;
-
+ 
 -
 -import carpet.helpers.OptimizedExplosion;
  import carpet.CarpetSettings;
@@ -198,7 +195,7 @@ index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629
  import org.spongepowered.asm.mixin.injection.Inject;
 -import org.spongepowered.asm.mixin.injection.Redirect;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
+ 
  import net.minecraft.core.BlockPos;
 @@ -26,13 +28,10 @@ import net.minecraft.world.damagesource.DamageSource;
  import net.minecraft.world.entity.Entity;
@@ -208,16 +205,16 @@ index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629
 -import net.minecraft.world.level.block.state.BlockState;
  import net.minecraft.world.phys.Vec3;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
+ 
  import java.util.List;
 -import java.util.Optional;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
  @Mixin(value = ServerExplosion.class)
 @@ -44,38 +43,44 @@ public abstract class Explosion_optimizedTntMixin
-
+ 
      private ExplosionLogHelper eLogger;
-
+ 
 -    @Inject(method = "calculateExplodedPositions", at = @At("HEAD"),
 -            cancellable = true)
 -    private void calculateExplodedPositionsCM(final CallbackInfoReturnable<List<BlockPos>> cir)
@@ -239,7 +236,7 @@ index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629
 +        if (CarpetSettings.explosionNoBlockDamage)
 +            cir.setReturnValue(new ArrayList<>());
      }
-
+ 
 -    @Inject(method = "interactWithBlocks", at = @At("HEAD"))
 -    private void interactWithBlocksCM(final List<BlockPos> list, final CallbackInfo ci)
 +    @Inject(method = "calculateExplodedPositions", cancellable = true,
@@ -259,7 +256,7 @@ index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629
 +        if (carpet$optimized && origin.resistance >= radius * (0.7F + maxRoll * 0.6F))
 +            cir.setReturnValue(new ArrayList<>());
      }
-
+ 
 -    //optional due to Overwrite in Lithium
 -    //should kill most checks if no block damage is requested
 -    @Redirect(method = "calculateExplodedPositions", require = 0, at = @At(value = "INVOKE",
@@ -282,12 +279,12 @@ index cdecc5cdbcbba6e9ef475509afdbc8646a9442b2..fce3953b35e36b0d2f6df9f7b3733629
 +            eLogger.onExplosionDone(level.getGameTime());
 +        }
      }
-
+ 
      @Inject(method = "<init>",
 @@ -88,13 +93,11 @@ public abstract class Explosion_optimizedTntMixin
          }
      }
-
+ 
 -    @Redirect(method = "hurtEntities",
 -            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;pushFromExplosion(Lnet/minecraft/world/phys/Vec3;)V"))
 -    private void setVelocityAndUpdateLogging(Entity entity, Vec3 velocity)
@@ -316,7 +313,7 @@ index d15fe0d75d77b0ebfb81467cf44596cbc3a84580..170ae30c28e19facf61bffbc27d823ce
 +import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 +import net.minecraft.core.BlockPos;
 +import org.spongepowered.asm.mixin.Unique;
-
+ 
  import net.minecraft.world.level.ServerExplosion;
  import org.jetbrains.annotations.Nullable;
 @@ -9,7 +13,6 @@ import org.spongepowered.asm.mixin.Mixin;
@@ -324,7 +321,7 @@ index d15fe0d75d77b0ebfb81467cf44596cbc3a84580..170ae30c28e19facf61bffbc27d823ce
  import org.spongepowered.asm.mixin.injection.At;
  import org.spongepowered.asm.mixin.injection.Inject;
 -import org.spongepowered.asm.mixin.injection.Redirect;
-
+ 
  import java.util.ArrayList;
  import java.util.List;
 @@ -19,7 +22,6 @@ import net.minecraft.world.entity.LivingEntity;
@@ -332,17 +329,17 @@ index d15fe0d75d77b0ebfb81467cf44596cbc3a84580..170ae30c28e19facf61bffbc27d823ce
  import net.minecraft.world.phys.Vec3;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 -import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
-
+ 
  import static carpet.script.CarpetEventServer.Event.EXPLOSION_OUTCOME;
-
+ 
 @@ -36,27 +38,40 @@ public abstract class Explosion_scarpetEventMixin
-
+ 
      @Shadow /*@Nullable*/ public abstract /*@Nullable*/ LivingEntity getIndirectSourceEntity();
-
+ 
 -    private List<Entity> affectedEntities = new ArrayList<>();
 +    // Lophine - publish the Bukkit-filtered list before destruction. Cancelled events return earlier.
 +    @Unique private List<Entity> affectedEntities;
-
+ 
      @Inject(method = "explode", at = @At("HEAD"))
      private void explodeCM(CallbackInfoReturnable<Integer> cir)
      {
@@ -363,7 +360,7 @@ index d15fe0d75d77b0ebfb81467cf44596cbc3a84580..170ae30c28e19facf61bffbc27d823ce
 +    {
 +        carpet$publishOutcome(blocks);
      }
-
+ 
 -    @Redirect(method = "hurtEntities", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;onExplosionHit(Lnet/minecraft/world/entity/Entity;)V"))
 -    private void onEntityHit(Entity instance, Entity entity)
 +    @Inject(method = "explode", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/ServerExplosion;hurtEntities()V", shift = At.Shift.AFTER))
@@ -374,7 +371,7 @@ index d15fe0d75d77b0ebfb81467cf44596cbc3a84580..170ae30c28e19facf61bffbc27d823ce
 +        if (blockInteraction == Explosion.BlockInteraction.KEEP)
 +            carpet$publishOutcome(List.of());
      }
-
+ 
 -    @Inject(method = "explode", locals = LocalCapture.CAPTURE_FAILHARD, at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/ServerExplosion;hurtEntities()V", shift = At.Shift.AFTER))
 -    private void onExplosionDone(CallbackInfoReturnable<Integer> cir, List list)
 +    @Unique
@@ -404,7 +401,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 +import java.util.function.Consumer;
 +import org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason;
 +import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
+ 
  import carpet.CarpetSettings;
 -import carpet.fakes.LevelInterface;
  import carpet.utils.SpawnReporter;
@@ -419,7 +416,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
  import org.spongepowered.asm.mixin.injection.Inject;
 -import org.spongepowered.asm.mixin.injection.Redirect;
 -import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
+ 
 -import java.util.List;
 -import java.util.Map;
  import net.minecraft.core.BlockPos;
@@ -445,7 +442,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
  import net.minecraft.world.phys.AABB;
 -import net.minecraft.world.phys.shapes.Shapes;
 -import net.minecraft.world.phys.shapes.VoxelShape;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
  @Mixin(NaturalSpawner.class)
  public class NaturalSpawnerMixin
@@ -455,7 +452,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 -    @Shadow @Final private static MobCategory[] SPAWNING_CATEGORIES;
 +    // Lophine - only the Paper overload takes a spawn budget and a per-player tracker.
 +    private static final String SPAWN = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;ILjava/util/function/Consumer;)V";
-
+ 
 -    @WrapOperation(method = "isValidSpawnPostitionForType",
 -                   at = @At(
 -            value = "INVOKE",
@@ -543,7 +540,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 -        return true;
 +        return CarpetSettings.lagFreeSpawning ? LagFreeSpawningHelper.hasNoCollision(level, box) : original.call(level, box);
      }
-
+ 
 -    @Redirect(method = "getMobForSpawn", at = @At(
 -            value = "INVOKE",
 -            target = "Lnet/minecraft/world/entity/EntityType;create(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/EntitySpawnReason;)Lnet/minecraft/world/entity/Entity;"
@@ -565,7 +562,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 -        return entityType.create(world_1, entitySpawnReason);
 +            cir.setReturnValue(LagFreeSpawningHelper.getOrCreateMob(level, type));
      }
-
+ 
 -    @Redirect(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(
 -            value = "INVOKE",
 -            target = "Lnet/minecraft/server/level/ServerLevel;addFreshEntityWithPassengers(Lnet/minecraft/world/entity/Entity;)V"
@@ -592,7 +589,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 -            //world.spawnEntity(entity_1);
 +        return CarpetSettings.lagFreeSpawning ? LagFreeSpawningHelper.limitDistanceSq(category, distance) : distance;
      }
-
+ 
 -    @Redirect(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(
 -            value = "INVOKE",
 -            target = "Lnet/minecraft/world/entity/Mob;finalizeSpawn(Lnet/minecraft/world/level/ServerLevelAccessor;Lnet/minecraft/world/DifficultyInstance;Lnet/minecraft/world/entity/EntitySpawnReason;Lnet/minecraft/world/entity/SpawnGroupData;)Lnet/minecraft/world/entity/SpawnGroupData;"
@@ -610,7 +607,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 +        mock.set(SpawnReporter.mockSpawns);
 +        return mock.get() ? null : original.call(mob, world, difficulty, reason, group);
      }
-
+ 
 -    @Redirect(method = "spawnCategoryForPosition(Lnet/minecraft/world/entity/MobCategory;Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/level/chunk/ChunkAccess;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/NaturalSpawner$SpawnPredicate;Lnet/minecraft/world/level/NaturalSpawner$AfterSpawnCallback;)V", at = @At(
 -            value = "INVOKE",
 -            target = "Lnet/minecraft/world/entity/player/Player;distanceToSqr(DDD)D"
@@ -629,7 +626,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 +        if (SpawnReporter.trackingSpawns() && (mock.get() || (entity.valid && !entity.isRemoved())))
 +            SpawnReporter.registerSpawn((Mob) entity, category, entity.blockPosition());
      }
-
+ 
 -
 -
 -    ////
@@ -651,7 +648,7 @@ index bbb82eb4a99d66dc25159b2d6e8ab64e8c0457a5..3365bc25daae9bf792df411c0c85a648
 -        }
 +        if (!mock.get()) original.call(tracker, mob);
      }
-
+ 
 -    // shrug - why no inject, no idea. need to inject twice more. Will check with the names next week
 -/*
 -    @Redirect(method = "spawn", at = @At(
@@ -777,7 +774,7 @@ index 09bbb812f88cfcdf4c363a0bf04aee9f57bd2827..df533a75fc60f51ca26c1f437170f77e
 +import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 +import ca.spottedleaf.moonrise.common.util.TickThread;
 +import net.minecraft.server.level.ServerLevel;
-
+ 
  import carpet.fakes.TntEntityInterface;
  import carpet.CarpetSettings;
 @@ -15,7 +18,6 @@ import net.minecraft.world.entity.Entity;
@@ -787,11 +784,11 @@ index 09bbb812f88cfcdf4c363a0bf04aee9f57bd2827..df533a75fc60f51ca26c1f437170f77e
 -import net.minecraft.world.level.Explosion;
  import net.minecraft.world.level.Level;
  import net.minecraft.world.phys.Vec3;
-
+ 
 @@ -34,13 +36,16 @@ public abstract class PrimedTntMixin extends Entity implements TntEntityInterfac
          super(entityType_1, world_1);
      }
-
+ 
 -
      @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/LivingEntity;)V",
                  at = @At("RETURN"))
@@ -806,12 +803,12 @@ index 09bbb812f88cfcdf4c363a0bf04aee9f57bd2827..df533a75fc60f51ca26c1f437170f77e
 +        else if (angle != -1.0D)
 +            setDeltaMovement(-Math.sin(angle) * 0.02D, 0.2D, -Math.cos(angle) * 0.02D);
      }
-
+ 
      @Inject(method = "<init>(Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V", at = @At("RETURN"))
 @@ -61,47 +66,42 @@ public abstract class PrimedTntMixin extends Entity implements TntEntityInterfac
          }
      }
-
+ 
 -
 -    @Inject(method = "<init>(Lnet/minecraft/world/level/Level;DDDLnet/minecraft/world/entity/LivingEntity;)V",
 -            at = @At(value = "RETURN"))
@@ -828,7 +825,7 @@ index 09bbb812f88cfcdf4c363a0bf04aee9f57bd2827..df533a75fc60f51ca26c1f437170f77e
 +        for (int i = 0; i < charges && !tnt.isRemoved(); i++)
 +            original.call(tnt);
      }
-
+ 
 -    @Inject(method = "explode", at = @At(value = "HEAD"))
 +    @Inject(method = "explode", at = @At(value = "INVOKE", target = "Lorg/bukkit/event/entity/ExplosionPrimeEvent;getRadius()F"))
      private void onExplode(CallbackInfo ci)
@@ -845,7 +842,7 @@ index 09bbb812f88cfcdf4c363a0bf04aee9f57bd2827..df533a75fc60f51ca26c1f437170f77e
 +        if (LoggerRegistry.__tnt && logHelper != null && logHelper.initialized)
 +            logHelper.onExploded(getX(), getY(), getZ(), level().getGameTime());
      }
-
+ 
 -    @Inject(method = "tick", at = @At(value = "INVOKE",
 -                                        target = "Lnet/minecraft/world/entity/item/PrimedTnt;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V",
 -                                        ordinal = 1))
@@ -886,7 +883,7 @@ index d55464a3de3165a2a110881f045e8a9e0bb4f5bc..d77660892337fb077adfaf6992a776c9
 +import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 +import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 +import net.minecraft.util.profiling.ProfilerFiller;
-
+ 
  import carpet.utils.SpawnReporter;
 -import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 -import org.apache.commons.lang3.tuple.Pair;
@@ -897,7 +894,7 @@ index d55464a3de3165a2a110881f045e8a9e0bb4f5bc..d77660892337fb077adfaf6992a776c9
 -import org.spongepowered.asm.mixin.injection.Inject;
 -import org.spongepowered.asm.mixin.injection.Redirect;
 -import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
+ 
 -import java.util.HashSet;
 -import net.minecraft.resources.ResourceKey;
  import net.minecraft.server.level.DistanceManager;
@@ -906,13 +903,13 @@ index d55464a3de3165a2a110881f045e8a9e0bb4f5bc..d77660892337fb077adfaf6992a776c9
 -import net.minecraft.world.entity.MobCategory;
 -import net.minecraft.world.level.Level;
 -import net.minecraft.world.level.storage.LevelData;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
  @Mixin(ServerChunkCache.class)
 @@ -28,77 +21,29 @@ public abstract class ServerChunkCacheMixin
  {
      @Shadow @Final private ServerLevel level;
-
+ 
 -    @Shadow @Final private DistanceManager distanceManager;
 -
 -    @Redirect(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At(
@@ -954,7 +951,7 @@ index d55464a3de3165a2a110881f045e8a9e0bb4f5bc..d77660892337fb077adfaf6992a776c9
          }
 -        return j;
      }
-
+ 
 -
 -    @Inject(method = "tickChunks(Lnet/minecraft/util/profiling/ProfilerFiller;)V", at = @At("RETURN"))
 -    private void onFinishSpawnWorldCycle(CallbackInfo ci)
@@ -1011,23 +1008,23 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
 --- a/src/main/java/carpet/utils/SpawnReporter.java
 +++ b/src/main/java/carpet/utils/SpawnReporter.java
 @@ -46,19 +46,20 @@ import static net.minecraft.world.entity.MobCategory.*;
-
+ 
  import java.util.ArrayList;
  import java.util.HashMap;
 -import java.util.HashSet;
 +import java.util.EnumMap;
 +import io.papermc.paper.threadedregions.RegionizedServer;
  import java.util.List;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
  public class SpawnReporter
  {
      private static final MobCategory[] CACHED_MOBCATEGORY_VALUES = MobCategory.values();
 -    public static boolean mockSpawns = false;
 +    public static volatile boolean mockSpawns = false;
-
+ 
      public static final HashMap<ResourceKey<Level>, Integer> chunkCounts = new HashMap<>();
-
+ 
      public static final HashMap<Pair<ResourceKey<Level>, MobCategory>, Object2LongOpenHashMap<EntityType<?>>> spawn_stats = new HashMap<>();
 -    public static double mobcap_exponent = 0.0D;
 +    public static volatile double mobcap_exponent = 0.0D;
@@ -1040,7 +1037,7 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
      public static final HashMap<Pair<ResourceKey<Level>, MobCategory>, EvictingQueue<Pair<EntityType<?>, BlockPos>>> spawned_mobs = new HashMap<>();
 -    public static final HashMap<MobCategory, Integer> spawn_tries = new HashMap<>();
 +    public static volatile HashMap<MobCategory, Integer> spawn_tries = new HashMap<>();
-
+ 
 -    private static int spawnTrackingStartTime = 0;
 -    private static BoundingBox trackedSpawningArea = null;
 +    private static volatile long spawnTrackingStartTime = 0;
@@ -1051,7 +1048,7 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
 +    // Lophine - accumulate on the region thread and merge once per tracked cycle.
 +    private static volatile long generation;
 +    private static final ThreadLocal<Cycle> currentCycle = new ThreadLocal<>();
-
+ 
 -    public static void registerSpawn(Mob mob, MobCategory cat, BlockPos pos)
 +    private static final class Cycle {
 +        final long session = generation;
@@ -1148,7 +1145,7 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
          }
 -        local_spawns.addTo(cat, 1);
      }
-
+ 
      public static final int MAGIC_NUMBER = (int)Math.pow(17.0D, 2.0D);
 @@ -107,8 +177,8 @@ public class SpawnReporter
          if (multiline)
@@ -1195,7 +1192,7 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
 @@ -269,13 +339,11 @@ public class SpawnReporter
          mockSpawns = false;
      }
-
+ 
 -    public static void resetSpawnStats(MinecraftServer server, boolean full)
 +    public static synchronized void resetSpawnStats(MinecraftServer server, boolean full)
      {
@@ -1213,7 +1210,7 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
 @@ -303,13 +371,13 @@ public class SpawnReporter
          return spawnTrackingStartTime != 0L;
      }
-
+ 
 -    public static void startTracking(MinecraftServer server, BoundingBox trackedArea) {
 +    public static synchronized void startTracking(MinecraftServer server, BoundingBox trackedArea) {
          resetSpawnStats(server, false);
@@ -1221,7 +1218,7 @@ index 9d42a5b60e61e43fcbfb613f1fdf64f9497ae105..202770da44d3ed799daebcf9f6da0b05
 +        spawnTrackingStartTime = Math.max(1L, RegionizedServer.getGlobalTickData().getCurrentTick());
          trackedSpawningArea = trackedArea;
      }
-
+ 
 -    public static void stopTracking(MinecraftServer server) {
 +    public static synchronized void stopTracking(MinecraftServer server) {
          resetSpawnStats(server, false);

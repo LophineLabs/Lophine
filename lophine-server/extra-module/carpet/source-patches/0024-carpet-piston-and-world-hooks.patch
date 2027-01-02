@@ -1,10 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Lophine Local Build <local-build@localhost>
-Date: Thu, 17 Dec 2026 16:53:00 +0800
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Sat, 2 Jan 2027 20:53:31 +0800
 Subject: [PATCH] carpet-piston-and-world-hooks
 
-Preserve Paper drop and spawn handling, per-block sculk range and Folia
-ownership checks. Use the admitted state for chain support checks.
 
 diff --git a/src/main/java/carpet/CarpetSettings.java b/src/main/java/carpet/CarpetSettings.java
 index b3ec16de5c98930bcc4b487760973d8c87c681d1..e1e3a490f1c85cfcd06e44dc8ac4b87681968d83 100644
@@ -16,7 +14,7 @@ index b3ec16de5c98930bcc4b487760973d8c87c681d1..e1e3a490f1c85cfcd06e44dc8ac4b876
      )
 -    public static ChainStoneMode chainStone = ChainStoneMode.FALSE;
 +    public static volatile ChainStoneMode chainStone = ChainStoneMode.FALSE;
-
+ 
      @Rule( desc = "Saplings turn into dead shrubs in hot climates and no water access", category = FEATURE )
      public static volatile boolean desertShrubs = false;
 diff --git a/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java b/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java
@@ -25,7 +23,7 @@ index d4aeb8f02f521823993712e2e56b3f4a7c1c96f9..565299b32b50d7aa2445ab7b847f3705
 +++ b/src/main/java/carpet/mixins/BuddingAmethystBlock_movableAmethystMixin.java
 @@ -27,11 +27,11 @@ public class BuddingAmethystBlock_movableAmethystMixin extends Block {
      }
-
+ 
      @Override
 -    public void playerDestroy(ServerLevel world, ServerPlayer player, BlockPos pos, BlockState state, @Nullable BlockEntity blockEntity, ItemStack stack) {
 -        super.playerDestroy(world, player, pos, state, blockEntity, stack);
@@ -63,7 +61,7 @@ index 329899aaa92b51c51b8a7c4a46e1509c76eee242..e49375b447c8edddfe5c09fdda69e1db
          if (neighborState.is(Blocks.END_ROD)) {
              return axis == neighborState.getValue(EndRodBlock.FACING).getAxis();
          }
-
+ 
 -        return Block.canSupportCenter(level, neighborPos, dir.getOpposite());
 +        // Use the state already checked by the resolver, without loading the neighbour again.
 +        Direction face = dir.getOpposite();
@@ -112,7 +110,7 @@ index 7e1d2fb9dd931faa7ddc6f1a4facec3259801478..723443ff886bfaa4de4346789373337e
 @@ -15,9 +15,9 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  public class Level_scarpetPlopMixin
  {
-
+ 
 -    @Redirect(method = "getHeight", at = @At(
 +    @Redirect(method = "getHeight(Lnet/minecraft/world/level/levelgen/Heightmap$Types;II)I", at = @At(
              value = "INVOKE",
@@ -136,7 +134,7 @@ index 0e2b6ad6567bdf9b9cfa9056394fd618483d554b..7523362ef2ea6355663f740d62452655
 -    public final Map<String, Goal> temporaryTasks = new HashMap<>();
 +    @Shadow public boolean persistenceRequired;
 +    @org.spongepowered.asm.mixin.Unique private Map<String, Goal> carpet$temporaryTasks;
-
+ 
      @Override
      public GoalSelector getAI(boolean target)
      {
@@ -144,7 +142,7 @@ index 0e2b6ad6567bdf9b9cfa9056394fd618483d554b..7523362ef2ea6355663f740d62452655
 +        ca.spottedleaf.moonrise.common.util.TickThread.ensureTickThread((net.minecraft.world.entity.Entity) (Object) this, "Scarpet native bridge requires the entity owner");
 +        return target ? this.targetSelector : this.goalSelector;
      }
-
+ 
      @Override
      public Map<String, Goal> getTemporaryTasks()
      {
@@ -153,7 +151,7 @@ index 0e2b6ad6567bdf9b9cfa9056394fd618483d554b..7523362ef2ea6355663f740d62452655
 +        if (this.carpet$temporaryTasks == null) this.carpet$temporaryTasks = new HashMap<>();
 +        return this.carpet$temporaryTasks;
      }
-
+ 
      @Override
      public void setPersistence(boolean what)
      {
@@ -177,13 +175,13 @@ index 92dd8f48e0a49fbc5c4eadce89255271553e9f94..e0b40babe0fbfcb08a3917a2f25cf3c5
  import org.spongepowered.asm.mixin.injection.Redirect;
  import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 -import org.spongepowered.asm.mixin.injection.callback.LocalCapture;
-
+ 
  import carpet.fakes.BlockPistonBehaviourInterface;
-
+ 
 @@ -44,24 +43,6 @@ public class PistonStructureResolver_customStickyMixin {
          }
      }
-
+ 
 -    // fields that are needed because @Redirects cannot capture locals
 -    @Unique private BlockPos pos_addBlockLine;
 -    @Unique private BlockPos behindPos_addBlockLine;
@@ -216,10 +214,10 @@ index 92dd8f48e0a49fbc5c4eadce89255271553e9f94..e0b40babe0fbfcb08a3917a2f25cf3c5
 +        if (state.getBlock() instanceof BlockPistonBehaviourInterface behaviourInterface && behaviourInterface.isSticky(state)) {
 +            return behaviourInterface.isStickyToNeighbor(level, behindPos.relative(pushDirection), state, behindPos, behindState, pushDirection.getOpposite(), pushDirection);
          }
-
+ 
          return canStickToEachOther(state, behindState);
      }
-
+ 
 -    // fields that are needed because @Redirects cannot capture locals
 -    @Unique private Direction dir_addBranchingBlocks;
 -    @Unique private BlockPos neighborPos_addBranchingBlocks;
@@ -252,7 +250,7 @@ index 92dd8f48e0a49fbc5c4eadce89255271553e9f94..e0b40babe0fbfcb08a3917a2f25cf3c5
 +        if (state.getBlock() instanceof BlockPistonBehaviourInterface behaviourInterface && behaviourInterface.isSticky(state)) {
 +            return behaviourInterface.isStickyToNeighbor(level, pos, state, neighborPos, neighborState, dir, pushDirection);
          }
-
+ 
          return canStickToEachOther(neighborState, state);
 diff --git a/src/main/java/carpet/mixins/PistonStructureResolver_pushLimitMixin.java b/src/main/java/carpet/mixins/PistonStructureResolver_pushLimitMixin.java
 index 91ea00d0f95367f8c863ab6a40e7cf9448a2b1ee..b4f688321b93a8534e5fe59a0d98901f9a11ee55 100644
@@ -262,7 +260,7 @@ index 91ea00d0f95367f8c863ab6a40e7cf9448a2b1ee..b4f688321b93a8534e5fe59a0d98901f
  package carpet.mixins;
 -import fun.bm.morninggloryclip.annotation.ExtendModule;
 -
-
+ 
 +import ca.spottedleaf.moonrise.common.util.TickThread;
  import carpet.CarpetSettings;
 +import fun.bm.morninggloryclip.annotation.ExtendModule;
@@ -277,7 +275,7 @@ index 91ea00d0f95367f8c863ab6a40e7cf9448a2b1ee..b4f688321b93a8534e5fe59a0d98901f
 +import org.spongepowered.asm.mixin.Unique;
 +import org.spongepowered.asm.mixin.injection.*;
 +import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
 -@Mixin(value = PistonStructureResolver.class, priority = 420)  // piston push limit is important for carpet
 -public class PistonStructureResolver_pushLimitMixin
@@ -365,7 +363,7 @@ index 99f384ae99299576dbf3ba6f614ac3e2c0cf26ab..3c78c37d3c980d7aa122ade7ba78e71e
 -import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 +import org.spongepowered.asm.mixin.injection.Constant;
 +import org.spongepowered.asm.mixin.injection.ModifyConstant;
-
+ 
  @ExtendModule(module = "carpet", part = "carpet")
  @Mixin(SculkSensorBlockEntity.VibrationUser.class)
  public class SculkSensorBlockEntityVibrationConfig_sculkSensorRangeMixin

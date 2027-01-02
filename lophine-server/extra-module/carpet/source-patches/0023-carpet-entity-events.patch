@@ -1,11 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Lophine Local Build <local-build@localhost>
-Date: Thu, 17 Dec 2026 15:49:00 +0800
+From: Helvetica Volubi <suisuroru@blue-millennium.fun>
+Date: Sat, 2 Jan 2027 20:53:30 +0800
 Subject: [PATCH] carpet-entity-events
 
-Bind movement and removal to the shared Paper paths. Keep Scarpet
-callbacks and horse inventory access on the owning region. Use the
-standard Mixin return injector for fake player freezing.
 
 diff --git a/src/main/java/carpet/mixins/EntityMixin.java b/src/main/java/carpet/mixins/EntityMixin.java
 index ac46893d4df2372a354f3055b3f95f196877235c..fa88dcfe040a7b5b7237e5f4f7ccce84653ba216 100644
@@ -21,24 +18,24 @@ index ac46893d4df2372a354f3055b3f95f196877235c..fa88dcfe040a7b5b7237e5f4f7ccce84
 +
      @Shadow
      public float yRotO;
-
+ 
      @Shadow public @Nullable abstract LivingEntity getControllingPassenger();
-
+ 
 -    @Shadow public Level level;
 +    @Shadow private Level level;
-
+ 
      @Override
      public float getMainYaw(float partialTicks)
 @@ -46,7 +46,10 @@ public abstract class EntityMixin implements EntityInterface
      }
-
+ 
      @Shadow
 -    protected abstract Stream<Entity> getIndirectPassengersStream();
 +    private Stream<Entity> getIndirectPassengersStream()
 +    {
 +        throw new AssertionError();
 +    }
-
+ 
      @Override
      public Stream<Entity> cm$getIndirectPassengersStream()
 diff --git a/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java b/src/main/java/carpet/mixins/Entity_scarpetEventsMixin.java
@@ -60,28 +57,28 @@ index 08ee8cc4077c98ab47411899b5e77fce1d23d1dd..c5dedc375d82b7a578fa91da8f7d5799
 -    //@Shadow public boolean removed;
 -
      @Shadow private int portalCooldown;
-
+ 
 -    @Shadow public abstract boolean isRemoved();
 -
      @Shadow private Vec3 position, deltaMovement;
-
+ 
      @Shadow @Nullable public PortalProcessor portalProcess;
 -    private boolean permanentVehicle;
 +    @Unique private boolean permanentVehicle;
-
+ 
 -    private final EntityEventsGroup events = new EntityEventsGroup((Entity) (Object)this);
 +    @Unique private @Nullable EntityEventsGroup events;
-
+ 
 -    private Vec3 pos1, motion;
 +    @Unique private Vec3 pos1, motion;
-
+ 
      @Override
      public EntityEventsGroup getEventContainer()
      {
 +        if (events == null) events = new EntityEventsGroup((Entity) (Object) this);
          return events;
      }
-
+ 
 @@ -67,40 +65,46 @@ public abstract class Entity_scarpetEventsMixin implements EntityInterface
      @Override
      public int getPortalTimer()
@@ -89,22 +86,22 @@ index 08ee8cc4077c98ab47411899b5e77fce1d23d1dd..c5dedc375d82b7a578fa91da8f7d5799
 -        return portalProcess.getPortalTime();
 +        return portalProcess == null ? 0 : portalProcess.getPortalTime();
      }
-
+ 
      @Override
      public void setPortalTimer(int amount)
      {
 -        ((PortalProcessorInterface)portalProcess).setPortalTime(amount);
 +        if (portalProcess != null) ((PortalProcessorInterface) portalProcess).setPortalTime(amount);
      }
-
+ 
      @Inject(method = "tick", at = @At("HEAD"))
      private void onTickCall(CallbackInfo ci)
      {
 -        events.onEvent(EntityEventsGroup.Event.ON_TICK);
 +        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_TICK);
      }
-
-
+ 
+ 
 -    @Inject(method = "remove", at = @At("HEAD"))
 +    // Both Paper removal overloads converge here. Only the first accepted removal writes the reason.
 +    @Inject(method = "setRemoved", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/Entity;removalReason:Lnet/minecraft/world/entity/Entity$RemovalReason;",
@@ -114,8 +111,8 @@ index 08ee8cc4077c98ab47411899b5e77fce1d23d1dd..c5dedc375d82b7a578fa91da8f7d5799
 -        if (!isRemoved()) events.onEvent(EntityEventsGroup.Event.ON_REMOVED);  // ! isRemoved()
 +        if (events != null) events.onEvent(EntityEventsGroup.Event.ON_REMOVED);
      }
-
-
+ 
+ 
 -    @Inject(method = "setPosRaw", at = @At("HEAD"))
 +    @Inject(method = "setPosRaw(DDDZ)V", at = @At("HEAD"))
      private void firstPos(CallbackInfo ci)
@@ -124,7 +121,7 @@ index 08ee8cc4077c98ab47411899b5e77fce1d23d1dd..c5dedc375d82b7a578fa91da8f7d5799
          pos1 = this.position;
          motion = this.deltaMovement;
      }
-
+ 
 -    @Inject(method = "setPosRaw", at = @At("TAIL"))
 +    @Inject(method = "setPosRaw(DDDZ)V", at = @At("TAIL"))
      private void secondPos(CallbackInfo ci)
@@ -145,10 +142,10 @@ index da049acb60dd065b98f63007b1c265a02287f10e..cccfb9ccd0590ddb07094c4417cc9027
 @@ -14,11 +14,12 @@ import org.spongepowered.asm.mixin.Shadow;
  public class HorseBaseEntity_scarpetMixin implements InventoryBearerInterface
  {
-
+ 
 -    @Shadow protected SimpleContainer inventory;
 +    @Shadow public SimpleContainer inventory;
-
+ 
      @Override
      public Container getCMInventory()
      {
@@ -163,11 +160,11 @@ index 0a22ac1f44d3c1cc7d84602a9d258e81ef418655..85620dcf647d2de4407242415679ed0c
 @@ -7,7 +7,8 @@ import org.spongepowered.asm.mixin.Shadow;
  import org.spongepowered.asm.mixin.Unique;
  import org.spongepowered.asm.mixin.injection.At;
-
+ 
 -import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 +import org.spongepowered.asm.mixin.injection.Inject;
 +import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-
+ 
  import carpet.fakes.EntityInterface;
  import carpet.patches.EntityPlayerMPFake;
 @@ -19,18 +20,16 @@ import net.minecraft.world.entity.player.Player;
@@ -176,7 +173,7 @@ index 0a22ac1f44d3c1cc7d84602a9d258e81ef418655..85620dcf647d2de4407242415679ed0c
      @Shadow
 -    abstract boolean runsNormally();
 +    public abstract boolean runsNormally();
-
+ 
 -    @ModifyReturnValue(method = "isEntityFrozen", at = @At("TAIL"))
 -    private boolean handler(boolean alreadyFrozen, Entity entity)
 +    @Inject(method = "isEntityFrozen", at = @At("RETURN"), cancellable = true)
@@ -185,7 +182,7 @@ index 0a22ac1f44d3c1cc7d84602a9d258e81ef418655..85620dcf647d2de4407242415679ed0c
 -        if (alreadyFrozen) return true;
 -        if (runsNormally()) return false;
 +        if (cir.getReturnValueZ() || runsNormally() || isActualPlayer(entity)) return;
-
+ 
 -        return !isActualPlayer(entity) && // not carrying players
 -                ((EntityInterface) entity)
 -                    .cm$getIndirectPassengersStream()
@@ -194,7 +191,7 @@ index 0a22ac1f44d3c1cc7d84602a9d258e81ef418655..85620dcf647d2de4407242415679ed0c
 +            cir.setReturnValue(true);
 +        }
      }
-
+ 
      @Unique
 diff --git a/src/main/java/carpet/script/EntityEventsGroup.java b/src/main/java/carpet/script/EntityEventsGroup.java
 index 606d9d0628b6360a3151e6d08c7da70f1090741b..668d2521f4ba1bf35c8ac2a5fbb5e9f5af585814 100644
@@ -202,8 +199,8 @@ index 606d9d0628b6360a3151e6d08c7da70f1090741b..668d2521f4ba1bf35c8ac2a5fbb5e9f5
 +++ b/src/main/java/carpet/script/EntityEventsGroup.java
 @@ -2,6 +2,7 @@ package carpet.script;
  import fun.bm.morninggloryclip.annotation.ExtendModule;
-
-
+ 
+ 
 +import ca.spottedleaf.moonrise.common.util.TickThread;
  import carpet.script.exception.InternalExpressionException;
  import carpet.script.external.Vanilla;
@@ -215,9 +212,9 @@ index 606d9d0628b6360a3151e6d08c7da70f1090741b..668d2521f4ba1bf35c8ac2a5fbb5e9f5
 -import java.util.Iterator;
  import java.util.List;
  import java.util.Map;
-
+ 
 @@ -43,7 +43,7 @@ public class EntityEventsGroup
-
+ 
      public void onEvent(Event type, Object... args)
      {
 -        if (actions.isEmpty())
@@ -266,7 +263,7 @@ index 606d9d0628b6360a3151e6d08c7da70f1090741b..668d2521f4ba1bf35c8ac2a5fbb5e9f5
 +            if (actions.get(type) == actionSet) actions.remove(type);
          }
      }
-
+ 
      public void addEvent(Event type, ScriptHost host, FunctionValue fun, List<Value> extraargs)
      {
 +        TickThread.ensureTickThread(entity, "Scarpet event registration requires the entity owner");
