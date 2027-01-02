@@ -102,11 +102,11 @@ public class SyncmaticaProtocol {
         String input = badFileName.substring(separator + 1).strip();
         StringBuilder sanitized = new StringBuilder();
 
-        for (int offset = 0; offset < input.length();) {
+        for (int offset = 0; offset < input.length(); ) {
             int codePoint = input.codePointAt(offset);
             offset += Character.charCount(codePoint);
             if (Character.isISOControl(codePoint) || Character.getType(codePoint) == Character.SURROGATE
-                || "<>:\"\\|?*/".indexOf(codePoint) >= 0) {
+                    || "<>:\"\\|?*/".indexOf(codePoint) >= 0) {
                 codePoint = '_';
             }
             if (sanitized.length() + Character.charCount(codePoint) > MAX_FILENAME_LENGTH) {

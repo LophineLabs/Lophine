@@ -34,7 +34,8 @@ public final class AmsBlockChunkLoaders {
     }
 
     public static void piston(final ServerLevel level, final BlockPos pos, final BlockState state) {
-        if (AmsBlockLoaderConfig.trigger(AmsBlockLoaderConfig.Type.PISTON, level, pos, pos.relative(state.getValue(PistonBaseBlock.FACING)))) return;
+        if (AmsBlockLoaderConfig.trigger(AmsBlockLoaderConfig.Type.PISTON, level, pos, pos.relative(state.getValue(PistonBaseBlock.FACING))))
+            return;
         final String option = GeneralCompatConfig.pistonBlockChunkLoader;
         if ("false".equals(option)) {
             return;

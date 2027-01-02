@@ -33,7 +33,8 @@ import org.jetbrains.annotations.NotNull;
 public class JadeCodec {
     // Jade v9 embeds a client-version ItemStack without a version or length prefix.
     // The two color IDs mean additional_trade_cost and map_id on 26.3, both VarInts.
-    private record ArmorLayout(int sharedComponentCount, int dyedColorId, boolean splitTooltipLines) {}
+    private record ArmorLayout(int sharedComponentCount, int dyedColorId, boolean splitTooltipLines) {
+    }
 
     private static final ArmorLayout ARMOR_1_21_11 = new ArmorLayout(40, 42, false);
     private static final ArmorLayout ARMOR_26_4_1 = new ArmorLayout(45, 48, true);

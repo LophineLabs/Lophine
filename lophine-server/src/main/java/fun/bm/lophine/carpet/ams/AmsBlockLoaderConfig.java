@@ -23,11 +23,7 @@ import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -40,7 +36,8 @@ public final class AmsBlockLoaderConfig {
     private static MinecraftServer loaded;
     private static boolean unreadable;
 
-    private AmsBlockLoaderConfig() {}
+    private AmsBlockLoaderConfig() {
+    }
 
     enum Type {
         NOTEBLOCK, PISTON, BELL;
@@ -87,7 +84,8 @@ public final class AmsBlockLoaderConfig {
                 for (Condition condition : group.conditions) {
                     if (condition == null || condition.block == null || condition.block.isBlank()
                             || condition.dx < -32 || condition.dx > 32 || condition.dy < -32 || condition.dy > 32
-                            || condition.dz < -32 || condition.dz > 32) throw new IllegalArgumentException("Invalid loader condition");
+                            || condition.dz < -32 || condition.dz > 32)
+                        throw new IllegalArgumentException("Invalid loader condition");
                     condition.id = nextId++;
                 }
             });
@@ -105,13 +103,13 @@ public final class AmsBlockLoaderConfig {
                 result = AmsNativeCommandEffects.then(result, previous -> decisive(previous, any)
                         ? CompletableFuture.completedFuture(previous)
                         : AmsNativeCommandEffects.then(condition.evaluate(world, origin),
-                                value -> CompletableFuture.completedFuture(combine(previous, value, any))));
+                        value -> CompletableFuture.completedFuture(combine(previous, value, any))));
             }
             return result;
         }
     }
 
-    enum Result { MATCH, FAIL, UNKNOWN }
+    enum Result {MATCH, FAIL, UNKNOWN}
 
     static boolean decisive(Result result, boolean any) {
         return result == (any ? Result.MATCH : Result.FAIL);
@@ -154,7 +152,8 @@ public final class AmsBlockLoaderConfig {
                         var candidate = BlockPredicateArgument.blockPredicate(access).parse(reader);
                         if (reader.canRead()) throw new IllegalArgumentException("Trailing block predicate input");
                         predicate = candidate;
-                    } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | IllegalArgumentException failure) {
+                    } catch (com.mojang.brigadier.exceptions.CommandSyntaxException |
+                             IllegalArgumentException failure) {
                         LOGGER.warn("Invalid AMS block loader predicate {}", block, failure);
                     }
                     parsed = current = new Parsed(server.getCommands(), predicate);
@@ -164,7 +163,8 @@ public final class AmsBlockLoaderConfig {
             });
         }
 
-        private record Parsed(Commands commands, BlockPredicateArgument.Result predicate) {}
+        private record Parsed(Commands commands, BlockPredicateArgument.Result predicate) {
+        }
     }
 
     static Config get(Type type) {

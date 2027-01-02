@@ -13,11 +13,11 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fun.bm.lophine.carpet.CarpetPlayerActionPack.Action;
 import fun.bm.lophine.carpet.CarpetPlayerActionPack.ActionType;
 import fun.bm.lophine.carpet.ams.AmsFakePlayers;
+import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.org.*;
 import fun.bm.lophine.carpet.tis.TisFakePlayerRules;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.CommandBuildContext;
-import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.DimensionArgument;
@@ -69,7 +69,7 @@ public class CarpetPlayerCommand {
                         .then(literal("respawn").requires(CarpetPlayerCommand::canUseNative).executes(context -> clientCommand(context, true)))
                         .then(literal("wakeUp").requires(CarpetPlayerCommand::canUseNative).executes(context -> clientCommand(context, false)))
                         .then(literal("attach").requires(source -> canUseNative(source)
-                                && fun.bm.lophine.carpet.tis.TisPossessionCommand.enabled(source))
+                                        && fun.bm.lophine.carpet.tis.TisPossessionCommand.enabled(source))
                                 .executes(fun.bm.lophine.carpet.tis.TisPossessionCommand::attach))
                         .then(literal("kill").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::kill))
                         .then(literal("shadow").requires(CarpetPlayerCommand::canUseNative).executes(CarpetPlayerCommand::shadow))

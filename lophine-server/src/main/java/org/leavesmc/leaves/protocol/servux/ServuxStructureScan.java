@@ -15,15 +15,13 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
-/** Collect detached references first, then serialize each structure on the region owning its start. */
+/**
+ * Collect detached references first, then serialize each structure on the region owning its start.
+ */
 final class ServuxStructureScan {
     private ServuxStructureScan() {
     }

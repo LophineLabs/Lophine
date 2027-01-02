@@ -142,7 +142,8 @@ public final class CarpetRuleRegistry {
                          "violentNetherPortalCreation",
                          "noteBlockChunkLoader", "pistonBlockChunkLoader", "fakePlayerKeepInventoryCondition",
                          "openPlayerInventory", "amsUpdateSuppressionCrashFix", "blueSkullController",
-                         "itemAntiExplosion", "channelingIgnoreConditions", "renewableCoral", "thickFungusGrowth", "redstoneDustRandomUpdateOrder",
+                         "itemAntiExplosion", "channelingIgnoreConditions", "renewableCoral", "thickFungusGrowth",
+                         "redstoneDustRandomUpdateOrder",
                          "chainStone",
                          "forceOpenContainer", "carpetCommandPermissionLevel", "microTimingDyeMarker",
                          "microTimingTarget", "microTimingTickDivision" -> lower;

@@ -21,7 +21,10 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.Identifier;
 import org.jetbrains.annotations.NotNull;
-import org.leavesmc.leaves.protocol.syncmatica.*;
+import org.leavesmc.leaves.protocol.syncmatica.MessageType;
+import org.leavesmc.leaves.protocol.syncmatica.PacketType;
+import org.leavesmc.leaves.protocol.syncmatica.ServerPlacement;
+import org.leavesmc.leaves.protocol.syncmatica.SyncmaticaProtocol;
 
 import java.io.File;
 import java.io.FileOutputStream;
