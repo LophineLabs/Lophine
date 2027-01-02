@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/io/ChunkSystemRegionFileStorage.java b/ca/spottedleaf/moonrise/patches/chunk_system/io/ChunkSystemRegionFileStorage.java
-index a814512fcfb85312474ae2c2c21443843bf57831..9d69a022872e06b320bee46329cd8889f74fbbaa 100644
+index d980c6d426af2e22ebb0883fd60c533f3062472f..91c3eca86d959fa16f02697a2d97d9972dd15db7 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/io/ChunkSystemRegionFileStorage.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/io/ChunkSystemRegionFileStorage.java
 @@ -8,9 +8,9 @@ public interface ChunkSystemRegionFileStorage {
@@ -24,7 +24,7 @@ index a814512fcfb85312474ae2c2c21443843bf57831..9d69a022872e06b320bee46329cd8889
      public MoonriseRegionFileIO.RegionDataController.WriteData moonrise$startWrite(
              final int chunkX, final int chunkZ, final CompoundTag compound
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java b/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
-index e9dc38d934ede23f17e18893ee207d9fbbd26449..f7ee3e9ad44888a34297d44c984fdce9afe409ca 100644
+index 3d0d161a5b5c07f306918cf19c740dab97317800..a158f1762b8b58abccfed4709db562a00bddaf00 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/io/MoonriseRegionFileIO.java
 @@ -1311,7 +1311,7 @@ public final class MoonriseRegionFileIO {
@@ -46,7 +46,7 @@ index e9dc38d934ede23f17e18893ee207d9fbbd26449..f7ee3e9ad44888a34297d44c984fdce9
          }
      }
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/storage/ChunkSystemChunkBuffer.java b/ca/spottedleaf/moonrise/patches/chunk_system/storage/ChunkSystemChunkBuffer.java
-index 51c126735ace8fdde89ad97b5cab62f244212db0..ea2f45964fb8c617f90938597c230b50d83744aa 100644
+index a19ecad07ed63b95d684278a80b63c7cb3ef431b..5f561476812ea2291888aad7b6899f6407b9ce99 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/storage/ChunkSystemChunkBuffer.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/storage/ChunkSystemChunkBuffer.java
 @@ -8,5 +8,5 @@ public interface ChunkSystemChunkBuffer {
@@ -57,7 +57,7 @@ index 51c126735ace8fdde89ad97b5cab62f244212db0..ea2f45964fb8c617f90938597c230b50
 +    public void moonrise$write(final io.anonymous.anonymous.data.RegionFile regionFile) throws IOException; // Anonymous - Configurable region file format
  }
 diff --git a/net/minecraft/util/worldupdate/FileToUpgrade.java b/net/minecraft/util/worldupdate/FileToUpgrade.java
-index a7f2cfa9277c898038f6b9e0a3401db51012b64c..7b96f3ec2738875a3ed7aa34347c0f174b6579c5 100644
+index 12d1ca7914cb5195a47878c4823f2376244f6a7b..a8f714e2fd12d8a2d7211be2b4e2fef2942d5d72 100644
 --- a/net/minecraft/util/worldupdate/FileToUpgrade.java
 +++ b/net/minecraft/util/worldupdate/FileToUpgrade.java
 @@ -4,5 +4,5 @@ import java.util.List;
@@ -68,7 +68,7 @@ index a7f2cfa9277c898038f6b9e0a3401db51012b64c..7b96f3ec2738875a3ed7aa34347c0f17
 +public record FileToUpgrade(io.anonymous.anonymous.data.RegionFile file, List<ChunkPos> chunksToUpgrade) { // Anonymous - Configurable region file format
  }
 diff --git a/net/minecraft/util/worldupdate/RegionStorageUpgrader.java b/net/minecraft/util/worldupdate/RegionStorageUpgrader.java
-index 1004c8a3038f795b06b749c24191e0a522904222..e45f2a19394f9820e378c0f89e537021e7b60fc8 100644
+index 874beb7bbe6629d94725c3f415f4d0834e787aeb..8b652f9975469e51b273f29ab43765e2fb385792 100644
 --- a/net/minecraft/util/worldupdate/RegionStorageUpgrader.java
 +++ b/net/minecraft/util/worldupdate/RegionStorageUpgrader.java
 @@ -36,7 +36,7 @@ import org.slf4j.Logger;
@@ -112,7 +112,7 @@ index 1004c8a3038f795b06b749c24191e0a522904222..e45f2a19394f9820e378c0f89e537021
              if (this.previousWriteFuture != null) {
                  this.previousWriteFuture.join();
 diff --git a/net/minecraft/world/level/chunk/storage/RegionFile.java b/net/minecraft/world/level/chunk/storage/RegionFile.java
-index ff3539ecb40baff2b9fce8701738e486cdda6201..31631b1f481365e2fe96347dc573d879603d842b 100644
+index b3a329a5d6562322146fe8da4ba9838d81733e61..789cb95be164df971b3791a573b444e452bb0fae 100644
 --- a/net/minecraft/world/level/chunk/storage/RegionFile.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFile.java
 @@ -22,7 +22,7 @@ import net.minecraft.world.level.ChunkPos;
@@ -143,7 +143,7 @@ index ff3539ecb40baff2b9fce8701738e486cdda6201..31631b1f481365e2fe96347dc573d879
          }
          // Paper end - rewrite chunk system
 diff --git a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
-index 7e815fee19ab2c283bf1fdc3d6a530d4101de3de..0745dbf80ee4370de16cf730b918be889f94c3b6 100644
+index 1bcc2c5ac1b7d879cb835c94142d07b589cf3767..25822536cf5803e14ffe888647b1cbd6deb6fde4 100644
 --- a/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 +++ b/net/minecraft/world/level/chunk/storage/RegionFileStorage.java
 @@ -22,17 +22,41 @@ public class RegionFileStorage implements AutoCloseable, ca.spottedleaf.moonrise

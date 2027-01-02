@@ -20,7 +20,7 @@ For Minecraft 26.4, retain equipment subscriptions across nonzero count changes 
 Upstream references: Lithium 27f07fc3, bd29fdf3, cd3a911b and 5355457e.
 
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java
-index 306216138e21c41937e4728e8004220a02d6ea4b..f8fc3a1da48ea1588d41ac24fe32fc37346ab651 100644
+index 5332e0c05fd75c586113fe540a7283741cae852f..9298883a54e8028e6881a4966ba4159346329c8e 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/chunk/ChunkData.java
 @@ -7,6 +7,29 @@ public final class ChunkData {
@@ -54,7 +54,7 @@ index 306216138e21c41937e4728e8004220a02d6ea4b..f8fc3a1da48ea1588d41ac24fe32fc37
  
      }
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
-index 86cf7bd1d56210b1fdf09a23121020210b571af7..d8fe9e2f4c6aa0e09c428f26a16dcbee6a973319 100644
+index 05a2a4a5c16e0d1c8bbf10a1b71645a218d4dad1..025ab9d2c0fe885cca434f7ed7c97a1f4246bdd5 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/ChunkEntitySlices.java
 @@ -241,6 +241,7 @@ public final class ChunkEntitySlices {
@@ -66,7 +66,7 @@ index 86cf7bd1d56210b1fdf09a23121020210b571af7..d8fe9e2f4c6aa0e09c428f26a16dcbee
  
          final Entity[] entities = this.entities.getRawData();
 diff --git a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
-index e91a29feba6a1fccbaaa186cfba9c61137148604..7c372d205816cef8e9a53a32de416962b6bd0330 100644
+index 1ceb753a485351da579ca6e3b44460ee929f8842..63fccba3c96622d76dae67c0cee3e2a4beff1ca5 100644
 --- a/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 +++ b/ca/spottedleaf/moonrise/patches/chunk_system/level/entity/EntityLookup.java
 @@ -531,7 +531,7 @@ public abstract class EntityLookup implements LevelEntityGetter<Entity> {
@@ -178,7 +178,7 @@ index e91a29feba6a1fccbaaa186cfba9c61137148604..7c372d205816cef8e9a53a32de416962
          public static final NoOpCallback INSTANCE = new NoOpCallback();
  
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index d110ff7a44e36a4545eb05eddd57f51578a9db40..cb06b1f2df45f7c51312e252cad1843e3ecd8fcc 100644
+index 0ce634889da0927acfa901a2824a40b20263b02b..f6c3c1079139b8eb2c49e4c5b60f92c31878606d 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 @@ -81,6 +81,11 @@ public final class RegionizedWorldData {
@@ -248,7 +248,7 @@ index d110ff7a44e36a4545eb05eddd57f51578a9db40..cb06b1f2df45f7c51312e252cad1843e
      private final List<TickingBlockEntity> pendingBlockEntityTickers = new ArrayList<>();
      private final List<TickingBlockEntity> blockEntityTickers = new ArrayList<>();
 diff --git a/net/minecraft/core/NonNullList.java b/net/minecraft/core/NonNullList.java
-index 36474e9e7dfc58681455c5dd399083d70781f4ad..6c84ee2556cf1d0efecc5cbfd5e830c7935e876f 100644
+index 8c397fb5f0bafd2b8bd946c282fcbfb54938b04f..f9a4bd5330eb865fa75575a9d73ad101322641f8 100644
 --- a/net/minecraft/core/NonNullList.java
 +++ b/net/minecraft/core/NonNullList.java
 @@ -8,7 +8,7 @@ import java.util.Objects;
@@ -261,7 +261,7 @@ index 36474e9e7dfc58681455c5dd399083d70781f4ad..6c84ee2556cf1d0efecc5cbfd5e830c7
  
      public static <E> NonNullList<E> create() {
 diff --git a/net/minecraft/core/component/PatchedDataComponentMap.java b/net/minecraft/core/component/PatchedDataComponentMap.java
-index 9ef7b9e82c55c42a91099ebcb8abb4558d53f2d8..5ed9cec1827455b399f486b5d26834ff5b56330e 100644
+index 94577a391488a5ce70b95ea447dd78b6f5370d18..fc1163998b2f9f6d49b94837513c0bd942a87a82 100644
 --- a/net/minecraft/core/component/PatchedDataComponentMap.java
 +++ b/net/minecraft/core/component/PatchedDataComponentMap.java
 @@ -13,10 +13,11 @@ import java.util.Map.Entry;
@@ -313,7 +313,7 @@ index 9ef7b9e82c55c42a91099ebcb8abb4558d53f2d8..5ed9cec1827455b399f486b5d26834ff
      public boolean equals(final Object obj) {
          // return this == obj || obj instanceof PatchedDataComponentMap otherMap && this.prototype.equals(otherMap.prototype) && this.patch.equals(otherMap.patch); // Leaf - Optimize PatchedDataComponentMap equals
 diff --git a/net/minecraft/server/commands/data/EntityDataAccessor.java b/net/minecraft/server/commands/data/EntityDataAccessor.java
-index d8cacf975c2c35e5fe7370bd5b007fbe0d4bd031..872efdf0106eaddaef8f10ca8c0a331b920eee3c 100644
+index ef0ada0f317d247fdcf9508484e6a2d63c7b6b2d..d1bddea6c5ad3dff5a23bc13c5a573af03d04208 100644
 --- a/net/minecraft/server/commands/data/EntityDataAccessor.java
 +++ b/net/minecraft/server/commands/data/EntityDataAccessor.java
 @@ -43,6 +43,7 @@ public class EntityDataAccessor implements DataAccessor {
@@ -325,7 +325,7 @@ index d8cacf975c2c35e5fe7370bd5b007fbe0d4bd031..872efdf0106eaddaef8f10ca8c0a331b
          }
      }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index ed288e1ecb55d9a4615432544f6e07b253c40a7c..38895349bffd8e081b4a28eaa8f4332771710084 100644
+index 6719670536b6a57de7a8c5e16ad1cb576dc34c80..f28392d87e6a805f5b6799532bc499c4ff21ffb2 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -3020,6 +3020,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -337,7 +337,7 @@ index ed288e1ecb55d9a4615432544f6e07b253c40a7c..38895349bffd8e081b4a28eaa8f43327
          }
      }
 diff --git a/net/minecraft/world/Container.java b/net/minecraft/world/Container.java
-index 6e08d50794c4af4405f3e164a3fd46f376b3f78f..942c985ff067f163b4d4434625e71c9038602cd7 100644
+index 7c555cdbf24f672abd6c0e1665f5aed490ef21fd..0b96fafbb69d37feec050d48d140ec8e0b18b344 100644
 --- a/net/minecraft/world/Container.java
 +++ b/net/minecraft/world/Container.java
 @@ -16,7 +16,7 @@ import net.minecraft.world.level.Level;
@@ -350,7 +350,7 @@ index 6e08d50794c4af4405f3e164a3fd46f376b3f78f..942c985ff067f163b4d4434625e71c90
  
      int getContainerSize();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index eabc9d3fdafa48b1ab141800f64769feb3e1b2e2..d379139d4f386e614ad27759956df41030ddf4d2 100644
+index eda1f0b56924bf925792a773aa7a5ab1a8b51a79..1c21d27b87b4baff297e05570c85161d80014e7c 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -400,7 +400,7 @@ index eabc9d3fdafa48b1ab141800f64769feb3e1b2e2..d379139d4f386e614ad27759956df410
      public boolean shouldTickHot() { return this.tickCount > 20 * 10 && this.isAlive(); } // KioCG
  }
 diff --git a/net/minecraft/world/entity/EntityEquipment.java b/net/minecraft/world/entity/EntityEquipment.java
-index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..fc4d99ea996f2ceb879263d24e154766fbddadac 100644
+index 1f95d9154f22138e9b0c8a2ffa2b3c5394d67716..5154c775b905e95ecc6271e10948ca0c16c19f82 100644
 --- a/net/minecraft/world/entity/EntityEquipment.java
 +++ b/net/minecraft/world/entity/EntityEquipment.java
 @@ -8,7 +8,7 @@ import java.util.Map.Entry;
@@ -607,7 +607,7 @@ index 1aa888376784dfc9ddd9c4e2493031ff2a564b59..fc4d99ea996f2ceb879263d24e154766
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 9f5e0ca953c23013bc88e81de5439bfbbf723159..f246f1c873ff8091299371e932e811bd9743e4f7 100644
+index 68c3d734974c61c0e58646e74e7512a624f2fc62..1454d82482a29022c0c7c8224cba72601a53d854 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -155,7 +155,7 @@ import org.bukkit.event.entity.EntityRegainHealthEvent;
@@ -665,7 +665,7 @@ index 9f5e0ca953c23013bc88e81de5439bfbbf723159..f246f1c873ff8091299371e932e811bd
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/entity/decoration/ArmorStand.java b/net/minecraft/world/entity/decoration/ArmorStand.java
-index 6d75e08a410f7e876722a0a0225c7e814631b47f..5ae77f68d245be12b936b3361469ea977e58f835 100644
+index 693fd041bdd680ea94463d26f2037172d09cc2f5..141ab283d7ec9cb2dd3722f6c1b8b7d1533ff4c0 100644
 --- a/net/minecraft/world/entity/decoration/ArmorStand.java
 +++ b/net/minecraft/world/entity/decoration/ArmorStand.java
 @@ -94,7 +94,7 @@ public class ArmorStand extends LivingEntity {
@@ -689,7 +689,7 @@ index 6d75e08a410f7e876722a0a0225c7e814631b47f..5ae77f68d245be12b936b3361469ea97
  
              // Still tick for death, otherwise leaves permanent entities
 diff --git a/net/minecraft/world/entity/item/ItemEntity.java b/net/minecraft/world/entity/item/ItemEntity.java
-index e5e97c3a68e3db4bac30921bb1fd7e7862a02ce0..8ede615f1f13d47762bd2ff121052463d5e51ab2 100644
+index 8a6c64cb5361a4ded4434eb0b9334c360b41bac5..7ccd4eb2616c80331b8b5e11006a89d951d31c7f 100644
 --- a/net/minecraft/world/entity/item/ItemEntity.java
 +++ b/net/minecraft/world/entity/item/ItemEntity.java
 @@ -37,7 +37,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -805,7 +805,7 @@ index e5e97c3a68e3db4bac30921bb1fd7e7862a02ce0..8ede615f1f13d47762bd2ff121052463
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/entity/vehicle/boat/AbstractChestBoat.java b/net/minecraft/world/entity/vehicle/boat/AbstractChestBoat.java
-index 6120f8360cf50b559d7013bac962e3eecad86c82..61524a1f0284bcf5c944e4919dbc768f805963be 100644
+index 4333b482e9408f5f44566f955f4a669490f14537..ac929fcbe8a3d0c0368570d0a9c9ca53260ad432 100644
 --- a/net/minecraft/world/entity/vehicle/boat/AbstractChestBoat.java
 +++ b/net/minecraft/world/entity/vehicle/boat/AbstractChestBoat.java
 @@ -38,6 +38,31 @@ public abstract class AbstractChestBoat extends AbstractBoat implements HasCusto
@@ -841,7 +841,7 @@ index 6120f8360cf50b559d7013bac962e3eecad86c82..61524a1f0284bcf5c944e4919dbc768f
      protected float getSinglePassengerXOffset() {
          return 0.15F;
 diff --git a/net/minecraft/world/entity/vehicle/minecart/AbstractMinecartContainer.java b/net/minecraft/world/entity/vehicle/minecart/AbstractMinecartContainer.java
-index fa4c97c35413def7650e6e0a85eedbf73b541868..fbba9c9b9107eab63ecc21bd8eb478281b528b67 100644
+index fb8bbf84c78621acb4cbef8fbdae37df28f4556f..017ddd901e43d9a5aef1728f2b85b1511a3a1a3e 100644
 --- a/net/minecraft/world/entity/vehicle/minecart/AbstractMinecartContainer.java
 +++ b/net/minecraft/world/entity/vehicle/minecart/AbstractMinecartContainer.java
 @@ -22,7 +22,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
@@ -870,7 +870,7 @@ index fa4c97c35413def7650e6e0a85eedbf73b541868..fbba9c9b9107eab63ecc21bd8eb47828
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/entity/vehicle/minecart/OldMinecartBehavior.java b/net/minecraft/world/entity/vehicle/minecart/OldMinecartBehavior.java
-index 4bcfaf9db3e12a30c17a31a9a08990331905453a..e3854a86ce1b2e0b1c1980e1e993431bb5f4ff0c 100644
+index 0831b717aea5e588afbbe462e363229544adcf60..7451202caadbe49da6bc04ff6a8097b30f1e563e 100644
 --- a/net/minecraft/world/entity/vehicle/minecart/OldMinecartBehavior.java
 +++ b/net/minecraft/world/entity/vehicle/minecart/OldMinecartBehavior.java
 @@ -31,6 +31,11 @@ public class OldMinecartBehavior extends MinecartBehavior {
@@ -936,7 +936,7 @@ index 4bcfaf9db3e12a30c17a31a9a08990331905453a..e3854a86ce1b2e0b1c1980e1e993431b
      public @Nullable Vec3 getPosOffs(double x, double y, double z, final double offs) {
          int xt = Mth.floor(x);
 diff --git a/net/minecraft/world/inventory/AbstractContainerMenu.java b/net/minecraft/world/inventory/AbstractContainerMenu.java
-index be8d321ceee62faa73f6df59a3e03540fcde3026..2cdddb91be446f88d96dbe068b03d0e3c88ec30f 100644
+index dcbc26a0d06f98563963e373be2232bee76d030e..c97b6605a18efd85b81b3b664831af8c22e8b318 100644
 --- a/net/minecraft/world/inventory/AbstractContainerMenu.java
 +++ b/net/minecraft/world/inventory/AbstractContainerMenu.java
 @@ -927,6 +927,7 @@ public abstract class AbstractContainerMenu {
@@ -948,7 +948,7 @@ index be8d321ceee62faa73f6df59a3e03540fcde3026..2cdddb91be446f88d96dbe068b03d0e3
              ItemStack itemStack = container.getItem(i);
              if (!itemStack.isEmpty()) {
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 8d2e23fe199015c6475983216c26ee2fe0dcd554..7992178b35d7f7b5ef8254fb0850fd47c16cf048 100644
+index bf5b6d425622f03108836c44536ad882950adc01..534afa5e64f16549edd242c8e5fd5fd8b816583d 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
 @@ -99,7 +99,7 @@ import org.apache.commons.lang3.mutable.MutableBoolean;
@@ -1100,7 +1100,7 @@ index 8d2e23fe199015c6475983216c26ee2fe0dcd554..7992178b35d7f7b5ef8254fb0850fd47
 +    // Leaf end - Lithium - equipment tracking
  }
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 662fbba24058a38027359408a7f99362b2a8535e..d62d68e4cdd6c9fffece4373f7032a8cdd573565 100644
+index 3b72e155d2a3bf0a6b177fb70ff18992ae5dbf65..2479cfbe6ecc8ca2d8e784b0a01fbc309830f128 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -2312,4 +2312,19 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
@@ -1124,7 +1124,7 @@ index 662fbba24058a38027359408a7f99362b2a8535e..d62d68e4cdd6c9fffece4373f7032a8c
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/CalibratedSculkSensorBlock.java b/net/minecraft/world/level/block/CalibratedSculkSensorBlock.java
-index 48bfa65109ded3f68c519d853117deaf5f89b663..8d146aa0bf3f8ef00d471136292c08033a5fd466 100644
+index 32cfa119f17cebceb4e678818c1acf32be2da619..3fd22605ae4b629e11194ed96bc4a0843d511254 100644
 --- a/net/minecraft/world/level/block/CalibratedSculkSensorBlock.java
 +++ b/net/minecraft/world/level/block/CalibratedSculkSensorBlock.java
 @@ -39,7 +39,17 @@ public class CalibratedSculkSensorBlock extends SculkSensorBlock {
@@ -1147,7 +1147,7 @@ index 48bfa65109ded3f68c519d853117deaf5f89b663..8d146aa0bf3f8ef00d471136292c0803
              : null;
      }
 diff --git a/net/minecraft/world/level/block/ComposterBlock.java b/net/minecraft/world/level/block/ComposterBlock.java
-index 8656032e243515df3beb93a265d464449a4b7795..0b17335b1e71010b66a28800892e3ca09a1f3a82 100644
+index 099f91b7264cd9c904807cf27ae184c96256b357..6fb512651f610aee22eed90f653b9c2dfd8e3672 100644
 --- a/net/minecraft/world/level/block/ComposterBlock.java
 +++ b/net/minecraft/world/level/block/ComposterBlock.java
 @@ -284,7 +284,7 @@ public class ComposterBlock extends Block implements WorldlyContainerHolder {
@@ -1184,7 +1184,7 @@ index 8656032e243515df3beb93a265d464449a4b7795..0b17335b1e71010b66a28800892e3ca0
          private final LevelAccessor level;
          private final BlockPos pos;
 diff --git a/net/minecraft/world/level/block/DiodeBlock.java b/net/minecraft/world/level/block/DiodeBlock.java
-index fc007b164c7fc4e9608d02c64c5cd4dc6934b4e2..de344365d67ce1a0453df0f1ebd750a4844ee772 100644
+index 295690c2f181254357efe8312458ea30f79bd46a..aeb38b2283bb49f3381e4c102d649c4c85d1b295 100644
 --- a/net/minecraft/world/level/block/DiodeBlock.java
 +++ b/net/minecraft/world/level/block/DiodeBlock.java
 @@ -175,6 +175,7 @@ public abstract class DiodeBlock extends HorizontalDirectionalBlock {
@@ -1196,7 +1196,7 @@ index fc007b164c7fc4e9608d02c64c5cd4dc6934b4e2..de344365d67ce1a0453df0f1ebd750a4
  
      @Override
 diff --git a/net/minecraft/world/level/block/HopperBlock.java b/net/minecraft/world/level/block/HopperBlock.java
-index c2d18458ce81c2d1523b3cf932e3c133c75b6f3f..0c1f146ffe7033f8b7af4294833e591eb5c9f2bd 100644
+index 154d6be55d38b93423c865d991e4a6208e71c470..0d4c50431d7ed859b0b93117890cc39f4fbf923a 100644
 --- a/net/minecraft/world/level/block/HopperBlock.java
 +++ b/net/minecraft/world/level/block/HopperBlock.java
 @@ -37,7 +37,7 @@ import net.minecraft.world.phys.shapes.Shapes;
@@ -1261,7 +1261,7 @@ index c2d18458ce81c2d1523b3cf932e3c133c75b6f3f..0c1f146ffe7033f8b7af4294833e591e
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/SculkSensorBlock.java b/net/minecraft/world/level/block/SculkSensorBlock.java
-index ccd4add00c9bc0a7ba5009339595f6dc82875e74..df5ff7062125b851b9851d53af34902741b209a3 100644
+index 1cea3ee63c2babc2d2c1f583a68617eee7c80095..9aa4a211d0bf3a5e0eb83e13da2e6d41666e14fa 100644
 --- a/net/minecraft/world/level/block/SculkSensorBlock.java
 +++ b/net/minecraft/world/level/block/SculkSensorBlock.java
 @@ -164,7 +164,17 @@ public class SculkSensorBlock extends DropExperienceEntityBlock implements Simpl
@@ -1284,7 +1284,7 @@ index ccd4add00c9bc0a7ba5009339595f6dc82875e74..df5ff7062125b851b9851d53af349027
              : null;
      }
 diff --git a/net/minecraft/world/level/block/SculkShriekerBlock.java b/net/minecraft/world/level/block/SculkShriekerBlock.java
-index eba6cb89bbce0ee3d3541140811c0f46a2d0811a..d11671ca610b3648c37064543652399e150869f5 100644
+index d30cb1c5e0454babae75ca28104874eee36a6f95..a05b72cb82c0a7f0e1b5e47e2dd902d1f92a9b12 100644
 --- a/net/minecraft/world/level/block/SculkShriekerBlock.java
 +++ b/net/minecraft/world/level/block/SculkShriekerBlock.java
 @@ -123,7 +123,17 @@ public class SculkShriekerBlock extends DropExperienceEntityBlock implements Sim
@@ -1307,7 +1307,7 @@ index eba6cb89bbce0ee3d3541140811c0f46a2d0811a..d11671ca610b3648c37064543652399e
              : null;
      }
 diff --git a/net/minecraft/world/level/block/SculkSpreader.java b/net/minecraft/world/level/block/SculkSpreader.java
-index e37d0ea83d702c37b150cc6ad5125cf599788d79..406d51ccb15464786fe57e5ee6206275fb9c06fa 100644
+index 73a90241334407b906ece13771867b072b52f64c..0e18cce3c329a6c6dcada84c547108c47fe86d6d 100644
 --- a/net/minecraft/world/level/block/SculkSpreader.java
 +++ b/net/minecraft/world/level/block/SculkSpreader.java
 @@ -33,7 +33,7 @@ import net.minecraft.world.level.storage.ValueInput;
@@ -1348,7 +1348,7 @@ index e37d0ea83d702c37b150cc6ad5125cf599788d79..406d51ccb15464786fe57e5ee6206275
          private static final ObjectArrayList<Vec3i> NON_CORNER_NEIGHBOURS = Util.make(
              new ObjectArrayList<>(18),
 diff --git a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
-index 2fe935e2d05b1f1e15df57ad7ac3df729795d1f8..e477a5ca1ca2e0e77877b92c1a4b811fd6289ba2 100644
+index defa8e70f243d24f8e338a7ad0ae609d0d9a7622..82810157dd078987dcc3391c110a5946fbbeac54 100644
 --- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 @@ -44,7 +44,7 @@ import net.minecraft.world.level.storage.loot.providers.number.ints.ResolvableIn
@@ -1431,7 +1431,7 @@ index 2fe935e2d05b1f1e15df57ad7ac3df729795d1f8..e477a5ca1ca2e0e77877b92c1a4b811f
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/BarrelBlockEntity.java b/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
-index 5ddfc7c9df08e9abedcb0fbaa0f614a804ee4059..af39d58c4194dd8a4473e0fa27a247f196febc2c 100644
+index 80f8e328eb7ae40af979ba8c2213f42c2c8b2087..1ea01a1f231a4e298f07ed28b4bf6e1594a5512c 100644
 --- a/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
 @@ -22,7 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
@@ -1469,7 +1469,7 @@ index 5ddfc7c9df08e9abedcb0fbaa0f614a804ee4059..af39d58c4194dd8a4473e0fa27a247f1
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java b/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java
-index c2f8479eef826efca3ed2993973b2cfc2c51ed00..d8dc1961ffa7061e9fa42ed2b7a807bc22f526b0 100644
+index 71464b0de4eb9f7bc8b95a0d9ed1b8f13d491ebe..7f9a16c521e1b497f58d70891966d1a6d1b47326 100644
 --- a/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java
 @@ -32,7 +32,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -1580,7 +1580,7 @@ index c2f8479eef826efca3ed2993973b2cfc2c51ed00..d8dc1961ffa7061e9fa42ed2b7a807bc
 +    }
  }
 diff --git a/net/minecraft/world/level/block/entity/BlockEntity.java b/net/minecraft/world/level/block/entity/BlockEntity.java
-index 6f81fa191f1cad596513da635ed9584d93610929..ff5f19b277088cecbab75733dc474f075b6afec3 100644
+index 400b3931317a044bcdc2e59850e30eab71c15148..79fc634ca6eb593b5d9141cfab7397ad0a8c9a56 100644
 --- a/net/minecraft/world/level/block/entity/BlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BlockEntity.java
 @@ -39,7 +39,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -1660,7 +1660,7 @@ index 6f81fa191f1cad596513da635ed9584d93610929..ff5f19b277088cecbab75733dc474f07
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java b/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
-index bc59b6e738f28666f561118399c0a028ba6c95e6..a6272cfb417e8965098f6ded7427d2fa347f7a5e 100644
+index 140fe298918ac4eacfd63aee331fd3e11d611370..5cf40892a35fa8261bcb27f9a24ce9a2ab2d7e84 100644
 --- a/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
 @@ -36,7 +36,7 @@ import net.minecraft.world.level.storage.ValueInput;
@@ -1756,7 +1756,7 @@ index bc59b6e738f28666f561118399c0a028ba6c95e6..a6272cfb417e8965098f6ded7427d2fa
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/CampfireBlockEntity.java b/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
-index 7b7085c184f726ec89c787a3436872faef22f230..3f8519c3b19382f3c59569670cd21ae00c68dec9 100644
+index 3a573a4f3684da2a6dbb3083a699767c08b29207..4635364af4ff563e67f7a81f0f85a5173a775d65 100644
 --- a/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/CampfireBlockEntity.java
 @@ -38,7 +38,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -1823,7 +1823,7 @@ index 7b7085c184f726ec89c787a3436872faef22f230..3f8519c3b19382f3c59569670cd21ae0
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/ChestBlockEntity.java b/net/minecraft/world/level/block/entity/ChestBlockEntity.java
-index d38f3922ad2db79ef932d019e8b1c6e39ffd7ee0..d9957cf359332ea1bbc22f4e3993c01bc156ebac 100644
+index 234f469bddb815f98ba2e0d55d01831c25fe07d8..98b4619678d49a9d19533dd71579ed7cc3722d33 100644
 --- a/net/minecraft/world/level/block/entity/ChestBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/ChestBlockEntity.java
 @@ -25,7 +25,7 @@ import net.minecraft.world.level.block.state.properties.ChestType;
@@ -1902,7 +1902,7 @@ index d38f3922ad2db79ef932d019e8b1c6e39ffd7ee0..d9957cf359332ea1bbc22f4e3993c01b
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/ChiseledBookShelfBlockEntity.java b/net/minecraft/world/level/block/entity/ChiseledBookShelfBlockEntity.java
-index 8967c271678a8ee8d4f79fb40eeaf646af192010..bb0cf6926bacca18d3006a89c6d8df3b6747e374 100644
+index 9f96e7c69eeff79a582cc669f75f920f46961430..e07b15625dca53a9cce5d878d250e10c18f54760 100644
 --- a/net/minecraft/world/level/block/entity/ChiseledBookShelfBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/ChiseledBookShelfBlockEntity.java
 @@ -21,7 +21,7 @@ import net.minecraft.world.level.storage.ValueInput;
@@ -1922,7 +1922,7 @@ index 8967c271678a8ee8d4f79fb40eeaf646af192010..bb0cf6926bacca18d3006a89c6d8df3b
 +    @Override public boolean lithium$itemInsertionTestRequiresStackSize1() {return true;} // Leaves - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/CrafterBlockEntity.java b/net/minecraft/world/level/block/entity/CrafterBlockEntity.java
-index ff6d53c2c2c3b98e35d873b59814532bb13e789c..adf13dfc7fcda0b319b73f0b7d239dfbbf69b3ea 100644
+index cc889f91f485a84a7f1ee2084e3cc1798dec89d6..00f51b14841e75a58fffb49883dc9457ab6d2c22 100644
 --- a/net/minecraft/world/level/block/entity/CrafterBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/CrafterBlockEntity.java
 @@ -22,7 +22,7 @@ import net.minecraft.world.level.block.state.BlockState;
@@ -1988,7 +1988,7 @@ index ff6d53c2c2c3b98e35d873b59814532bb13e789c..adf13dfc7fcda0b319b73f0b7d239dfb
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/DispenserBlockEntity.java b/net/minecraft/world/level/block/entity/DispenserBlockEntity.java
-index 736f5fd76f4a86ab16740904b5c0823413d65cd2..2c33d944614065185543283d25387250ac286f7f 100644
+index 90f11dffdba393831f07596a79b3701ec9377ea8..ecb042e956a5ec64012a1cc0c72cd0e383255342 100644
 --- a/net/minecraft/world/level/block/entity/DispenserBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/DispenserBlockEntity.java
 @@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockState;
@@ -2025,7 +2025,7 @@ index 736f5fd76f4a86ab16740904b5c0823413d65cd2..2c33d944614065185543283d25387250
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/EnderChestBlockEntity.java b/net/minecraft/world/level/block/entity/EnderChestBlockEntity.java
-index c669d0ad531fc43bb7799bd011ed73ccf7b6244a..9256c6ba701e5a9daa524e710eef8b9d52c17590 100644
+index 98f5d013c64587cd96ba4db24dbb3f57cd987237..03e25b2f4f9905ebd5d452ab56ec588415f3ac4d 100644
 --- a/net/minecraft/world/level/block/entity/EnderChestBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/EnderChestBlockEntity.java
 @@ -11,7 +11,7 @@ import net.minecraft.world.level.block.Blocks;
@@ -2078,7 +2078,7 @@ index c669d0ad531fc43bb7799bd011ed73ccf7b6244a..9256c6ba701e5a9daa524e710eef8b9d
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index be28935b24717b27814749b843356106a7d4097e..d6cd42d70b2142d9bef16558fad2d2137d635175 100644
+index 678f90cce75c4dfc33149f4fffc04ef77ca9a99d..ab643bf3963f01a319397412bcd8fd01d99899ea 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -28,7 +28,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -2989,7 +2989,7 @@ index be28935b24717b27814749b843356106a7d4097e..d6cd42d70b2142d9bef16558fad2d213
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/entity/SculkCatalystBlockEntity.java b/net/minecraft/world/level/block/entity/SculkCatalystBlockEntity.java
-index a2e349bb5ab2860f67a7fda4e56f95cac1327988..75df6a3e6d46801ae1398c35e488446b4fbd0a7e 100644
+index f9ed5ba30713c15d7cb4ea7cf76dc5f47b83c6e4..9e07c45eb7b503da6db7d867037ebbeb1dcc347d 100644
 --- a/net/minecraft/world/level/block/entity/SculkCatalystBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/SculkCatalystBlockEntity.java
 @@ -26,12 +26,13 @@ import net.minecraft.world.level.storage.ValueInput;
@@ -3053,7 +3053,7 @@ index a2e349bb5ab2860f67a7fda4e56f95cac1327988..75df6a3e6d46801ae1398c35e488446b
          public static final int PULSE_TICKS = 8;
          private final SculkSpreader sculkSpreader;
 diff --git a/net/minecraft/world/level/block/entity/SculkSensorBlockEntity.java b/net/minecraft/world/level/block/entity/SculkSensorBlockEntity.java
-index 7903289b01c652226b58d1f22f25cfabcbb10274..166691c0b88e97fce0ec903ac2d5cebd4b3b457e 100644
+index 9efc8b34d4c49652b6a777824105cd3aefda8d7e..d6d2d7b41bba9fa89eb0150d13b57fa536963e6d 100644
 --- a/net/minecraft/world/level/block/entity/SculkSensorBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/SculkSensorBlockEntity.java
 @@ -15,7 +15,7 @@ import net.minecraft.world.level.storage.ValueInput;
@@ -3110,7 +3110,7 @@ index 7903289b01c652226b58d1f22f25cfabcbb10274..166691c0b88e97fce0ec903ac2d5cebd
          public static final int LISTENER_RANGE = 8;
          protected final BlockPos blockPos;
 diff --git a/net/minecraft/world/level/block/entity/SculkShriekerBlockEntity.java b/net/minecraft/world/level/block/entity/SculkShriekerBlockEntity.java
-index 79d208273aedd39d6c6a675e2b95e713558331c1..f353474f55727cb0fa00518a4d1d23aa9d791e0d 100644
+index 39f7ba128a4f8be71a95fd0a37e3109e0009339a..79e76e1731cf344ba54e3f3957db7464503b9ec3 100644
 --- a/net/minecraft/world/level/block/entity/SculkShriekerBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/SculkShriekerBlockEntity.java
 @@ -42,7 +42,7 @@ import net.minecraft.world.level.storage.ValueOutput;
@@ -3167,7 +3167,7 @@ index 79d208273aedd39d6c6a675e2b95e713558331c1..f353474f55727cb0fa00518a4d1d23aa
          private static final int LISTENER_RADIUS = 8;
          private final PositionSource positionSource = new BlockPositionSource(SculkShriekerBlockEntity.this.worldPosition);
 diff --git a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
-index 0723a7bb0338c6fd3475f60a1e5938e813c31f98..cbca894705a826ea34286f81036cc6a54eeaefdf 100644
+index 5bd545d5cad80cb8ce797589239af38a961e4e4a..05828e6e01590c7ad3005af161bdff19038153c3 100644
 --- a/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/ShulkerBoxBlockEntity.java
 @@ -32,7 +32,7 @@ import net.minecraft.world.phys.AABB;
@@ -3233,7 +3233,7 @@ index 0723a7bb0338c6fd3475f60a1e5938e813c31f98..cbca894705a826ea34286f81036cc6a5
 +    // Leaves end - Lithium Sleeping Block Entity
  }
 diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 6f6e734f85459915f970652e56e6f2cf98a06904..930ed70f2963af994b9fefee89cde6588f49b330 100644
+index 1c07f67db5b1d6b69a831447e19e4d838e858f07..0507fe7abcd709a20b1ca98dc34f06d7162cf80b 100644
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
 @@ -85,7 +85,7 @@ import net.minecraft.world.phys.shapes.Shapes;
@@ -3254,7 +3254,7 @@ index 6f6e734f85459915f970652e56e6f2cf98a06904..930ed70f2963af994b9fefee89cde658
      }
  
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index 1434337f1b5fe69679fe8ee1b22d7245f77a5887..b0129bd306d7c6d45b7fdc7d4fe1a50e54c6d7f5 100644
+index 09f638335670780f4052d7f295c8aa98b0db624d..2f9833ec596ee9a1992d76adddbed8f2d1c9cc89 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -899,10 +899,12 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
@@ -3318,7 +3318,7 @@ index 1434337f1b5fe69679fe8ee1b22d7245f77a5887..b0129bd306d7c6d45b7fdc7d4fe1a50e
          }
  
 diff --git a/net/minecraft/world/level/gameevent/vibrations/VibrationSystem.java b/net/minecraft/world/level/gameevent/vibrations/VibrationSystem.java
-index 7364d6ae99772912bf353f7a004dd26f00fa80ae..82f7493f179ba955de63242042d7b32b2a61a53c 100644
+index 757deddecc2fe7b6c3476fce02a6790a06f3b885..7e69ce31d2dd0094b0a4a5ab22f27e54ea47133c 100644
 --- a/net/minecraft/world/level/gameevent/vibrations/VibrationSystem.java
 +++ b/net/minecraft/world/level/gameevent/vibrations/VibrationSystem.java
 @@ -190,7 +190,7 @@ public interface VibrationSystem {

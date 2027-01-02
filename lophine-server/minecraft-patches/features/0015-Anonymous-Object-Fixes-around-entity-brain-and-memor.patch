@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index 966053369b3102c0831bf1c0e55b6ee90e7cadf4..1325c5bebbba65fdb80a67c59f29434b9fc3e05f 100644
+index 500a4c98eaf27aa397a5f48fd261f021b3e959a2..0511976ac44161f4c17f3148c5687744a80440eb 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
 @@ -320,6 +320,11 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
@@ -24,7 +24,7 @@ index 966053369b3102c0831bf1c0e55b6ee90e7cadf4..1325c5bebbba65fdb80a67c59f29434b
          target = asValidTarget(target);
          if (reason != null) {
 diff --git a/net/minecraft/world/entity/ai/Brain.java b/net/minecraft/world/entity/ai/Brain.java
-index 8ef0ac98d1641530d567b6bf77c0fc3237864028..8d0784301f7484d7363448671a61fe54cad5d5f2 100644
+index 864bca338b398bae1069583fd743a867741c9a8a..387233bfe73c8d3cca488677c826b95f08f3f08a 100644
 --- a/net/minecraft/world/entity/ai/Brain.java
 +++ b/net/minecraft/world/entity/ai/Brain.java
 @@ -386,7 +386,7 @@ public class Brain<E extends LivingEntity> {
@@ -48,7 +48,7 @@ index 8ef0ac98d1641530d567b6bf77c0fc3237864028..8d0784301f7484d7363448671a61fe54
  
      public void stopAll(final ServerLevel level, final E body) {
 diff --git a/net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.java b/net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.java
-index bae514a553838e5e4a3d91a2713693a4847aad02..7be80ab834820f211696eba3fdf624d32f74ac4e 100644
+index 2c2c61937c1acd51872f038ea8c3209aa5131b5a..91e309ecf6793e6799213bad4ab543045943d4b3 100644
 --- a/net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.java
 +++ b/net/minecraft/world/entity/ai/behavior/AssignProfessionFromJobSite.java
 @@ -20,6 +20,13 @@ public class AssignProfessionFromJobSite {
@@ -74,7 +74,7 @@ index bae514a553838e5e4a3d91a2713693a4847aad02..7be80ab834820f211696eba3fdf624d3
                              .flatMap(l -> l.getPoiManager().getType(pos.pos()))
                              .flatMap(
 diff --git a/net/minecraft/world/entity/ai/behavior/BehaviorUtils.java b/net/minecraft/world/entity/ai/behavior/BehaviorUtils.java
-index f744ecd20dc70786311a7162b52aa4ceca0717db..aa60fbfbe7283f1ed9cf5343d59d1222380857dd 100644
+index cc9ca1d3871ca69ae144d390b24f0e9b27763fdc..c74e7fb6853af43c4554ebda64f43813e4cc4b04 100644
 --- a/net/minecraft/world/entity/ai/behavior/BehaviorUtils.java
 +++ b/net/minecraft/world/entity/ai/behavior/BehaviorUtils.java
 @@ -81,6 +81,11 @@ public class BehaviorUtils {
@@ -90,7 +90,7 @@ index f744ecd20dc70786311a7162b52aa4ceca0717db..aa60fbfbe7283f1ed9cf5343d59d1222
          walker.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, target);
          walker.getBrain().setMemory(MemoryModuleType.WALK_TARGET, walkTarget);
 diff --git a/net/minecraft/world/entity/ai/behavior/BlockPosTracker.java b/net/minecraft/world/entity/ai/behavior/BlockPosTracker.java
-index 68251875edfa47ac34c64f99510998ad4bbb14b4..d83b353395bad7c6c41dfaa24018fd207904d995 100644
+index af680ff4d5040403880ff772cd1c4840c26b96c4..e444df3e9f9b3259898f3930a8adeb144362b315 100644
 --- a/net/minecraft/world/entity/ai/behavior/BlockPosTracker.java
 +++ b/net/minecraft/world/entity/ai/behavior/BlockPosTracker.java
 @@ -37,4 +37,11 @@ public class BlockPosTracker implements PositionTracker {
@@ -106,7 +106,7 @@ index 68251875edfa47ac34c64f99510998ad4bbb14b4..d83b353395bad7c6c41dfaa24018fd20
 +    // Luminol end
  }
 diff --git a/net/minecraft/world/entity/ai/behavior/EntityTracker.java b/net/minecraft/world/entity/ai/behavior/EntityTracker.java
-index 3ac52b025ac3e1a3f9135b8e593a385a847afe0f..8fd865eeb8d422a1aeab00eecfaf34e6cf3928a3 100644
+index 483dbfe304d8382066af33704f3f500a62e434a8..9f8bcbbffcdfa70f69b0955fbe608faa83382a45 100644
 --- a/net/minecraft/world/entity/ai/behavior/EntityTracker.java
 +++ b/net/minecraft/world/entity/ai/behavior/EntityTracker.java
 @@ -55,4 +55,11 @@ public class EntityTracker implements PositionTracker {
@@ -122,7 +122,7 @@ index 3ac52b025ac3e1a3f9135b8e593a385a847afe0f..8fd865eeb8d422a1aeab00eecfaf34e6
 +    // Luminol end
  }
 diff --git a/net/minecraft/world/entity/ai/behavior/MoveToTargetSink.java b/net/minecraft/world/entity/ai/behavior/MoveToTargetSink.java
-index b40da004b5281a041ee896ae176bfb9c4660f353..deb246f78ee52cc1383961ed1721cf42e8ba64b3 100644
+index c38aeea6b3bb3d66534add3c68e36bcb926b354f..5ed97d0c9f104782e75b4ba85028d9bc2fbd2764 100644
 --- a/net/minecraft/world/entity/ai/behavior/MoveToTargetSink.java
 +++ b/net/minecraft/world/entity/ai/behavior/MoveToTargetSink.java
 @@ -52,7 +52,7 @@ public class MoveToTargetSink extends Behavior<Mob> {
@@ -144,7 +144,7 @@ index b40da004b5281a041ee896ae176bfb9c4660f353..deb246f78ee52cc1383961ed1721cf42
                  this.start(level, body, timestamp);
              }
 diff --git a/net/minecraft/world/entity/ai/behavior/PositionTracker.java b/net/minecraft/world/entity/ai/behavior/PositionTracker.java
-index ce6cf5ecfb190428e3ef9b7dd39c98e3d27a7b9d..3334da2236fbe90cbdc3e67884f9c6ed80ac0f56 100644
+index b59ecf4ba22e6ae46225e0f4d6337b2f250c3a60..92dfa55006001be55ece1a9b34338fee4c74c7ed 100644
 --- a/net/minecraft/world/entity/ai/behavior/PositionTracker.java
 +++ b/net/minecraft/world/entity/ai/behavior/PositionTracker.java
 @@ -10,4 +10,7 @@ public interface PositionTracker {
@@ -156,7 +156,7 @@ index ce6cf5ecfb190428e3ef9b7dd39c98e3d27a7b9d..3334da2236fbe90cbdc3e67884f9c6ed
 +    boolean checkThread(net.minecraft.world.level.Level currOwnedByLevel); // Luminol - Fix a series issue around entity memory typed GlobalPos and WalkTarget
  }
 diff --git a/net/minecraft/world/entity/ai/behavior/PrepareRamNearestTarget.java b/net/minecraft/world/entity/ai/behavior/PrepareRamNearestTarget.java
-index 8dda494c448b9d6f8e7bb52fb373b5ae38ce191b..ee2940bb1eb4d85f1815da3096b76e8a6376d00d 100644
+index b95de33ffe5bd153b6b388b8ef58470847658a4e..afd71a6761459444b945e336ba4a92339fff9a16 100644
 --- a/net/minecraft/world/entity/ai/behavior/PrepareRamNearestTarget.java
 +++ b/net/minecraft/world/entity/ai/behavior/PrepareRamNearestTarget.java
 @@ -98,12 +98,23 @@ public class PrepareRamNearestTarget<E extends PathfinderMob> extends Behavior<E
@@ -186,7 +186,7 @@ index 8dda494c448b9d6f8e7bb52fb373b5ae38ce191b..ee2940bb1eb4d85f1815da3096b76e8a
              body.getBrain().setMemory(MemoryModuleType.LOOK_TARGET, new EntityTracker(this.ramCandidate.get().getTarget(), true));
              boolean didTargetMove = !this.ramCandidate.get().getTarget().blockPosition().equals(this.ramCandidate.get().getTargetPosition());
 diff --git a/net/minecraft/world/entity/ai/behavior/SleepInBed.java b/net/minecraft/world/entity/ai/behavior/SleepInBed.java
-index 0d59dc49e3dab868af746d504aa6454991dd6a68..915ba918bfd9e0c662ee977a4c89856160cd96f7 100644
+index e6be896ae5d83f7e811d5ca32e02f6e05e372328..8e273a2b7c9e072bf24eeddd65720a1552503a98 100644
 --- a/net/minecraft/world/entity/ai/behavior/SleepInBed.java
 +++ b/net/minecraft/world/entity/ai/behavior/SleepInBed.java
 @@ -57,6 +57,11 @@ public class SleepInBed extends Behavior<LivingEntity> {
@@ -202,7 +202,7 @@ index 0d59dc49e3dab868af746d504aa6454991dd6a68..915ba918bfd9e0c662ee977a4c898561
          if (blockState == null) return false; // Paper - Prevent sync chunk loads when villagers try to find beds
          return target.pos().closerToCenterThan(body.position(), 2.0)
 diff --git a/net/minecraft/world/entity/ai/memory/MemorySlot.java b/net/minecraft/world/entity/ai/memory/MemorySlot.java
-index 88a89b4c72cc99dc89d3f3cc928b2dfda4125759..cb21039b1bf78a89a951d6fb4e1e4027678f0183 100644
+index 57e54e5eb4986f0aea4407aaf72b4d30a0e337bd..69d26939c9f67c532ccb7e29760bbb6822c0af9a 100644
 --- a/net/minecraft/world/entity/ai/memory/MemorySlot.java
 +++ b/net/minecraft/world/entity/ai/memory/MemorySlot.java
 @@ -13,7 +13,7 @@ public class MemorySlot<T> {
@@ -274,7 +274,7 @@ index 88a89b4c72cc99dc89d3f3cc928b2dfda4125759..cb21039b1bf78a89a951d6fb4e1e4027
  
      public static <T> MemorySlot<T> create() {
 diff --git a/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java b/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
-index 5c967b55f6ad3b660e9cdf74fadd90c5ea67afb9..fa1b4740cfe2b8cc6caa5f395a1a24cf681ff730 100644
+index 4aa74ff5860e5fcb1c77623de46bd3fcc8808c0a..3006c2d4e2b1ff25f0c1811fc94bccca547b23cb 100644
 --- a/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
 +++ b/net/minecraft/world/entity/ai/memory/NearestVisibleLivingEntities.java
 @@ -39,7 +39,7 @@ public class NearestVisibleLivingEntities {
@@ -332,7 +332,7 @@ index 5c967b55f6ad3b660e9cdf74fadd90c5ea67afb9..fa1b4740cfe2b8cc6caa5f395a1a24cf
 +    // Anonymous end - Fix region threading with entity ai data access
  }
 diff --git a/net/minecraft/world/entity/ai/navigation/FlyingPathNavigation.java b/net/minecraft/world/entity/ai/navigation/FlyingPathNavigation.java
-index e44814cfb6afb594456b8215bd13a92e93de2c85..52eb5bc2d1a3c2203316d6576f1a75971d93c323 100644
+index c774aa2b3dc53461fb5cd67ce57dd20ac35fe4a1..46dc0b31693a26a66f6741ddb59b834acdecce59 100644
 --- a/net/minecraft/world/entity/ai/navigation/FlyingPathNavigation.java
 +++ b/net/minecraft/world/entity/ai/navigation/FlyingPathNavigation.java
 @@ -60,6 +60,17 @@ public class FlyingPathNavigation extends PathNavigation {
@@ -354,7 +354,7 @@ index e44814cfb6afb594456b8215bd13a92e93de2c85..52eb5bc2d1a3c2203316d6576f1a7597
              }
          }
 diff --git a/net/minecraft/world/entity/ai/navigation/PathNavigation.java b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
-index 4ca9178154745b65d08e777b794131f92ec81852..997e85a42f04e6dacfd55fd39452950220c87c8f 100644
+index b90a579ea1e4ad187315bf6f217661c99b89c762..67fce062cb6d81a991c43ca36dc9242ee8240ce5 100644
 --- a/net/minecraft/world/entity/ai/navigation/PathNavigation.java
 +++ b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
 @@ -188,6 +188,18 @@ public abstract class PathNavigation {
@@ -395,7 +395,7 @@ index 4ca9178154745b65d08e777b794131f92ec81852..997e85a42f04e6dacfd55fd394529502
              }
          }
 diff --git a/net/minecraft/world/entity/ai/navigation/WallClimberNavigation.java b/net/minecraft/world/entity/ai/navigation/WallClimberNavigation.java
-index 2b5ba8f01b57b5e54bba4a8624f17e1b550d818e..28e11cd3d5bfe429aa99e134586323b45ca4ef54 100644
+index f9f739bc12ce06b30e08869eb874ce57163668ba..bb06156313284a0d3d0d9b287d10c3282adfeb2a 100644
 --- a/net/minecraft/world/entity/ai/navigation/WallClimberNavigation.java
 +++ b/net/minecraft/world/entity/ai/navigation/WallClimberNavigation.java
 @@ -44,7 +44,9 @@ public class WallClimberNavigation extends GroundPathNavigation {
@@ -410,7 +410,7 @@ index 2b5ba8f01b57b5e54bba4a8624f17e1b550d818e..28e11cd3d5bfe429aa99e134586323b4
                          !(this.mob.getY() > this.pathToPosition.getY())
                              || !BlockPos.containing(this.pathToPosition.getX(), this.mob.getY(), this.pathToPosition.getZ())
 diff --git a/net/minecraft/world/entity/animal/allay/AllayAi.java b/net/minecraft/world/entity/animal/allay/AllayAi.java
-index 76e33f716b858707484952187b72ecda7ba4e469..1bad03984740cf687b8de5bab995930c7403a260 100644
+index 057403f9f6b9dab892cea713cb75a7339beb3339..27b1b234bde712b98c51361966e0e9c32641c00d 100644
 --- a/net/minecraft/world/entity/animal/allay/AllayAi.java
 +++ b/net/minecraft/world/entity/animal/allay/AllayAi.java
 @@ -122,6 +122,17 @@ public class AllayAi {
@@ -432,7 +432,7 @@ index 76e33f716b858707484952187b72ecda7ba4e469..1bad03984740cf687b8de5bab995930c
                  return Optional.of(new BlockPosTracker(position.pos().above()));
              }
 diff --git a/net/minecraft/world/entity/animal/sniffer/Sniffer.java b/net/minecraft/world/entity/animal/sniffer/Sniffer.java
-index 6b65323ca729ff9de6e8b063eebaca1fd5aab5ee..aae7155050e3c620de654bc25a7b1c83dc31e776 100644
+index b9591f5526498ca32db068e24d15c479d042df0c..d0143a2099323dc74dda763cafa2d021fa169f3e 100644
 --- a/net/minecraft/world/entity/animal/sniffer/Sniffer.java
 +++ b/net/minecraft/world/entity/animal/sniffer/Sniffer.java
 @@ -279,8 +279,18 @@ public class Sniffer extends Animal {
@@ -457,7 +457,7 @@ index 6b65323ca729ff9de6e8b063eebaca1fd5aab5ee..aae7155050e3c620de654bc25a7b1c83
  
      private void dropSeed() {
 diff --git a/net/minecraft/world/entity/monster/creaking/Creaking.java b/net/minecraft/world/entity/monster/creaking/Creaking.java
-index a330c34ec41f1505dcc7374a928e76bb7ce9aabd..6ea75f11a8d0693ba166abd9c2ed241783dcab8e 100644
+index 0b309cbc645755f9ce11a6b2dc24ff4365742dd3..82ca31949cfe583f91c28ac976079a2fa4c1a50b 100644
 --- a/net/minecraft/world/entity/monster/creaking/Creaking.java
 +++ b/net/minecraft/world/entity/monster/creaking/Creaking.java
 @@ -608,4 +608,12 @@ public class Creaking extends Monster {
@@ -474,7 +474,7 @@ index a330c34ec41f1505dcc7374a928e76bb7ce9aabd..6ea75f11a8d0693ba166abd9c2ed2417
 +    // Anonymous end - Fix region threading with entity ai data access
  }
 diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
-index 78beec854efd9c0059e452f74ef46d333da6e629..fc3b114408fb3528c78c886b4b348f6d801c3793 100644
+index 70b39401c7d5d626e6617579d27749c4f5f9efda..b65d6f480603741e5736cc597e533433917220b6 100644
 --- a/net/minecraft/world/entity/npc/villager/Villager.java
 +++ b/net/minecraft/world/entity/npc/villager/Villager.java
 @@ -167,16 +167,21 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
@@ -501,7 +501,7 @@ index 78beec854efd9c0059e452f74ef46d333da6e629..fc3b114408fb3528c78c886b4b348f6d
 +        ImmutableMap.copyOf(com.google.common.collect.Maps.transformValues(POI_RELEASE_PREDICATES,
 +            factory -> (villager, poiType) -> factory.apply(villager).test(poiType)));
 +    // Anonymous end - Fix off region poi release using incorrect poi ref
-
+ 
      public Villager(final EntityType<? extends Villager> entityType, final Level level) {
          super(entityType, level);
 @@ -655,15 +660,17 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
@@ -525,7 +525,7 @@ index 78beec854efd9c0059e452f74ef46d333da6e629..fc3b114408fb3528c78c886b4b348f6d
              });
          }
 diff --git a/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java b/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java
-index 6824ba4f2d489cfe3293a7c35c95865598f551e1..55ddfee1a456ba61050d377ffbdb05b71dc7bc4b 100644
+index 5080029d491231dd027f71b992521eb0b3ff5a75..ad142520ddee3b96423cb720643a076b9603cd49 100644
 --- a/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/CreakingHeartBlockEntity.java
 @@ -175,7 +175,7 @@ public class CreakingHeartBlockEntity extends BlockEntity {

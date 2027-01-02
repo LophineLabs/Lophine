@@ -8,7 +8,7 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves)
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/network/PacketProcessor.java b/net/minecraft/network/PacketProcessor.java
-index 35feff9e041c6b76e9d8b1273c0098b450ce2e86..e9f379a28b5371d516f2df61e2b1af51f3d3d265 100644
+index 9fcf76c42131a42a67c5e8bfa3ee5ab02e99493b..1071d2d476c32ec06a4dcd2f1a971b004174bb22 100644
 --- a/net/minecraft/network/PacketProcessor.java
 +++ b/net/minecraft/network/PacketProcessor.java
 @@ -109,7 +109,23 @@ public class PacketProcessor implements AutoCloseable {
@@ -36,7 +36,7 @@ index 35feff9e041c6b76e9d8b1273c0098b450ce2e86..e9f379a28b5371d516f2df61e2b1af51
                          throw PacketUtils.makeReportedException(e, (Packet<? extends T>)this.packet, this.listener);
                      }
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 0f3b75f8cbaee87033863559b3bc38a2f2b3b3d1..b44600dc80a829ad011298769cbafbf6e439121c 100644
+index 0b3896a0d7ac063061ca69389c07c8f3e3ee8144..289ebb3259aecd319a37f3317eddf38826a68c73 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -2000,11 +2000,30 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -74,7 +74,7 @@ index 0f3b75f8cbaee87033863559b3bc38a2f2b3b3d1..b44600dc80a829ad011298769cbafbf6
  
              profiler.pop();
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index bd903ee9d17702bc0630382dd75c11a2fb7022dd..8cb3393f2959ece4563a814b5843b5296a9f242d 100644
+index 4ca20af3326b2ba2ba754b0bfc568d95c4c8ba35..dea44e4559bdeaf4b15ff818889b497dc7efc5bd 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -959,7 +959,18 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -98,7 +98,7 @@ index bd903ee9d17702bc0630382dd75c11a2fb7022dd..8cb3393f2959ece4563a814b5843b529
                                  }
                              }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 5366b7689292618d90f2d03e634a638e96e24c38..3850dd461edd166e3d6b6241bd1e48182e66adf0 100644
+index b974b4a4d678a2055b607459b8fa1f8256bb2052..32477b30e5936abb23abc838c490e8af623293e6 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -1178,6 +1178,12 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -115,7 +115,7 @@ index 5366b7689292618d90f2d03e634a638e96e24c38..3850dd461edd166e3d6b6241bd1e4818
              CrashReport report = CrashReport.forThrowable(t, "Ticking player");
              CrashReportCategory category = report.addCategory("Player being ticked");
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index ca82c99993b987031bbbdf0bd96b9b7510aaefb8..bb295b19624997725c0a9cecbf622d87f9ddd0a0 100644
+index 865ad87e224e415f95d45413d34ec6b9a2e8d1c7..1f0b961492bc3b98cde871769a8a4b82e1f13a0d 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -1556,8 +1556,18 @@ public abstract class Entity
@@ -140,7 +140,7 @@ index ca82c99993b987031bbbdf0bd96b9b7510aaefb8..bb295b19624997725c0a9cecbf622d87
              return true;
          } else {
 diff --git a/net/minecraft/world/level/block/ShulkerBoxBlock.java b/net/minecraft/world/level/block/ShulkerBoxBlock.java
-index 9e10485bfe0dcb0225ae4911bbedd5ae24d79c4d..2cba07459806b6b1c9a0aee47f94727fc7529910 100644
+index 9839532896db2548fb282144fab3ec59a28d5e1f..7831dea785a0711b4ab54ef3002829ba1b5c19a9 100644
 --- a/net/minecraft/world/level/block/ShulkerBoxBlock.java
 +++ b/net/minecraft/world/level/block/ShulkerBoxBlock.java
 @@ -171,7 +171,16 @@ public class ShulkerBoxBlock extends BaseEntityBlock {
@@ -162,7 +162,7 @@ index 9e10485bfe0dcb0225ae4911bbedd5ae24d79c4d..2cba07459806b6b1c9a0aee47f94727f
  
      public @Nullable DyeColor getColor() {
 diff --git a/net/minecraft/world/level/block/state/StateHolder.java b/net/minecraft/world/level/block/state/StateHolder.java
-index e0179e546c7ab11564d5f488ce6df1fe3f04b85f..70c4bbbe5d1af2d4980c6c49041ff5a0c5e4add6 100644
+index f970134444de2e4f75386f06ee8e74181a8c0ef5..2c608eeb5f9ae5f8a17bc6b09e734b6101dd67a8 100644
 --- a/net/minecraft/world/level/block/state/StateHolder.java
 +++ b/net/minecraft/world/level/block/state/StateHolder.java
 @@ -117,7 +117,16 @@ public abstract class StateHolder<O, S> implements ca.spottedleaf.moonrise.patch
@@ -184,7 +184,7 @@ index e0179e546c7ab11564d5f488ce6df1fe3f04b85f..70c4bbbe5d1af2d4980c6c49041ff5a0
      }
  
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index e6fd69c7c9a7b379165a39163264da6fbf1ea162..bb752643392f79e2413d10398104d50700d07c80 100644
+index 205861af0756c84817648ad3f022f59a723430fb..f08060cbfd5e0939bf7399fd9ba8033d5b58e2d8 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -386,6 +386,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
@@ -209,7 +209,7 @@ index e6fd69c7c9a7b379165a39163264da6fbf1ea162..bb752643392f79e2413d10398104d507
  
      @Deprecated
 diff --git a/net/minecraft/world/level/redstone/NeighborUpdater.java b/net/minecraft/world/level/redstone/NeighborUpdater.java
-index 319bd758991dd4062335bcd9ad67d3b856ea57b7..58fc01ececb2b48628655dcf61d7fa79bde49f58 100644
+index 5cdb50dd8924db455ca8cdd9d7a42f54dd06952c..5f8f3bdd4001478abfed33190dac2aca13cef38f 100644
 --- a/net/minecraft/world/level/redstone/NeighborUpdater.java
 +++ b/net/minecraft/world/level/redstone/NeighborUpdater.java
 @@ -88,9 +88,24 @@ public interface NeighborUpdater {

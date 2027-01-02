@@ -13,7 +13,7 @@ Content-Transfer-Encoding: 8bit
 由于世界卸载可能发生在玩家登录或者传送的过程中,所以我使用了引用计数器来避免这个竟态条件的发生
 
 diff --git a/io/papermc/paper/threadedregions/RegionShutdownThread.java b/io/papermc/paper/threadedregions/RegionShutdownThread.java
-index 68751f44518a9451e1bf87a441926ce61d8c04dd..591002c9fdb58b5ee9d54d092c913a9eee01e6ec 100644
+index cb61b623ba5058472050986005ebd2e76c26f1f1..9022e6228300c6344bd3c4960b0728db55224ee1 100644
 --- a/io/papermc/paper/threadedregions/RegionShutdownThread.java
 +++ b/io/papermc/paper/threadedregions/RegionShutdownThread.java
 @@ -14,11 +14,11 @@ import java.util.ArrayList;
@@ -86,7 +86,7 @@ index 68751f44518a9451e1bf87a441926ce61d8c04dd..591002c9fdb58b5ee9d54d092c913a9e
          LOGGER.info("Awaiting scheduler termination for 60s...");
          if (TickRegions.getScheduler().halt(true, TimeUnit.SECONDS.toNanos(60L))) {
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index aac49d879d7481cfe5db68da2ff4b62a4e9551ca..c797f0a8a0473eebe30167faa3edc4def056ee51 100644
+index 4f82afa67fe9cad6deb6ad6836085fea147ec6d6..193574e8032a0738d89f107902ddb9fed4478b3b 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -64,6 +64,12 @@ public final class RegionizedServer {
@@ -103,19 +103,19 @@ index aac49d879d7481cfe5db68da2ff4b62a4e9551ca..c797f0a8a0473eebe30167faa3edc4de
          // call init event _before_ scheduling anything
          new RegionizedServerInitEvent().callEvent();
 diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
-index 67ba9477fd0b8b3941e4367a430a9edf52aa1a9e..3ada005c27cc6e06d8fd8c42293e9f759b3cb71d 100644
+index 63f0dddeb89d9a85169a2cdafe3c7db40dd27a42..f0425d83961ee18fefaaa4f3ac80d995c8e35a32 100644
 --- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
 +++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
-@@ -49,7 +49,7 @@ public final class TickRegionScheduler {
-     }
-     // Folia end - watchdog
+@@ -51,7 +51,7 @@ public final class TickRegionScheduler {
+ 
+     public static final String THREAD_NAME_PREFIX = "Lophine Region Scheduler Thread #"; // Folia - spark
  
 -    private final Scheduler scheduler;
 +    public final Scheduler scheduler; // Luminol - Level schedulers - Make public
  
      public static enum SchedulerType {
          EDF,
-@@ -220,7 +220,15 @@ public final class TickRegionScheduler {
+@@ -222,7 +222,15 @@ public final class TickRegionScheduler {
       */
      public void scheduleRegion(final RegionScheduleHandle region) {
          region.scheduler = this;
@@ -131,7 +131,7 @@ index 67ba9477fd0b8b3941e4367a430a9edf52aa1a9e..3ada005c27cc6e06d8fd8c42293e9f75
      }
  
      /**
-@@ -233,13 +241,77 @@ public final class TickRegionScheduler {
+@@ -235,13 +243,77 @@ public final class TickRegionScheduler {
          region.markNonSchedulable();
      }
  
@@ -211,7 +211,7 @@ index 67ba9477fd0b8b3941e4367a430a9edf52aa1a9e..3ada005c27cc6e06d8fd8c42293e9f75
      }
  
      void dumpAliveThreadTraces(final String reason) {
-@@ -251,7 +323,15 @@ public final class TickRegionScheduler {
+@@ -253,7 +325,15 @@ public final class TickRegionScheduler {
      }
  
      public void setHasTasks(final RegionScheduleHandle region) {
@@ -228,7 +228,7 @@ index 67ba9477fd0b8b3941e4367a430a9edf52aa1a9e..3ada005c27cc6e06d8fd8c42293e9f75
  
      private void uncaughtException(final Thread thread, final Throwable thr) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index cba9138cd8ee79014bc132a1bfbfddec00db08d2..33756dc062ac23a1b5a89aaf89f93acfa51acced 100644
+index aaa2488bf52d0b2e9b85368eab213a6b3b38f2d8..38cbb25076947ea48cb054106bb825348aeae29d 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -236,7 +236,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -259,7 +259,7 @@ index cba9138cd8ee79014bc132a1bfbfddec00db08d2..33756dc062ac23a1b5a89aaf89f93acf
          Map<ResourceKey<Level>, ServerLevel> newLevels = new LinkedHashMap<>(oldLevels);
          newLevels.remove(level.dimension());
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 9ccd9af4080cbc180b97599d37351cd0f510a528..65741f0bd405e3111e3252aa292b4f4cfc9e948c 100644
+index 6a6621c5da6b3ab437b3af102a5657ca4b250b02..df67bf1e88378d16f5b15eef6cead0e96f8e22aa 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -224,6 +224,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -276,7 +276,7 @@ index 9ccd9af4080cbc180b97599d37351cd0f510a528..65741f0bd405e3111e3252aa292b4f4c
      // CraftBukkit start
      private final ResourceKey<LevelStem> typeKey;
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 9d9ac665be231c1ae3714db039ebbf0d53dbbd6a..adcd0a1fcb3a0fb11308756c5351df6cf4f6b176 100644
+index a039da32386b83a588ce6c18ef4d8518da64284c..f04362901e1b8a906ad942a232a5b5c9ce934e0d 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -1816,7 +1816,30 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -323,7 +323,7 @@ index 9d9ac665be231c1ae3714db039ebbf0d53dbbd6a..adcd0a1fcb3a0fb11308756c5351df6c
                  }
              );
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index 765d2c726334cb88cf32d6c200b971647673c4e7..88fe29f92ff287a59228e4022a14140a4591412f 100644
+index e1324cd2def6a977d4c697ebee49426a226da02f..7e3e6b8ef16ad5c4acc0d6fb2029ef6bf8fd4bef 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 @@ -222,8 +222,23 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
@@ -368,7 +368,7 @@ index 765d2c726334cb88cf32d6c200b971647673c4e7..88fe29f92ff287a59228e4022a14140a
                          );
                      }
 diff --git a/net/minecraft/server/network/config/PrepareSpawnTask.java b/net/minecraft/server/network/config/PrepareSpawnTask.java
-index 9fad06eda81b4c2c1889a9cfa7a6948e7ee01862..854f8954ccfd8c34c9f9c91fd1805260f9b429b5 100644
+index a297ae16db69c78432ce1883a9c1c7faff74859d..06681c1ece0a1cc0cf7916095eefff56e597e3b0 100644
 --- a/net/minecraft/server/network/config/PrepareSpawnTask.java
 +++ b/net/minecraft/server/network/config/PrepareSpawnTask.java
 @@ -104,6 +104,16 @@ public class PrepareSpawnTask implements ConfigurationTask {
@@ -430,7 +430,7 @@ index 9fad06eda81b4c2c1889a9cfa7a6948e7ee01862..854f8954ccfd8c34c9f9c91fd1805260
          private final Vec2 spawnAngle;
  
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index e1d119c84ff417dfcd08bf89e9ffac8905a2eedf..419bfa133fdcb4203c108108d692c8ab8ad99141 100644
+index c205d82b7a64bd3388612bf1b187f2faae68a362..aa731b5f0865f88688013572c151a6c28c63096c 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -394,6 +394,9 @@ public abstract class Entity

@@ -8,7 +8,7 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves)
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java b/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
-index 36fed8a2e33501f948e10fb47cb0efb876ad7d61..d65a903c38537843048bcdcc668358b29893a253 100644
+index bbe8da59da5879dd1dcbdfcc67b71b9d890b6d22..1ee31689c295d1213a75bf59a6fadcad8f6d466e 100644
 --- a/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
 +++ b/src/main/java/io/papermc/paper/plugin/manager/PaperEventManager.java
 @@ -34,6 +34,15 @@ class PaperEventManager {
@@ -41,7 +41,7 @@ index 36fed8a2e33501f948e10fb47cb0efb876ad7d61..d65a903c38537843048bcdcc668358b2
              if (!registration.getPlugin().isEnabled()) {
                  continue;
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftRegionAccessor.java b/src/main/java/org/bukkit/craftbukkit/CraftRegionAccessor.java
-index ca305aa6ee8476c20cbc062afd59e8cee17584d2..622f7f39bdbf7136d01c95ec1b46336d067d48ad 100644
+index 76ceff920a8846b4439988d34168a10fa094e7f8..71a3bb76e10d4d33b907969a9332ff11b85182aa 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftRegionAccessor.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftRegionAccessor.java
 @@ -294,6 +294,7 @@ public abstract class CraftRegionAccessor implements RegionAccessor {
@@ -53,7 +53,7 @@ index ca305aa6ee8476c20cbc062afd59e8cee17584d2..622f7f39bdbf7136d01c95ec1b46336d
          if (nmsEntity.level() != this.getHandle().getLevel()) {
              throw new IllegalArgumentException(entity + " wasn't created with this world, you must create the entity with the world you want to add it to.");
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 22dde0484b5dbfc5d0ad10f52b024a652624200f..922b54049f31ad256b8648811dd702b4b787aaa4 100644
+index 13018387bd9e9a7ff1eee85668a6d9a147720ff2..4963da5e638c8c8ae1b9ddd10ca6b91c084dbe6f 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -291,6 +291,7 @@ public final class CraftServer implements Server {
@@ -96,7 +96,7 @@ index 22dde0484b5dbfc5d0ad10f52b024a652624200f..922b54049f31ad256b8648811dd702b4
      /**
       * Gets the TPS from the region which owns the specified location, or {@code null} if no region owns
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
-index 8a0c874dde8e64b388a70fa25bfd1da796fa4c4e..86e52b9cc22bd498b28bb4d62ca6e50e61db913c 100644
+index 3bb8d41e090afd66f198b1112474db8a286cb8a1..f2f856c952015784d1706c5558242f5c55109dcc 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftWorld.java
 @@ -249,7 +249,7 @@ public class CraftWorld extends CraftRegionAccessor implements World {
@@ -139,7 +139,7 @@ index 8a0c874dde8e64b388a70fa25bfd1da796fa4c4e..86e52b9cc22bd498b28bb4d62ca6e50e
              }
          } else if (emitter instanceof CraftEntity craftEntity) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-index 15492d9e97ed41285e9790e0604dc6ea1076487e..b3d78e0069d2892e6dc9eb97f553ed0a5892d9a7 100644
+index 80872aa6ac41d55f2a5088bba67ad64908936aba..538938708fffab09642d9587f2868a7dcd28815a 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 @@ -144,6 +144,8 @@ public abstract class CraftEntity implements org.bukkit.entity.Entity {
@@ -152,7 +152,7 @@ index 15492d9e97ed41285e9790e0604dc6ea1076487e..b3d78e0069d2892e6dc9eb97f553ed0a
          if (entity instanceof EnderDragonPart complexPart) {
              if (complexPart.parentMob instanceof EnderDragon) {
 diff --git a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
-index 7ae80c669981c1b4ac80860322a6558c132f740a..a4973ff5b8c8891bcb869485ab37d0e0cd4e3a45 100644
+index e722d178b4917e6b879214de856afd207aa3a099..87bd3955e97874571c217a5c7e9ad9d2952556a4 100644
 --- a/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 +++ b/src/main/java/org/bukkit/craftbukkit/event/CraftEventFactory.java
 @@ -1022,7 +1022,11 @@ public class CraftEventFactory {

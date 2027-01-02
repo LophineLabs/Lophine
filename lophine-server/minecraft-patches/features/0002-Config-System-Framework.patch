@@ -5,7 +5,7 @@ Subject: [PATCH] Config System Framework
 
 
 diff --git a/net/minecraft/server/Main.java b/net/minecraft/server/Main.java
-index bade82fe047b532d601fed11b17032c59a3f23d0..2356eb729153fc1790c95818ffffad98f183c205 100644
+index 91a76470642b0eebd081cbb44c1022311178da1c..ff0b97c15bfca1de7feb2ac8afcbab1292f72842 100644
 --- a/net/minecraft/server/Main.java
 +++ b/net/minecraft/server/Main.java
 @@ -112,6 +112,7 @@ public class Main {
@@ -17,7 +17,7 @@ index bade82fe047b532d601fed11b17032c59a3f23d0..2356eb729153fc1790c95818ffffad98
              Bootstrap.bootStrap();
              Bootstrap.validate();
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 59ef3265dedf12768ae8f469ec181b7e8a98522b..2766433c7ae345d03efde8ea15804604b7b94f91 100644
+index 113649f082d4894beb55cc1d399af47f65b476da..7a2c4c1e7403863eaa9ada4757e894233dd01d4c 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1160,6 +1160,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -29,7 +29,7 @@ index 59ef3265dedf12768ae8f469ec181b7e8a98522b..2766433c7ae345d03efde8ea15804604
          Util.shutdownExecutors();
          this.onServerExit();
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index 1f4bdc55cde980aa1c0675f70b2df242890b9fb3..6f70637684c1992dae1a41190cbb4899ec347c4a 100644
+index da798e6b051a6e3c0210377995190a26de727fc7..7cf1c846e799fcbd54291e51e15f71a5334e74e1 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -242,6 +242,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface
@@ -41,7 +41,7 @@ index 1f4bdc55cde980aa1c0675f70b2df242890b9fb3..6f70637684c1992dae1a41190cbb4899
          // Paper start - fix converting txt to json file; convert old users earlier after PlayerList creation but before file load/save
          if (this.convertOldUsers()) {
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 6820ef4d66434c2018a1b8ef2d091156e77eef7b..0a1567f10bc18ecbc4539444302b1d9a0449015c 100644
+index 3407edf1b314ebe51d7325944bb0b652cdfa1435..f41f4334a5cfa9fb883f5a35a6f66ebe8d455e9f 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -606,6 +606,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -66,7 +66,7 @@ index 6820ef4d66434c2018a1b8ef2d091156e77eef7b..0a1567f10bc18ecbc4539444302b1d9a
              savedDataStorage.saveAndJoin();
          } else {
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index 4bee404be425596d77845367dd07c20b207896c5..7f8029c998fe832cd8e120920532097933dad2e9 100644
+index b81f69f42be0ee800b1ee17c737614bc481548ee..b827ccfe689fb908c44985c2f8b00e8992e9dadc 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -156,6 +156,15 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl

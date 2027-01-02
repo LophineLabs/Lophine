@@ -5,7 +5,7 @@ Subject: [PATCH] Async protocol switching optimization
 
 
 diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
-index cc64f2b210804859e00df8c3251f8510292e2ed7..5e1b0e7238c3a64288411b1e25d03420418cf0d0 100644
+index f5b3560a1968069f6b6909fb82a9325141a93d00..5395812ef09ec811318ad4be0ce652d6987f4650 100644
 --- a/net/minecraft/network/Connection.java
 +++ b/net/minecraft/network/Connection.java
 @@ -1126,4 +1126,131 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
@@ -141,7 +141,7 @@ index cc64f2b210804859e00df8c3251f8510292e2ed7..5e1b0e7238c3a64288411b1e25d03420
 +
  }
 diff --git a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
-index 88fe29f92ff287a59228e4022a14140a4591412f..693fc5e63f9741e45d2520d046db39ead776e2fc 100644
+index 7e3e6b8ef16ad5c4acc0d6fb2029ef6bf8fd4bef..a74e18f1d579819333602c6085896cb15e96d225 100644
 --- a/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerConfigurationPacketListenerImpl.java
 @@ -199,8 +199,9 @@ public class ServerConfigurationPacketListenerImpl extends ServerCommonPacketLis
@@ -175,7 +175,7 @@ index 88fe29f92ff287a59228e4022a14140a4591412f..693fc5e63f9741e45d2520d046db39ea
  
      @Override
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index ddef3deac6af0246daeedb0ac75ab8dcbc0931d0..a621bf86270f1b6becc8ea48bcc54935cfba9a7a 100644
+index 3df01a8427a2e01ac648a132f72cf2ab7544133e..02566f15a30874c200a7a55fa0304e0197f46d09 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -2991,7 +2991,13 @@ public class ServerGamePacketListenerImpl
@@ -220,7 +220,7 @@ index ddef3deac6af0246daeedb0ac75ab8dcbc0931d0..a621bf86270f1b6becc8ea48bcc54935
  
      @Override
 diff --git a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
-index cb55308274beab09a5cdde917043a652dad01568..3988c87ccc3262e5d823952374fe8717b93c0803 100644
+index 94beb623680e401afa054c30884007d51dbf552d..af3d377af0d1ced8ccab6af7c2717903068526b8 100644
 --- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
 @@ -496,12 +496,30 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
@@ -257,7 +257,7 @@ index cb55308274beab09a5cdde917043a652dad01568..3988c87ccc3262e5d823952374fe8717
  
      @Override
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index bb0c683c7cbb71af9872a2c1501e75ea84973f41..f64a328d05944a0f56b6322d7337409033a0bc6f 100644
+index 7ac5da331a3c7d2e432f2c82fb857fcc8ed69d22..0bfd6dc58f26307123735909adf3b386dc24ff50 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -242,9 +242,11 @@ public abstract class PlayerList {

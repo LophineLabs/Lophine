@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-index 17dba46661030d1deb57680b05314182b95badc8..9e550483dea99e40d1ca780baabbbf073801a83a 100644
+index f6ca5c539d8cdf74e1313aab7d4a8253c594d2eb..aa3be6154495bca08579f519141bc0e9effbcdbe 100644
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 @@ -81,7 +81,6 @@ import net.minecraft.network.protocol.game.ClientboundGameEventPacket;
@@ -50,7 +50,7 @@ index 17dba46661030d1deb57680b05314182b95badc8..9e550483dea99e40d1ca780baabbbf07
 @@ -1243,16 +1236,7 @@ public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessa
      public void sendMap(MapView map) {
          if (this.getHandle().connection == null) return;
-
+ 
 -        RenderData data = ((CraftMapView) map).render(this);
 -        Collection<MapDecoration> icons = new ArrayList<MapDecoration>();
 -        for (MapCursor cursor : data.cursors) {
@@ -63,10 +63,10 @@ index 17dba46661030d1deb57680b05314182b95badc8..9e550483dea99e40d1ca780baabbbf07
 -        this.getHandle().connection.send(packet);
 +        this.getHandle().connection.send(((CraftMapView) map).createMapPacket(this)); // Anonymous - snapshot map data under the map's lock
      }
-
+ 
      @Override
 diff --git a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
-index 040d2cbb6e9a732fecebddd91d431b213fead0e8..47134d0c770b75a7f1157c6410f1151c68b98a33 100644
+index f37e83ec4f7f9161552440fcab87f6e21f27544f..9393246fe22cffbf8a3937f670ae2b3d2bc91f20 100644
 --- a/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
 +++ b/src/main/java/org/bukkit/craftbukkit/map/CraftMapView.java
 @@ -8,14 +8,18 @@ import java.util.List;
@@ -87,11 +87,11 @@ index 040d2cbb6e9a732fecebddd91d431b213fead0e8..47134d0c770b75a7f1157c6410f1151c
 +import org.bukkit.map.MapCursor;
  import org.bukkit.map.MapRenderer;
  import org.bukkit.map.MapView;
-
+ 
 @@ -185,6 +189,23 @@ public final class CraftMapView implements MapView {
          return false;
      }
-
+ 
 +    // Anonymous start - Snapshot map data under the map's lock
 +    public ClientboundMapItemDataPacket createMapPacket(CraftPlayer player) {
 +        synchronized (this.worldMap) {

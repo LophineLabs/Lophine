@@ -8,13 +8,13 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/EntityFluidInteraction.java b/net/minecraft/world/entity/EntityFluidInteraction.java
-index b99fd8b26412801ae991ef53ce6a37efa0a9f897..127abe252711d20be3b1a4cbcef920d235e5b14b 100644
+index 5d4813ea04dda66e0a33bfe95a83e2c2240b9fda..fcb26c217d775c430948f69b6886db4b427ac8f5 100644
 --- a/net/minecraft/world/entity/EntityFluidInteraction.java
 +++ b/net/minecraft/world/entity/EntityFluidInteraction.java
 @@ -182,7 +182,10 @@ public class EntityFluidInteraction {
      public double getFluidHeight(final TagKey<Fluid> fluid) {
          double height = 0.0;
-
+ 
 -        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
 +        // Anonymous start - Avoid iterators in fluid queries
 +        for (int i = 0, len = this.fluidTrackers.size(); i < len; ++i) {
@@ -25,7 +25,7 @@ index b99fd8b26412801ae991ef53ce6a37efa0a9f897..127abe252711d20be3b1a4cbcef920d2
              }
 @@ -223,7 +226,10 @@ public class EntityFluidInteraction {
      }
-
+ 
      public boolean isEyeInFluid(final TagKey<Fluid> fluid) {
 -        for (EntityFluidInteraction.Tracker tracker : this.fluidTrackers) {
 +        // Anonymous start - Avoid iterators in fluid queries

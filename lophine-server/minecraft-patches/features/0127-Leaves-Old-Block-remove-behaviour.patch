@@ -8,7 +8,7 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves)
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/Containers.java b/net/minecraft/world/Containers.java
-index e9e2ef680cfc72cd47fa13d72c03619d2f1ca5fc..6370f0eb9039941687d37a0fe387fbd676ec151b 100644
+index 62227c06f38db45a709621886f80495854cfcbc9..e2eee27ce728ccd9a1a41b72230c900a609f95b4 100644
 --- a/net/minecraft/world/Containers.java
 +++ b/net/minecraft/world/Containers.java
 @@ -51,4 +51,16 @@ public class Containers {
@@ -29,7 +29,7 @@ index e9e2ef680cfc72cd47fa13d72c03619d2f1ca5fc..6370f0eb9039941687d37a0fe387fbd6
 +    // Leaves end - behaviour 1.21.1-
  }
 diff --git a/net/minecraft/world/level/block/AbstractFurnaceBlock.java b/net/minecraft/world/level/block/AbstractFurnaceBlock.java
-index 27e86cb9f4e031b9441b251ae809248e63ab99f2..18862c5d92d80f28ec331652cb2d115a897966a7 100644
+index 610c7106891265daece1fc72be42c8a4153c375b..4e330fb058daf6f4186aa460cbf5abc5df6c02d8 100644
 --- a/net/minecraft/world/level/block/AbstractFurnaceBlock.java
 +++ b/net/minecraft/world/level/block/AbstractFurnaceBlock.java
 @@ -49,6 +49,27 @@ public abstract class AbstractFurnaceBlock extends BaseEntityBlock {
@@ -61,7 +61,7 @@ index 27e86cb9f4e031b9441b251ae809248e63ab99f2..18862c5d92d80f28ec331652cb2d115a
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/BarrelBlock.java b/net/minecraft/world/level/block/BarrelBlock.java
-index 69935c4c243d729f2649cc8df290aee9cd60ebb8..e327275c3d7ffc0185204674f423f9b48a06f03b 100644
+index 9896b4fe6e8362d6403f82537617fd8c228b96ad..f81e511a8222d5e9d306fff965d4a7ae075808b7 100644
 --- a/net/minecraft/world/level/block/BarrelBlock.java
 +++ b/net/minecraft/world/level/block/BarrelBlock.java
 @@ -44,6 +44,15 @@ public class BarrelBlock extends BaseEntityBlock {
@@ -81,7 +81,7 @@ index 69935c4c243d729f2649cc8df290aee9cd60ebb8..e327275c3d7ffc0185204674f423f9b4
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/BasePressurePlateBlock.java b/net/minecraft/world/level/block/BasePressurePlateBlock.java
-index b9f0d343e0c9d67ad32481f151942a1f777b5deb..19dc03df3c5d17b5eeb6c087e915af865e6d8f96 100644
+index 5e7f723828e9c94ed39bad4ae86de090a58d0157..e48fa722bf0ca18ac86be0c0b196aacc72d24ea0 100644
 --- a/net/minecraft/world/level/block/BasePressurePlateBlock.java
 +++ b/net/minecraft/world/level/block/BasePressurePlateBlock.java
 @@ -129,6 +129,20 @@ public abstract class BasePressurePlateBlock extends Block {
@@ -106,7 +106,7 @@ index b9f0d343e0c9d67ad32481f151942a1f777b5deb..19dc03df3c5d17b5eeb6c087e915af86
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston && this.getSignalForState(state) > 0) {
 diff --git a/net/minecraft/world/level/block/BaseRailBlock.java b/net/minecraft/world/level/block/BaseRailBlock.java
-index 683c2e8fae0543b09bef98be87e820ed8c891dca..621a3185d86ed835623a550dd27ef177277c9f94 100644
+index fd5fc667f44341be5365f76f10bef852658d12c3..2071c3ab626e9a4e0450b2cfd0cebf57199c31ea 100644
 --- a/net/minecraft/world/level/block/BaseRailBlock.java
 +++ b/net/minecraft/world/level/block/BaseRailBlock.java
 @@ -113,6 +113,24 @@ public abstract class BaseRailBlock extends Block implements SimpleWaterloggedBl
@@ -135,7 +135,7 @@ index 683c2e8fae0543b09bef98be87e820ed8c891dca..621a3185d86ed835623a550dd27ef177
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston) {
 diff --git a/net/minecraft/world/level/block/BrewingStandBlock.java b/net/minecraft/world/level/block/BrewingStandBlock.java
-index a3b29ef6da86759b268fe657bec60ad5bbd45120..345cb73fca77967cd309c68bce2519dc95ceb497 100644
+index 7b85fcaf22cccbb23d4cfce20684c3e2c9246f09..d8612fa0ccc9186c00f57c0c426b83c39e51607f 100644
 --- a/net/minecraft/world/level/block/BrewingStandBlock.java
 +++ b/net/minecraft/world/level/block/BrewingStandBlock.java
 @@ -78,6 +78,15 @@ public class BrewingStandBlock extends BaseEntityBlock {
@@ -155,7 +155,7 @@ index a3b29ef6da86759b268fe657bec60ad5bbd45120..345cb73fca77967cd309c68bce2519dc
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/ButtonBlock.java b/net/minecraft/world/level/block/ButtonBlock.java
-index f9615983df6da163916738af4c8706948ec7c774..0709898249a11477524f8aa88d02985f54a16ac4 100644
+index ae320fa90c1c4ea3ec30ba3f7106965b38ff229c..8e84592a084f6990f5170a5a16efdf28e07911c4 100644
 --- a/net/minecraft/world/level/block/ButtonBlock.java
 +++ b/net/minecraft/world/level/block/ButtonBlock.java
 @@ -115,6 +115,20 @@ public class ButtonBlock extends FaceAttachedHorizontalDirectionalBlock {
@@ -180,7 +180,7 @@ index f9615983df6da163916738af4c8706948ec7c774..0709898249a11477524f8aa88d02985f
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston && state.getValue(POWERED)) {
 diff --git a/net/minecraft/world/level/block/CampfireBlock.java b/net/minecraft/world/level/block/CampfireBlock.java
-index a178f0d26059f345c85e90d7198a38d12802ff99..ada208c1c65bba5b582bc77dfbc6f4a0e09f3169 100644
+index f9d611661a9b98ae83d8be5faae936b5ffba037a..d0521fca367cbeba997fd7cd16bfda36f06cbbfc 100644
 --- a/net/minecraft/world/level/block/CampfireBlock.java
 +++ b/net/minecraft/world/level/block/CampfireBlock.java
 @@ -108,6 +108,21 @@ public class CampfireBlock extends BaseEntityBlock implements SimpleWaterloggedB
@@ -206,7 +206,7 @@ index a178f0d26059f345c85e90d7198a38d12802ff99..ada208c1c65bba5b582bc77dfbc6f4a0
      protected void entityInside(
          final BlockState state,
 diff --git a/net/minecraft/world/level/block/ChestBlock.java b/net/minecraft/world/level/block/ChestBlock.java
-index bfe07d4bbe78c2e64949544928c6c97ce0367784..07af06b6c00b8b64b2e43ef20acf0ce2c70a5d18 100644
+index d9bb0238e31db9f3538be492f3cfab308bcf1009..2b5708f39e0aedec4dbf669eddfea5bd0cb5d354 100644
 --- a/net/minecraft/world/level/block/ChestBlock.java
 +++ b/net/minecraft/world/level/block/ChestBlock.java
 @@ -242,6 +242,15 @@ public class ChestBlock extends AbstractChestBlock<ChestBlockEntity> implements
@@ -226,7 +226,7 @@ index bfe07d4bbe78c2e64949544928c6c97ce0367784..07af06b6c00b8b64b2e43ef20acf0ce2
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/ChiseledBookShelfBlock.java b/net/minecraft/world/level/block/ChiseledBookShelfBlock.java
-index 07cc7f3b41f296aab5b10e77cd8688937a2ff4e4..a33e3f9f68a88e52def5b70cb2506dd8a3e4450a 100644
+index 13e10f479a13e878bbcc130a1588450e8c52c178..a9f6d3f7b1b3e174b38e0218e6844719559da2f3 100644
 --- a/net/minecraft/world/level/block/ChiseledBookShelfBlock.java
 +++ b/net/minecraft/world/level/block/ChiseledBookShelfBlock.java
 @@ -165,6 +165,28 @@ public class ChiseledBookShelfBlock extends BaseEntityBlock implements Selectabl
@@ -259,7 +259,7 @@ index 07cc7f3b41f296aab5b10e77cd8688937a2ff4e4..a33e3f9f68a88e52def5b70cb2506dd8
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/CrafterBlock.java b/net/minecraft/world/level/block/CrafterBlock.java
-index 5ad85ae368591d71b3873ce855eecdb1a0239162..d0ffec36b9386ae1f0531f62a65542f35668823e 100644
+index 6dff0a6a1a6ef7e6b2c2d2340f91f7195b20ffdb..62836d2aadd91b459e6a9e25c8a788b01dd24f83 100644
 --- a/net/minecraft/world/level/block/CrafterBlock.java
 +++ b/net/minecraft/world/level/block/CrafterBlock.java
 @@ -124,6 +124,15 @@ public class CrafterBlock extends BaseEntityBlock {
@@ -279,7 +279,7 @@ index 5ad85ae368591d71b3873ce855eecdb1a0239162..d0ffec36b9386ae1f0531f62a65542f3
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/CreakingHeartBlock.java b/net/minecraft/world/level/block/CreakingHeartBlock.java
-index 439ee08009531e4f00d3faa18bd76a3ca94d680a..e854d1011606223ca022bab9887ff7ac568c48de 100644
+index e98f69037bd0acf0c8f460e31b9507ac6a77f47b..2dd99dd2571baf220f94a35a4aa0d8b6606fb225 100644
 --- a/net/minecraft/world/level/block/CreakingHeartBlock.java
 +++ b/net/minecraft/world/level/block/CreakingHeartBlock.java
 @@ -146,6 +146,17 @@ public class CreakingHeartBlock extends BaseEntityBlock {
@@ -301,7 +301,7 @@ index 439ee08009531e4f00d3faa18bd76a3ca94d680a..e854d1011606223ca022bab9887ff7ac
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/DecoratedPotBlock.java b/net/minecraft/world/level/block/DecoratedPotBlock.java
-index 1a338a34b761bd58dd5ccd9a43f03f84cf65f438..5c4704d668e797a35f28ca33ebb308476c681500 100644
+index 21bab48d8dbe23c9821db7980e8b5e0ffeb5bdf3..51aa3d74c27d69acef2d3d1f23434c4fad62beba 100644
 --- a/net/minecraft/world/level/block/DecoratedPotBlock.java
 +++ b/net/minecraft/world/level/block/DecoratedPotBlock.java
 @@ -168,6 +168,15 @@ public class DecoratedPotBlock extends BaseEntityBlock implements SimpleWaterlog
@@ -321,7 +321,7 @@ index 1a338a34b761bd58dd5ccd9a43f03f84cf65f438..5c4704d668e797a35f28ca33ebb30847
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/DiodeBlock.java b/net/minecraft/world/level/block/DiodeBlock.java
-index de344365d67ce1a0453df0f1ebd750a4844ee772..45b4df92391c971139064970bc322027da6098f3 100644
+index aeb38b2283bb49f3381e4c102d649c4c85d1b295..8ca70520d2cc0ea356595f5adb301c88e03bc6ba 100644
 --- a/net/minecraft/world/level/block/DiodeBlock.java
 +++ b/net/minecraft/world/level/block/DiodeBlock.java
 @@ -178,6 +178,17 @@ public abstract class DiodeBlock extends HorizontalDirectionalBlock {
@@ -343,7 +343,7 @@ index de344365d67ce1a0453df0f1ebd750a4844ee772..45b4df92391c971139064970bc322027
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston) {
 diff --git a/net/minecraft/world/level/block/DispenserBlock.java b/net/minecraft/world/level/block/DispenserBlock.java
-index 74c3bd82f9017b8b9808cf8e1c35e43ebd00545f..36ca9a4eac666acfabe170d77f5af6a764a48461 100644
+index 56936c55d101c5b22ca5bc42dc3867baf51ccaa1..f5069a530acc4c2de52b2029ea48d832b66949b9 100644
 --- a/net/minecraft/world/level/block/DispenserBlock.java
 +++ b/net/minecraft/world/level/block/DispenserBlock.java
 @@ -126,6 +126,15 @@ public class DispenserBlock extends BaseEntityBlock {
@@ -363,7 +363,7 @@ index 74c3bd82f9017b8b9808cf8e1c35e43ebd00545f..36ca9a4eac666acfabe170d77f5af6a7
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/HopperBlock.java b/net/minecraft/world/level/block/HopperBlock.java
-index 0c1f146ffe7033f8b7af4294833e591eb5c9f2bd..f42e7507b3c6845c8ca163ac6bbfa5b7e2536ab1 100644
+index 0d4c50431d7ed859b0b93117890cc39f4fbf923a..6090e43b27ece1c5d06c6fdb88bc5aca804d688c 100644
 --- a/net/minecraft/world/level/block/HopperBlock.java
 +++ b/net/minecraft/world/level/block/HopperBlock.java
 @@ -133,6 +133,15 @@ public class HopperBlock extends BaseEntityBlock implements net.caffeinemc.mods.
@@ -383,7 +383,7 @@ index 0c1f146ffe7033f8b7af4294833e591eb5c9f2bd..f42e7507b3c6845c8ca163ac6bbfa5b7
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/JukeboxBlock.java b/net/minecraft/world/level/block/JukeboxBlock.java
-index 93c30325002eae87ef6d7bfc0c6e9726ddc940d0..539e357e23d9cb114a2a87807b0c53dc8c3682d7 100644
+index 371f6098ccc75ca401c52b1a64175a6c60b5639b..5014f2181cbe5a155757b624bbe996d3f04c37c2 100644
 --- a/net/minecraft/world/level/block/JukeboxBlock.java
 +++ b/net/minecraft/world/level/block/JukeboxBlock.java
 @@ -116,6 +116,20 @@ public class JukeboxBlock extends BaseEntityBlock {
@@ -408,7 +408,7 @@ index 93c30325002eae87ef6d7bfc0c6e9726ddc940d0..539e357e23d9cb114a2a87807b0c53dc
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/LecternBlock.java b/net/minecraft/world/level/block/LecternBlock.java
-index 5426b3f26967bae981ccf316efa22369a9b97c84..ab6842a6f12ee882d6ab81c38bf8f1ecb749440a 100644
+index 81a3c5a5f1277a6f7f10013b74a38fe346508017..534d9777179621e7b50a3690d56aa6c85e020f1b 100644
 --- a/net/minecraft/world/level/block/LecternBlock.java
 +++ b/net/minecraft/world/level/block/LecternBlock.java
 @@ -193,6 +193,37 @@ public class LecternBlock extends BaseEntityBlock {
@@ -450,7 +450,7 @@ index 5426b3f26967bae981ccf316efa22369a9b97c84..ab6842a6f12ee882d6ab81c38bf8f1ec
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (state.getValue(POWERED)) {
 diff --git a/net/minecraft/world/level/block/LeverBlock.java b/net/minecraft/world/level/block/LeverBlock.java
-index 7b9989c23f248dcde9a0730b5d898fd674c53edf..27ff550c5a9936df1e5633d531298d4f3e496ce0 100644
+index 5eda6747c39cd4b30485b7d572185c0ce7a74384..4977608c08f92393d1f32943b559df658ab1bd14 100644
 --- a/net/minecraft/world/level/block/LeverBlock.java
 +++ b/net/minecraft/world/level/block/LeverBlock.java
 @@ -120,6 +120,20 @@ public class LeverBlock extends FaceAttachedHorizontalDirectionalBlock {
@@ -475,7 +475,7 @@ index 7b9989c23f248dcde9a0730b5d898fd674c53edf..27ff550c5a9936df1e5633d531298d4f
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston && state.getValue(POWERED)) {
 diff --git a/net/minecraft/world/level/block/LightningRodBlock.java b/net/minecraft/world/level/block/LightningRodBlock.java
-index 7fa56b752ca0a34b69a61fde8e8f8d040192cfff..b7e37f62eb52d751fecbd325f28d6c54b485ab5f 100644
+index bc6d0dee418134596d4ce4a97e31ceeb0f149c2d..abecce35132a459546b0100775f8a52618bb5c41 100644
 --- a/net/minecraft/world/level/block/LightningRodBlock.java
 +++ b/net/minecraft/world/level/block/LightningRodBlock.java
 @@ -116,6 +116,19 @@ public class LightningRodBlock extends RodBlock implements SimpleWaterloggedBloc
@@ -499,7 +499,7 @@ index 7fa56b752ca0a34b69a61fde8e8f8d040192cfff..b7e37f62eb52d751fecbd325f28d6c54
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (state.getValue(POWERED)) {
 diff --git a/net/minecraft/world/level/block/ObserverBlock.java b/net/minecraft/world/level/block/ObserverBlock.java
-index 8e7e2b197c19bd5abdb3b2f5133927f52ad5cfaf..ef890f854441c34d2dfbebfba41c9ce1557b0cd3 100644
+index 01d08ec3707ee4aa2817ac42b9fec23f22dfc69f..e39c3c1770add264b38bf8a775e6008da94bcec8 100644
 --- a/net/minecraft/world/level/block/ObserverBlock.java
 +++ b/net/minecraft/world/level/block/ObserverBlock.java
 @@ -132,6 +132,18 @@ public class ObserverBlock extends DirectionalBlock {
@@ -522,7 +522,7 @@ index 8e7e2b197c19bd5abdb3b2f5133927f52ad5cfaf..ef890f854441c34d2dfbebfba41c9ce1
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (state.getValue(POWERED) && level.getBlockTicks().hasScheduledTick(pos, this)) {
 diff --git a/net/minecraft/world/level/block/RedstoneTorchBlock.java b/net/minecraft/world/level/block/RedstoneTorchBlock.java
-index b86822b08fdd86b734b045a687ea7e7e7e11ab1e..253c5fbd724c03e379a3f215182963590ad817c3 100644
+index c87c2d90f5591ce9d105a11cd660c2c8012d5219..7f25f6e9ef690e05822583d0f49e341441150114 100644
 --- a/net/minecraft/world/level/block/RedstoneTorchBlock.java
 +++ b/net/minecraft/world/level/block/RedstoneTorchBlock.java
 @@ -47,6 +47,16 @@ public class RedstoneTorchBlock extends BaseTorchBlock {
@@ -543,7 +543,7 @@ index b86822b08fdd86b734b045a687ea7e7e7e11ab1e..253c5fbd724c03e379a3f21518296359
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston) {
 diff --git a/net/minecraft/world/level/block/RedstoneWireBlock.java b/net/minecraft/world/level/block/RedstoneWireBlock.java
-index 5494456080b849e13028ed14cb407e5d8921b7f5..cb2fe140473c0ce91d76cf6bd45a08e38eb7e746 100644
+index f0d58ecb007d917cc0e60d7d66f3b414f669a724..6209cc1061c95136647d4a3ca30db74c28dd39a7 100644
 --- a/net/minecraft/world/level/block/RedstoneWireBlock.java
 +++ b/net/minecraft/world/level/block/RedstoneWireBlock.java
 @@ -372,6 +372,28 @@ public class RedstoneWireBlock extends Block {
@@ -576,7 +576,7 @@ index 5494456080b849e13028ed14cb407e5d8921b7f5..cb2fe140473c0ce91d76cf6bd45a08e3
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston) {
 diff --git a/net/minecraft/world/level/block/SculkSensorBlock.java b/net/minecraft/world/level/block/SculkSensorBlock.java
-index df5ff7062125b851b9851d53af34902741b209a3..4373ccbbc6452cf522c277149459b7a3ab575790 100644
+index 9aa4a211d0bf3a5e0eb83e13da2e6d41666e14fa..08f0d01ffd06612dd9ccd549a944c969bd047c12 100644
 --- a/net/minecraft/world/level/block/SculkSensorBlock.java
 +++ b/net/minecraft/world/level/block/SculkSensorBlock.java
 @@ -122,6 +122,19 @@ public class SculkSensorBlock extends DropExperienceEntityBlock implements Simpl
@@ -600,7 +600,7 @@ index df5ff7062125b851b9851d53af34902741b209a3..4373ccbbc6452cf522c277149459b7a3
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (getPhase(state) == SculkSensorPhase.ACTIVE) {
 diff --git a/net/minecraft/world/level/block/SculkShriekerBlock.java b/net/minecraft/world/level/block/SculkShriekerBlock.java
-index d11671ca610b3648c37064543652399e150869f5..cbf5c1b6dad2061e9cef9387ae1f62121d1f5b0a 100644
+index a05b72cb82c0a7f0e1b5e47e2dd902d1f92a9b12..d526ab7264d3dad6dc08b4fc78a2ab6589e1df3a 100644
 --- a/net/minecraft/world/level/block/SculkShriekerBlock.java
 +++ b/net/minecraft/world/level/block/SculkShriekerBlock.java
 @@ -61,6 +61,17 @@ public class SculkShriekerBlock extends DropExperienceEntityBlock implements Sim
@@ -622,7 +622,7 @@ index d11671ca610b3648c37064543652399e150869f5..cbf5c1b6dad2061e9cef9387ae1f6212
      protected void tick(final BlockState state, final ServerLevel level, final BlockPos pos, final RandomSource random) {
          if (state.getValue(SHRIEKING)) {
 diff --git a/net/minecraft/world/level/block/ShulkerBoxBlock.java b/net/minecraft/world/level/block/ShulkerBoxBlock.java
-index f9f68812bcfa095387e2a74400b095690ed9ae83..7a16262b1791af3b25de15b2e9c81b63b76679c5 100644
+index 140fdf38c51d334d37aac172ba758710d7d69dc4..d6e74698b18a0e2ec279f30da67a3b8cbd8ddaab 100644
 --- a/net/minecraft/world/level/block/ShulkerBoxBlock.java
 +++ b/net/minecraft/world/level/block/ShulkerBoxBlock.java
 @@ -140,6 +140,20 @@ public class ShulkerBoxBlock extends BaseEntityBlock {
@@ -647,7 +647,7 @@ index f9f68812bcfa095387e2a74400b095690ed9ae83..7a16262b1791af3b25de15b2e9c81b63
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          Containers.updateNeighboursAfterDestroy(state, level, pos);
 diff --git a/net/minecraft/world/level/block/TripWireBlock.java b/net/minecraft/world/level/block/TripWireBlock.java
-index c900efadb938e6d19d1d5c03b73adac82081c347..595163be1a1d15238ee2a01fc8a5d1cec3dae389 100644
+index 9021635777e0058ad4652ac357b40ac04f3b7e5e..cf59cfe1b0bb40df2240c46bff55ffd3e39e3cde 100644
 --- a/net/minecraft/world/level/block/TripWireBlock.java
 +++ b/net/minecraft/world/level/block/TripWireBlock.java
 @@ -96,6 +96,17 @@ public class TripWireBlock extends Block {
@@ -669,7 +669,7 @@ index c900efadb938e6d19d1d5c03b73adac82081c347..595163be1a1d15238ee2a01fc8a5d1ce
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (io.papermc.paper.configuration.GlobalConfiguration.get().blockUpdates.disableTripwireUpdates) return; // Paper - prevent adjacent tripwires from updating
 diff --git a/net/minecraft/world/level/block/TripWireHookBlock.java b/net/minecraft/world/level/block/TripWireHookBlock.java
-index 137dd2fbc614555ee71b349d09aa9db1c8b2d5e2..eef5f087f88ff9188c610d94ac91f26daa517090 100644
+index 9fad82e8d20e36bdf2b1f21f40ebce438cb4154e..5d807df37532c037dc21bc91daf03297a59a4d4b 100644
 --- a/net/minecraft/world/level/block/TripWireHookBlock.java
 +++ b/net/minecraft/world/level/block/TripWireHookBlock.java
 @@ -241,6 +241,26 @@ public class TripWireHookBlock extends Block {
@@ -700,7 +700,7 @@ index 137dd2fbc614555ee71b349d09aa9db1c8b2d5e2..eef5f087f88ff9188c610d94ac91f26d
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          if (!movedByPiston) {
 diff --git a/net/minecraft/world/level/block/entity/BlockEntityType.java b/net/minecraft/world/level/block/entity/BlockEntityType.java
-index cda0d6d01035570844f03e523db7721cc6cc3e6d..5f698b03178bac8694394daa599c84fe4795bac2 100644
+index 951952685def9d2cc0ea1e68bb331f3b3119d542..d214d5dcf484afeb6cb58de6fdd41c37c5ecc2b8 100644
 --- a/net/minecraft/world/level/block/entity/BlockEntityType.java
 +++ b/net/minecraft/world/level/block/entity/BlockEntityType.java
 @@ -28,7 +28,7 @@ public class BlockEntityType<T extends BlockEntity> {
@@ -713,7 +713,7 @@ index cda0d6d01035570844f03e523db7721cc6cc3e6d..5f698b03178bac8694394daa599c84fe
  
      @Deprecated
 diff --git a/net/minecraft/world/level/block/piston/MovingPistonBlock.java b/net/minecraft/world/level/block/piston/MovingPistonBlock.java
-index f2824c8d16036b6e0baa4d41b83d2ddfa614eb30..2a9bff5c86227dd04a9df7cdbfc07f651e56c22d 100644
+index 7d828522d4c2c537a63267de3b433eba5e296459..542533f0ac4b731d614f70a607a1b3bddfe6b7aa 100644
 --- a/net/minecraft/world/level/block/piston/MovingPistonBlock.java
 +++ b/net/minecraft/world/level/block/piston/MovingPistonBlock.java
 @@ -64,6 +64,19 @@ public class MovingPistonBlock extends BaseEntityBlock {
@@ -737,7 +737,7 @@ index f2824c8d16036b6e0baa4d41b83d2ddfa614eb30..2a9bff5c86227dd04a9df7cdbfc07f65
      public void destroy(final LevelAccessor level, final BlockPos pos, final BlockState state) {
          BlockPos relative = pos.relative(state.getValue(FACING).getOpposite());
 diff --git a/net/minecraft/world/level/block/piston/PistonHeadBlock.java b/net/minecraft/world/level/block/piston/PistonHeadBlock.java
-index c00cbfa4d0238ae42a91023a29d674ae98de6400..851419cdccdee98ceab22c01fb696260f56c9c3d 100644
+index 751cee481a8b7d470b42268b3027cab63f46ee2a..5e9e571e3ef71ebb0ab79845020073b9b55d892a 100644
 --- a/net/minecraft/world/level/block/piston/PistonHeadBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonHeadBlock.java
 @@ -71,6 +71,20 @@ public class PistonHeadBlock extends DirectionalBlock {
@@ -762,7 +762,7 @@ index c00cbfa4d0238ae42a91023a29d674ae98de6400..851419cdccdee98ceab22c01fb696260
      protected void affectNeighborsAfterRemoval(final BlockState state, final ServerLevel level, final BlockPos pos, final boolean movedByPiston) {
          BlockPos basePos = pos.relative(state.getValue(FACING).getOpposite());
 diff --git a/net/minecraft/world/level/block/state/BlockBehaviour.java b/net/minecraft/world/level/block/state/BlockBehaviour.java
-index 930ed70f2963af994b9fefee89cde6588f49b330..b76a6d4f10adab4a983395813957fda768d52ce7 100644
+index 0507fe7abcd709a20b1ca98dc34f06d7162cf80b..98fcd55dddfe5e73e87b6917d4a7378e433bd323 100644
 --- a/net/minecraft/world/level/block/state/BlockBehaviour.java
 +++ b/net/minecraft/world/level/block/state/BlockBehaviour.java
 @@ -165,6 +165,16 @@ public abstract class BlockBehaviour implements FeatureElement, net.caffeinemc.m
@@ -797,7 +797,7 @@ index 930ed70f2963af994b9fefee89cde6588f49b330..b76a6d4f10adab4a983395813957fda7
              this.getBlock().affectNeighborsAfterRemoval(this.asState(), level, pos, movedByPiston);
          }
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index 6ef1ea362971914262d96113f426dc0fa09e233e..a23e4eafeab73bfc4af4ba5c3193978351ee75e8 100644
+index 73b3f5300871ac9db25068d575a2b235cde63b9f..a44c2cb0bfaa7d38cc257f393b6b665b23386bd8 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -410,6 +410,8 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot

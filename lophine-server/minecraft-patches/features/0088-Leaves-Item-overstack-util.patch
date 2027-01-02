@@ -8,7 +8,7 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/f3784ec0525069a37
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/commands/arguments/item/ItemInput.java b/net/minecraft/commands/arguments/item/ItemInput.java
-index 0dce216ae73c85dd69056bec7ef60b5e4364f23b..9ce6305e9fea9edcd3b1b853070d9990e00a667b 100644
+index 6396f12815caa8539ee9c02735d617ce6fc2376f..43c30cf01985ae367af67fc70db4db0eb763141e 100644
 --- a/net/minecraft/commands/arguments/item/ItemInput.java
 +++ b/net/minecraft/commands/arguments/item/ItemInput.java
 @@ -20,8 +20,10 @@ public record ItemInput(Holder<Item> item, DataComponentPatch components) {
@@ -25,7 +25,7 @@ index 0dce216ae73c85dd69056bec7ef60b5e4364f23b..9ce6305e9fea9edcd3b1b853070d9990
  
          DataResult<ItemStack> validationResult = ItemStack.validateStrict(result);
 diff --git a/net/minecraft/server/commands/GiveCommand.java b/net/minecraft/server/commands/GiveCommand.java
-index 2dc6f27110c5bdb7425619eff2ca998949928e4f..246a9b16ee21191e66134b5529069073119dfba4 100644
+index 98e87e25708d43c6e28fba8a3113df7a0c05d72e..fe455eb1e3f54ca4bb1f1889eadcd267396449ad 100644
 --- a/net/minecraft/server/commands/GiveCommand.java
 +++ b/net/minecraft/server/commands/GiveCommand.java
 @@ -60,7 +60,7 @@ public class GiveCommand {
@@ -38,7 +38,7 @@ index 2dc6f27110c5bdb7425619eff2ca998949928e4f..246a9b16ee21191e66134b5529069073
          if (count > maxAllowedCount) {
              throw TOO_MANY_ITEMS.create(maxAllowedCount, prototypeItemStack.getDisplayName());
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index 1140f8cb77e098eb48e4537d546d635a72bbbdd1..c57cf1378fe09d3b15b340d00e1e904b8543173d 100644
+index 18e08d2d7c66c34fcfdc4bb6b99196e1a3d6293c..9b06eef5186e3128aa7ec0bd3095071abc5f3473 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -3321,7 +3321,7 @@ public class ServerGamePacketListenerImpl
@@ -85,7 +85,7 @@ index 1140f8cb77e098eb48e4537d546d635a72bbbdd1..c57cf1378fe09d3b15b340d00e1e904b
              } else if (drop && validData) {
                  if (this.dropSpamThrottler.isUnderThreshold()) {
 diff --git a/net/minecraft/world/Container.java b/net/minecraft/world/Container.java
-index 942c985ff067f163b4d4434625e71c9038602cd7..7a9e4c50005cf2640d5c580fd878047899359c0f 100644
+index 0b96fafbb69d37feec050d48d140ec8e0b18b344..3ac03e7d16f1a5e2c76f9350ed37efea43446002 100644
 --- a/net/minecraft/world/Container.java
 +++ b/net/minecraft/world/Container.java
 @@ -37,6 +37,12 @@ public interface Container extends Clearable, Iterable<ItemStack>, SlotProvider,
@@ -102,7 +102,7 @@ index 942c985ff067f163b4d4434625e71c9038602cd7..7a9e4c50005cf2640d5c580fd8780478
  
      boolean stillValid(Player player);
 diff --git a/net/minecraft/world/SimpleContainer.java b/net/minecraft/world/SimpleContainer.java
-index 073a3bbf1b1db7eac83cf35412543f370fa089ee..0f412551685a8ea76be3b389e0782e57d22bb87c 100644
+index 04eb3e8813fdaf60246c431c6b53506fb2614f1a..4390b4d69c3bf022404dd912834cb3b4393e4d4c 100644
 --- a/net/minecraft/world/SimpleContainer.java
 +++ b/net/minecraft/world/SimpleContainer.java
 @@ -193,7 +193,7 @@ public class SimpleContainer implements Container, StackedContentsCompatible {
@@ -124,7 +124,7 @@ index 073a3bbf1b1db7eac83cf35412543f370fa089ee..0f412551685a8ea76be3b389e0782e57
          if (diff > 0) {
              targetStack.grow(diff);
 diff --git a/net/minecraft/world/entity/item/ItemEntity.java b/net/minecraft/world/entity/item/ItemEntity.java
-index 8ede615f1f13d47762bd2ff121052463d5e51ab2..c37113247851710eef84be3bba07841b4d3a0d64 100644
+index 7ccd4eb2616c80331b8b5e11006a89d951d31c7f..0d5cbbe30e9bbe3407b2f48e06ff09430e7f16b5 100644
 --- a/net/minecraft/world/entity/item/ItemEntity.java
 +++ b/net/minecraft/world/entity/item/ItemEntity.java
 @@ -275,10 +275,15 @@ public class ItemEntity extends Entity implements TraceableEntity, net.caffeinem
@@ -145,7 +145,7 @@ index 8ede615f1f13d47762bd2ff121052463d5e51ab2..c37113247851710eef84be3bba07841b
          ItemStack otherItemStack = other.getItem();
          if (Objects.equals(this.target, other.target) && areMergable(thisItemStack, otherItemStack)) {
 diff --git a/net/minecraft/world/entity/npc/InventoryCarrier.java b/net/minecraft/world/entity/npc/InventoryCarrier.java
-index 6e4aa90e43b963a98f8f8d449283a1d4eb6fa7bb..0086f2e4c0c62cfcfa05d0575da8b65ee4375b03 100644
+index 9658960ded5eddd4d1d30db4ae257963c1b3c1d1..9f7fb39ae499a6bef7396fc55f10dd4ba1ee1141 100644
 --- a/net/minecraft/world/entity/npc/InventoryCarrier.java
 +++ b/net/minecraft/world/entity/npc/InventoryCarrier.java
 @@ -23,24 +23,35 @@ public interface InventoryCarrier {
@@ -191,7 +191,7 @@ index 6e4aa90e43b963a98f8f8d449283a1d4eb6fa7bb..0086f2e4c0c62cfcfa05d0575da8b65e
          input.list("Inventory", ItemStack.CODEC).ifPresent(list -> this.getInventory().fromItemList((ValueInput.TypedInputList<ItemStack>)list));
      }
 diff --git a/net/minecraft/world/entity/player/Inventory.java b/net/minecraft/world/entity/player/Inventory.java
-index 59dc40b542b537ef08b06cf1209a2b9866358431..282ccfc3b6a422bdccaf65446186db625983e763 100644
+index 2f30489aeaa550b93457f27be2119c404a433bc9..dc8817be339d426fdfcdabc33c80078587d1670c 100644
 --- a/net/minecraft/world/entity/player/Inventory.java
 +++ b/net/minecraft/world/entity/player/Inventory.java
 @@ -168,10 +168,12 @@ public class Inventory implements Container, Nameable {
@@ -246,7 +246,7 @@ index 59dc40b542b537ef08b06cf1209a2b9866358431..282ccfc3b6a422bdccaf65446186db62
                  serverPlayer.connection.send(this.createInventoryUpdatePacket(slot));
              }
 diff --git a/net/minecraft/world/entity/player/StackedItemContents.java b/net/minecraft/world/entity/player/StackedItemContents.java
-index 1ace17d8fc7e7b8b4722a1889d49233c0ec55e20..d146f02338852810679a45bff932d9d68ee86d60 100644
+index 2291548cfb2dbd686ace6a0b72ed216a81fc638c..b3916cc53b47f2b64ebd8161f743ce2bbc45ff16 100644
 --- a/net/minecraft/world/entity/player/StackedItemContents.java
 +++ b/net/minecraft/world/entity/player/StackedItemContents.java
 @@ -36,7 +36,7 @@ public class StackedItemContents {
@@ -259,7 +259,7 @@ index 1ace17d8fc7e7b8b4722a1889d49233c0ec55e20..d146f02338852810679a45bff932d9d6
  
      public void accountStack(final ItemStack itemStack, final int maxCount) {
 diff --git a/net/minecraft/world/entity/vehicle/ContainerEntity.java b/net/minecraft/world/entity/vehicle/ContainerEntity.java
-index ae73be386c5e06342477b6a4ab5f52448da2f67d..3afc18f5a6cde904fb03ff57489c4d42da5a5272 100644
+index dc1a81a848ef6a7515bc77f86d937cd38caae702..54e91289e43787f8d9d7dedc7dca80b2c0041753 100644
 --- a/net/minecraft/world/entity/vehicle/ContainerEntity.java
 +++ b/net/minecraft/world/entity/vehicle/ContainerEntity.java
 @@ -163,7 +163,7 @@ public interface ContainerEntity extends Container, MenuProvider {
@@ -272,7 +272,7 @@ index ae73be386c5e06342477b6a4ab5f52448da2f67d..3afc18f5a6cde904fb03ff57489c4d42
  
      default @Nullable SlotAccess getChestVehicleSlot(final int slot) {
 diff --git a/net/minecraft/world/inventory/AbstractContainerMenu.java b/net/minecraft/world/inventory/AbstractContainerMenu.java
-index 2cdddb91be446f88d96dbe068b03d0e3c88ec30f..b6ffd0692a1bf65e588d554ba6867f720c1a3e32 100644
+index c97b6605a18efd85b81b3b664831af8c22e8b318..7adf9fc2893972ac868aab05dc3873943da0d926 100644
 --- a/net/minecraft/world/inventory/AbstractContainerMenu.java
 +++ b/net/minecraft/world/inventory/AbstractContainerMenu.java
 @@ -296,6 +296,14 @@ public abstract class AbstractContainerMenu {
@@ -374,7 +374,7 @@ index 2cdddb91be446f88d96dbe068b03d0e3c88ec30f..b6ffd0692a1bf65e588d554ba6867f72
          }
  
 diff --git a/net/minecraft/world/inventory/MerchantContainer.java b/net/minecraft/world/inventory/MerchantContainer.java
-index ecafc482ecef5d09bb6b8e8aba91f608f55c01f8..d19f64e2f925ad95065b02db81d474ccc99b08d0 100644
+index c9fe0f704a1d0abb33bed8c1220ab8bce3d7b23d..79fc9f0c57cf62ab26bfd6f76fe3144cf5720f57 100644
 --- a/net/minecraft/world/inventory/MerchantContainer.java
 +++ b/net/minecraft/world/inventory/MerchantContainer.java
 @@ -112,7 +112,7 @@ public class MerchantContainer implements Container {
@@ -387,7 +387,7 @@ index ecafc482ecef5d09bb6b8e8aba91f608f55c01f8..d19f64e2f925ad95065b02db81d474cc
              this.updateSellItem();
          }
 diff --git a/net/minecraft/world/inventory/Slot.java b/net/minecraft/world/inventory/Slot.java
-index a471a05a06d77799c24610ec693b23ab19872435..5383e29e3175f170bc66acc3b1028783c6b8509b 100644
+index 79fba557b8344ee702ebc9151d22d573e5b7e2fa..490b504baceb5e6333b36606c31c9f611fb7f88c 100644
 --- a/net/minecraft/world/inventory/Slot.java
 +++ b/net/minecraft/world/inventory/Slot.java
 @@ -78,7 +78,7 @@ public class Slot {
@@ -400,7 +400,7 @@ index a471a05a06d77799c24610ec693b23ab19872435..5383e29e3175f170bc66acc3b1028783
  
      public @Nullable Identifier getNoItemIcon() {
 diff --git a/net/minecraft/world/item/ItemStack.java b/net/minecraft/world/item/ItemStack.java
-index 1b525b70a223c6f2dc16a65f9a460780990329a9..2af92b3730989dfdf6491b53ef25b000457116be 100644
+index d3c8bb438601252107e533ec26718d5e972af37f..f552446fa1765518e77b17b6700518cca54282e9 100644
 --- a/net/minecraft/world/item/ItemStack.java
 +++ b/net/minecraft/world/item/ItemStack.java
 @@ -155,7 +155,7 @@ public final class ItemStack implements DataComponentHolder, ItemInstance, net.c
@@ -448,7 +448,7 @@ index 1b525b70a223c6f2dc16a65f9a460780990329a9..2af92b3730989dfdf6491b53ef25b000
              }
          };
 diff --git a/net/minecraft/world/level/block/CrafterBlock.java b/net/minecraft/world/level/block/CrafterBlock.java
-index bb3f122e37326b0ed81567b3401a7d5509e58689..5ad85ae368591d71b3873ce855eecdb1a0239162 100644
+index 9c287c077b68cfefac1b3df1bdfae7d36739f56c..6dff0a6a1a6ef7e6b2c2d2340f91f7195b20ffdb 100644
 --- a/net/minecraft/world/level/block/CrafterBlock.java
 +++ b/net/minecraft/world/level/block/CrafterBlock.java
 @@ -196,7 +196,7 @@ public class CrafterBlock extends BaseEntityBlock {
@@ -461,7 +461,7 @@ index bb3f122e37326b0ed81567b3401a7d5509e58689..5ad85ae368591d71b3873ce855eecdb1
              org.bukkit.inventory.ItemStack oitemstack = org.bukkit.craftbukkit.inventory.CraftItemStack.asBukkitMirror(remaining);
  
 diff --git a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
-index 2bcafe9b36e464e1d98838408e37bd04d99c726e..0ae7c54aebe0b686b3497aec3abd71d31fbab26e 100644
+index e8707d3ad6b658677fd00f3be3d4c0be97f1c042..1404f9a088266f92bf9e6a0c54a6fa87c391e8c7 100644
 --- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
 @@ -427,7 +427,7 @@ public abstract class AbstractFurnaceBlockEntity extends BaseContainerBlockEntit
@@ -474,7 +474,7 @@ index 2bcafe9b36e464e1d98838408e37bd04d99c726e..0ae7c54aebe0b686b3497aec3abd71d3
              this.cookingTotalTime = getTotalCookTime(serverLevel, this);
              this.cookingTimer = 0;
 diff --git a/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java b/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java
-index d8dc1961ffa7061e9fa42ed2b7a807bc22f526b0..07ade480f65f4df115276cfcdd9cc4fe81b38243 100644
+index 7f9a16c521e1b497f58d70891966d1a6d1b47326..683fcbef3c219e1c66888506975c5d2c93001f5a 100644
 --- a/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BaseContainerBlockEntity.java
 @@ -131,7 +131,7 @@ public abstract class BaseContainerBlockEntity extends BlockEntity implements Co
@@ -487,7 +487,7 @@ index d8dc1961ffa7061e9fa42ed2b7a807bc22f526b0..07ade480f65f4df115276cfcdd9cc4fe
      }
  
 diff --git a/net/minecraft/world/level/block/entity/HopperBlockEntity.java b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
-index d6cd42d70b2142d9bef16558fad2d2137d635175..d2076ab46f1c9860a77aa72e59e95b9908e5dd9b 100644
+index ab643bf3963f01a319397412bcd8fd01d99899ea..d21bf8c3e6d73d26b41ca8e032eebba62a0836e2 100644
 --- a/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/HopperBlockEntity.java
 @@ -134,7 +134,7 @@ public class HopperBlockEntity extends RandomizableContainerBlockEntity implemen

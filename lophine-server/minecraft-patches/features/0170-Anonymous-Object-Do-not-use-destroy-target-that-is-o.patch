@@ -9,7 +9,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/level/block/entity/ConduitBlockEntity.java b/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
-index ca7b1802bfdeae9774be855f87d08127a058bc81..a4388f13f124b10a7676a0197261ef08be93acc5 100644
+index 4fff5a3f1d7ee250cd9c030293ae919266ca69af..f4745e9fc8026ab8af4ad5301d30a26bc411a10c 100644
 --- a/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/ConduitBlockEntity.java
 @@ -201,7 +201,7 @@ public class ConduitBlockEntity extends BlockEntity {
@@ -23,7 +23,7 @@ index ca7b1802bfdeae9774be855f87d08127a058bc81..a4388f13f124b10a7676a0197261ef08
              boolean hurt = targetEntity.hurtServer(level, source, 4.0F); // CraftBukkit - move up
 @@ -238,12 +238,17 @@ public class ConduitBlockEntity extends BlockEntity {
          }
-
+ 
          LivingEntity targetEntity = EntityReference.getLivingEntity(target, level);
 +        // Anonymous start - Require the target's owning region
 +        if (targetEntity != null && !ca.spottedleaf.moonrise.common.util.TickThread.isTickThreadFor(targetEntity)) {
@@ -32,7 +32,7 @@ index ca7b1802bfdeae9774be855f87d08127a058bc81..a4388f13f124b10a7676a0197261ef08
 +        // Anonymous end - Require the target's owning region
          return targetEntity != null && targetEntity.isAlive() && pos.closerThan(targetEntity.blockPosition(), 8.0) ? target : null;
      }
-
+ 
      private static @Nullable EntityReference<LivingEntity> selectNewTarget(final ServerLevel level, final BlockPos pos) {
          List<LivingEntity> candidates = level.getEntitiesOfClass(
 -            LivingEntity.class, getDestroyRangeAABB(pos), input -> input instanceof Enemy && input.isInWaterOrRain()

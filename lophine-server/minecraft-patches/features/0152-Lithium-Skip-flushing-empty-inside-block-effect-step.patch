@@ -15,7 +15,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/InsideBlockEffectApplier.java b/net/minecraft/world/entity/InsideBlockEffectApplier.java
-index c2f124383be06ae777c1ee7f0820c959c8359f87..8a950c2b1be2d10ceb2616cce262503045d272da 100644
+index 17cc64b553f7f8014e6f8d8e17bb6d8ac4267cf1..1c848c111b454c12274e07696f782d0b43f20cce 100644
 --- a/net/minecraft/world/entity/InsideBlockEffectApplier.java
 +++ b/net/minecraft/world/entity/InsideBlockEffectApplier.java
 @@ -41,6 +41,7 @@ public interface InsideBlockEffectApplier {
@@ -44,7 +44,7 @@ index c2f124383be06ae777c1ee7f0820c959c8359f87..8a950c2b1be2d10ceb2616cce2625030
                  if (this.effectsInStep.remove(type) instanceof final Consumer<Entity> recordedEffect) { // Paper - track position inside effect was triggered on - better than null check to avoid diff.
                      this.finalEffects.add(recordedEffect); // Paper - track position inside effect was triggered on
                  }
-
+ 
                  List<Consumer<Entity>> afterEffects = this.afterEffectsInStep.get(type);
 -                this.finalEffects.addAll(afterEffects);
 +                // Anonymous - avoid allocating a temporary array in addAll

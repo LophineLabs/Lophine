@@ -8,7 +8,7 @@ As part of: Leaves (https://github.com/LeavesMC/Leaves/blob/ea91106ae57fc4cc14e2
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java b/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java
-index d76c4a787eefd38b5101e1d330198044c04c80e4..141a298c33fd0127c0db544732a9e81354aba429 100644
+index 36ed218f75859c9a0262b7706bd3cc136527e0aa..5a535c6c3b2ce60174e5365445cddbb819d4252e 100644
 --- a/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java
 +++ b/src/main/java/io/papermc/paper/command/PaperPluginsCommand.java
 @@ -174,28 +174,41 @@ public class PaperPluginsCommand {
@@ -68,7 +68,7 @@ index d76c4a787eefd38b5101e1d330198044c04c80e4..141a298c33fd0127c0db544732a9e813
          for (final Component component : formatProviders(spigotPlugins)) {
              sender.sendMessage(component);
 diff --git a/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java b/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java
-index 473c1e4188d838153a4853e58174bb61b5c9853b..263cb45bffb489f6583d53e7a6418653852f3b76 100644
+index ff1b6182060c8e9ea630adad667570106c58d113..cdce55356b2f74472f928f767f99e48c7541c5a8 100644
 --- a/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java
 +++ b/src/main/java/io/papermc/paper/plugin/PluginInitializerManager.java
 @@ -107,19 +107,30 @@ public class PluginInitializerManager {
@@ -104,7 +104,7 @@ index 473c1e4188d838153a4853e58174bb61b5c9853b..263cb45bffb489f6583d53e7a6418653
              if (LOGGER.isDebugEnabled()) {
                  LOGGER.info("Paper plugins ({}):\n - {}", paperPluginNames.size(), String.join("\n - ", paperPluginNames));
 diff --git a/src/main/java/io/papermc/paper/plugin/provider/configuration/LegacyPaperMeta.java b/src/main/java/io/papermc/paper/plugin/provider/configuration/LegacyPaperMeta.java
-index 8cd649c977172f6b757d68565fcbb9eb8ae100a3..c18a94af99c827d73c31279e324e15ec8217a31d 100644
+index e0cc6b6899c2c23cd6fb9f68cccf278dbdcd18b0..7cbed231b263595c16aa7d5b282c813b067e43c4 100644
 --- a/src/main/java/io/papermc/paper/plugin/provider/configuration/LegacyPaperMeta.java
 +++ b/src/main/java/io/papermc/paper/plugin/provider/configuration/LegacyPaperMeta.java
 @@ -18,7 +18,7 @@ import java.util.List;
@@ -130,7 +130,7 @@ index 8cd649c977172f6b757d68565fcbb9eb8ae100a3..c18a94af99c827d73c31279e324e15ec
          return ConfigurationTransformation.builder()
              .addAction(NodePath.path(), (path, value) -> {
 diff --git a/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java b/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java
-index 096e791aedbc3823ee6501bb3d43033213e573af..ac74ea602a6664339319f710cb0cbb811d0dec00 100644
+index 912d4087ca9e38aed961efe93f8be282fd436f48..698cdb571f7338c233ba7745b5121e125d93a1a5 100644
 --- a/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java
 +++ b/src/main/java/io/papermc/paper/plugin/provider/configuration/PaperPluginMeta.java
 @@ -55,7 +55,7 @@ public class PaperPluginMeta implements PluginMeta {
@@ -143,7 +143,7 @@ index 096e791aedbc3823ee6501bb3d43033213e573af..ac74ea602a6664339319f710cb0cbb81
      private String website;
      private String prefix;
 diff --git a/src/main/java/io/papermc/paper/plugin/provider/type/PluginFileType.java b/src/main/java/io/papermc/paper/plugin/provider/type/PluginFileType.java
-index e5a5fcaccfe85298f6fe4b47ba97aa633a8cb855..62c70d1fb20c3dbfad13a4027669d295ac9a39a8 100644
+index 049deefe1a071839620f8c45552dba99066c6e3c..ad785c28d53e0af84bbde59b538517b838b33691 100644
 --- a/src/main/java/io/papermc/paper/plugin/provider/type/PluginFileType.java
 +++ b/src/main/java/io/papermc/paper/plugin/provider/type/PluginFileType.java
 @@ -23,6 +23,7 @@ import java.util.jar.JarFile;
@@ -178,7 +178,7 @@ index e5a5fcaccfe85298f6fe4b47ba97aa633a8cb855..62c70d1fb20c3dbfad13a4027669d295
      private final String config;
      private final PluginTypeFactory<T, C> factory;
 diff --git a/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginParent.java b/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginParent.java
-index 55a6898e95704cddafda1ca5dc0951c7102fe10b..283f046c6f34c83f01e1ca1d80cbd7cc35a2b7d2 100644
+index 0778aeb1a5ade9929f7ea56a25cd5c61d0d47686..4bda312f15544673a0006434801622a2bca64041 100644
 --- a/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginParent.java
 +++ b/src/main/java/io/papermc/paper/plugin/provider/type/paper/PaperPluginParent.java
 @@ -27,6 +27,7 @@ import java.util.jar.JarFile;
@@ -223,7 +223,7 @@ index 55a6898e95704cddafda1ca5dc0951c7102fe10b..283f046c6f34c83f01e1ca1d80cbd7cc
          return new PaperServerPluginProvider(provider);
      }
 diff --git a/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java b/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java
-index 9d717b6f7dcec93b492b8fb2657ef6e8a63d613c..a999adda250462f9196a6c4d8b0f1c5614f84aea 100644
+index 29b0183ad0b2d120e9d1f0c3437b4ddc9573737b..0ffd79f1b81cbb2819fdf96ed4f2e91225fe8cba 100644
 --- a/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java
 +++ b/src/main/java/io/papermc/paper/plugin/storage/SimpleProviderStorage.java
 @@ -26,6 +26,16 @@ public abstract class SimpleProviderStorage<T> implements ProviderStorage<T> {
@@ -244,7 +244,7 @@ index 9d717b6f7dcec93b492b8fb2657ef6e8a63d613c..a999adda250462f9196a6c4d8b0f1c56
      }
  
 diff --git a/src/main/java/org/bukkit/craftbukkit/CraftServer.java b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-index 6ef116874429a938cd9a044a6e362c7f29877738..d45d26d9ce5aa8aea11d9625dce85370227743bd 100644
+index 0c6939f868f76592086feca80d7e7b974f23358d..3a8e2e1109e114bb307260413115cf331df30080 100644
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 @@ -3014,6 +3014,13 @@ public final class CraftServer implements Server {
@@ -262,7 +262,7 @@ index 6ef116874429a938cd9a044a6e362c7f29877738..d45d26d9ce5aa8aea11d9625dce85370
      /**
       * Gets the TPS from the region which owns the specified location, or {@code null} if no region owns
 diff --git a/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java b/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java
-index a76e89c12afdf68aadc2742136d008a3f1b2e9aa..3d49531067d28db70ed319dfeda36b92881a4562 100644
+index 7d6446a6904ec20be4c27ac6cff5cc7dbe6b4331..f3c02d381bb5389548f7d490553fdcfc70bffccf 100644
 --- a/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java
 +++ b/src/main/java/org/bukkit/craftbukkit/legacy/MaterialRerouting.java
 @@ -262,6 +262,11 @@ public class MaterialRerouting {

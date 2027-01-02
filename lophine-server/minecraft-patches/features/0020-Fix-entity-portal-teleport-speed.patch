@@ -5,7 +5,7 @@ Subject: [PATCH] Fix entity portal-teleport speed
 
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 0a1567f10bc18ecbc4539444302b1d9a0449015c..02a420f388a00a437f64b178710af54c73087bbd 100644
+index f41f4334a5cfa9fb883f5a35a6f66ebe8d455e9f..f88472224b608705e19f0559fdb25399ee076ef9 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1501,7 +1501,65 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -84,7 +84,7 @@ index 0a1567f10bc18ecbc4539444302b1d9a0449015c..02a420f388a00a437f64b178710af54c
          } else {entity.inactiveTick();} // Paper - EAR 2
          profiler.pop();
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 4ec37a5c9482677ab65dae88f78550065c93347e..12d81fc8d7f5552030785b95eef3865dca668007 100644
+index 1e92ddba47a16426a68b3b8c979dc4a20e834f53..d22e553d32b43cca7e04ff60d98b6f99b59a7b58 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -388,6 +388,8 @@ public abstract class Entity

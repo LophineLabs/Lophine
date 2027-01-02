@@ -5,7 +5,7 @@ Subject: [PATCH] Leaves: Disable packet limit
 
 
 diff --git a/net/minecraft/network/Connection.java b/net/minecraft/network/Connection.java
-index 5e1b0e7238c3a64288411b1e25d03420418cf0d0..9c29b50bfb01807cee43d2f1ca7e106e4faaa96b 100644
+index 5395812ef09ec811318ad4be0ce652d6987f4650..035aca222bd26c3177d583fe7db371aa7b5cd1a8 100644
 --- a/net/minecraft/network/Connection.java
 +++ b/net/minecraft/network/Connection.java
 @@ -278,8 +278,8 @@ public class Connection extends SimpleChannelInboundHandler<Packet<?>> {
@@ -20,7 +20,7 @@ index 5e1b0e7238c3a64288411b1e25d03420418cf0d0..9c29b50bfb01807cee43d2f1ca7e106e
                  synchronized (PACKET_LIMIT_LOCK) {
                      if (this.allPacketCounts != null) {
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index a621bf86270f1b6becc8ea48bcc54935cfba9a7a..7ae1d15b1df32613492f3ee21b7f182bbbb5ffb1 100644
+index 02566f15a30874c200a7a55fa0304e0197f46d09..dc8b2bc81539512bf72f40426484713fa475243a 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -921,7 +921,7 @@ public class ServerGamePacketListenerImpl

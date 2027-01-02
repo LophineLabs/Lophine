@@ -5,8 +5,70 @@ Subject: [PATCH] Force disable builtin spark plugin
 
 The spark passed down from paper has some memory leaking issue, so we fully removed it from the code to prevent that memory leaking issue.
 
+diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
+index ae5a43ad9fc94989f05f4163c83e75f79c493c9b..63f0dddeb89d9a85169a2cdafe3c7db40dd27a42 100644
+--- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
++++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
+@@ -393,7 +393,7 @@ public final class TickRegionScheduler {
+ 
+             final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(tickStart, this, Thread.currentThread()); // Folia - watchdog
+             WATCHDOG_THREAD.addTick(runningTick); // Folia - watchdog
+-            MinecraftServer.getServer().server.spark.regionTickStart(this.region, tickStart); // Folia - spark
++            if (false) MinecraftServer.getServer().server.spark.regionTickStart(this.region, tickStart); // Folia - spark // Luminol - Force disable builtin spark
+             try {
+                 this.runRegionTasks(() -> {
+                     return !RegionScheduleHandle.this.cancelled.get() && canContinue.getAsBoolean();
+@@ -416,7 +416,7 @@ public final class TickRegionScheduler {
+                 if (this.region != null) {
+                     TickRegionScheduler.setTickingRegion(null);
+                 }
+-                MinecraftServer.getServer().server.spark.regionTickEnd(this.region, tickStart, tickEnd, false); // Folia - spark
++                if (false) MinecraftServer.getServer().server.spark.regionTickEnd(this.region, tickStart, tickEnd, false); // Folia - spark // Luminol - Force disable builtin spark
+             }
+ 
+             return this.markNotTicking() && !this.cancelled.get();
+@@ -480,7 +480,7 @@ public final class TickRegionScheduler {
+ 
+             final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(tickStart, this, Thread.currentThread()); // Folia - region threading
+             WATCHDOG_THREAD.addTick(runningTick); // Folia - region threading
+-            MinecraftServer.getServer().server.spark.regionTickStart(this.region, tickStart); // Folia - spark
++            if (false) MinecraftServer.getServer().server.spark.regionTickStart(this.region, tickStart); // Folia - spark // Luminol - Force disable builtin spark
+             try {
+                 // next start isn't updated until the end of this tick
+                 this.tickRegion(tickCount, tickStart, scheduledEnd);
+@@ -510,7 +510,7 @@ public final class TickRegionScheduler {
+                 if (this.region != null) {
+                     TickRegionScheduler.setTickingRegion(null);
+                 }
+-                MinecraftServer.getServer().server.spark.regionTickEnd(this.region, tickStart, tickEnd, true); // Folia - spark
++                if (false) MinecraftServer.getServer().server.spark.regionTickEnd(this.region, tickStart, tickEnd, true); // Folia - spark // Luminol - Force disable builtin spark
+             }
+ 
+             // Only AFTER updating the tickStart
+diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
+index 50fd97421123da4880b2fdc92c96f856fd888a3f..970b9cc2b56ec4a1d1ede8a2cad9d4ef56fbc5c4 100644
+--- a/io/papermc/paper/threadedregions/TickRegions.java
++++ b/io/papermc/paper/threadedregions/TickRegions.java
+@@ -136,7 +136,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+             profiler.profilerGroup.preMerge(from, into);
+         }
+         // Folia end - profiler
+-        MinecraftServer.getServer().server.spark.regionMerge(from, into); // Folia - spark
++        if (false) MinecraftServer.getServer().server.spark.regionMerge(from, into); // Folia - spark // Luminol - Force disable builtin spark
+     }
+ 
+     @Override
+@@ -148,7 +148,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+             profiler.profilerGroup.preSplit(from, into);
+         }
+         // Folia end - profiler
+-        MinecraftServer.getServer().server.spark.regionSplit(from, into); // Folia - spark
++        if (false) MinecraftServer.getServer().server.spark.regionSplit(from, into); // Folia - spark // Luminol - Force disable builtin spark
+     }
+ 
+     public static final class TickRegionSectionData implements ThreadedRegionizer.ThreadedRegionSectionData {}
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 2766433c7ae345d03efde8ea15804604b7b94f91..cba9138cd8ee79014bc132a1bfbfddec00db08d2 100644
+index 7a2c4c1e7403863eaa9ada4757e894233dd01d4c..aaa2488bf52d0b2e9b85368eab213a6b3b38f2d8 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -671,8 +671,8 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -75,7 +137,7 @@ index 2766433c7ae345d03efde8ea15804604b7b94f91..cba9138cd8ee79014bc132a1bfbfddec
      }
  
 diff --git a/net/minecraft/server/dedicated/DedicatedServer.java b/net/minecraft/server/dedicated/DedicatedServer.java
-index f5b6c5f3ea8ab94e021a8ff79dd113966f34f673..b4fcb4866a2b939a39823d4acee870cd01aae678 100644
+index b8e65f6436181a59298eeab628c0923d8d387e4c..f65f669d1f0bd4d640f8b8e8eab0390e0c2c734c 100644
 --- a/net/minecraft/server/dedicated/DedicatedServer.java
 +++ b/net/minecraft/server/dedicated/DedicatedServer.java
 @@ -243,7 +243,7 @@ public class DedicatedServer extends MinecraftServer implements ServerInterface

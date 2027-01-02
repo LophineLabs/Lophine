@@ -6,7 +6,7 @@ Subject: [PATCH] Compatibility fix for Raid Revert and Cross Region Damage
 
 
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index a87c6d8695b4c84997af61224424204698733607..3ce1676e7101b837ec8820d7b72ae2850f6c3670 100644
+index 600aaaed450b9b2f6dc18a89d22cb2f3519e0105..382a0f401c108fc08ca18353f528a156da4c7fb6 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -1222,6 +1222,30 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin
@@ -41,7 +41,7 @@ index a87c6d8695b4c84997af61224424204698733607..3ce1676e7101b837ec8820d7b72ae285
          return (!newEffect.is(MobEffects.INFESTED) || !this.is(EntityTypeTags.IMMUNE_TO_INFESTED))
              && (!newEffect.is(MobEffects.FREEZING) || !this.is(EntityTypeTags.IMMUNE_TO_FREEZING))
 diff --git a/net/minecraft/world/entity/raid/Raider.java b/net/minecraft/world/entity/raid/Raider.java
-index 025bde5675faf1c816f0f263b41687a8bf4973b9..6808413e6260657e24ab2be5fd828de4d46d3496 100644
+index 4bf676ceb78784421a68c87e35a0eaf20f94ae4e..1a0559363506ba478dcbe317dd3fbdb165e92b20 100644
 --- a/net/minecraft/world/entity/raid/Raider.java
 +++ b/net/minecraft/world/entity/raid/Raider.java
 @@ -159,7 +159,7 @@ public abstract class Raider extends PatrollingMonster {

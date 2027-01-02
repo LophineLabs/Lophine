@@ -5,7 +5,7 @@ Subject: [PATCH] Add config to enable raytracing tracker
 
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index af356f9402ac0a94c1c6059a7d126f400db25056..419c9ab5e4d3ca3920e07f590683e8e588e72549 100644
+index 24324fe52d1b85c842a12e4bcf1467921a4c0c1d..7fd6e09cc4efd1f2c92ff1346a9b23094419ce5c 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -1415,6 +1415,8 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
@@ -18,7 +18,7 @@ index af356f9402ac0a94c1c6059a7d126f400db25056..419c9ab5e4d3ca3920e07f590683e8e5
                      if (this.seenBy.add(player.connection)) {
                          // Paper start - entity tracking events
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index d8a7bb7b291c72883740144a6f789629261f9b41..4e9aced8c9ff5bcc887966407198a2d04ab3c550 100644
+index 8f96ed523f8042c7e6597b2a694e7d3145615872..9c7f14acaad94d1512920a3dc1de5b99c57bbf3a 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -166,7 +166,7 @@ public abstract class Entity
@@ -80,7 +80,7 @@ index d8a7bb7b291c72883740144a6f789629261f9b41..4e9aced8c9ff5bcc887966407198a2d0
 +    // Lophine end - Add config to enable raytracing tracker
  }
 diff --git a/net/minecraft/world/entity/EntityType.java b/net/minecraft/world/entity/EntityType.java
-index 140866de69fb9ad894c486c96e0c4dca280bf111..b6812bc20e6f4f29bc37c39169decab35013c3fa 100644
+index ecb70cfa359dca64421fc7cf463997adb1635770..e366f077a20695b8c69eb5e7df029a55cd504914 100644
 --- a/net/minecraft/world/entity/EntityType.java
 +++ b/net/minecraft/world/entity/EntityType.java
 @@ -87,6 +87,11 @@ public class EntityType<T extends Entity> implements EntityTypeTest<Entity, T>,
@@ -96,7 +96,7 @@ index 140866de69fb9ad894c486c96e0c4dca280bf111..b6812bc20e6f4f29bc37c39169decab3
      public EntityType(
          final EntityType.EntityFactory<T> factory,
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 1c7b7c8020e4aa7f635bb574bcfcf00cceb1e49e..30a23e10b1ce9b10801a5af2797a1f1a1fb531b4 100644
+index 6c89d028a7d5074d244eb6ee41c7d77b0c749c75..a5499a2fec37925fec50c33cd4d3d7152fe6d774 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -198,6 +198,7 @@ public abstract class Player extends Avatar implements ContainerUser {

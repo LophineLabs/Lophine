@@ -8,7 +8,7 @@ Compute the vanilla hashed seed once per WorldOptions and reuse it for world cre
 Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0216-cache-biome-zoom-seed.patch
 
 diff --git a/net/minecraft/world/level/chunk/ChunkGenerator.java b/net/minecraft/world/level/chunk/ChunkGenerator.java
-index 77e9c995eaeea238d2c4d1f6f96d1bcf64465f1e..6b5af8a8a62e478242997a9582c57d136e35e7bd 100644
+index aa1a55e13773f1ff22fb34f4eb213a8e56e77ddf..af8345d7373db8c6d18fd5b3a5a53760c2edd4bd 100644
 --- a/net/minecraft/world/level/chunk/ChunkGenerator.java
 +++ b/net/minecraft/world/level/chunk/ChunkGenerator.java
 @@ -175,7 +175,7 @@ public abstract class ChunkGenerator {
@@ -21,7 +21,7 @@ index 77e9c995eaeea238d2c4d1f6f96d1bcf64465f1e..6b5af8a8a62e478242997a9582c57d13
          }, Runnable::run); // Paper - rewrite chunk system
      }
 diff --git a/net/minecraft/world/level/levelgen/RandomState.java b/net/minecraft/world/level/levelgen/RandomState.java
-index 7f8e0ea20356917fb51c357fac40066b33abb49c..b734977d83e3b512764cab3a74884e63faffefda 100644
+index 9cce1aa449c412e0725efcc2426094b175a39519..ca3ea0a4e9006358a99d52a968e5796098c6348e 100644
 --- a/net/minecraft/world/level/levelgen/RandomState.java
 +++ b/net/minecraft/world/level/levelgen/RandomState.java
 @@ -31,6 +31,7 @@ public final class RandomState {

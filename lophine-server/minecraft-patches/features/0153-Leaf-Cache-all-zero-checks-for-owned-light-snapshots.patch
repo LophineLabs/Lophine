@@ -8,7 +8,7 @@ Reuse the all-zero result under the existing visible-state monitor. Invalidate i
 Original patch: https://github.com/Winds-Studio/Leaf/blob/06c9c91a17e61aeed16bcfc846ebe91aa70d6c84/leaf-server/minecraft-patches/features/0189-Optimise-chunkUnloads.patch
 
 diff --git a/ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray.java b/ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray.java
-index 240416aba0ad4649e1db401aff2565f972f5ca11..623dcb8e372a751d06b0dbf9233f7039c093ab47 100644
+index 39dbe98382d7f87738d87033d6f32c6d38a471de..e2820b96ef905c8460de1efd87c18d810b0dcf7d 100644
 --- a/ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray.java
 +++ b/ca/spottedleaf/moonrise/patches/starlight/light/SWMRNibbleArray.java
 @@ -48,16 +48,30 @@ public final class SWMRNibbleArray {
@@ -89,7 +89,7 @@ index 240416aba0ad4649e1db401aff2565f972f5ca11..623dcb8e372a751d06b0dbf9233f7039
              this.stateVisible = this.stateUpdating;
          }
 diff --git a/ca/spottedleaf/moonrise/patches/starlight/util/SaveUtil.java b/ca/spottedleaf/moonrise/patches/starlight/util/SaveUtil.java
-index bed3e0d3e57b4ad58ca7b040fa08c20e1d4f565a..b4f48bf71885c5887b21e0a34da4ca50117a5425 100644
+index 3f0384ffa5b0695b20cc909f5cb0479eb1cd659e..17fec4026ea040da2d5c0a6c3b0fd7a566d6915b 100644
 --- a/ca/spottedleaf/moonrise/patches/starlight/util/SaveUtil.java
 +++ b/ca/spottedleaf/moonrise/patches/starlight/util/SaveUtil.java
 @@ -167,7 +167,7 @@ public final class SaveUtil {
@@ -111,7 +111,7 @@ index bed3e0d3e57b4ad58ca7b040fa08c20e1d4f565a..b4f48bf71885c5887b21e0a34da4ca50
                          skyNibbles[y - minSection] = new SWMRNibbleArray(null, sectionData.getIntOr(SKYLIGHT_STATE_TAG, 0));
                      }
 diff --git a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
-index 2b3a40ef9c9a94d9b8937e6e8bc21f0fdb9612b6..38b9cc99ff5b17da26f0bd027e9fbdda327da45f 100644
+index 1b9561caa11c40a01192956fd35cf05936a1be98..2475cd6e567dc6ab33832dafcdec906e71c2f348 100644
 --- a/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
 +++ b/net/minecraft/world/level/chunk/storage/SerializableChunkData.java
 @@ -304,7 +304,7 @@ public record SerializableChunkData(

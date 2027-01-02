@@ -21,6 +21,8 @@ import fun.bm.lophine.carpet.tis.TisPossession;
 import io.netty.channel.ChannelFutureListener;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.PlayerChatMessage;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.MinecraftServer;
@@ -44,6 +46,11 @@ public class CarpetFakePlayerPacketListener extends ServerGamePacketListenerImpl
     @Override
     public void send(@NotNull Packet<?> packet, @Nullable ChannelFutureListener listener) {
         if (this.connection.tisPossession != null) this.connection.send(packet, listener);
+    }
+
+    @Override
+    public void sendPlayerChatMessage(PlayerChatMessage message, ChatType.Bound chatType) {
+        // Synthetic connections never acknowledge signed chat. Possession uses the account's listener for chat.
     }
 
     @Override

@@ -26,7 +26,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
-index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb2ab7a185 100644
+index b7c47988cd2175c0b04c46714c66d66c8335a676..a0d67ecc26f92aa866de3fb8934954cdf85377f7 100644
 --- a/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
 +++ b/ca/spottedleaf/moonrise/patches/poi_lookup/PoiAccess.java
 @@ -31,6 +31,69 @@ public final class PoiAccess {
@@ -207,6 +207,12 @@ index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb
 -        final LongOpenHashSet seen = new LongOpenHashSet();
 -        seen.add(centerKey);
 -        queue.enqueue(centerKey);
+-
+-        while (!queue.isEmpty()) {
+-            final long key = queue.dequeueLong();
+-            final int sectionX = CoordinateUtils.getChunkSectionX(key);
+-            final int sectionY = CoordinateUtils.getChunkSectionY(key);
+-            final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
 +        // Anonymous start - Precompute village POI search traversal
 +        final boolean useOrder = range == VillageSearch.RANGE && maxDistanceSquared == VillageSearch.RANGE * VillageSearch.RANGE
 +                && load && max == 5 && centerY == (sourcePosition.getY() >> 4);
@@ -240,12 +246,7 @@ index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb
 +                    }
 +                    ++layer;
 +                }
- 
--        while (!queue.isEmpty()) {
--            final long key = queue.dequeueLong();
--            final int sectionX = CoordinateUtils.getChunkSectionX(key);
--            final int sectionY = CoordinateUtils.getChunkSectionY(key);
--            final int sectionZ = CoordinateUtils.getChunkSectionZ(key);
++
 +                final int offset = VillageSearch.OFFSETS[cursor++];
 +                sectionX = centerX + (offset & 7) - VillageSearch.RADIUS;
 +                sectionY = centerY + ((offset >>> 3) & 7) - VillageSearch.RADIUS;
@@ -264,7 +265,7 @@ index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb
 @@ -389,23 +557,25 @@ public final class PoiAccess {
                  continue;
              }
-
+ 
 -            // queue all neighbours
 -            for (int dz = -1; dz <= 1; ++dz) {
 -                for (int dx = -1; dx <= 1; ++dx) {
@@ -274,6 +275,14 @@ index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb
 -                        if ((dx & 1) + (dy & 1) + (dz & 1) != 1) {
 -                            continue;
 -                        }
+-
+-                        final int neighbourX = sectionX + dx;
+-                        final int neighbourY = sectionY + dy;
+-                        final int neighbourZ = sectionZ + dz;
+-
+-                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
+-                        if (seen.add(neighbourKey)) {
+-                            queue.enqueue(neighbourKey);
 +            if (!useOrder) {
 +                // queue all neighbours
 +                for (int dz = -1; dz <= 1; ++dz) {
@@ -284,17 +293,11 @@ index 638f5cdd62c03edc6333e973a3875444dad8f8da..863f74f7a9fde795e2b5fc52e12691bb
 +                            if ((dx & 1) + (dy & 1) + (dz & 1) != 1) {
 +                                continue;
 +                            }
-
--                        final int neighbourX = sectionX + dx;
--                        final int neighbourY = sectionY + dy;
--                        final int neighbourZ = sectionZ + dz;
++
 +                            final int neighbourX = sectionX + dx;
 +                            final int neighbourY = sectionY + dy;
 +                            final int neighbourZ = sectionZ + dz;
-
--                        final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
--                        if (seen.add(neighbourKey)) {
--                            queue.enqueue(neighbourKey);
++
 +                            final long neighbourKey = CoordinateUtils.getChunkSectionKey(neighbourX, neighbourY, neighbourZ);
 +                            if (seen.add(neighbourX, neighbourY, neighbourZ, neighbourKey)) { // Leaf - Optimize PoiAccess visited section tracking
 +                                queue.enqueue(neighbourKey);

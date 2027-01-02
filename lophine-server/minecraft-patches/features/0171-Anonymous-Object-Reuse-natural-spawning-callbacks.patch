@@ -8,12 +8,12 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/level/ChunkMap.java b/net/minecraft/server/level/ChunkMap.java
-index e16833f0778e73c28eaddc692a088e79a38c6cb7..135a255c25148acb03c13b265d644c06ba3d1909 100644
+index 4217f49ed8686efac16028b7efcd225cc132bd3b..ccaa878b687801570cc554800a944461ed949a41 100644
 --- a/net/minecraft/server/level/ChunkMap.java
 +++ b/net/minecraft/server/level/ChunkMap.java
 @@ -226,6 +226,8 @@ public class ChunkMap extends SimpleRegionStorage implements ChunkHolder.PlayerP
      }
-
+ 
      // Paper start - Optional per player mob spawns
 +    public final Consumer<Entity> playerMobTypeUpdater = this::updatePlayerMobTypeMap; // Anonymous - Reuse natural spawning callbacks
 +
@@ -21,7 +21,7 @@ index e16833f0778e73c28eaddc692a088e79a38c6cb7..135a255c25148acb03c13b265d644c06
          if (!this.level.paperConfig().entities.spawning.perPlayerMobSpawns) {
              return;
 diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
-index b55d4d56e4aabeed3e29c4f27cc4fb764a445014..759cad96cfcd6832cbb987f063627673c2664892 100644
+index 594726d86a783da5f857c4cb61e15228bfeb68c4..24a4720b2920d6d803a0ad70f383ee44ed90de6f 100644
 --- a/net/minecraft/world/level/NaturalSpawner.java
 +++ b/net/minecraft/world/level/NaturalSpawner.java
 @@ -195,11 +195,11 @@ public final class NaturalSpawner {
@@ -41,7 +41,7 @@ index b55d4d56e4aabeed3e29c4f27cc4fb764a445014..759cad96cfcd6832cbb987f063627673
              }
 @@ -692,6 +692,10 @@ public final class NaturalSpawner {
      }
-
+ 
      public static class SpawnState {
 +        // Anonymous start - Reuse natural spawning callbacks
 +        private final SpawnPredicate spawnPredicate = this::canSpawn;

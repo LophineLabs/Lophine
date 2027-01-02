@@ -9,7 +9,7 @@ Based on the implementation of Canvas(https://github.com/CraftCanvasMC/Canvas/co
 We need to check canTeleport for TamableAnimal but this logic could do the check in another tick region itself, so we need to prevent that. But it needs to push off this check to schedule to the correct tickregion, which needs costly rewriting of this logic, so we could simply allow the read when the owner's position is loaded
 
 diff --git a/net/minecraft/world/entity/TamableAnimal.java b/net/minecraft/world/entity/TamableAnimal.java
-index ebff976e75a324e1b216dd1ab16b32e698556e52..068d283a5e0446b59280e3c6c6bb0406ee9c8e21 100644
+index b85d319faad19c7e86db75f5d0ee0c68daeeff71..df94cf59b56c2a3cd90be1a37224192e423789a7 100644
 --- a/net/minecraft/world/entity/TamableAnimal.java
 +++ b/net/minecraft/world/entity/TamableAnimal.java
 @@ -318,7 +318,8 @@ public abstract class TamableAnimal extends Animal implements OwnableEntity {

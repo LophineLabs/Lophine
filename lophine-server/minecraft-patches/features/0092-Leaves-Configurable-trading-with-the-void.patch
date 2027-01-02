@@ -8,7 +8,7 @@ As a part of : Leaves (https://github.com/LeavesMC/Leaves/blob/9d2bd3f7b0a48f00d
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 828c0c075d34e0917fbac4fd918b11971b406c99..0d0b6d9212f9bc7cf4377b4f44c8a01bb831d314 100644
+index 66c29a6cb7711a528ff8063fbae2a107bad8f97b..d1772052b00804b754f0c7e950b83b342c7d068a 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -3401,11 +3401,12 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -26,7 +26,7 @@ index 828c0c075d34e0917fbac4fd918b11971b406c99..0d0b6d9212f9bc7cf4377b4f44c8a01b
                  }
              }
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 6ba2aeef8cf1808a0ceb570189179a953f5f5fbc..c5c15f8980f741e8e73c2eec8c3d454258553da5 100644
+index 44f1aa1dd76bc8e3342c9e5ab1cf562c83186f19..1bcc542d9b0afd152b89311257eb2ce42fb76089 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -467,6 +467,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -77,7 +77,7 @@ index 6ba2aeef8cf1808a0ceb570189179a953f5f5fbc..c5c15f8980f741e8e73c2eec8c3d4542
          this.inventoryMenu.transferState(this.containerMenu);
          this.containerMenu = this.inventoryMenu;
 diff --git a/net/minecraft/server/network/ServerGamePacketListenerImpl.java b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
-index c57cf1378fe09d3b15b340d00e1e904b8543173d..ac8a28845a0a2677d50237d7723e822d6aff3fb7 100644
+index 9b06eef5186e3128aa7ec0bd3095071abc5f3473..6f2e23928f85c0f664b1e6b37598c80ff1c46245 100644
 --- a/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerGamePacketListenerImpl.java
 @@ -1381,6 +1381,10 @@ public class ServerGamePacketListenerImpl
@@ -103,7 +103,7 @@ index c57cf1378fe09d3b15b340d00e1e904b8543173d..ac8a28845a0a2677d50237d7723e822d
                  this.player.containerMenu.sendAllDataToRemote();
              } else if (!this.player.containerMenu.stillValidWithApi(this.player)) { // Paper - InventoryViewBuilder#validator
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 04f8de9499247020c07bb0f4e7def90d04630524..acee359158ce63e67e094f436a0d6069ea93992e 100644
+index 056c7108a7c6c01956f9f9ba44771dcb03440d69..09ee8a8115a401e5d64b07aea50b814f8a106b43 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -584,7 +584,7 @@ public abstract class PlayerList {
@@ -116,7 +116,7 @@ index 04f8de9499247020c07bb0f4e7def90d04630524..acee359158ce63e67e094f436a0d6069
                          if (human != null) {
                              villager.setTradingPlayer(null);
 diff --git a/net/minecraft/world/entity/npc/villager/AbstractVillager.java b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
-index 87c3e7b80303dc078e0b249bcf74daed0db82b5c..7a8ba98a2896e2faea4c4bde466905daba90800b 100644
+index f15902423ad7a1c279e37dc9a4a7435c39147d90..851797db076ce15dbe54367c3aa1c335434b4bd9 100644
 --- a/net/minecraft/world/entity/npc/villager/AbstractVillager.java
 +++ b/net/minecraft/world/entity/npc/villager/AbstractVillager.java
 @@ -55,7 +55,7 @@ import org.slf4j.Logger;
@@ -150,10 +150,10 @@ index 87c3e7b80303dc078e0b249bcf74daed0db82b5c..7a8ba98a2896e2faea4c4bde466905da
              this.ambientSoundTime = -this.getAmbientSoundInterval();
              this.makeSound(this.getTradeUpdatedSound(!itemStack.isEmpty()));
 diff --git a/net/minecraft/world/entity/npc/villager/Villager.java b/net/minecraft/world/entity/npc/villager/Villager.java
-index 23f5194b2fd13caffb016be3f5db42c3f03c5bbc..14e0661cbd0fc5ca575a6220fc537285426dd04f 100644
+index a731450096a34961f2a5361cdbf469adddb229ad..b81136bb8e45afcb46f06693780bd1ffb6361c98 100644
 --- a/net/minecraft/world/entity/npc/villager/Villager.java
 +++ b/net/minecraft/world/entity/npc/villager/Villager.java
-@@ -500,6 +500,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+@@ -505,6 +505,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
      }
  
      public void updateSpecialPrices(final Player player) {
@@ -161,7 +161,7 @@ index 23f5194b2fd13caffb016be3f5db42c3f03c5bbc..14e0661cbd0fc5ca575a6220fc537285
          this.resetSpecialPrices();
          int reputation = this.getPlayerReputation(player);
          MobEffectInstance heroOfTheVillage = player.getEffect(MobEffects.HERO_OF_THE_VILLAGE);
-@@ -519,7 +520,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+@@ -524,7 +525,7 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
          }
  
          Player tradingPlayer = this.getTradingPlayer();
@@ -170,7 +170,7 @@ index 23f5194b2fd13caffb016be3f5db42c3f03c5bbc..14e0661cbd0fc5ca575a6220fc537285
              if (tradingPlayer.containerMenu instanceof MerchantMenu menu) {
                  menu.updateSellItem();
              }
-@@ -646,19 +647,22 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
+@@ -651,19 +652,22 @@ public class Villager extends AbstractVillager implements VillagerDataHolder, Re
  
      @Override
      protected void rewardTradeXp(final MerchantOffer offer) {
@@ -196,7 +196,7 @@ index 23f5194b2fd13caffb016be3f5db42c3f03c5bbc..14e0661cbd0fc5ca575a6220fc537285
          }
      }
 diff --git a/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java b/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
-index e11da9f3bc2047067b24bd6ce1507fd145d1ead2..0cdbf363194c8864295051a3ba74703b0e85ccf6 100644
+index c3a727c3900a68226d4bd53b5b6b98f0e5005b55..1621f36d5f121f7ac9f7a545cbc1656c449d3ad9 100644
 --- a/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
 +++ b/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
 @@ -160,7 +160,7 @@ public class WanderingTrader extends AbstractVillager {
@@ -209,7 +209,7 @@ index e11da9f3bc2047067b24bd6ce1507fd145d1ead2..0cdbf363194c8864295051a3ba74703b
              this.level().addFreshEntity(new ExperienceOrb(this.level(), this.getX(), this.getY() + 0.5, this.getZ(), popXp, org.bukkit.entity.ExperienceOrb.SpawnReason.VILLAGER_TRADE, this.getTradingPlayer(), this)); // Paper
          }
 diff --git a/net/minecraft/world/inventory/MerchantContainer.java b/net/minecraft/world/inventory/MerchantContainer.java
-index d19f64e2f925ad95065b02db81d474ccc99b08d0..c4fa27c6b4c1e580b1a122cecd88441f649f8227 100644
+index 79fc9f0c57cf62ab26bfd6f76fe3144cf5720f57..b19d0f52d9e9a9cb4ee283ba4ed03ea9979eb928 100644
 --- a/net/minecraft/world/inventory/MerchantContainer.java
 +++ b/net/minecraft/world/inventory/MerchantContainer.java
 @@ -31,7 +31,27 @@ public class MerchantContainer implements Container {
@@ -242,7 +242,7 @@ index d19f64e2f925ad95065b02db81d474ccc99b08d0..c4fa27c6b4c1e580b1a122cecd88441f
  
      public java.util.List<org.bukkit.entity.HumanEntity> getViewers() {
 diff --git a/net/minecraft/world/inventory/MerchantMenu.java b/net/minecraft/world/inventory/MerchantMenu.java
-index 42aeecb5106e65c25d9d22f023c018c3241ec002..34ea42202c7567df0c2e8469e2d876c093a30ee3 100644
+index 20da1f647f06cb5c5f7baa8107326144f8a58ab8..727148ffa86594dd3cd09238b3d9ec34183978db 100644
 --- a/net/minecraft/world/inventory/MerchantMenu.java
 +++ b/net/minecraft/world/inventory/MerchantMenu.java
 @@ -80,10 +80,17 @@ public class MerchantMenu extends AbstractContainerMenu {
@@ -281,7 +281,7 @@ index 42aeecb5106e65c25d9d22f023c018c3241ec002..34ea42202c7567df0c2e8469e2d876c0
              if (!player.isAlive() || player instanceof ServerPlayer serverPlayer && serverPlayer.hasDisconnected()) {
                  ItemStack itemStack = this.tradeContainer.removeItemNoUpdate(0);
 diff --git a/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java b/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java
-index 4fe790bb4224b9b8e0dad7e3f757304199fc7bab..a75a0fb931f2111614c27025e4076e17d4400953 100644
+index 4614619284a8830b077a3e1517864453f6c515b3..4b937d009293702ca36ffe46966613a12e4b1947 100644
 --- a/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java
 +++ b/net/minecraft/world/level/storage/loot/functions/ExplorationMapFunction.java
 @@ -94,6 +94,9 @@ public class ExplorationMapFunction extends LootItemConditionalFunction.ContextU

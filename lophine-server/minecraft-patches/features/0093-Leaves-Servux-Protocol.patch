@@ -12,7 +12,7 @@ Budget large Servux pastes with spare region tick time. Pause block-related work
 Co-authored-by: wdsj-cmd <125710718+wdsj-cmd@users.noreply.github.com>
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 7b41cef0fdebc7e7b712ef056472d5508c32f714..11bbad5a20c2ab6f175fd0d1e62e2c96ae818f42 100644
+index 7d7e8bacd27f840d7960a835ce5c21bf104969fe..2ef69e9ac502bf8ca1354ff3ae4ea94c0fa38d1a 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -286,7 +286,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -49,7 +49,7 @@ index 7b41cef0fdebc7e7b712ef056472d5508c32f714..11bbad5a20c2ab6f175fd0d1e62e2c96
          long endTime = System.nanoTime();
          long remaining = scheduledEnd - endTime; // Folia - region ticking
 diff --git a/net/minecraft/server/ServerTickRateManager.java b/net/minecraft/server/ServerTickRateManager.java
-index e9783b47886712996896bc5131190dc965f8510b..587609c807bc61e559aabd531e8bb3e0e638cdfc 100644
+index b4eee14505a4070dd72256c81425117b8dcd0abb..9fdab6a157066205000506e7212c0002f44ce1ce 100644
 --- a/net/minecraft/server/ServerTickRateManager.java
 +++ b/net/minecraft/server/ServerTickRateManager.java
 @@ -143,4 +143,10 @@ public class ServerTickRateManager extends TickRateManager {
@@ -64,7 +64,7 @@ index e9783b47886712996896bc5131190dc965f8510b..587609c807bc61e559aabd531e8bb3e0
 +    // Leaves end - servux
  }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 0d0b6d9212f9bc7cf4377b4f44c8a01bb831d314..41df699c8c0c79f3d48f68b796d30e1bf931b14f 100644
+index d1772052b00804b754f0c7e950b83b342c7d068a..244ba9bf73ee4cafbd85ff5197a702b625812d1e 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1084,6 +1084,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -104,7 +104,7 @@ index 0d0b6d9212f9bc7cf4377b4f44c8a01bb831d314..41df699c8c0c79f3d48f68b796d30e1b
  
      @Override
 diff --git a/net/minecraft/world/level/Level.java b/net/minecraft/world/level/Level.java
-index f69a8f1a586aa2a0d47d989283ac886ccb97228e..f8a3ce8f0981c922181501f3678ba15e82cce64c 100644
+index a5689285cac4c8a9ca67e4b963f9dfbfc03a47cc..1eef2c4518b3869e58cd96754dc572a853535d19 100644
 --- a/net/minecraft/world/level/Level.java
 +++ b/net/minecraft/world/level/Level.java
 @@ -1572,6 +1572,7 @@ public abstract class Level implements LevelAccessor, AutoCloseable, ca.spottedl
@@ -116,7 +116,7 @@ index f69a8f1a586aa2a0d47d989283ac886ccb97228e..f8a3ce8f0981c922181501f3678ba15e
                  // Paper start - rewrite chunk system
                  if ((++tickedEntities & 7) == 0) {
 diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
-index 2aad4beb83a427d25ca9598ee9842716cd015069..9f983877a76fdbe08d7d14e541b23355a0d7d564 100644
+index 2e80ef64f7b15ea4db1ad9177fbe5a52e929ff7e..b0afa74d327931526a24133385ac4449a7538591 100644
 --- a/net/minecraft/world/level/NaturalSpawner.java
 +++ b/net/minecraft/world/level/NaturalSpawner.java
 @@ -279,6 +279,7 @@ public final class NaturalSpawner {
@@ -128,7 +128,7 @@ index 2aad4beb83a427d25ca9598ee9842716cd015069..9f983877a76fdbe08d7d14e541b23355
                      double zz = z + 0.5;
                      Player nearestPlayer = level.getNearestPlayer(xx, yStart, zz, -1.0, false);
 diff --git a/net/minecraft/world/level/levelgen/PhantomSpawner.java b/net/minecraft/world/level/levelgen/PhantomSpawner.java
-index 145312e1ffa7c27a1d87195b1e89d3fa79979ec5..40ba9073813983b8364f848892f5e8310ef05a61 100644
+index 81a008ba1fa72a6aa3ca5da87fa9d57ea8415228..b3777b7033e1e40a6f0af54788ff99e85ac82acf 100644
 --- a/net/minecraft/world/level/levelgen/PhantomSpawner.java
 +++ b/net/minecraft/world/level/levelgen/PhantomSpawner.java
 @@ -54,7 +54,7 @@ public class PhantomSpawner implements CustomSpawner {
@@ -141,7 +141,7 @@ index 145312e1ffa7c27a1d87195b1e89d3fa79979ec5..40ba9073813983b8364f848892f5e831
                                                  int groupSize = 1 + random.nextInt(difficulty.getDifficulty().getId() + 1);
  
 diff --git a/net/minecraft/world/ticks/LevelTicks.java b/net/minecraft/world/ticks/LevelTicks.java
-index b5c1145a2ce81799a92d04e3941d7e634272d6d9..6d17ac6d6306fe6bea5904268e01862c7cab4ff4 100644
+index e0c25c445a1f6737d6ab98ebaf16bed361c7457e..1af34705adbd5e40b8f94d0997a1ad1a9b9e7d48 100644
 --- a/net/minecraft/world/ticks/LevelTicks.java
 +++ b/net/minecraft/world/ticks/LevelTicks.java
 @@ -153,7 +153,7 @@ public class LevelTicks<T> implements LevelTickAccess<T> {

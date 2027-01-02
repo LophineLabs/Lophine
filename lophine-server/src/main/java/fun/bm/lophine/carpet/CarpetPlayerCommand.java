@@ -294,7 +294,7 @@ public class CarpetPlayerCommand {
     private static int spawn(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         CommandSourceStack source = context.getSource();
         String name = TisFakePlayerRules.spawnName(AmsFakePlayers.spawnName(StringArgumentType.getString(context, "player")));
-        if (name.isEmpty() || name.length() > (source.getServer().getPort() >= 0 ? SharedConstants.MAX_PLAYER_NAME_LENGTH : 40)) {
+        if (name.isEmpty() || name.length() > SharedConstants.MAX_PLAYER_NAME_LENGTH) {
             feedback(source, "Player name is too long or empty", true);
             return 0;
         }

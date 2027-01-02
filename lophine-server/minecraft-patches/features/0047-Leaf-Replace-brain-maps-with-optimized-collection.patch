@@ -8,7 +8,7 @@ As part of: Leaf (https://github.com/Winds-Studio/Leaf/blob/7f3e240bbe0970683c40
 Licensed under: MIT (https://github.com/Winds-Studio/Leaf/blob/7f3e240bbe0970683c40279a7a65f0fde47503b6/licenses/MIT.txt)
 
 diff --git a/net/minecraft/world/entity/ai/ActivityData.java b/net/minecraft/world/entity/ai/ActivityData.java
-index ecf7b74fff74114bccf5c3d132871c0400481420..d62b21dd0b4973a151dca081dc3a5b63192b4f2f 100644
+index b4e444348ba86e32faa44d231e27b5f33a49bf57..a7011461ec8e56a3266a881bcbd4dc2a5fb3a266 100644
 --- a/net/minecraft/world/entity/ai/ActivityData.java
 +++ b/net/minecraft/world/entity/ai/ActivityData.java
 @@ -4,7 +4,6 @@ import com.google.common.collect.ImmutableList;
@@ -38,7 +38,7 @@ index ecf7b74fff74114bccf5c3d132871c0400481420..d62b21dd0b4973a151dca081dc3a5b63
  
      public static <E extends LivingEntity> ActivityData<E> create(
 diff --git a/net/minecraft/world/entity/ai/Brain.java b/net/minecraft/world/entity/ai/Brain.java
-index 8d0784301f7484d7363448671a61fe54cad5d5f2..bc7f1c6a1869348ca2dd2875352d9c6c735fe068 100644
+index 387233bfe73c8d3cca488677c826b95f08f3f08a..37635289a6ac7309e232d071fc4f1068254d930d 100644
 --- a/net/minecraft/world/entity/ai/Brain.java
 +++ b/net/minecraft/world/entity/ai/Brain.java
 @@ -17,8 +17,6 @@ import java.util.Map;
@@ -80,10 +80,7 @@ index 8d0784301f7484d7363448671a61fe54cad5d5f2..bc7f1c6a1869348ca2dd2875352d9c6c
      @VisibleForDebug
      public List<BehaviorControl<? super E>> getRunningBehaviors() {
          List<BehaviorControl<? super E>> runningBehaviours = new ObjectArrayList<>();
-+        this.collectRunningBehaviors(runningBehaviours);
-+        return runningBehaviours;
-+    }
- 
+-
 -        for (Map<Activity, Set<BehaviorControl<? super E>>> behavioursByActivities : this.availableBehaviorsByPriority.values()) {
 -            for (Set<BehaviorControl<? super E>> behaviors : behavioursByActivities.values()) {
 -                for (BehaviorControl<? super E> behavior : behaviors) {
@@ -91,6 +88,10 @@ index 8d0784301f7484d7363448671a61fe54cad5d5f2..bc7f1c6a1869348ca2dd2875352d9c6c
 -                        runningBehaviours.add(behavior);
 -                    }
 -                }
++        this.collectRunningBehaviors(runningBehaviours);
++        return runningBehaviours;
++    }
++
 +    // Leaf start - cache the ordered groups, not a live behavior status or a fixed-width activity mask.
 +    private record BehaviorGroup<T extends LivingEntity>(Activity activity, List<BehaviorControl<? super T>> behaviors) {}
 +

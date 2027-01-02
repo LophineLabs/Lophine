@@ -5,7 +5,7 @@ Subject: [PATCH] Add Portal rate limiter
 
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index d047f633c2fc8725ea8a2f6228e65d7d440df9f5..d114a410e99c1ae5ad07bf393388bc513c37261b 100644
+index 8c48325ac1de23c6b63969c04a5646f144a066a8..8937b2757459dc880cc6212ca4db1409ae1e6724 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 @@ -154,6 +154,10 @@ public final class RegionizedWorldData {
@@ -69,10 +69,10 @@ index d047f633c2fc8725ea8a2f6228e65d7d440df9f5..d114a410e99c1ae5ad07bf393388bc51
      // this is copy on write to allow packet processing to iterate safely
      private final CopyOnWriteArrayList<ServerPlayer> localPlayers = new CopyOnWriteArrayList<>();
 diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
-index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f32392a807a2f 100644
+index 11ae1559b7cbe7a940bb8df27ca3e6b06d3a81af..b5410f03a335d3f530e9b8753fbd3fe542eefaff 100644
 --- a/io/papermc/paper/threadedregions/TickRegions.java
 +++ b/io/papermc/paper/threadedregions/TickRegions.java
-@@ -204,6 +204,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -206,6 +206,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
  
          // async-safe read-only region data
          private final RegionStats regionStats;
@@ -80,7 +80,7 @@ index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f3239
  
          private final AtomicBoolean hasPackets = new AtomicBoolean(false);
  
-@@ -215,6 +216,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -217,6 +218,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
              this.world = region.regioniser.world;
              this.taskQueueData = new RegionizedTaskQueue.RegionTaskQueueData(this.world.taskQueueRegionData, this);
              this.regionStats = new RegionStats();
@@ -88,7 +88,7 @@ index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f3239
          }
  
          public void setHasTasks() {
-@@ -311,6 +313,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -313,6 +315,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
              // tick data
              // note: here it is OK force us to access tick handle, as this region is owned (and thus not scheduled),
              // and the other regions to split into are not scheduled yet.
@@ -96,7 +96,7 @@ index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f3239
              for (final ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData> region : regions) {
                  final TickRegionData data = region.getData();
                  data.tickHandle.copyDeadlineAndTickCount(this.tickHandle);
-@@ -318,7 +321,9 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -320,7 +323,9 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
                  if (this.hasPackets.getOpaque()) {
                      data.hasPackets.setOpaque(true);
                  }
@@ -106,7 +106,7 @@ index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f3239
  
              // generic regionised data
              for (final Iterator<Reference2ReferenceMap.Entry<RegionizedData<?>, Object>> dataIterator = this.regionizedData.reference2ReferenceEntrySet().fastIterator();
-@@ -407,6 +412,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -409,6 +414,7 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
  
              // task queue
              this.taskQueueData.mergeInto(data.taskQueueData);
@@ -115,7 +115,7 @@ index 6d9eac52e2c0f09f61c544cbb1c7ec521e5e380b..417eec711502f4960b1ec88b2e6f3239
      }
  
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 167fe9ec35ab7da3b6d560f8686a5b3b906d1ce9..d17360ad5f245e2fc5ac8b93ab41d9349e4fe996 100644
+index 0dbd0453ba69947f9c786e23f09981b2155020e5..e661da9521f05f8f88dbae4fbeb10ecbd94e958e 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1970,6 +1970,10 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -140,7 +140,7 @@ index 167fe9ec35ab7da3b6d560f8686a5b3b906d1ce9..d17360ad5f245e2fc5ac8b93ab41d934
          //this.isIteratingOverLevels = false; // Paper - Throw exception on world create while being ticked // Folia - region threading
  
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 20126cc392d24d5f9641140098cd0777cfebd33d..601c68074404e0d75d8d3af2bd82153f93dfb96a 100644
+index 8ed7b2c2dbfa8eab8ac3ff060c508a08f0630090..186cc95e0afa97397e828a09a43f392ef7f46236 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1584,8 +1584,15 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -176,7 +176,7 @@ index 20126cc392d24d5f9641140098cd0777cfebd33d..601c68074404e0d75d8d3af2bd82153f
              }
              // Folia end - region threading
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index f27cadd18ab99f995e585306a38b8ef7b5c62d95..eabc9d3fdafa48b1ab141800f64769feb3e1b2e2 100644
+index a44ae6f6666b52fd6e6c3ad7004c1ac5c20e5b52..eda1f0b56924bf925792a773aa7a5ab1a8b51a79 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -328,6 +328,7 @@ public abstract class Entity

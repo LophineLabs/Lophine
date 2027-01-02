@@ -5,7 +5,7 @@ Subject: [PATCH] Global Entities Counter
 
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index f3b4ca4873936ebee80e8013966246d5455f8e04..6646f694428c86d3cfd5cc195cf2b0d76b1a1d74 100644
+index 833be588212529c076a8b9e879ddeb872e913078..810ff648ba5dad8af08a5d039b69838ffecff2a8 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 @@ -497,6 +497,9 @@ public final class RegionizedWorldData {
@@ -35,7 +35,7 @@ index f3b4ca4873936ebee80e8013966246d5455f8e04..6646f694428c86d3cfd5cc195cf2b0d7
          this.updateTickData();
      }
 diff --git a/net/minecraft/server/level/ServerChunkCache.java b/net/minecraft/server/level/ServerChunkCache.java
-index 7d00725e31507fcc105ec18536d590d89a6dbbe5..2687a016836dce33743e8f77b2d8acb29bb656d2 100644
+index f311af1ae988502a4323da47d2ded7a521c23762..1124c66388693cbab7c177533828aa605ba62bef 100644
 --- a/net/minecraft/server/level/ServerChunkCache.java
 +++ b/net/minecraft/server/level/ServerChunkCache.java
 @@ -527,6 +527,26 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
@@ -99,7 +99,7 @@ index 7d00725e31507fcc105ec18536d590d89a6dbbe5..2687a016836dce33743e8f77b2d8acb2
                  NaturalSpawner.spawnForChunk(this.level, chunk, spawnCookie, spawningCategories);
              }
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index c16f5ac8ac63a9e23fa93b66301d5d4c1d0aecd4..fdab71504540be6365e44fc7c6f7d9cb2ecb3196 100644
+index 0c1f458b334b4fdba9777e2bd21da9ff09c0b5ab..bd5c120ad22b8787f678303f6e7e7592ef4621e4 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -830,6 +830,11 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -151,7 +151,7 @@ index c16f5ac8ac63a9e23fa93b66301d5d4c1d0aecd4..fdab71504540be6365e44fc7c6f7d9cb
              // Paper start - Rework map holder tracking - remove the player from the maps they are subscribed to
              if (entity instanceof Player player) {
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index b206119c5bd4f6538404a3b437c6443ca55b0105..57446e8babffda102dbc79294dd856ef63841832 100644
+index 91454c5e497a458ad035e36ff9b5260a574748dc..fd82a308e697dfcc36f419391370b2be2c298776 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
 @@ -853,6 +853,41 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
@@ -197,7 +197,7 @@ index b206119c5bd4f6538404a3b437c6443ca55b0105..57446e8babffda102dbc79294dd856ef
      }
  
 diff --git a/net/minecraft/world/level/NaturalSpawner.java b/net/minecraft/world/level/NaturalSpawner.java
-index 9f983877a76fdbe08d7d14e541b23355a0d7d564..f1e2dee19243d2130552d52bf86a89c80d27c419 100644
+index b0afa74d327931526a24133385ac4449a7538591..361deb407e11569312aff6e0c67ce0182324eaba 100644
 --- a/net/minecraft/world/level/NaturalSpawner.java
 +++ b/net/minecraft/world/level/NaturalSpawner.java
 @@ -620,7 +620,7 @@ public final class NaturalSpawner {

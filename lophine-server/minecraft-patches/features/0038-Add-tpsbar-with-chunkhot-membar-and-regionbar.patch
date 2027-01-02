@@ -5,7 +5,7 @@ Subject: [PATCH] Add tpsbar with chunkhot, membar and regionbar
 
 
 diff --git a/ca/spottedleaf/moonrise/paper/util/BaseChunkSystemHooks.java b/ca/spottedleaf/moonrise/paper/util/BaseChunkSystemHooks.java
-index 52dcbcf64c3a510d4a4524b7d0ee226d9a73511d..051d601e7e809518e8d82ae4ae3259054d704f51 100644
+index c53a0f743ffaacfb709f586e20507b9de822f7db..b18c27e4385dda8c4082b3a05d833be4ce27544e 100644
 --- a/ca/spottedleaf/moonrise/paper/util/BaseChunkSystemHooks.java
 +++ b/ca/spottedleaf/moonrise/paper/util/BaseChunkSystemHooks.java
 @@ -122,6 +122,7 @@ public abstract class BaseChunkSystemHooks implements ca.spottedleaf.moonrise.co
@@ -17,7 +17,7 @@ index 52dcbcf64c3a510d4a4524b7d0ee226d9a73511d..051d601e7e809518e8d82ae4ae325905
      }
  
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 0641f4aef93b0dae46f251e8ce8b4ffc0a25173c..167fe9ec35ab7da3b6d560f8686a5b3b906d1ce9 100644
+index 609d3416e696d36d2f32ba9880d4aee8d444aa16..0dbd0453ba69947f9c786e23f09981b2155020e5 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1733,7 +1733,46 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -68,7 +68,7 @@ index 0641f4aef93b0dae46f251e8ce8b4ffc0a25173c..167fe9ec35ab7da3b6d560f8686a5b3b
              this.lastServerStatus = nano;
              this.status = this.buildServerStatus();
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index 795cc3c6320d34c53380c05b60e0cc73c55fde63..20126cc392d24d5f9641140098cd0777cfebd33d 100644
+index 02365bdc555ce23875a8af62c66b3457fdf64b1b..8ed7b2c2dbfa8eab8ac3ff060c508a08f0630090 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -1503,6 +1503,8 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -106,7 +106,7 @@ index 795cc3c6320d34c53380c05b60e0cc73c55fde63..20126cc392d24d5f9641140098cd0777
      }
  
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index adcd0a1fcb3a0fb11308756c5351df6cf4f6b176..28ff50c5ea3d91f3450d8da508b4f1565f03a8f5 100644
+index f04362901e1b8a906ad942a232a5b5c9ce934e0d..661137abbf6339a85ef23ebbd59d58e89c0b1706 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -463,7 +463,9 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -167,7 +167,7 @@ index adcd0a1fcb3a0fb11308756c5351df6cf4f6b176..28ff50c5ea3d91f3450d8da508b4f156
          AttributeInstance blockInteractionRange = this.getAttribute(Attributes.BLOCK_INTERACTION_RANGE);
          if (blockInteractionRange != null) {
 diff --git a/net/minecraft/world/entity/AreaEffectCloud.java b/net/minecraft/world/entity/AreaEffectCloud.java
-index 435fef5ae2703af449405396f2ff41027b35f5c4..807caf853743154026432161b271d3567433a34c 100644
+index 0e4184cbc195156e768df20a4472f065f822d162..7b71ce22a980ff444d6cb2c3ee853b47bfc884e8 100644
 --- a/net/minecraft/world/entity/AreaEffectCloud.java
 +++ b/net/minecraft/world/entity/AreaEffectCloud.java
 @@ -444,4 +444,11 @@ public class AreaEffectCloud extends Entity implements TraceableEntity {
@@ -183,7 +183,7 @@ index 435fef5ae2703af449405396f2ff41027b35f5c4..807caf853743154026432161b271d356
 +    // KioCG end
  }
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 419bfa133fdcb4203c108108d692c8ab8ad99141..036542aca7e545434178be946746f8ff026f01fb 100644
+index aa731b5f0865f88688013572c151a6c28c63096c..9ef82111a8f1cb93de65eb0134d11fd17ab893d7 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -6677,4 +6677,6 @@ public abstract class Entity
@@ -194,7 +194,7 @@ index 419bfa133fdcb4203c108108d692c8ab8ad99141..036542aca7e545434178be946746f8ff
 +    public boolean shouldTickHot() { return this.tickCount > 20 * 10 && this.isAlive(); } // KioCG
  }
 diff --git a/net/minecraft/world/entity/LightningBolt.java b/net/minecraft/world/entity/LightningBolt.java
-index b24e9519e7f6a59ec00d091ad3022a711cba0dd2..ea7b609fdff54eb69a508c193cf9221114a47029 100644
+index eca1ab08aefe36cc34faddbe381baf93e3d204e0..2ef585280e39f9f91c6adca023a7d471db767bc2 100644
 --- a/net/minecraft/world/entity/LightningBolt.java
 +++ b/net/minecraft/world/entity/LightningBolt.java
 @@ -285,4 +285,11 @@ public class LightningBolt extends Entity {
@@ -210,7 +210,7 @@ index b24e9519e7f6a59ec00d091ad3022a711cba0dd2..ea7b609fdff54eb69a508c193cf92211
 +    // KioCG end
  }
 diff --git a/net/minecraft/world/entity/Mob.java b/net/minecraft/world/entity/Mob.java
-index 1325c5bebbba65fdb80a67c59f29434b9fc3e05f..7b6498b496fae576cf06d6d43da0aab33c91287c 100644
+index 0511976ac44161f4c17f3148c5687744a80440eb..94a7c284567b9913f3ada21d2854e306948d00b4 100644
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
 @@ -1778,4 +1778,11 @@ public abstract class Mob extends LivingEntity implements Targeting, EquipmentUs
@@ -226,7 +226,7 @@ index 1325c5bebbba65fdb80a67c59f29434b9fc3e05f..7b6498b496fae576cf06d6d43da0aab3
 +    // KioCG end
  }
 diff --git a/net/minecraft/world/entity/animal/equine/TraderLlama.java b/net/minecraft/world/entity/animal/equine/TraderLlama.java
-index 7c92c9335997cee76ff360c51f704ee41a180796..fb4cab83fd23c5561326a58683558e9a4219b0e9 100644
+index 008282ea86e193642c111f6f00cc092d12ce696c..4bec6ca4502597910734e550936a706a084d69e7 100644
 --- a/net/minecraft/world/entity/animal/equine/TraderLlama.java
 +++ b/net/minecraft/world/entity/animal/equine/TraderLlama.java
 @@ -164,4 +164,11 @@ public class TraderLlama extends Llama {
@@ -242,7 +242,7 @@ index 7c92c9335997cee76ff360c51f704ee41a180796..fb4cab83fd23c5561326a58683558e9a
 +    // KioCG end
  }
 diff --git a/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java b/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
-index ed4b23115f07f066c0c6c72add30e64fd36387d4..e11da9f3bc2047067b24bd6ce1507fd145d1ead2 100644
+index 3cfb9db44d387bf1c5255839d11eed3978e27ac9..c3a727c3900a68226d4bd53b5b6b98f0e5005b55 100644
 --- a/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
 +++ b/net/minecraft/world/entity/npc/wanderingtrader/WanderingTrader.java
 @@ -271,4 +271,11 @@ public class WanderingTrader extends AbstractVillager {
@@ -258,7 +258,7 @@ index ed4b23115f07f066c0c6c72add30e64fd36387d4..e11da9f3bc2047067b24bd6ce1507fd1
 +    // KioCG end
  }
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index 9176fa83c803a4ebbf7e3d6f553a97e12f84fe0e..75d5218bd0ee89de4351c5240eac3b754d0e71cd 100644
+index fc2fcc57b832d75023df5adec8f9ec65813b9561..f9e4f1a35b912d8ef23afe0c2f47f9fb7341127c 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -182,6 +182,7 @@ public abstract class Player extends Avatar implements ContainerUser {
@@ -299,7 +299,7 @@ index 9176fa83c803a4ebbf7e3d6f553a97e12f84fe0e..75d5218bd0ee89de4351c5240eac3b75
 +
  }
 diff --git a/net/minecraft/world/entity/projectile/Projectile.java b/net/minecraft/world/entity/projectile/Projectile.java
-index 248cb726e73acb0ae68b3d5511afc79d574f7df6..24e56ee887f70dcaa46c0c232a7c4fc3547a8abd 100644
+index 7ba6534dcefcd4849819727592fb5cee116fec42..820f7fc730750fe3876efdad247c6c1023b78888 100644
 --- a/net/minecraft/world/entity/projectile/Projectile.java
 +++ b/net/minecraft/world/entity/projectile/Projectile.java
 @@ -604,4 +604,11 @@ public abstract class Projectile extends Entity implements TraceableEntity {
@@ -315,7 +315,7 @@ index 248cb726e73acb0ae68b3d5511afc79d574f7df6..24e56ee887f70dcaa46c0c232a7c4fc3
 +    // KioCG end
  }
 diff --git a/net/minecraft/world/level/chunk/LevelChunk.java b/net/minecraft/world/level/chunk/LevelChunk.java
-index b1e6a6a577cd77fa5b52cc2a69c344df4a2a604e..1434337f1b5fe69679fe8ee1b22d7245f77a5887 100644
+index 0eb18f1b24acfdeab7ae4f58e7745bc90144aaca..09f638335670780f4052d7f295c8aa98b0db624d 100644
 --- a/net/minecraft/world/level/chunk/LevelChunk.java
 +++ b/net/minecraft/world/level/chunk/LevelChunk.java
 @@ -110,6 +110,7 @@ public class LevelChunk extends ChunkAccess implements DebugValueSource, ca.spot
@@ -344,7 +344,7 @@ index b1e6a6a577cd77fa5b52cc2a69c344df4a2a604e..1434337f1b5fe69679fe8ee1b22d7245
                          profiler.pop();
                      } catch (Throwable t) {
 diff --git a/net/minecraft/world/level/redstone/NeighborUpdater.java b/net/minecraft/world/level/redstone/NeighborUpdater.java
-index 1cfd1ad78d6c4d39de47d134d1c8c63748021404..319bd758991dd4062335bcd9ad67d3b856ea57b7 100644
+index 345bb653e804375030f5a6399fe6b736fb2b4ee5..5cdb50dd8924db455ca8cdd9d7a42f54dd06952c 100644
 --- a/net/minecraft/world/level/redstone/NeighborUpdater.java
 +++ b/net/minecraft/world/level/redstone/NeighborUpdater.java
 @@ -82,7 +82,10 @@ public interface NeighborUpdater {

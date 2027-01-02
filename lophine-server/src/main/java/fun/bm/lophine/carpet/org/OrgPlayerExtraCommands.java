@@ -53,7 +53,7 @@ public final class OrgPlayerExtraCommands {
         dispatcher.register(Commands.literal("player").then(target));
     }
 
-    private record Destination(double x, double y, double z, float yaw, float pitch, Component name) {
+    private record Destination(Location location, Component name) {
     }
 
     private record TeleportAttempt(java.util.concurrent.CompletableFuture<Boolean> teleported,
@@ -65,7 +65,7 @@ public final class OrgPlayerExtraCommands {
         return begin(summoner.level().getServer(), lifetime -> OrgMenuNativeEffects.run(summoner, () -> {
             if (summoner.isRemoved() || summoner.isDeadOrDying())
                 throw new IllegalStateException("The teleport source is no longer available");
-            return new Destination(summoner.getX(), summoner.getY(), summoner.getZ(), summoner.getYRot(), summoner.getXRot(), summoner.getDisplayName().copy());
+            return new Destination(summoner.getBukkitEntity().getLocation(), summoner.getDisplayName().copy());
         }).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(destination -> OrgMenuNativeEffects.run(selected, () -> {
             if (selected.isRemoved() || selected.isDeadOrDying())
                 return new TeleportAttempt(java.util.concurrent.CompletableFuture.completedFuture(false), ignored -> java.util.concurrent.CompletableFuture.completedFuture(false));
@@ -74,9 +74,7 @@ public final class OrgPlayerExtraCommands {
             // Its accepted owner identity prevents its own complete operation from blocking the arrival continuation.
             var finish = CarpetNativeActionContext.inNative(parent, () -> carpet.script.external.ScarpetRuntime.<Boolean, java.util.concurrent.CompletableFuture<Boolean>>captureNativeFunction(success ->
                     success ? finishTeleport(summoner, selected, destination) : java.util.concurrent.CompletableFuture.completedFuture(false)));
-            // Source intentionally retains the fake player's existing dimension.
-            var location = new Location(selected.level().getWorld(), destination.x(), destination.y(), destination.z(), destination.yaw(), destination.pitch());
-            var teleported = selected.getBukkitEntity().teleportAsync(location, PlayerTeleportEvent.TeleportCause.COMMAND);
+            var teleported = selected.getBukkitEntity().teleportAsync(destination.location(), PlayerTeleportEvent.TeleportCause.COMMAND);
             carpet.script.external.ScarpetNativeWork.record(teleported);
             return new TeleportAttempt(teleported, finish);
         }).thenCompose(carpet.script.external.ScarpetRuntime.captureNativeFunction(attempt -> attempt.teleported().thenCompose(attempt.finish()))))));

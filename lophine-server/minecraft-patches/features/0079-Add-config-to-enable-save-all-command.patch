@@ -5,7 +5,7 @@ Subject: [PATCH] Add config to enable save-all command
 
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedServer.java b/io/papermc/paper/threadedregions/RegionizedServer.java
-index 0b7fec40f18e308c81c6e798325b718bfce9020b..41ceb521f2262df96d25178fd0ab08a346aa901f 100644
+index 4b75edc795756fb88fafa8740a4deb63c4157523..00d425ac068105e207d82c6c600985c6f40ce192 100644
 --- a/io/papermc/paper/threadedregions/RegionizedServer.java
 +++ b/io/papermc/paper/threadedregions/RegionizedServer.java
 @@ -266,6 +266,8 @@ public final class RegionizedServer {
@@ -18,10 +18,10 @@ index 0b7fec40f18e308c81c6e798325b718bfce9020b..41ceb521f2262df96d25178fd0ab08a3
          for (final ServerLevel world : this.worlds) {
              this.globalTick(world, tickCount);
 diff --git a/io/papermc/paper/threadedregions/TickRegions.java b/io/papermc/paper/threadedregions/TickRegions.java
-index 417eec711502f4960b1ec88b2e6f32392a807a2f..5b068e60dd4139de5af42c2efba2879b5e7eed3f 100644
+index b5410f03a335d3f530e9b8753fbd3fe542eefaff..79310d55e21fc8dc736a777657fe264ad3cd6b67 100644
 --- a/io/papermc/paper/threadedregions/TickRegions.java
 +++ b/io/papermc/paper/threadedregions/TickRegions.java
-@@ -190,6 +190,8 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
+@@ -192,6 +192,8 @@ public final class TickRegions implements ThreadedRegionizer.RegionCallbacks<Tic
          public final ThreadedRegionizer.ThreadedRegion<TickRegionData, TickRegionSectionData> region;
          public final ServerLevel world;
  
@@ -31,7 +31,7 @@ index 417eec711502f4960b1ec88b2e6f32392a807a2f..5b068e60dd4139de5af42c2efba2879b
          private final Reference2ReferenceOpenHashMap<RegionizedData<?>, Object> regionizedData = new Reference2ReferenceOpenHashMap<>();
  
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 916b3195779b65239dffbfb266dc33f8fba090c5..613cf4c0f19ff16fe6e6e788337eda357dbcb735 100644
+index 613ff93f1eff375045384581c8703aa3235f1db9..71cced8145e26150d5409307964c3548619c2299 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -288,7 +288,11 @@ public class Commands {
@@ -48,7 +48,7 @@ index 916b3195779b65239dffbfb266dc33f8fba090c5..613cf4c0f19ff16fe6e6e788337eda35
              SaveOnCommand.register(dispatcher);
              SetPlayerIdleTimeoutCommand.register(dispatcher);
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 72e7b8e5b2af9fc6a545cc7f00dfc9926b956d8a..93872400677451ee6e55dc859dc8b83c0888103f 100644
+index 00ef72c646f4a36b9b95777014bc54c8a2a338bf..b58eb1391bfc203ffd7e72fbcffa9bd3856af6c9 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1642,6 +1642,11 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -64,7 +64,7 @@ index 72e7b8e5b2af9fc6a545cc7f00dfc9926b956d8a..93872400677451ee6e55dc859dc8b83c
          // Folia end - region threading
          org.spigotmc.WatchdogThread.tick(); // Spigot
 diff --git a/net/minecraft/server/commands/SaveAllCommand.java b/net/minecraft/server/commands/SaveAllCommand.java
-index d72669b9c0e189d55c647a6ddecf248e18fec378..7732b42bb1bc5268aee35c248217c3b37a1e5ec4 100644
+index baf2e931170395eecaf5b523337253959e86765b..a1833ab39492beacb172d9b1595ca5159b1d903d 100644
 --- a/net/minecraft/server/commands/SaveAllCommand.java
 +++ b/net/minecraft/server/commands/SaveAllCommand.java
 @@ -23,14 +23,21 @@ public class SaveAllCommand {

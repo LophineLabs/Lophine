@@ -6,7 +6,7 @@ Subject: [PATCH] Fix a command async problem if a plugin modify command node
 
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index 2ca994756e7cca40be0610c724706a3d75f7ce81..1a3e68422d211e681402218d3f73bf19208febd7 100644
+index f6b59c91693bcdbd2492f568dca9a0a062972b45..c8f90c306f5411312ab52621a88de2d7e9569da8 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
 @@ -474,7 +474,20 @@ public class Commands {
@@ -32,7 +32,7 @@ index 2ca994756e7cca40be0610c724706a3d75f7ce81..1a3e68422d211e681402218d3f73bf19
              final java.util.Collection<String> bukkit = new java.util.LinkedHashSet<>();
              for (final com.mojang.brigadier.tree.CommandNode<net.minecraft.commands.suggestions.SuggestionContext> node : usableCommandRoot.getChildren()) {
 diff --git a/net/minecraft/commands/SuggestionBox.java b/net/minecraft/commands/SuggestionBox.java
-index 134fc4a5861b979dc0072fa847d67d885f6ffd0e..9ff39af330c3ec2eb16e66602048aa8486d2c1eb 100644
+index f66f76326af313d30c9776858994bb2cd3d8fffc..652b0ccdec516bfb30fa608ada9ac6daa3ee6c11 100644
 --- a/net/minecraft/commands/SuggestionBox.java
 +++ b/net/minecraft/commands/SuggestionBox.java
 @@ -150,6 +150,11 @@ public class SuggestionBox extends CommandBox<SuggestionContext> {

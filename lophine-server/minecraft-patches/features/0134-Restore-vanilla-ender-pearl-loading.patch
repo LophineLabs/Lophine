@@ -6,7 +6,7 @@ Subject: [PATCH] Restore vanilla ender pearl loading
 Distinguish destructive owner removals from logout or dimension transfer following Folia PR 556. Check legacy pearl behavior on the pearl owner before running the logout removal.
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 20fb8f12e9d56144552fba761d322911b20b4efe..8b73bd2463594d38ccd21b203eac3b00528c8b4b 100644
+index 8604755e7385030e8e4edc8dc1dbd086122e7aa7..8235faa4881b27c3b2cdc37171182e9986b676c6 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -285,7 +285,7 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -95,7 +95,7 @@ index 20fb8f12e9d56144552fba761d322911b20b4efe..8b73bd2463594d38ccd21b203eac3b00
  
      public Set<ThrownEnderpearl> getEnderPearls() {
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index 301bf18358466e333fd6cdba718cf709b3c0249f..7bf1ad674dee48b672a1df50c4e69e6ae5bcda2b 100644
+index c8f5a3e2fe76b7f7614c3672f2e7e52f24e21fb6..9a358aa610b76bdfb491ca2082ffe281b9a553c2 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -809,11 +809,13 @@ public abstract class PlayerList {
@@ -118,7 +118,7 @@ index 301bf18358466e333fd6cdba718cf709b3c0249f..7bf1ad674dee48b672a1df50c4e69e6a
  
          level.removePlayerImmediately(player, Entity.RemovalReason.UNLOADED_WITH_PLAYER);
 diff --git a/net/minecraft/world/entity/item/PrimedTnt.java b/net/minecraft/world/entity/item/PrimedTnt.java
-index 70e60182cf62e5a6d264b110dcdd3b39b3869263..d38a36cfaa35bf7dd38431bfd33aae11e1714532 100644
+index 65fc72b98d5c66eb6a77b996cc9ea72f5f6ad56c..ac50428b2abe7436cac569febc3a35c8979192fc 100644
 --- a/net/minecraft/world/entity/item/PrimedTnt.java
 +++ b/net/minecraft/world/entity/item/PrimedTnt.java
 @@ -140,7 +140,7 @@ public class PrimedTnt extends Entity implements TraceableEntity {
@@ -131,7 +131,7 @@ index 70e60182cf62e5a6d264b110dcdd3b39b3869263..d38a36cfaa35bf7dd38431bfd33aae11
          this.applyGravity();
          if (carpet.script.external.ScarpetExplosionContinuations.pending(this)) return;
 diff --git a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
-index dc1e052922a88fc940f1110cc54c2e2f1aa3b611..8f0d2e52996102ab6e84f20d9d1672e25d7cf563 100644
+index d9e6d5df4d556dfa5b4b34002faa658ca816e8be..b4b57f6c76e760830e97c18780d83a2807398c4d 100644
 --- a/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 +++ b/net/minecraft/world/entity/projectile/throwableitemprojectile/ThrownEnderpearl.java
 @@ -32,7 +32,11 @@ import net.minecraft.world.phys.Vec3;
@@ -284,7 +284,7 @@ index dc1e052922a88fc940f1110cc54c2e2f1aa3b611..8f0d2e52996102ab6e84f20d9d1672e2
  
          super.onRemoval(reason);
 diff --git a/net/minecraft/world/item/EnderpearlItem.java b/net/minecraft/world/item/EnderpearlItem.java
-index 98001b04d9c7b252fb9fac803ff9cdfafb838d58..53acb2b4de9f7aa1fe35eb408f03d67417e6313c 100644
+index 2a302b969ed54795ad7fd7ef9999abcb6875d117..7960b3237303e08c6dbda97d2f24114276f9d44b 100644
 --- a/net/minecraft/world/item/EnderpearlItem.java
 +++ b/net/minecraft/world/item/EnderpearlItem.java
 @@ -27,6 +27,7 @@ public class EnderpearlItem extends Item {
@@ -296,7 +296,7 @@ index 98001b04d9c7b252fb9fac803ff9cdfafb838d58..53acb2b4de9f7aa1fe35eb408f03d674
                      itemStack.consume(1, player);
                  } else {
 diff --git a/net/minecraft/world/level/block/piston/PistonBaseBlock.java b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
-index 8ccacdab82d5094d1d097ff322a46c3d971d0ee6..b26da5c958a7781f3a70904bf9a84d7afeb76b0d 100644
+index 24ee080608caddcd08a7c0f4fbcad7af78ed9f25..62a7998cfed5db56ba8d5ae24bb5d699aa5a3221 100644
 --- a/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 +++ b/net/minecraft/world/level/block/piston/PistonBaseBlock.java
 @@ -142,7 +142,7 @@ public class PistonBaseBlock extends DirectionalBlock {

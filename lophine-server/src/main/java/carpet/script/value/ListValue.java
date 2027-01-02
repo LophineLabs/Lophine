@@ -452,7 +452,8 @@ public class ListValue extends AbstractListValue implements ContainerValueInterf
             if (!force) {
                 throw new NBTSerializableValue.IncompatibleTypeException(this);
             }
-            tags.forEach(t -> tag.add(StringTag.valueOf(t.asString().orElseThrow())));
+            // Preserve raw strings and use SNBT for the other tags in a mixed list.
+            tags.forEach(t -> tag.add(StringTag.valueOf(t.asString().orElseGet(t::toString))));
             return tag;
         }
         // only numbers / mixed types

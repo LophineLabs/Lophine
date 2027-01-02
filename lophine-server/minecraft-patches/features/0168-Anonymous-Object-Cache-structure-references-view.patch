@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/level/chunk/ChunkAccess.java b/net/minecraft/world/level/chunk/ChunkAccess.java
-index 428baa0965878b3e395af6dd7eeed6ab78f90645..463c73aec9b6358b89294541ed8731a74a0ec8b1 100644
+index 5ed5e9a1e955f9aa9df72152998e1f1129e0031b..fd4aa4e1de9d77487d9e2da1c8ef028bae408d9a 100644
 --- a/net/minecraft/world/level/chunk/ChunkAccess.java
 +++ b/net/minecraft/world/level/chunk/ChunkAccess.java
 @@ -73,6 +73,7 @@ public abstract class ChunkAccess implements LightChunk, StructureAccess, BiomeR
@@ -20,11 +20,11 @@ index 428baa0965878b3e395af6dd7eeed6ab78f90645..463c73aec9b6358b89294541ed8731a7
      public final Map<BlockPos, BlockEntity> blockEntities = new Object2ObjectOpenHashMap<>();
      protected final LevelHeightAccessor levelHeightAccessor;
 @@ -337,7 +338,7 @@ public abstract class ChunkAccess implements LightChunk, StructureAccess, BiomeR
-
+ 
      @Override
      public Map<Structure, LongSet> getAllReferences() {
 -        return Collections.unmodifiableMap(this.structureReferences);
 +        return this.structureReferencesView; // Anonymous - Cache structure references view
      }
-
+ 
      @Override

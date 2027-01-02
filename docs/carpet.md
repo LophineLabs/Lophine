@@ -14,7 +14,7 @@
 | `perfPermissionLevel` | `/perf` 权限动态采用 2 或 4，规则修改刷新命令树 |
 | `superSecretSetting`  | 关闭已连接 Carpet 客户端的规则变更广播，保留首次握手全量数据；命令异常打印调试栈 |
 | `updateSuppressionBlock`  | 屏障上熄灭的激活铁轨消耗邻居更新栈，下一刻恢复供电；临时信号使用线程作用域避免 Folia 共享状态 |
-| `flippinCactusExtras`、`flippinCactusSoundEffect`  | 木桶、合成器、雕纹书架和架子的仙人掌翻转与五种上游音效；原版每个 setValue 前发声、楼梯半块路径和 extras 自身尾部顺序用实际方法验证 |
+| `flippinCactus`、`flippinCactusExtras`、`flippinCactusSoundEffect` | 基础规则可以反转合成器正面并保留顶部朝向。AMS 扩展启用时，合成器继续沿水平方向旋转 180°，并支持木桶、雕纹书架、展示架和五种翻转音效 |
 | `maxPlayerBlockInteractionRange`、`maxPlayerEntityInteractionRange` 及两个 `Scope`  | 范围 -1 或 0–512；server 模式修改服务端距离校验，global 同步属性；动态切换失效属性缓存。超过客户端上限仍需对应客户端支持 |
 | `enhancedWorldEater`、`fertilizableSmallFlower`  | 非排除方块高爆炸抗性可设为 0–16；普通小花施骨粉生成同类花，遵循上游 FlowerBlock 实现 |
 | `fakePlayerNoScoreboardCounter`、`fakePlayerPickUpController` | 单参数统计入口关闭；拾取可禁用或主手非空时跳过，遵循上游实际范围 |
@@ -78,13 +78,13 @@
 | `vaultBlacklistDisabled` | 宝库不再将领取玩家写入黑名单，已有黑名单不限制激活；保留插件直接维护黑名单的 API |
 | `blowUpEverything` | 方块爆炸抗性返回零，流体抗性保持上游行为 |
 | `blueSkullController` | vanilla/surely/never 控制凋灵蓝骷髅；never 与上游一致关闭普通及困难下的闲置头蓝骷髅路径 |
-| `itemAntiExplosion` | true/no_blast_wave 将掉落物所有伤害值置零；no_blast_wave 另禁爆炸推动，遵循上游实际实现 |
+| `itemAntiExplosion` | `true` 和 `no_blast_wave` 只将带爆炸标签的掉落物伤害置零，包含玩家引发的爆炸。`no_blast_wave` 也禁止爆炸推动掉落物 |
 | `superZombieDoctor` | 转化中的僵尸村民下一刻完成治疗 |
 | `easyCompost` | 使用上游 26.3 addLayer 实现，每次合格堆肥物贡献一层，插件事件仍可修改或取消 |
 | `setAnvilExperienceConsumptionLimit` | 修改服务端铁砧过于昂贵阈值，保留重命名原阈值；客户端显示修改不在服务端范围内 |
 | `language`  | 原版六语言服务端规则名称、描述、附加说明、分类与选项，TIS/Org/AMS 服务端翻译；按上游严格语言集合验证，规则查询与搜索使用当前 Carpet 语言 |
 | `commandTick`、`tickCommandPermission` | String 权限，动态原生命令树；完整 TIS tick 树、深冻结、sprint 状态与 profile 别名，按 Folia 区域时钟适配 |
-| `creativeNoClip`  | 转发到 Lophine 的创造飞行穿墙实现 |
+| `creativeNoClip` | 创造飞行无碰撞。飞行中的创造玩家不计入压力板和绊线的触发实体，也不作为抛射物的碰撞目标 |
 | `ctrlQCraftingFix`  | 当前的合成与切石机菜单已经自带修复后的 Ctrl+Q 结果槽丢弃行为 |
 | `placementRotanFix` | 放置朝向判断可使用玩家身体朝向而不是头部旋转 |
 | `tntDoNotUpdate` | 新放置的 TNT 不会再因放置时更新而自动点燃 |
@@ -173,7 +173,7 @@
 | `fillUpdates` | 指令与结构方块加载时可关闭邻居更新和形状后处理；Folia 延后执行的填充与单方块任务也保持该状态 |
 | `renewableCoral` | 骨粉可按上游概率将含水珊瑚长成同色珊瑚结构，`expanded` 也支持珊瑚扇，并保留湿海绵生成概率 |
 | `thickFungusGrowth` | 骨粉种植的巨型菌类可全部或以 6% 概率形成粗树干；按规则描述补全上游 26.3 留在注释中的随机分支 |
-| `optimizedTNT`、`tntRandomRange` | 使用 Carpet 的双精度射线顺序、首个采样点阻挡优化及固定随机范围，缓存沿用每次爆炸独立的 Paper 实现 |
+| `optimizedTNT`、`tntRandomRange` | 使用 Carpet 的双精度射线顺序、首个采样点阻挡优化及固定随机范围。风弹与无直接来源实体的爆炸继续使用常规射线计算 |
 | `largeEnderChest` | 新建玩家末影箱库存使用 54 格，打开界面按实际容量选择行数；切换规则后需重新登录 |
 | `largeShulkerBox` | 启动时可启用 54 格潜影盒，扩展保存、界面与漏斗可访问槽位；运行时不重载此规则 |
 | `carpetCommandPermissionLevel` | `/carpet` 支持 `ops`、`2` 与 `4` 权限级别，修改此规则需拥有者权限 |
@@ -245,7 +245,8 @@
 | `disableBatCanSpawn` | 禁止蝙蝠自然生成 |
 | `disableWaterFreezes` | 水不会自然结冰 |
 | `turtleEggFastHatch` | 海龟蛋在适用随机刻里无需等待孵化概率条件 |
-| `farmlandPreventStepping` | 保留摔落伤害，但踩踏不触发耕地交互和踩坏逻辑 |
+| `farmlandPreventStepping` | 防止踩踏将耕地变成泥土，保留摔落伤害和 Bukkit 踩踏事件 |
+| `playerCommandTeleportFakePlayer` | `/player <name> teleport` 将在线假玩家传送到发令玩家所在的维度与位置，保留 Bukkit 传送事件 |
 | `bindingCurseInvalidation` | 装备更换检查忽略绑定诅咒效果 |
 | `peacefulCreeper` | 苦力怕不会选择新的攻击目标 |
 | `staringEndermanNotAngry` | 玩家直视末影人时不会由注视行为触发仇恨 |

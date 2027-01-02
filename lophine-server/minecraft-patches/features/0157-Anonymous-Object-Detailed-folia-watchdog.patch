@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
-index 8d6e9bc96e5a4263f68d36022d8a712027efede8..363124fb9734c7e20e7d40322109525d924350aa 100644
+index 67068aabac0e5e2ee33ad57bcc946a3be3c3dbd1..114aebb0070572f74aa95353787eb25fc429155b 100644
 --- a/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
 +++ b/io/papermc/paper/threadedregions/FoliaWatchdogThread.java
 @@ -18,9 +18,16 @@ public final class FoliaWatchdogThread extends Thread {
@@ -66,10 +66,10 @@ index 8d6e9bc96e5a4263f68d36022d8a712027efede8..363124fb9734c7e20e7d40322109525d
  
                  WatchdogThread.dumpThread(
 diff --git a/io/papermc/paper/threadedregions/TickRegionScheduler.java b/io/papermc/paper/threadedregions/TickRegionScheduler.java
-index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e0593813793368 100644
+index a6079e41462e71c117f269a86bd9df8041eb76ba..b8703895fd1624f7bb237633918f2897a376f6f4 100644
 --- a/io/papermc/paper/threadedregions/TickRegionScheduler.java
 +++ b/io/papermc/paper/threadedregions/TickRegionScheduler.java
-@@ -459,6 +459,11 @@ public final class TickRegionScheduler {
+@@ -461,6 +461,11 @@ public final class TickRegionScheduler {
                  return false;
              }
  
@@ -81,17 +81,17 @@ index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e05938
              final long cpuStart = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
              final long tickStart = System.nanoTime();
  
-@@ -479,8 +484,7 @@ public final class TickRegionScheduler {
+@@ -481,8 +486,7 @@ public final class TickRegionScheduler {
                  this.currentTickingThread = Thread.currentThread();
              }
  
 -            final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(tickStart, this, Thread.currentThread()); // Folia - watchdog
 -            WATCHDOG_THREAD.addTick(runningTick); // Folia - watchdog
 +            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RUNNING; // Anonymous - Monitor acquisition and release
+             if (false) MinecraftServer.getServer().server.spark.regionTickStart(this.region, tickStart); // Folia - spark // Luminol - Force disable builtin spark
              try {
                  if (this.region != null) TickRegionScheduler.getCurrentRegionizedWorldData().carpetUpdateNeighborUpdater();
-                 this.runRegionTasks(() -> {
-@@ -491,7 +495,6 @@ public final class TickRegionScheduler {
+@@ -494,7 +498,6 @@ public final class TickRegionScheduler {
                  // don't release region for another tick
                  return false;
              } finally {
@@ -99,8 +99,8 @@ index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e05938
                  final long tickEnd = System.nanoTime();
                  final long cpuEnd = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
  
-@@ -506,7 +509,11 @@ public final class TickRegionScheduler {
-                 }
+@@ -510,7 +513,11 @@ public final class TickRegionScheduler {
+                 if (false) MinecraftServer.getServer().server.spark.regionTickEnd(this.region, tickStart, tickEnd, false); // Folia - spark // Luminol - Force disable builtin spark
              }
  
 +            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RELEASING; // Anonymous - Monitor acquisition and release
@@ -111,7 +111,7 @@ index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e05938
  
              } finally {
                  if (carpetResourceReader) fun.bm.lophine.carpet.CarpetResourceReloadCoordinator.exitRegion();
-@@ -529,6 +536,11 @@ public final class TickRegionScheduler {
+@@ -533,6 +540,11 @@ public final class TickRegionScheduler {
                  return false;
              }
  
@@ -123,7 +123,7 @@ index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e05938
              final long cpuStart = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
              final long tickStart = System.nanoTime();
  
-@@ -554,6 +566,7 @@ public final class TickRegionScheduler {
+@@ -558,6 +570,7 @@ public final class TickRegionScheduler {
                  return false;
              }
              if (this.cancelled.get()) {
@@ -131,17 +131,17 @@ index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e05938
                  this.markNotTicking();
                  // region should be killed
                  return false;
-@@ -588,8 +601,7 @@ public final class TickRegionScheduler {
+@@ -592,8 +605,7 @@ public final class TickRegionScheduler {
                  this.currentTickingThread = Thread.currentThread();
              }
  
 -            final FoliaWatchdogThread.RunningTick runningTick = new FoliaWatchdogThread.RunningTick(tickStart, this, Thread.currentThread()); // Folia - region threading
 -            WATCHDOG_THREAD.addTick(runningTick); // Folia - region threading
 +            runningTick.phase = FoliaWatchdogThread.RunningTick.PHASE_RUNNING; // Anonymous - Monitor acquisition and release
+             if (false) MinecraftServer.getServer().server.spark.regionTickStart(this.region, tickStart); // Folia - spark // Luminol - Force disable builtin spark
              try {
                  // next start isn't updated until the end of this tick
-                 if (this.region != null) TickRegionScheduler.getCurrentRegionizedWorldData().carpetUpdateNeighborUpdater();
-@@ -604,7 +616,6 @@ public final class TickRegionScheduler {
+@@ -609,7 +621,6 @@ public final class TickRegionScheduler {
                  // regionFailed will schedule a shutdown, so we should avoid letting this region tick further
                  return false;
              } finally {
@@ -149,7 +149,7 @@ index 8eed2c4ae0f1c11c74ca523f9285b5a85ce4ea2f..bd9cd478fb8bc4df0add86bad3e05938
                  final long tickEnd = System.nanoTime();
                  final long cpuEnd = MEASURE_CPU_TIME ? THREAD_MX_BEAN.getCurrentThreadCpuTime() : 0L;
  
-@@ -628,7 +639,11 @@ public final class TickRegionScheduler {
+@@ -634,7 +645,11 @@ public final class TickRegionScheduler {
              }
  
              // Only AFTER updating the tickStart

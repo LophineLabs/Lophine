@@ -8,7 +8,7 @@ As part of: Purpur (https://github.com/PurpurMC/Purpur/blob/dc46f46d28dcdcaf33bb
 Licensed under: MIT (https://github.com/PurpurMC/Purpur/blob/dc46f46d28dcdcaf33bb533f9571a107db98c1d7/LICENSE)
 
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index c95499eff8f3ebdc43b360f728739f437624bad9..df65f2fd8d02798f1f97a46efc13c83acc89721d 100644
+index 91ca75504ffb721b6e166bb42671df63e8fe74e8..f766159629517e3dd7fc62d733fd4f233f8b57fc 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -1005,6 +1005,10 @@ public abstract class PlayerList {
@@ -23,7 +23,7 @@ index c95499eff8f3ebdc43b360f728739f437624bad9..df65f2fd8d02798f1f97a46efc13c83a
  
      // Paper start - whitelist verify event / login event
 diff --git a/net/minecraft/world/entity/player/Player.java b/net/minecraft/world/entity/player/Player.java
-index a5027a1ec1c47433ba86c4ddf53e93633759e4bd..1c7b7c8020e4aa7f635bb574bcfcf00cceb1e49e 100644
+index 7c823eca3f81c7afe664c2c2546cb189fe8f2588..6c89d028a7d5074d244eb6ee41c7d77b0c749c75 100644
 --- a/net/minecraft/world/entity/player/Player.java
 +++ b/net/minecraft/world/entity/player/Player.java
 @@ -187,6 +187,7 @@ public abstract class Player extends Avatar implements ContainerUser {
@@ -35,7 +35,7 @@ index a5027a1ec1c47433ba86c4ddf53e93633759e4bd..1c7b7c8020e4aa7f635bb574bcfcf00c
      // CraftBukkit start
      public boolean fauxSleeping;
 diff --git a/net/minecraft/world/inventory/ChestMenu.java b/net/minecraft/world/inventory/ChestMenu.java
-index 2b0fe1a27aec13d9ac875cc712533e0f82364fd4..7b5672cea41e8d7593efb291cca2cf72cbc36209 100644
+index a24d38d018663cb6c663743f2e8b95a10d6a47a7..f49f787c7b8cb25f546a2bec0341287f1480845f 100644
 --- a/net/minecraft/world/inventory/ChestMenu.java
 +++ b/net/minecraft/world/inventory/ChestMenu.java
 @@ -66,10 +66,30 @@ public class ChestMenu extends AbstractContainerMenu {
@@ -70,7 +70,7 @@ index 2b0fe1a27aec13d9ac875cc712533e0f82364fd4..7b5672cea41e8d7593efb291cca2cf72
          return new ChestMenu(MenuType.GENERIC_9x6, containerId, inventory, container, 6);
      }
 diff --git a/net/minecraft/world/inventory/PlayerEnderChestContainer.java b/net/minecraft/world/inventory/PlayerEnderChestContainer.java
-index 4df3a32faf85595372f4b250482d852c985ea3ab..101b3711bfb98888837ebed323561cac6efb274d 100644
+index cbd5c77841d396c8c79e8adb3ddcbf3d49868755..5a953101d2841f895a757066723873610ae6ebde 100644
 --- a/net/minecraft/world/inventory/PlayerEnderChestContainer.java
 +++ b/net/minecraft/world/inventory/PlayerEnderChestContainer.java
 @@ -26,11 +26,18 @@ public class PlayerEnderChestContainer extends SimpleContainer {
@@ -94,7 +94,7 @@ index 4df3a32faf85595372f4b250482d852c985ea3ab..101b3711bfb98888837ebed323561cac
          this.activeChest = activeChest;
      }
 diff --git a/net/minecraft/world/level/block/EnderChestBlock.java b/net/minecraft/world/level/block/EnderChestBlock.java
-index 9eaaed6de5289d16fb15eab940b1b1c38fec8e21..e993bd4358569449e2b1474d00f70ac3ba01ae11 100644
+index 0e8ed1c66eeba278318e4e506dda283b66317a37..ae976af10fa356ff7c454367535665bfb7e544fe 100644
 --- a/net/minecraft/world/level/block/EnderChestBlock.java
 +++ b/net/minecraft/world/level/block/EnderChestBlock.java
 @@ -83,7 +83,15 @@ public class EnderChestBlock extends AbstractChestBlock<EnderChestBlockEntity> i
@@ -115,7 +115,7 @@ index 9eaaed6de5289d16fb15eab940b1b1c38fec8e21..e993bd4358569449e2b1474d00f70ac3
              // Paper end - Fix InventoryOpenEvent cancellation - moved up;
                  player.awardStat(Stats.OPEN_ENDERCHEST);
 diff --git a/net/minecraft/world/level/block/entity/BarrelBlockEntity.java b/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
-index af39d58c4194dd8a4473e0fa27a247f196febc2c..35a9055002f70fa77dedb1e5928439be55e7b56b 100644
+index 1ea01a1f231a4e298f07ed28b4bf6e1594a5512c..76ec79c8e808189b484247767d33fe6d19993d1b 100644
 --- a/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
 +++ b/net/minecraft/world/level/block/entity/BarrelBlockEntity.java
 @@ -58,7 +58,17 @@ public class BarrelBlockEntity extends RandomizableContainerBlockEntity implemen

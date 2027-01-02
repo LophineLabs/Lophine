@@ -8,12 +8,12 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index a9f1d11c6c487fb0ae35f8bdbb73beba9b9a0115..5942912cc6a5631efde0d51db935be2176229d25 100644
+index 928ffc1b4dd2e53ae23010400665f01308e2c192..c04d5b8c609d3a87664446b9142b199a86bf9a16 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -5483,24 +5483,18 @@ public abstract class Entity
+@@ -5484,24 +5484,18 @@ public abstract class Entity
          }
-
+ 
          List<Entity> indirectPassengers = (List<Entity>)this.getIndirectPassengers();
 -        List<ChunkPos> positions = new java.util.ArrayList<>(indirectPassengers.size() + 1);
 -        positions.add(this.chunkPosition);
@@ -45,6 +45,6 @@ index a9f1d11c6c487fb0ae35f8bdbb73beba9b9a0115..5942912cc6a5631efde0d51db935be21
 +        }
 +        final int maxDistance = Math.max(maxX - minX, maxZ - minZ);
 +        // Anonymous end - Optimize passenger desync checks
-
+ 
          if (maxDistance <= 1) {
              return;

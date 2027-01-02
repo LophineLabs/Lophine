@@ -10,7 +10,7 @@ Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 This patch is Powered by ReplayMod (https://github.com/ReplayMod)
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedWorldData.java b/io/papermc/paper/threadedregions/RegionizedWorldData.java
-index 14f5fc438a3e75b2827f4edfd4ecb8685c460c17..f78b01cb750861a9d9e820e363c9411f4d1c8cfc 100644
+index 33d0905345a33a8ec92b69342e8337696cdcd0ff..d17280f1e074d3186f08976579b61ce386fedbbd 100644
 --- a/io/papermc/paper/threadedregions/RegionizedWorldData.java
 +++ b/io/papermc/paper/threadedregions/RegionizedWorldData.java
 @@ -569,6 +569,11 @@ public final class RegionizedWorldData {
@@ -26,7 +26,7 @@ index 14f5fc438a3e75b2827f4edfd4ecb8685c460c17..f78b01cb750861a9d9e820e363c9411f
      }
  
 diff --git a/net/minecraft/commands/ServerPlayerSuggestionContext.java b/net/minecraft/commands/ServerPlayerSuggestionContext.java
-index e9dffb37c736731eb26a89c4befbdf55f3155b2a..dfbbcea05921597cf240ea0bbac6455459de1a23 100644
+index f3aa949b5aea2355c4ed3c3fee9d4219d74c1ce9..1a458c2ee5daf0f14ff691889e19b2d73e01ca4a 100644
 --- a/net/minecraft/commands/ServerPlayerSuggestionContext.java
 +++ b/net/minecraft/commands/ServerPlayerSuggestionContext.java
 @@ -81,7 +81,7 @@ public class ServerPlayerSuggestionContext implements SuggestionContext {
@@ -39,7 +39,7 @@ index e9dffb37c736731eb26a89c4befbdf55f3155b2a..dfbbcea05921597cf240ea0bbac64554
  
      @Override
 diff --git a/net/minecraft/commands/arguments/selector/EntitySelector.java b/net/minecraft/commands/arguments/selector/EntitySelector.java
-index ed15d9b2b8146400b8b8abaa79ffa1ee6d33b063..e1267b63a9d98ebbe18263ea71f0bd391e4aba3f 100644
+index 7a25c453e92822768ee7026bd82367a393277663..5e417783cef8d0c15c48e1ba5f0c06bd302722b6 100644
 --- a/net/minecraft/commands/arguments/selector/EntitySelector.java
 +++ b/net/minecraft/commands/arguments/selector/EntitySelector.java
 @@ -202,13 +202,14 @@ public class EntitySelector {
@@ -104,7 +104,7 @@ index ed15d9b2b8146400b8b8abaa79ffa1ee6d33b063..e1267b63a9d98ebbe18263ea71f0bd39
                      result.add(player);
                      if (result.size() >= limit) {
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index bbe689611bf55da6b763fa765e2a71a2627aaee3..6c18b293f6b78875da4a51d1fde24f885dae0c80 100644
+index 8358e76e67cf993ebd81d0c075dd52422e6f9b7d..f30d0c033e9facaadc550c11ea33b08f36c23f4a 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1903,7 +1903,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -144,7 +144,7 @@ index bbe689611bf55da6b763fa765e2a71a2627aaee3..6c18b293f6b78875da4a51d1fde24f88
                      player.connection.disconnect(io.papermc.paper.configuration.GlobalConfiguration.get().messages.kick.whitelist, org.bukkit.event.player.PlayerKickEvent.Cause.WHITELIST); // Paper - use configurable message & kick event cause
                  }
 diff --git a/net/minecraft/server/PlayerAdvancements.java b/net/minecraft/server/PlayerAdvancements.java
-index 21c0a6c4bb1954b37fa3be2b15a95020db7583c1..4d4e1f7ce4587c1ee9e2fbb1fc18b9f9a45b227e 100644
+index d20cf7efc049025cd390acf231baff38b4e8f680..cc09eac28946cdfad7e462d5324c1b8caebe992e 100644
 --- a/net/minecraft/server/PlayerAdvancements.java
 +++ b/net/minecraft/server/PlayerAdvancements.java
 @@ -167,7 +167,7 @@ public class PlayerAdvancements {
@@ -157,7 +157,7 @@ index 21c0a6c4bb1954b37fa3be2b15a95020db7583c1..4d4e1f7ce4587c1ee9e2fbb1fc18b9f9
          }
          // Leaves end - bot can't get advancement
 diff --git a/net/minecraft/server/ServerScoreboard.java b/net/minecraft/server/ServerScoreboard.java
-index 2a180ff28f80c29b2f9be006581268c00a65cc21..0f6fcf152ed9cb07ff9aad039eae1f9a01766d21 100644
+index 9e83b76d553c20fc6d22ceffde5a9faaf10fc06b..ffa5d38301570e1c64503194d9496a74ac059706 100644
 --- a/net/minecraft/server/ServerScoreboard.java
 +++ b/net/minecraft/server/ServerScoreboard.java
 @@ -250,7 +250,7 @@ public class ServerScoreboard extends Scoreboard {
@@ -179,7 +179,7 @@ index 2a180ff28f80c29b2f9be006581268c00a65cc21..0f6fcf152ed9cb07ff9aad039eae1f9a
              for (Packet<?> packet : packets) {
                  player.connection.send(packet);
 diff --git a/net/minecraft/server/commands/ListPlayersCommand.java b/net/minecraft/server/commands/ListPlayersCommand.java
-index b850c908a594f839ce124c6bd01762d31cc3aa1e..b2240fd3f5ace03168fd679932675a72c09e81d7 100644
+index 67ae47e5a4da5fc3a0942b42967dadd7bd92691c..0d8fb67f3274ea0bfce50010dc51df1d35798aa4 100644
 --- a/net/minecraft/server/commands/ListPlayersCommand.java
 +++ b/net/minecraft/server/commands/ListPlayersCommand.java
 @@ -33,7 +33,7 @@ public class ListPlayersCommand {
@@ -192,7 +192,7 @@ index b850c908a594f839ce124c6bd01762d31cc3aa1e..b2240fd3f5ace03168fd679932675a72
              org.bukkit.entity.Player sender = (org.bukkit.entity.Player) source.getBukkitSender();
              playersTemp = playersTemp.stream().filter((ep) -> sender.canSee(ep.getBukkitEntity())).collect(java.util.stream.Collectors.toList());
 diff --git a/net/minecraft/server/commands/OpCommand.java b/net/minecraft/server/commands/OpCommand.java
-index 42b2232137a6cd6aade6bdc46117291d135d91c4..eeda5ea5040f946dccfc925a97c8f6368c4540d6 100644
+index f0b536063cda9312117bf5e5690b35757793bb02..7fae84d4f61e482c907370df4412fae9ae25d6eb 100644
 --- a/net/minecraft/server/commands/OpCommand.java
 +++ b/net/minecraft/server/commands/OpCommand.java
 @@ -21,7 +21,7 @@ public class OpCommand {
@@ -205,7 +205,7 @@ index 42b2232137a6cd6aade6bdc46117291d135d91c4..eeda5ea5040f946dccfc925a97c8f636
          }
      );
 diff --git a/net/minecraft/server/commands/ParticleCommand.java b/net/minecraft/server/commands/ParticleCommand.java
-index 5fe4d5445927f6b7cdabadd57153ca74c2bfc7a3..4d07fd9407db1a79b2010b52b7ee0bc2fd0b4a84 100644
+index ba01ea506b3af0793bf804ca969c139d3a74b41a..9317834fb7081e2430fb1038a0b10b718aeba5f7 100644
 --- a/net/minecraft/server/commands/ParticleCommand.java
 +++ b/net/minecraft/server/commands/ParticleCommand.java
 @@ -36,7 +36,7 @@ public class ParticleCommand {
@@ -254,7 +254,7 @@ index 5fe4d5445927f6b7cdabadd57153ca74c2bfc7a3..4d07fd9407db1a79b2010b52b7ee0bc2
                                                                  )
                                                                  .then(
 diff --git a/net/minecraft/server/commands/TeamMsgCommand.java b/net/minecraft/server/commands/TeamMsgCommand.java
-index 6a79944b040307acef3d1c66bd0dacaba514c708..4fa37a9772a10aea5eacaa1a02d9f834eda0877b 100644
+index eb73941a427455462d421a850a1993d0de65371f..0f38237d711bc5706c210bee337f34d62a549ecf 100644
 --- a/net/minecraft/server/commands/TeamMsgCommand.java
 +++ b/net/minecraft/server/commands/TeamMsgCommand.java
 @@ -41,7 +41,7 @@ public class TeamMsgCommand {
@@ -267,7 +267,7 @@ index 6a79944b040307acef3d1c66bd0dacaba514c708..4fa37a9772a10aea5eacaa1a02d9f834
                                      .filter(receiver -> receiver == entity || receiver.getTeam() == team)
                                      .toList();
 diff --git a/net/minecraft/server/commands/WhitelistCommand.java b/net/minecraft/server/commands/WhitelistCommand.java
-index 1311dec0f1b5968e0b2b12cdbd4412f4945d5d6a..098ea20573ee3617d8c64e283af19806c5f88f3c 100644
+index 057732bbb0c2737a50c1b66705e8ef9f118509bc..5030a4e7987f37afca466fa78e77061d48c86026 100644
 --- a/net/minecraft/server/commands/WhitelistCommand.java
 +++ b/net/minecraft/server/commands/WhitelistCommand.java
 @@ -36,7 +36,7 @@ public class WhitelistCommand {
@@ -280,7 +280,7 @@ index 1311dec0f1b5968e0b2b12cdbd4412f4945d5d6a..098ea20573ee3617d8c64e283af19806
              );
          }
 diff --git a/net/minecraft/server/gui/PlayerListComponent.java b/net/minecraft/server/gui/PlayerListComponent.java
-index 37c9f983ae89c497f44a1b7967d741abf909e0a0..d7fb2505f2a86ca0d81f144624ef2e1a4b4bddbb 100644
+index f366538356f88a9721d5f4fbcf80bff6f0b84a24..ee04a84fbc006615d20844289a707303d7faf2ed 100644
 --- a/net/minecraft/server/gui/PlayerListComponent.java
 +++ b/net/minecraft/server/gui/PlayerListComponent.java
 @@ -17,8 +17,8 @@ public class PlayerListComponent extends JList<String> {
@@ -295,7 +295,7 @@ index 37c9f983ae89c497f44a1b7967d741abf909e0a0..d7fb2505f2a86ca0d81f144624ef2e1a
  
              this.setListData(players);
 diff --git a/net/minecraft/server/level/ServerLevel.java b/net/minecraft/server/level/ServerLevel.java
-index a310970f6a9a9b6384ceebbfa01cbcaa6c980c88..03ad3ed91f7802cb8f94a8770777d99ca31834fa 100644
+index 46f019708838711418295bf602b7f8d2dbcba8c7..ae279484e7a6137388167004b3e072df42551950 100644
 --- a/net/minecraft/server/level/ServerLevel.java
 +++ b/net/minecraft/server/level/ServerLevel.java
 @@ -3360,7 +3360,7 @@ public class ServerLevel extends Level implements WorldGenLevel, ServerEntityGet
@@ -317,7 +317,7 @@ index a310970f6a9a9b6384ceebbfa01cbcaa6c980c88..03ad3ed91f7802cb8f94a8770777d99c
                  }
                  // Leaves end - skip
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index a222f92c84ca1393daf8ba2a76fb2d310831083f..6c720c8a98853b58b664c17af4195bd32da9e416 100644
+index 31e868561e7ae2908e8c871fe31310623323cf3d..a291b827884d552e2a4df3b0c09d89da05ea63fc 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -130,6 +130,7 @@ public abstract class PlayerList {
@@ -568,7 +568,7 @@ index a222f92c84ca1393daf8ba2a76fb2d310831083f..6c720c8a98853b58b664c17af4195bd3
              player.getAdvancements().flushDirty(player, false); // CraftBukkit - trigger immediate flush of advancements
          }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index f20217bb45a0ffa9aa85d16bafe7216374a20e08..b395c44452be5116aa655e62af8731011445a7d7 100644
+index ebb3936353434259f0a32a8119df35603e8ee3e1..07d031e6e84fc5e910560a8e2661be64d6ac4df4 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -274,7 +274,7 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

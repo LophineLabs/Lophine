@@ -40,7 +40,7 @@ final class OrgHiddenExcavator {
         var held = player.getMainHandItem();
         if (held.getItem().canDestroyBlock(held, state, world, block, player) && world.mayInteract(player, block))
             return player.isCreative() || state.isAir() || state.getDestroySpeed(world, block) != -1;
-        return true; // Preserve the source BlockExcavator's final fallback.
+        return false;
     }
 
     CompletableFuture<Boolean> mine(BlockPos block, Direction face, boolean useCooldown) {

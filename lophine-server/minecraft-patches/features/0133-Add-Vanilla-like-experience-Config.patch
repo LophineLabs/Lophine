@@ -5,7 +5,7 @@ Subject: [PATCH] Add Vanilla-like experience Config
 
 
 diff --git a/net/minecraft/CrashReport.java b/net/minecraft/CrashReport.java
-index e5fce450df14da02463d1db5163f16b9d722f809..d9b958ca3b8a7090e74774b338c77bad504aeb7c 100644
+index 5cffcbaca0d255a6979150e7be68edcd2f05f843..9a6a32e36883bfebe88e16ad3da808b8f5373073 100644
 --- a/net/minecraft/CrashReport.java
 +++ b/net/minecraft/CrashReport.java
 @@ -57,6 +57,9 @@ public class CrashReport {
@@ -29,7 +29,7 @@ index e5fce450df14da02463d1db5163f16b9d722f809..d9b958ca3b8a7090e74774b338c77bad
              printWriter = new PrintWriter(writer);
              exception.printStackTrace(printWriter);
 diff --git a/net/minecraft/CrashReportCategory.java b/net/minecraft/CrashReportCategory.java
-index 12fb662e3e842e6d2d7e567fa97f3338a41e53a6..7e35770a7de0891859be33eb516df9edcec21d60 100644
+index fa47aa9097ae68f844ff35b864b999950147076b..4a37b13a82a9f86f3d41bd2856a2e137568eeb11 100644
 --- a/net/minecraft/CrashReportCategory.java
 +++ b/net/minecraft/CrashReportCategory.java
 @@ -70,6 +70,9 @@ public class CrashReportCategory {
@@ -250,16 +250,17 @@ index 0000000000000000000000000000000000000000..369b05fe54b357b4307347b072eefd55
 +}
 diff --git a/net/minecraft/world/level/block/CarpetBlockRotator.java b/net/minecraft/world/level/block/CarpetBlockRotator.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..718d8e2c574227f96237ef9c0f810a0ad6300356
+index 0000000000000000000000000000000000000000..557e4f7f23c306fdf2c7a58748d9766265fcbfea
 --- /dev/null
 +++ b/net/minecraft/world/level/block/CarpetBlockRotator.java
-@@ -0,0 +1,252 @@
+@@ -0,0 +1,260 @@
 +// SPDX-License-Identifier: LGPL-3.0-only
 +// Adapted from gnembon/fabric-carpet f358000b175ddbcf1dd0bc59641c715fb0545664, carpet.helpers.BlockRotator.
 +package net.minecraft.world.level.block;
 +
 +import net.minecraft.core.BlockPos;
 +import net.minecraft.core.Direction;
++import net.minecraft.core.FrontAndTop;
 +import net.minecraft.core.dispenser.BlockSource;
 +import net.minecraft.core.dispenser.DispenseBehavior;
 +import net.minecraft.world.InteractionHand;
@@ -285,6 +286,7 @@ index 0000000000000000000000000000000000000000..718d8e2c574227f96237ef9c0f810a0a
 +import net.minecraft.world.level.block.piston.PistonBaseBlock;
 +import net.minecraft.world.level.block.piston.PistonStructureResolver;
 +import net.minecraft.world.level.block.state.BlockState;
++import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 +import net.minecraft.world.level.block.state.properties.Half;
 +import net.minecraft.world.level.block.state.properties.SlabType;
 +import net.minecraft.world.phys.BlockHitResult;
@@ -422,6 +424,12 @@ index 0000000000000000000000000000000000000000..718d8e2c574227f96237ef9c0f810a0a
 +        else if (block instanceof DispenserBlock)
 +        {
 +            newState = carpetFlipValue(state, DispenserBlock.FACING, state.getValue(DispenserBlock.FACING).getOpposite(), player, world);
++        }
++        else if (block instanceof CrafterBlock)
++        {
++            FrontAndTop orientation = state.getValue(BlockStateProperties.ORIENTATION);
++            newState = carpetFlipValue(state, BlockStateProperties.ORIENTATION,
++                FrontAndTop.fromFrontAndTop(orientation.front().getOpposite(), orientation.top()), player, world);
 +        }
 +        else if (block instanceof PistonBaseBlock)
 +        {

@@ -5,7 +5,7 @@ Subject: [PATCH] Add config to enable cross region damage trace
 
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 78aef7fac909ed74c27564890433f6fc3b420b1e..872c9ff6ddef29029a2a14c3afadfa186fb0e111 100644
+index e3690ac8de19510e09f457f08df4800f12e751f0..f500a4dd812179ac070e7e084cf2a47ee968fff1 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
 @@ -1521,6 +1521,13 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
@@ -48,7 +48,7 @@ index 78aef7fac909ed74c27564890433f6fc3b420b1e..872c9ff6ddef29029a2a14c3afadfa18
          AABB aabb = new AABB(this.blockPosition()).inflate(32.0, 10.0, 32.0);
          this.level()
 diff --git a/net/minecraft/world/damagesource/CombatTracker.java b/net/minecraft/world/damagesource/CombatTracker.java
-index ee0677593bf9a046b6cfcb9c40d77ea7f55a668f..e8daabb846dd47585fc81d312dc862ec7b5aab32 100644
+index 14ec172bf083846cdcaa0d2c64df52d7c365a14e..d3f4a1d3240ad7f4f56a81d1175a0f222b915bcc 100644
 --- a/net/minecraft/world/damagesource/CombatTracker.java
 +++ b/net/minecraft/world/damagesource/CombatTracker.java
 @@ -50,8 +50,8 @@ public class CombatTracker {
@@ -63,7 +63,7 @@ index ee0677593bf9a046b6cfcb9c40d77ea7f55a668f..e8daabb846dd47585fc81d312dc862ec
              }
          }
 diff --git a/net/minecraft/world/entity/LivingEntity.java b/net/minecraft/world/entity/LivingEntity.java
-index 994cf085d2f8a292b564a26b335ee660eb0d710d..a87c6d8695b4c84997af61224424204698733607 100644
+index de7c3029f7be774bf4add113f741c0f6a71bec83..600aaaed450b9b2f6dc18a89d22cb2f3519e0105 100644
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
 @@ -1914,6 +1914,13 @@ public abstract class LivingEntity extends Entity implements Attackable, Waypoin

@@ -8,7 +8,7 @@ A part of Leaf(https://github.com/Winds-Studio/Leaf/blob/edb0504069139beaa6f39ef
 License: https://github.com/Winds-Studio/Leaf/blob/edb0504069139beaa6f39efa4702370c2576b3fc/LICENSE.md
 
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 98e971fc6dae0e8a1ed5f2bfa8cde385a88560ba..7c7bad458327fe8d7cdbe79c36584b58af343fac 100644
+index 8d690b6bf22b5cc55cd3e8ec1cdd4edba099e42e..fbcc4eba29bad588c83be43c7d84bf280812749c 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -216,7 +216,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
@@ -21,7 +21,7 @@ index 98e971fc6dae0e8a1ed5f2bfa8cde385a88560ba..7c7bad458327fe8d7cdbe79c36584b58
      public final io.papermc.paper.world.MapDataCache mapDataCache = new io.papermc.paper.world.MapDataCache(this); // Paper - Unload unused map data
      private final List<Runnable> tickables = new ArrayList<>();
 diff --git a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
-index 3988c87ccc3262e5d823952374fe8717b93c0803..42ac1c4f2fd70e0c520bd25f882d6603794c866b 100644
+index af3d377af0d1ced8ccab6af7c2717903068526b8..c24568b51cb50f3971528ad00141f5126ec3f7b9 100644
 --- a/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
 +++ b/net/minecraft/server/network/ServerLoginPacketListenerImpl.java
 @@ -179,11 +179,20 @@ public class ServerLoginPacketListenerImpl implements ServerLoginPacketListener,
@@ -73,7 +73,7 @@ index 3988c87ccc3262e5d823952374fe8717b93c0803..42ac1c4f2fd70e0c520bd25f882d6603
          uniqueId = gameprofile.id();
          // Paper end - Add more fields to AsyncPlayerPreLoginEvent
 diff --git a/net/minecraft/server/players/CachedUserNameToIdResolver.java b/net/minecraft/server/players/CachedUserNameToIdResolver.java
-index c531d9fcc720010986ce7e97d4d6bb4801040a1d..7bf0f4d7426b326e46c4bcb58968445cb4e90d50 100644
+index 5134581be1e783fb6959ccdbeec698d3254bad16..2130300340459f52ac549b29cedc995dc3d518da 100644
 --- a/net/minecraft/server/players/CachedUserNameToIdResolver.java
 +++ b/net/minecraft/server/players/CachedUserNameToIdResolver.java
 @@ -68,7 +68,7 @@ public class CachedUserNameToIdResolver implements UserNameToIdResolver {
@@ -86,7 +86,7 @@ index c531d9fcc720010986ce7e97d4d6bb4801040a1d..7bf0f4d7426b326e46c4bcb58968445c
          }
  
 diff --git a/net/minecraft/server/players/PlayerList.java b/net/minecraft/server/players/PlayerList.java
-index f64a328d05944a0f56b6322d7337409033a0bc6f..c95499eff8f3ebdc43b360f728739f437624bad9 100644
+index 0bfd6dc58f26307123735909adf3b386dc24ff50..91ca75504ffb721b6e166bb42671df63e8fe74e8 100644
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
 @@ -135,6 +135,7 @@ public abstract class PlayerList {
@@ -106,7 +106,7 @@ index f64a328d05944a0f56b6322d7337409033a0bc6f..c95499eff8f3ebdc43b360f728739f43
          this.server.getCustomBossEvents().onPlayerDisconnect(player);
          UUID uuid = player.getUUID();
 diff --git a/net/minecraft/util/StringUtil.java b/net/minecraft/util/StringUtil.java
-index 7957e0cfc43909c5268698a11c4933d20b4d9155..3de226b84f5c72ae277384b3fda4580a7fa2b43d 100644
+index 47938c06549aea430d983dfabc7cc47f879e7f20..61b96e9bd83a4eff5bd25b05f5d106f63ade5d50 100644
 --- a/net/minecraft/util/StringUtil.java
 +++ b/net/minecraft/util/StringUtil.java
 @@ -64,6 +64,15 @@ public class StringUtil {
@@ -139,7 +139,7 @@ index 7957e0cfc43909c5268698a11c4933d20b4d9155..3de226b84f5c72ae277384b3fda4580a
              return false;
          }
 diff --git a/net/minecraft/world/item/component/ResolvableProfile.java b/net/minecraft/world/item/component/ResolvableProfile.java
-index f1b62a6e0d8176d8ba1875e78cc730ee55b1b0c1..3312a751bdd71080bf429990490061bfbf86b758 100644
+index 7d2a196611d402515fbee89f2913859e8907d3d3..9e9bf1678cf3f7e50fa0dca671eb0f253fa5e049 100644
 --- a/net/minecraft/world/item/component/ResolvableProfile.java
 +++ b/net/minecraft/world/item/component/ResolvableProfile.java
 @@ -68,6 +68,30 @@ public abstract sealed class ResolvableProfile implements TooltipProvider permit

@@ -8,7 +8,7 @@ This patch is used with permission from the original author.
 Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 
 diff --git a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
-index cb08c4a423556bb2516c410751ca246485e32225..1325182a36cf1b7ea828d8e9648dc49d4661663c 100644
+index 41d14a12cc580e92382ddf5ecea260145b2ee621..eff3a0dcf8c57a60b836c61e3f866f9163778d7d 100644
 --- a/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
 +++ b/io/papermc/paper/threadedregions/RegionizedTaskQueue.java
 @@ -23,6 +23,7 @@ import java.util.concurrent.atomic.AtomicLong;
@@ -33,13 +33,14 @@ index cb08c4a423556bb2516c410751ca246485e32225..1325182a36cf1b7ea828d8e9648dc49d
 -            } // else: need to remove ticket
 -
 -            final ReferenceCountData[] toRemoveTicket = new ReferenceCountData[1];
-+            }
- 
+-
 -            // note: it is possible that another thread increments and then removes the reference before we can, so
 -            //       use ifPresent
 -            this.referenceCounters.computeIfPresent(coord, (final long keyInMap, final ReferenceCountData valueInMap) -> {
 -                if (valueInMap.referenceCount.get() != 0L) {
 -                    return valueInMap;
++            }
++
 +            // Counters are keyed by the lowest chunk coordinate in each region section.
 +            final int sectionShift = this.world.regioniser.sectionChunkShift;
 +            final var sections = currentRegion.getOwnedSectionsUnsynchronised();
@@ -110,13 +111,14 @@ index cb08c4a423556bb2516c410751ca246485e32225..1325182a36cf1b7ea828d8e9648dc49d
 +                if (observed == state) {
 +                    return true;
                  }
+-
+-                if (curr == 0L) {
+-                    return false;
 +                state = observed;
 +            }
 +            return false;
 +        }
- 
--                if (curr == 0L) {
--                    return false;
++
 +        public void decreaseReferenceCount() {
 +            for (long state = this.referencesOrIdleTicks.get();;) {
 +                if (state <= 0L) {
@@ -187,7 +189,7 @@ index cb08c4a423556bb2516c410751ca246485e32225..1325182a36cf1b7ea828d8e9648dc49d
                  }
  
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 6c18b293f6b78875da4a51d1fde24f885dae0c80..0f3b75f8cbaee87033863559b3bc38a2f2b3b3d1 100644
+index f30d0c033e9facaadc550c11ea33b08f36c23f4a..0b3896a0d7ac063061ca69389c07c8f3e3ee8144 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1748,6 +1748,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
