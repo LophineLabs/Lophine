@@ -11,10 +11,10 @@ Licensed under: GPL-3.0 (https://www.gnu.org/licenses/gpl-3.0.html)
 Reset stored positions before async placement following Folia PR 555.
 
 diff --git a/net/minecraft/server/level/ServerPlayer.java b/net/minecraft/server/level/ServerPlayer.java
-index 5ee279e80234c51a15bfae67d0806a1f7a73ec93..7575fdbcf274e7a1b162de9b5f1f11606a60e34e 100644
+index aa4da32c12eda3faf607770cdffe0c1086b1f98c..a1a5e05e36b96cc97bd699a37ff1b7cd12490834 100644
 --- a/net/minecraft/server/level/ServerPlayer.java
 +++ b/net/minecraft/server/level/ServerPlayer.java
-@@ -1837,6 +1837,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
+@@ -1843,6 +1843,10 @@ public class ServerPlayer extends Player implements ca.spottedleaf.moonrise.patc
              ServerPlayer.this.setYHeadRot(spawnLoc.getYaw());
              ServerPlayer.this.setXRot(spawnLoc.getPitch());
              ServerPlayer.this.setDeltaMovement(Vec3.ZERO);
@@ -26,7 +26,7 @@ index 5ee279e80234c51a15bfae67d0806a1f7a73ec93..7575fdbcf274e7a1b162de9b5f1f1160
  
              this.placeInAsync(
 diff --git a/net/minecraft/world/entity/Entity.java b/net/minecraft/world/entity/Entity.java
-index 89760c31fdaa783ce2653c54362d4391972efe1f..eb047a74c9d5f48f9744c7f616911f8651b8e7fd 100644
+index 41eb23f5d49ccd10eaa39283b64b53a8f14eb2a0..4ec37a5c9482677ab65dae88f78550065c93347e 100644
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
 @@ -4449,7 +4449,7 @@ public abstract class Entity
@@ -46,7 +46,7 @@ index 89760c31fdaa783ce2653c54362d4391972efe1f..eb047a74c9d5f48f9744c7f616911f86
                          node.root.placeSingleSync(originWorld, destination, node, teleportFlags);
                      }
  
-@@ -4554,6 +4555,7 @@ public abstract class Entity
+@@ -4555,6 +4556,7 @@ public abstract class Entity
              this.setPosRaw(pos.x, pos.y, pos.z);
          }
          this.setOldPosAndRot();
