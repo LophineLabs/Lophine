@@ -496,3 +496,38 @@ and restores the four boolean declarations. The injection bodies remain upstream
 The allowlist covers five of 144 rule declarations in the preprocessed source.
 Other TIS commands, loggers and protocol features remain outside this batch.
 Mixed rule combinations and concurrent multi-region load remain untested.
+
+## TIS Addition gameplay and spawning (2027-01-02)
+
+Patch 0005 enables 20 more rules from TIS 1.85.0, bringing the total to 25 of
+144 declarations. Full adds 30 native Mixins and 11 supporting sources. Base
+still excludes TIS. Rule fields are volatile and spawn rolls use thread-local
+randomness. The hooks run on the owning thread without scheduling extra ticks.
+At the TIS defaults, Paper retains its world-specific void settings and sound
+broadcast range. A cancelled target change cannot grant player kill credit.
+
+| Rules | Local checks |
+| --- | --- |
+| `creativeInstantTame`, `creativeNoItemCooldown`, `creativeNetherWaterPlacement` | The player tamed a wolf, cat, parrot and horse, tested repeated pearl throws and placed water in the Nether. |
+| `fluidDestructionDisabled`, `turtleEggTrampledDisabled` | Water replaced the torch only with protection off. The region probe forced a trample attempt in both states. |
+| `oakBalloonPercent`, `structureBlockDoNotPreserveFluid` | The 0% and 100% cases produced regular and fancy oaks. The structure test placed a waterlogged slab with the rule off and a dry slab with it on. |
+| `minecartTakePassengerMinVelocity` | A cart launched at 0.2 picked up the pig at threshold 0.1 and passed it at 0.3. |
+| `elytraFireworkKeepLeashConnection`, `gazeDisguiseEquipmentExtended` | The first boost retained the leash. Later samples varied without a pre-boost count. Wearing a zombie head prevented Enderman targeting. |
+| `spawnBabyProbably`, `spawnJockeyProbably` | Probabilities 0 and 1 switched hoglin age and spider rider presence. |
+| `spawnLeaderZombieProbably`, `leaderZombieSpawnWithMaxHealthDisabled` | A regular zombie had 20/20 health. A forced leader spawned at full boosted health or at 20 with the higher maximum intact. |
+| `zombifiedPiglinDropLootIfAngryReintroduced` | An accepted player target granted 100 ticks of kill credit with the rule on. The probe also checked cancellation. Loot rates were not measured. |
+| `voidRelatedAltitude`, `voidDamageAmount`, `voidDamageIgnorePlayer` | At 70 and 135 blocks below minimum Y, damage changed from 4/4 to 0/7. The creative exemption suppressed the damage event. |
+| `endPortalOpenedSoundDisabled`, `witherSpawnedSoundDisabled` | The player checked both global sounds. The fixture cancelled the Wither explosion while leaving the broadcast path active. |
+
+### Verification
+
+- JDK 25 and ComfreyWeight 1.0.6.1 replayed all five TIS patches through
+  `importExtendRepos`. An independent replay produced the same source tree.
+  Full, Base, `verifyLangFiles` and `createPaperclipJar` passed using cached inputs.
+- The same launcher passed initial startup, Carpet-disabled isolation, saved
+  values and restored defaults. Probes checked 32 handlers across 25 target
+  classes, all 20 rule registrations, invalid values, translations and prior
+  TIS and command bridge regressions. Some probes called merged handlers directly.
+- A player completed all 12 stations on a local Folia server. The server saved
+  all worlds and players and stopped normally. Concurrent multi-region load
+  and the full unit test suite remain untested.

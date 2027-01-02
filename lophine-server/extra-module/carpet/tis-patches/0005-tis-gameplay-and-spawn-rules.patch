@@ -1,0 +1,913 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Subject: [PATCH] Enable twenty TIS gameplay and spawn rules
+
+Adapt mapped targets and Paper event paths for 26.3. Keep settings visible
+to Folia regions and avoid sharing a random generator across region ticks.
+
+diff --git a/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java b/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
+index ae655c0bd931d675bca17bea6635756a373930d1..a9175759c53e40853acbd28829fb656e10caceeb 100644
+--- a/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
++++ b/src/main/java/carpettisaddition/CarpetTISAdditionSettings.java
+@@ -24,13 +24,23 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ import carpet.api.settings.Rule;
+ import carpet.api.settings.Validators;
+ 
++import carpettisaddition.helpers.rule.voidDamageIgnorePlayer.VoidDamageIgnorePlayerValidator;
++import carpettisaddition.settings.validator.AbstractCheckerValidator;
++import carpettisaddition.settings.validator.OptionalPercentValidator;
++import carpettisaddition.settings.validator.OptionalProbablyValidator;
++
++import static carpet.api.settings.RuleCategory.BUGFIX;
+ import static carpet.api.settings.RuleCategory.CREATIVE;
++import static carpet.api.settings.RuleCategory.FEATURE;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class CarpetTISAdditionSettings
+ {
+ 	// Lophine - only expose rules backed by the dedicated server Mixin list.
+ 	public static final String TIS = "TIS";
++	public static final String PORTING = "porting";
++	public static final double VANILLA_MINECART_TAKE_PASSENGER_MIN_VELOCITY = 0.1D;
++	public static final double VANILLA_VOID_DAMAGE_AMOUNT = 4.0;
+ 
+ 	public static final int VANILLA_SNOW_MELT_MIN_LIGHT_LEVEL = 12;
+ 	@Rule(
+@@ -52,4 +62,112 @@ public class CarpetTISAdditionSettings
+ 
+ 	@Rule(categories = {TIS, CREATIVE})
+ 	public static volatile boolean undeadDontBurnInSunlight = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean creativeInstantTame = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean creativeNetherWaterPlacement = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean creativeNoItemCooldown = false;
++
++	@Rule(categories = {TIS, PORTING})
++	public static volatile boolean elytraFireworkKeepLeashConnection = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean endPortalOpenedSoundDisabled = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean fluidDestructionDisabled = false;
++
++	@Rule(categories = {TIS, FEATURE})
++	public static volatile boolean gazeDisguiseEquipmentExtended = false;
++
++	@Rule(categories = {TIS, PORTING})
++	public static volatile boolean leaderZombieSpawnWithMaxHealthDisabled = false;
++
++	@Rule(
++			options = {"0", "0.1", "NaN"},
++			strict = false,
++			categories = {TIS, CREATIVE}
++	)
++	public static volatile double minecartTakePassengerMinVelocity = VANILLA_MINECART_TAKE_PASSENGER_MIN_VELOCITY;
++
++	@Rule(
++			categories = {TIS, CREATIVE},
++			validators = OptionalPercentValidator.class,
++			options = {"-1", "0", "50", "100"},
++			strict = false
++	)
++	public static volatile int oakBalloonPercent = -1;
++
++	@Rule(
++			categories = {TIS, CREATIVE},
++			validators = OptionalProbablyValidator.class,
++			options = {"-1", "0", "0.5", "1"},
++			strict = false
++	)
++	public static volatile double spawnBabyProbably = -1;
++
++	@Rule(
++			categories = {TIS, CREATIVE},
++			validators = OptionalProbablyValidator.class,
++			options = {"-1", "0", "0.5", "1"},
++			strict = false
++	)
++	public static volatile double spawnJockeyProbably = -1;
++
++	@Rule(
++			categories = {TIS, CREATIVE},
++			validators = OptionalProbablyValidator.class,
++			options = {"-1", "0", "0.5", "1"},
++			strict = false
++	)
++	public static volatile double spawnLeaderZombieProbably = -1;
++
++	@Rule(categories = {TIS, CREATIVE, BUGFIX})
++	public static volatile boolean structureBlockDoNotPreserveFluid = false;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean turtleEggTrampledDisabled = false;
++
++	@Rule(
++			options = {"0", "4", "1000"},
++			validators = Validators.NonNegativeNumber.class,
++			strict = false,
++			categories = {TIS, CREATIVE}
++	)
++	public static volatile double voidDamageAmount = VANILLA_VOID_DAMAGE_AMOUNT;
++
++	@Rule(
++			options = {"false", "true", "creative", "spectator", "creative,spectator"},
++			validators = VoidDamageIgnorePlayerValidator.class,
++			strict = false,
++			categories = {TIS, CREATIVE}
++	)
++	public static volatile String voidDamageIgnorePlayer = "false";
++
++	@Rule(
++			options = {"-64", "-512", "-4096"},
++			validators = NegativeNumber.class,
++			strict = false,
++			categories = {TIS, CREATIVE}
++	)
++	public static volatile double voidRelatedAltitude = -64.0D;
++
++	@Rule(categories = {TIS, CREATIVE})
++	public static volatile boolean witherSpawnedSoundDisabled = false;
++
++	public static class NegativeNumber extends AbstractCheckerValidator<Double>
++	{
++		@Override
++		protected boolean validateValue(Double value)
++		{
++			return value < 0;
++		}
++	}
++
++	@Rule(categories = {TIS, FEATURE, PORTING})
++	public static volatile boolean zombifiedPiglinDropLootIfAngryReintroduced = false;
+ }
+diff --git a/src/main/java/carpettisaddition/helpers/rule/spawnBabyProbably/SpawnBabyProbablyHelper.java b/src/main/java/carpettisaddition/helpers/rule/spawnBabyProbably/SpawnBabyProbablyHelper.java
+index e3732fbd0964c66c9aeecc52b68d007da0a1d26a..021a61e051bc77c4b3f799a27265b934e43f2117 100644
+--- a/src/main/java/carpettisaddition/helpers/rule/spawnBabyProbably/SpawnBabyProbablyHelper.java
++++ b/src/main/java/carpettisaddition/helpers/rule/spawnBabyProbably/SpawnBabyProbablyHelper.java
+@@ -24,13 +24,11 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+ 
+-import java.util.Random;
++import java.util.concurrent.ThreadLocalRandom;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class SpawnBabyProbablyHelper
+ {
+-	public static final Random RANDOM = new Random();
+-
+ 	public static boolean isEnabled()
+ 	{
+ 		return CarpetTISAdditionSettings.spawnBabyProbably >= 0;
+@@ -39,7 +37,7 @@ public class SpawnBabyProbablyHelper
+ 	public static boolean shouldSpawnJockey()
+ 	{
+ 		double p = CarpetTISAdditionSettings.spawnBabyProbably;
+-		return p > 0 && RANDOM.nextFloat() <= p;
++		return p > 0 && ThreadLocalRandom.current().nextFloat() <= p;
+ 	}
+ 
+ 	public static <T> T tweak(T originalValue, T babyValue, T notBabyValue)
+diff --git a/src/main/java/carpettisaddition/helpers/rule/spawnJockeyProbably/SpawnJockeyProbablyRandomizer.java b/src/main/java/carpettisaddition/helpers/rule/spawnJockeyProbably/SpawnJockeyProbablyRandomizer.java
+index 8f52f557be4c631d691d5344b3225552c31ef38c..0ca403b95a713f76dde1dfed8e3bb259253bb7a8 100644
+--- a/src/main/java/carpettisaddition/helpers/rule/spawnJockeyProbably/SpawnJockeyProbablyRandomizer.java
++++ b/src/main/java/carpettisaddition/helpers/rule/spawnJockeyProbably/SpawnJockeyProbablyRandomizer.java
+@@ -24,13 +24,11 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+ 
+-import java.util.Random;
++import java.util.concurrent.ThreadLocalRandom;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class SpawnJockeyProbablyRandomizer
+ {
+-	public static final Random RANDOM = new Random();
+-
+ 	public static boolean isEnabled()
+ 	{
+ 		return CarpetTISAdditionSettings.spawnJockeyProbably >= 0;
+@@ -39,7 +37,7 @@ public class SpawnJockeyProbablyRandomizer
+ 	public static boolean shouldSpawnJockey()
+ 	{
+ 		double p = CarpetTISAdditionSettings.spawnJockeyProbably;
+-		return p > 0 && RANDOM.nextFloat() <= p;
++		return p > 0 && ThreadLocalRandom.current().nextFloat() <= p;
+ 	}
+ 
+ 	public static <T> T tweak(T originalValue, T jockeyValue, T notJockeyValue)
+diff --git a/src/main/java/carpettisaddition/helpers/rule/spawnLeaderZombieProbably/SpawnLeaderZombieProbablyHelper.java b/src/main/java/carpettisaddition/helpers/rule/spawnLeaderZombieProbably/SpawnLeaderZombieProbablyHelper.java
+index 3c458d2d8fa9bf83ecac141a8dc7302179757c05..9e288143962b437d5e292203c7b08fde813cc567 100644
+--- a/src/main/java/carpettisaddition/helpers/rule/spawnLeaderZombieProbably/SpawnLeaderZombieProbablyHelper.java
++++ b/src/main/java/carpettisaddition/helpers/rule/spawnLeaderZombieProbably/SpawnLeaderZombieProbablyHelper.java
+@@ -24,13 +24,11 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+ 
+-import java.util.Random;
++import java.util.concurrent.ThreadLocalRandom;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public class SpawnLeaderZombieProbablyHelper
+ {
+-	public static final Random RANDOM = new Random();
+-
+ 	public static boolean isEnabled()
+ 	{
+ 		return CarpetTISAdditionSettings.spawnLeaderZombieProbably >= 0;
+@@ -39,7 +37,7 @@ public class SpawnLeaderZombieProbablyHelper
+ 	public static boolean shouldSpawnLeader()
+ 	{
+ 		double p = CarpetTISAdditionSettings.spawnLeaderZombieProbably;
+-		return p > 0 && RANDOM.nextFloat() <= p;
++		return p > 0 && ThreadLocalRandom.current().nextFloat() <= p;
+ 	}
+ 
+ 	public static float tweak(float originalValue, float leaderValue, float notLeaderValue)
+diff --git a/src/main/java/carpettisaddition/helpers/rule/voidDamageIgnorePlayer/VoidDamageIgnorePlayerHelper.java b/src/main/java/carpettisaddition/helpers/rule/voidDamageIgnorePlayer/VoidDamageIgnorePlayerHelper.java
+index fc9197f033525fcbd4adbb1cd3fae1e4b60c5271..4952c8d15598ff449bb1a86da0600ea6f2f55c38 100644
+--- a/src/main/java/carpettisaddition/helpers/rule/voidDamageIgnorePlayer/VoidDamageIgnorePlayerHelper.java
++++ b/src/main/java/carpettisaddition/helpers/rule/voidDamageIgnorePlayer/VoidDamageIgnorePlayerHelper.java
+@@ -23,7 +23,6 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.EntityUtils;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.level.GameType;
+ 
+@@ -40,7 +39,7 @@ public class VoidDamageIgnorePlayerHelper
+ 			case "true":
+ 				return true;
+ 			default:
+-				GameType gameMode = EntityUtils.getPlayerGameMode(player);
++				GameType gameMode = player instanceof net.minecraft.server.level.ServerPlayer serverPlayer ? serverPlayer.gameMode.getGameModeForPlayer() : null;
+ 				return gameMode != null && !gameMode.getName().isEmpty() && rule.contains(gameMode.getName());
+ 		}
+ 	}
+diff --git a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/CatEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/CatEntityMixin.java
+index 69fcadf8e2f9e3e2f6e16c7f003b48d32fcdd096..1c0f8ab0c668fd76d06206ec6154b40b206d2813 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/CatEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/CatEntityMixin.java
+@@ -23,10 +23,9 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.EntityUtils;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.llamalad7.mixinextras.sugar.Local;
+-import net.minecraft.world.entity.animal.Cat;
++import net.minecraft.world.entity.animal.feline.Cat;
+ import net.minecraft.world.entity.player.Player;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -45,7 +44,7 @@ public abstract class CatEntityMixin
+ 	)
+ 	private int creativeInstantTame_cat(int value, @Local(argsOnly = true) Player player)
+ 	{
+-		if (CarpetTISAdditionSettings.creativeInstantTame && EntityUtils.isCreativePlayer(player))
++		if (CarpetTISAdditionSettings.creativeInstantTame && player.isCreative())
+ 		{
+ 			value = 0;
+ 		}
+diff --git a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/HorseBondWithPlayerGoalMixin.java b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/HorseBondWithPlayerGoalMixin.java
+index 3bc811147c4763b7990d3eed961e590787871c9a..3671cd16cf1aefab4851c4928dc244f6f2c465d2 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/HorseBondWithPlayerGoalMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/HorseBondWithPlayerGoalMixin.java
+@@ -23,11 +23,10 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.EntityUtils;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import net.minecraft.world.entity.Entity;
+ import net.minecraft.world.entity.ai.goal.RunAroundLikeCrazyGoal;
+-import net.minecraft.world.entity.animal.horse.AbstractHorse;
++import net.minecraft.world.entity.animal.equine.AbstractHorse;
+ import org.jetbrains.annotations.Nullable;
+ import org.spongepowered.asm.mixin.Final;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -61,7 +60,7 @@ public abstract class HorseBondWithPlayerGoalMixin
+ 	)
+ 	private int creativeInstantTame_horseLike_instantTame(int value)
+ 	{
+-		if (CarpetTISAdditionSettings.creativeInstantTame && EntityUtils.isCreativePlayer(this.getCurrentPassenger()))
++		if (CarpetTISAdditionSettings.creativeInstantTame && this.getCurrentPassenger() instanceof net.minecraft.world.entity.player.Player player && player.isCreative())
+ 		{
+ 			value = 0;
+ 		}
+@@ -78,7 +77,7 @@ public abstract class HorseBondWithPlayerGoalMixin
+ 	)
+ 	private int creativeInstantTame_horseLike_alwaysTame(int value)
+ 	{
+-		if (CarpetTISAdditionSettings.creativeInstantTame && EntityUtils.isCreativePlayer(this.getCurrentPassenger()))
++		if (CarpetTISAdditionSettings.creativeInstantTame && this.getCurrentPassenger() instanceof net.minecraft.world.entity.player.Player player && player.isCreative())
+ 		{
+ 			value = -1;
+ 		}
+diff --git a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/ParrotEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/ParrotEntityMixin.java
+index 8955870843ed2e149ff3b5d0e15fba9f7608478d..a117292bb24404b687047b3a2aee8ee1bedf52aa 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/ParrotEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/ParrotEntityMixin.java
+@@ -23,10 +23,9 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.EntityUtils;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.llamalad7.mixinextras.sugar.Local;
+-import net.minecraft.world.entity.animal.Parrot;
++import net.minecraft.world.entity.animal.parrot.Parrot;
+ import net.minecraft.world.entity.player.Player;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -45,7 +44,7 @@ public abstract class ParrotEntityMixin
+ 	)
+ 	private int creativeInstantTame_parrot(int value, @Local(argsOnly = true) Player player)
+ 	{
+-		if (CarpetTISAdditionSettings.creativeInstantTame && EntityUtils.isCreativePlayer(player))
++		if (CarpetTISAdditionSettings.creativeInstantTame && player.isCreative())
+ 		{
+ 			value = 0;
+ 		}
+diff --git a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/WolfEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/WolfEntityMixin.java
+index fe02f4df9f3ea6f0d1f3a92a7b3fa1287103e5a1..09bbb482f0fd409ee71dbdf8d463e0cb03209ad3 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/WolfEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/creativeInstantTame/WolfEntityMixin.java
+@@ -23,10 +23,9 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.EntityUtils;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import com.llamalad7.mixinextras.sugar.Local;
+-import net.minecraft.world.entity.animal.Wolf;
++import net.minecraft.world.entity.animal.wolf.Wolf;
+ import net.minecraft.world.entity.player.Player;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -45,7 +44,7 @@ public abstract class WolfEntityMixin
+ 	)
+ 	private int creativeInstantTame_wolf(int value, @Local(argsOnly = true) Player player)
+ 	{
+-		if (CarpetTISAdditionSettings.creativeInstantTame && EntityUtils.isCreativePlayer(player))
++		if (CarpetTISAdditionSettings.creativeInstantTame && player.isCreative())
+ 		{
+ 			value = 0;
+ 		}
+diff --git a/src/main/java/carpettisaddition/mixins/rule/creativeNetherWaterPlacement/BucketItemMixin.java b/src/main/java/carpettisaddition/mixins/rule/creativeNetherWaterPlacement/BucketItemMixin.java
+index 8f749ba5022a9b63329018ade196108523757c15..97850490cf4f680d9f5822b9a7a3e25ae0fa4a2d 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/creativeNetherWaterPlacement/BucketItemMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/creativeNetherWaterPlacement/BucketItemMixin.java
+@@ -38,7 +38,7 @@ import net.minecraft.world.entity.LivingEntity;
+ public abstract class BucketItemMixin
+ {
+ 	@ModifyExpressionValue(
+-			method = "emptyContents",
++			method = "emptyContents(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/phys/BlockHitResult;Lnet/minecraft/core/Direction;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Z",
+ 			at = @At(
+ 					value = "INVOKE",
+ 					target = "Lnet/minecraft/world/attribute/EnvironmentAttributeSystem;getValue(Lnet/minecraft/world/attribute/EnvironmentAttribute;Lnet/minecraft/core/BlockPos;)Ljava/lang/Object;",
+diff --git a/src/main/java/carpettisaddition/mixins/rule/creativeNoItemCooldown/ItemCooldownManagerMixin.java b/src/main/java/carpettisaddition/mixins/rule/creativeNoItemCooldown/ItemCooldownManagerMixin.java
+index e64bbfe88b699e26291f1a093287cd6f3dabfef5..a03d2b943f888e12a8e5214b4d2d00cd1374c985 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/creativeNoItemCooldown/ItemCooldownManagerMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/creativeNoItemCooldown/ItemCooldownManagerMixin.java
+@@ -24,7 +24,6 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+ import carpettisaddition.helpers.rule.creativeNoItemCooldown.ItemCooldownManagerWithPlayer;
+-import carpettisaddition.utils.EntityUtils;
+ import net.minecraft.world.item.ItemCooldowns;
+ import net.minecraft.world.entity.player.Player;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -47,7 +46,7 @@ public abstract class ItemCooldownManagerMixin implements ItemCooldownManagerWit
+ 	}
+ 
+ 	@Inject(
+-			method = "addCooldown(Lnet/minecraft/resources/Identifier;I)V",
++			method = "addCooldown(Lnet/minecraft/resources/Identifier;IZ)V",
+ 			at = @At("HEAD"),
+ 			cancellable = true
+ 	)
+@@ -55,7 +54,7 @@ public abstract class ItemCooldownManagerMixin implements ItemCooldownManagerWit
+ 	{
+ 		if (CarpetTISAdditionSettings.creativeNoItemCooldown)
+ 		{
+-			if (EntityUtils.isCreativePlayer(this.player$TISCM))
++			if (this.player$TISCM != null && this.player$TISCM.isCreative())
+ 			{
+ 				ci.cancel();
+ 			}
+diff --git a/src/main/java/carpettisaddition/mixins/rule/elytraFireworkKeepLeashConnection/FireworkItemMixin.java b/src/main/java/carpettisaddition/mixins/rule/elytraFireworkKeepLeashConnection/FireworkItemMixin.java
+index 7397959798d5d4ad85315dd059baebf3e5ed36ac..eeb27c2777c62c2d7f8797716bffbbf620963bac 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/elytraFireworkKeepLeashConnection/FireworkItemMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/elytraFireworkKeepLeashConnection/FireworkItemMixin.java
+@@ -23,17 +23,14 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.ModIds;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+-import me.fallenbreath.conditionalmixin.api.annotation.Condition;
+-import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
++import net.minecraft.world.InteractionHand;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.item.FireworkRocketItem;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+-@Restriction(require = @Condition(value = ModIds.minecraft, versionPredicates = ">=1.21.6"))
+ @ExtendModule(module = "carpet", part = "tis")
+ @Mixin(FireworkRocketItem.class)
+ public abstract class FireworkItemMixin
+@@ -42,10 +39,10 @@ public abstract class FireworkItemMixin
+ 			method = "use",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/world/entity/player/Player;dropAllLeashConnections(Lnet/minecraft/world/entity/player/Player;)Z"
++					target = "Lnet/minecraft/world/entity/player/Player;dropAllLeashConnections(Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Z"
+ 			)
+ 	)
+-	private boolean elytraFireworkKeepLeashConnection_doneDetach(Player user, Player arg, Operation<Boolean> original)
++	private boolean elytraFireworkKeepLeashConnection_doneDetach(Player user, Player arg, InteractionHand hand, Operation<Boolean> original)
+ 	{
+ 		if (CarpetTISAdditionSettings.elytraFireworkKeepLeashConnection)
+ 		{
+@@ -53,6 +50,6 @@ public abstract class FireworkItemMixin
+ 		}
+ 
+ 		// vanilla
+-		return original.call(user, arg);
++		return original.call(user, arg, hand);
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/mixins/rule/endPortalOpenedSoundDisabled/witherSpawnedSoundDisabled/EnderEyeItemMixin.java b/src/main/java/carpettisaddition/mixins/rule/endPortalOpenedSoundDisabled/witherSpawnedSoundDisabled/EnderEyeItemMixin.java
+index 12c97e9e0e3c085dfe035edee394d2fc1a5046c5..12302caf5065f6bc0b812fa320c6c3e26fec6532 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/endPortalOpenedSoundDisabled/witherSpawnedSoundDisabled/EnderEyeItemMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/endPortalOpenedSoundDisabled/witherSpawnedSoundDisabled/EnderEyeItemMixin.java
+@@ -23,26 +23,30 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.item.EnderEyeItem;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.world.level.Level;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
++import java.util.List;
++
+ @ExtendModule(module = "carpet", part = "tis")
+ @Mixin(EnderEyeItem.class)
+ public abstract class EnderEyeItemMixin
+ {
+-	@WrapWithCondition(
++	@WrapOperation(
+ 			method = "useOn",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/world/level/Level;globalLevelEvent(ILnet/minecraft/core/BlockPos;I)V"
++					target = "Lnet/minecraft/server/level/ServerLevel;getPlayersForGlobalSoundGamerule()Ljava/util/List;"
+ 			)
+ 	)
+-	private boolean endPortalOpenedSoundDisabled_conditionCheck(Level instance, int type, BlockPos blockPos, int data)
++	private List<ServerPlayer> endPortalOpenedSoundDisabled_conditionCheck(ServerLevel level, Operation<List<ServerPlayer>> original)
+ 	{
+-		return !CarpetTISAdditionSettings.endPortalOpenedSoundDisabled;
++		// Paper broadcasts the sound to individual players. Keep its range and game rule checks.
++		return CarpetTISAdditionSettings.endPortalOpenedSoundDisabled ? List.of() : original.call(level);
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/mixins/rule/fluidDestructionDisabled/BaseFluidMixin.java b/src/main/java/carpettisaddition/mixins/rule/fluidDestructionDisabled/BaseFluidMixin.java
+index fc7298fbfc4fbf71d85ccb69a4cd1d0840411712..c6f5b0faaa59d9a3df051dd28d98163a85ba3ad0 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/fluidDestructionDisabled/BaseFluidMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/fluidDestructionDisabled/BaseFluidMixin.java
+@@ -40,7 +40,7 @@ public class BaseFluidMixin
+ 			method = "spreadTo",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/world/level/material/FlowingFluid;beforeDestroyingBlock(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)V"
++					target = "Lnet/minecraft/world/level/material/FlowingFluid;beforeDestroyingBlock(Lnet/minecraft/world/level/LevelAccessor;Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)V"
+ 			),
+ 			cancellable = true
+ 	)
+diff --git a/src/main/java/carpettisaddition/mixins/rule/minecartTakePassengerMinVelocity/AbstractMinecartEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/minecartTakePassengerMinVelocity/AbstractMinecartEntityMixin.java
+index ec1d798c6d06423457b4aa2cda5bfef12bb46676..e75c23607f1191d41041e99d6da623a391eefe21 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/minecartTakePassengerMinVelocity/AbstractMinecartEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/minecartTakePassengerMinVelocity/AbstractMinecartEntityMixin.java
+@@ -27,7 +27,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+-import net.minecraft.world.entity.vehicle.OldMinecartBehavior;
++import net.minecraft.world.entity.vehicle.minecart.OldMinecartBehavior;
+ 
+ @Mixin(
+ 		OldMinecartBehavior.class
+diff --git a/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java b/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java
+index 43d790ec3b567bde7638057f58b3abc9f038a028..f4abcc1c659e3cd7fdf643167379b0577a9ac81f 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/oakBalloonPercent/SaplingGeneratorMixin.java
+@@ -23,11 +23,8 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.ModIds;
+ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+-import me.fallenbreath.conditionalmixin.api.annotation.Condition;
+-import me.fallenbreath.conditionalmixin.api.annotation.Restriction;
+ import net.minecraft.data.worldgen.features.TreeFeatures;
+ import net.minecraft.resources.ResourceKey;
+ import net.minecraft.util.RandomSource;
+@@ -41,7 +38,6 @@ import org.spongepowered.asm.mixin.injection.At;
+ 
+ import java.util.Optional;
+ 
+-@Restriction(require = @Condition(value = ModIds.minecraft, versionPredicates = ">=26.3"))
+ @ExtendModule(module = "carpet", part = "tis")
+ @Mixin(TreeGrower.class)
+ public abstract class SaplingGeneratorMixin
+diff --git a/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/PassiveEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/PassiveEntityMixin.java
+index 5cb5199992a52865ba7e1f2c50bba5e7168f7fd2..1cb145fdc7a19545a8c4ff47973b7c9af38309d4 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/PassiveEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/PassiveEntityMixin.java
+@@ -24,12 +24,12 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.helpers.rule.spawnBabyProbably.SpawnBabyProbablyHelper;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+-import net.minecraft.world.entity.AgableMob;
++import net.minecraft.world.entity.AgeableMob;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+-@Mixin(AgableMob.class)
++@Mixin(AgeableMob.class)
+ public abstract class PassiveEntityMixin
+ {
+ 	// introduced in mc1.15 (https://minecraft.net/article/minecraft-snapshot-19w37a)
+@@ -38,7 +38,7 @@ public abstract class PassiveEntityMixin
+ 			method = "finalizeSpawn",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/world/entity/AgableMob$AgableMobGroupData;getBabySpawnChance()F"
++					target = "Lnet/minecraft/world/entity/AgeableMob$AgeableMobGroupData;getBabySpawnChance()F"
+ 			)
+ 	)
+ 	private float spawnBabyProbably_passiveEntities(float chance)
+diff --git a/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/ZombieEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/ZombieEntityMixin.java
+index 5b456805149efc1d4998c0daec9c373dbc898959..f14554e8a66f238ae1000e7e7a54c12f46e60b67 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/ZombieEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/spawnBabyProbably/ZombieEntityMixin.java
+@@ -23,7 +23,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.helpers.rule.spawnBabyProbably.SpawnBabyProbablyHelper;
+-import net.minecraft.world.entity.monster.Zombie;
++import net.minecraft.world.entity.monster.zombie.Zombie;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.ModifyArg;
+@@ -36,7 +36,7 @@ public abstract class ZombieEntityMixin
+ 			method = "finalizeSpawn",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/world/entity/monster/Zombie$ZombieGroupData;<init>(ZZ)V"
++					target = "Lnet/minecraft/world/entity/monster/zombie/Zombie$ZombieGroupData;<init>(ZZ)V"
+ 			)
+ 			, index = 0
+ 	)
+diff --git a/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/SpiderEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/SpiderEntityMixin.java
+index d6c3c5e932a6cc39830592b3d6bc77b41b62eaa9..bf1fc70fdc8c69899330a7f5a8d9b451d6ff1512 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/SpiderEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/SpiderEntityMixin.java
+@@ -24,7 +24,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.helpers.rule.spawnJockeyProbably.SpawnJockeyProbablyRandomizer;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+-import net.minecraft.world.entity.monster.Spider;
++import net.minecraft.world.entity.monster.spider.Spider;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+diff --git a/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/StriderEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/StriderEntityMixin.java
+index 564c84948c8c6820dc422d7f3da88b2aaf827103..aa8abe601f12ecfbd25bc0d1f0905285b8494376 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/StriderEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/StriderEntityMixin.java
+@@ -63,7 +63,7 @@ public abstract class StriderEntityMixin
+ 		{
+ 			if (isJockey.get() == null)  // unset yet, it's zombified piglin
+ 			{
+-				isZiglin.set(SpawnJockeyProbablyRandomizer.RANDOM.nextInt(4) == 0);
++				isZiglin.set(java.util.concurrent.ThreadLocalRandom.current().nextInt(4) == 0);
+ 				isJockey.set(SpawnJockeyProbablyRandomizer.shouldSpawnJockey());
+ 
+ 				value = isJockey.get() && isZiglin.get() ? 0 : 1;
+diff --git a/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/ZombieEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/ZombieEntityMixin.java
+index fdb2c1959c4498afdc8c27f14fdcfc19c230d422..eaf851e70cc57901ff0a79fd0a3c5adfbf28094b 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/ZombieEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/spawnJockeyProbably/ZombieEntityMixin.java
+@@ -24,7 +24,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.helpers.rule.spawnJockeyProbably.SpawnJockeyProbablyRandomizer;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+-import net.minecraft.world.entity.monster.Zombie;
++import net.minecraft.world.entity.monster.zombie.Zombie;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Slice;
+@@ -38,7 +38,7 @@ public abstract class ZombieEntityMixin
+ 			slice = @Slice(
+ 					from = @At(
+ 							value = "INVOKE",
+-							target = "Lnet/minecraft/world/entity/monster/Zombie;setBaby(Z)V"
++							target = "Lnet/minecraft/world/entity/monster/zombie/Zombie;setBaby(Z)V"
+ 					)
+ 			),
+ 			at = @At(
+diff --git a/src/main/java/carpettisaddition/mixins/rule/spawnLeaderZombieProbably/ZombieMixin.java b/src/main/java/carpettisaddition/mixins/rule/spawnLeaderZombieProbably/ZombieMixin.java
+index 3cecc932fc800950e7c24f83d2040336b9f71a17..99a3a9510579b3d0a83d7f95caac358d58ac927b 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/spawnLeaderZombieProbably/ZombieMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/spawnLeaderZombieProbably/ZombieMixin.java
+@@ -24,7 +24,7 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.helpers.rule.spawnLeaderZombieProbably.SpawnLeaderZombieProbablyHelper;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+-import net.minecraft.world.entity.monster.Zombie;
++import net.minecraft.world.entity.monster.zombie.Zombie;
+ import org.objectweb.asm.Opcodes;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+@@ -39,7 +39,7 @@ public abstract class ZombieMixin
+ 			slice = @Slice(
+ 					from = @At(
+ 							value = "FIELD",
+-							target = "Lnet/minecraft/world/entity/monster/SharedMonsterAttributes;FOLLOW_RANGE:Lnet/minecraft/world/entity/ai/attributes/Attribute;",
++							target = "Lnet/minecraft/world/entity/ai/attributes/Attributes;FOLLOW_RANGE:Lnet/minecraft/core/Holder;",
+ 							opcode = Opcodes.GETSTATIC
+ 					)
+ 			),
+diff --git a/src/main/java/carpettisaddition/mixins/rule/voidDamageAmount/LivingEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/voidDamageAmount/LivingEntityMixin.java
+index 539d6b491d509c146f1c87c6ae079cee87c66190..2acffb178fddcade86d0a6cba4c5c6b51685a2cc 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/voidDamageAmount/LivingEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/voidDamageAmount/LivingEntityMixin.java
+@@ -33,7 +33,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
+ public abstract class LivingEntityMixin
+ {
+ 	@ModifyArg(
+-			method = "outOfWorld",
++			method = "onBelowWorld",
+ 			at = @At(
+ 					value = "INVOKE",
+ 					target = "Lnet/minecraft/world/entity/LivingEntity;hurt(Lnet/minecraft/world/damagesource/DamageSource;F)V"
+diff --git a/src/main/java/carpettisaddition/mixins/rule/voidDamageIgnorePlayer/LivingEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/voidDamageIgnorePlayer/LivingEntityMixin.java
+index 7221a30b5edbc0306f15ff8f42916e28da55f855..6e44d8121825d789b524c9cc33466d92ee07bc96 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/voidDamageIgnorePlayer/LivingEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/voidDamageIgnorePlayer/LivingEntityMixin.java
+@@ -36,7 +36,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+ public abstract class LivingEntityMixin
+ {
+ 	@SuppressWarnings("ConstantConditions")
+-	@Inject(method = "outOfWorld", at = @At("HEAD"), cancellable = true)
++	@Inject(method = "onBelowWorld", at = @At("HEAD"), cancellable = true)
+ 	private void voidDamageAmount(CallbackInfo ci)
+ 	{
+ 		if (!CarpetTISAdditionSettings.voidDamageIgnorePlayer.equals("false"))
+diff --git a/src/main/java/carpettisaddition/mixins/rule/voidRelatedAltitude/EntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/voidRelatedAltitude/EntityMixin.java
+index a9441081568925cb7ef5f6f7b6a29af29b0358b8..45c0ee07012e1c1a461b4d84183f514114f88523 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/voidRelatedAltitude/EntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/voidRelatedAltitude/EntityMixin.java
+@@ -23,30 +23,26 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import carpettisaddition.utils.MathUtils;
+ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+ import net.minecraft.world.entity.Entity;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+-/**
+- * 1.16- mixin is handled in the version-specified class
+- */
+ @ExtendModule(module = "carpet", part = "tis")
+ @Mixin(Entity.class)
+ public abstract class EntityMixin
+ {
+ 	@ModifyExpressionValue(
+-			method = "checkOutOfWorld",
++			method = "checkBelowWorld",
+ 			at = @At(
+-					value = "CONSTANT",
+-					args = "intValue=64"
+-			),
+-			allow = 1,
+-			require = 0
++					value = "INVOKE",
++					target = "Lorg/bukkit/craftbukkit/CraftWorld;getVoidDamageMinBuildHeightOffset()D"
++			)
+ 	)
+-	private int modifyVoidRelatedAltitude(int value)
++	private double modifyVoidRelatedAltitude(double offset)
+ 	{
+-		return (int)MathUtils.clamp(Math.round(-CarpetTISAdditionSettings.voidRelatedAltitude), 0, Integer.MAX_VALUE);
++		// Keep Paper's per-world offset at the TIS default and leave the Nether ceiling check intact.
++		double altitude = CarpetTISAdditionSettings.voidRelatedAltitude;
++		return altitude == -64.0D ? offset : -Math.clamp(Math.round(-altitude), 0, Integer.MAX_VALUE);
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/mixins/rule/witherSpawnedSoundDisabled/WitherEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/witherSpawnedSoundDisabled/WitherEntityMixin.java
+index 5b8e464b2b1284a677c64e311cea9c90f9fb82f8..5c2736221f49211a0799702120cae054c120c812 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/witherSpawnedSoundDisabled/WitherEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/witherSpawnedSoundDisabled/WitherEntityMixin.java
+@@ -23,31 +23,30 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+-import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
++import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
++import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.server.level.ServerPlayer;
+ import net.minecraft.world.entity.boss.wither.WitherBoss;
+-import net.minecraft.core.BlockPos;
+-import net.minecraft.world.level.Level;
+ import org.spongepowered.asm.mixin.Mixin;
+ import org.spongepowered.asm.mixin.injection.At;
+ 
+-import net.minecraft.server.level.ServerLevel;
++import java.util.List;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ @Mixin(WitherBoss.class)
+ public abstract class WitherEntityMixin
+ {
+-	@WrapWithCondition(
++	@WrapOperation(
+ 			method = "customServerAiStep",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/server/level/ServerLevel;globalLevelEvent(ILnet/minecraft/core/BlockPos;I)V"
++					target = "Lnet/minecraft/server/level/ServerLevel;getPlayersForGlobalSoundGamerule()Ljava/util/List;"
+ 			)
+ 	)
+-	private boolean witherSpawnedSoundDisabled_conditionCheck(
+-			ServerLevel instance,
+-			int type, BlockPos blockPos, int data
+-	)
++	private List<ServerPlayer> witherSpawnedSoundDisabled_conditionCheck(ServerLevel level, Operation<List<ServerPlayer>> original)
+ 	{
+-		return !CarpetTISAdditionSettings.witherSpawnedSoundDisabled;
++		// Paper broadcasts the sound to individual players. Keep its range and game rule checks.
++		return CarpetTISAdditionSettings.witherSpawnedSoundDisabled ? List.of() : original.call(level);
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/mixins/rule/zombifiedPiglinDropLootIfAngryReintroduced/ZombifiedPiglinEntityMixin.java b/src/main/java/carpettisaddition/mixins/rule/zombifiedPiglinDropLootIfAngryReintroduced/ZombifiedPiglinEntityMixin.java
+index d1c8934de5a53ee947b0c85d708d4833f9cc10d7..2afe27b2b703914095a18b679dd246ae6ad5375f 100644
+--- a/src/main/java/carpettisaddition/mixins/rule/zombifiedPiglinDropLootIfAngryReintroduced/ZombifiedPiglinEntityMixin.java
++++ b/src/main/java/carpettisaddition/mixins/rule/zombifiedPiglinDropLootIfAngryReintroduced/ZombifiedPiglinEntityMixin.java
+@@ -24,10 +24,9 @@ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ import carpettisaddition.CarpetTISAdditionSettings;
+ import net.minecraft.world.entity.EntityType;
+-import net.minecraft.world.entity.LivingEntity;
+ import net.minecraft.world.entity.NeutralMob;
+-import net.minecraft.world.entity.monster.Zombie;
+-import net.minecraft.world.entity.monster.ZombifiedPiglin;
++import net.minecraft.world.entity.monster.zombie.Zombie;
++import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
+ import net.minecraft.world.entity.player.Player;
+ import net.minecraft.world.level.Level;
+ import org.spongepowered.asm.mixin.Mixin;
+@@ -35,6 +34,7 @@ import org.spongepowered.asm.mixin.Unique;
+ import org.spongepowered.asm.mixin.injection.At;
+ import org.spongepowered.asm.mixin.injection.Inject;
+ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ @Mixin(ZombifiedPiglin.class)
+@@ -52,7 +52,7 @@ public abstract class ZombifiedPiglinEntityMixin extends Zombie implements Neutr
+ 			method = "customServerAiStep",
+ 			at = @At(
+ 					value = "INVOKE",
+-					target = "Lnet/minecraft/world/entity/monster/Zombie;customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V"
++					target = "Lnet/minecraft/world/entity/monster/zombie/Zombie;customServerAiStep(Lnet/minecraft/server/level/ServerLevel;)V"
+ 			)
+ 	)
+ 	private void zombifiedPiglinDropLootIfAngryReintroduced_updatePlayerHitTimer(CallbackInfo ci)
+@@ -66,21 +66,14 @@ public abstract class ZombifiedPiglinEntityMixin extends Zombie implements Neutr
+ 		}
+ 	}
+ 
+-	@Inject(
+-			method = "setTarget",
+-			at = @At(
+-					value = "INVOKE",
+-					target = "Lnet/minecraft/world/entity/monster/Zombie;setTarget(Lnet/minecraft/world/entity/LivingEntity;)V"
+-			)
+-	)
+-	private void zombifiedPiglinDropLootIfAngryReintroduced_setAttackingIfTargetIsPlayer(LivingEntity target, CallbackInfo ci)
++	// Paper may cancel or replace the target. Only credit the accepted player.
++	@Inject(method = "setTarget", at = @At("RETURN"))
++	private void zombifiedPiglinDropLootIfAngryReintroduced_setAttackingIfTargetIsPlayer(CallbackInfoReturnable<Boolean> cir)
+ 	{
+-		if (CarpetTISAdditionSettings.zombifiedPiglinDropLootIfAngryReintroduced)
++		if (CarpetTISAdditionSettings.zombifiedPiglinDropLootIfAngryReintroduced && cir.getReturnValueZ()
++				&& this.getTarget() instanceof Player player)
+ 		{
+-			if (target instanceof Player player)
+-			{
+-				this.setLastHurtByPlayer(player, ZPDIAR_PLAYER_HURT_EXPERIENCE_TIME);
+-			}
++			this.setLastHurtByPlayer(player, ZPDIAR_PLAYER_HURT_EXPERIENCE_TIME);
+ 		}
+ 	}
+ }
+diff --git a/src/main/java/carpettisaddition/settings/validator/AbstractCheckerValidator.java b/src/main/java/carpettisaddition/settings/validator/AbstractCheckerValidator.java
+index 3e4d2a7adcb0059606181750d6c8ece9cc8c6d56..1ecc936d7e1a007f16a83afd40457adabd211a37 100644
+--- a/src/main/java/carpettisaddition/settings/validator/AbstractCheckerValidator.java
++++ b/src/main/java/carpettisaddition/settings/validator/AbstractCheckerValidator.java
+@@ -21,39 +21,20 @@
+ package carpettisaddition.settings.validator;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+-
++import carpet.api.settings.CarpetRule;
++import carpet.api.settings.Validator;
++import net.minecraft.commands.CommandSourceStack;
+ import org.jetbrains.annotations.Nullable;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+-public abstract class AbstractCheckerValidator<T> extends AbstractValidator<T>
++public abstract class AbstractCheckerValidator<T> extends Validator<T>
+ {
++	// Lophine - use Carpet's public validator API and its standard error response.
+ 	@Override
+-	protected final @Nullable T validate(ValidationContext<T> ctx)
++	public final @Nullable T validate(@Nullable CommandSourceStack source, CarpetRule<T> rule, T value, String input)
+ 	{
+-		Boolean result = null;
+-		try
+-		{
+-			result = this.validateValue(ctx.inputValue);
+-		}
+-		catch (UnsupportedOperationException ignored)
+-		{
+-		}
+-		if (result == null)
+-		{
+-			result = this.validateContext(ctx);
+-		}
+-		return result ? ctx.ok() : ctx.failed();
++		return this.validateValue(value) ? value : null;
+ 	}
+ 
+-	// Implement one of the following methods
+-
+-	protected boolean validateContext(ValidationContext<T> ctx)
+-	{
+-		throw new UnsupportedOperationException();
+-	}
+-
+-	protected boolean validateValue(T value)
+-	{
+-		throw new UnsupportedOperationException();
+-	}
++	protected abstract boolean validateValue(T value);
+ }
+diff --git a/src/main/java/carpettisaddition/settings/validator/RangedNumberValidator.java b/src/main/java/carpettisaddition/settings/validator/RangedNumberValidator.java
+index e6f996369599f5d9c69953f1d5d0c8af7b6336bd..edba37d96dea0b35067330180b131426a162c454 100644
+--- a/src/main/java/carpettisaddition/settings/validator/RangedNumberValidator.java
++++ b/src/main/java/carpettisaddition/settings/validator/RangedNumberValidator.java
+@@ -22,7 +22,6 @@ package carpettisaddition.settings.validator;
+ import fun.bm.morninggloryclip.annotation.ExtendModule;
+ 
+ 
+-import net.minecraft.network.chat.MutableComponent;
+ 
+ @ExtendModule(module = "carpet", part = "tis")
+ public abstract class RangedNumberValidator<T extends Number> extends AbstractCheckerValidator<T>
+@@ -41,10 +40,4 @@ public abstract class RangedNumberValidator<T extends Number> extends AbstractCh
+ 	{
+ 		return this.lowerBound.doubleValue() <= value.doubleValue() && value.doubleValue() <= this.upperBound.doubleValue();
+ 	}
+-
+-	@Override
+-	public MutableComponent errorMessage(ValidationContext<T> ctx)
+-	{
+-		return tr("ranged_number.message", this.lowerBound, this.upperBound);
+-	}
+ }
