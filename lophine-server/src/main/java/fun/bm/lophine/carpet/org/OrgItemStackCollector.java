@@ -8,7 +8,9 @@ import net.minecraft.world.item.ItemStackTemplate;
 
 import java.util.function.Consumer;
 
-/** Count by item and component patch. Never retain a mutable stack as a map key. */
+/**
+ * Count by item and component patch. Never retain a mutable stack as a map key.
+ */
 final class OrgItemStackCollector {
     private final Object2LongLinkedOpenHashMap<ItemStackTemplate> counts = new Object2LongLinkedOpenHashMap<>();
 

@@ -4,11 +4,7 @@ import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.external.ScarpetPlayerInventoryGate;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import fun.bm.lophine.carpet.CarpetFakePlayer;
-import fun.bm.lophine.carpet.CarpetFakePlayerManager;
-import fun.bm.lophine.carpet.CarpetCommandPermissions;
-import fun.bm.lophine.carpet.CarpetPlayerActionPack;
-import fun.bm.lophine.carpet.CarpetServerClock;
+import fun.bm.lophine.carpet.*;
 import fun.bm.lophine.carpet.config.modules.FakePlayerCompatConfig;
 import fun.bm.lophine.carpet.config.modules.GeneralCompatConfig;
 import fun.bm.lophine.carpet.tis.TisCommandContinuations;
@@ -1106,8 +1102,15 @@ public final class OrgPlayerInventoryMenus {
             for (int i = 0; i < controls; i++) {
                 Slot old = slots.get(i);
                 Slot locked = new Slot(old.container, i, old.x, old.y) {
-                    @Override public boolean mayPlace(ItemStack stack) { return false; }
-                    @Override public boolean mayPickup(Player player) { return false; }
+                    @Override
+                    public boolean mayPlace(ItemStack stack) {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean mayPickup(Player player) {
+                        return false;
+                    }
                 };
                 locked.index = i;
                 slots.set(i, locked);
@@ -1139,8 +1142,9 @@ public final class OrgPlayerInventoryMenus {
             }
             if (!canClick(player) || input != ContainerInput.PICKUP || !getCarried().isEmpty()) return;
             if (index == 0) controlNative(target, () -> target.carpetActionPack.setSneaking(!target.isShiftKeyDown()));
-            if (index == 1) controlNative(target, () -> target.carpetActionPack.start(CarpetPlayerActionPack.ActionType.JUMP,
-                    continuousJump(target) ? null : CarpetPlayerActionPack.Action.continuous()));
+            if (index == 1)
+                controlNative(target, () -> target.carpetActionPack.start(CarpetPlayerActionPack.ActionType.JUMP,
+                        continuousJump(target) ? null : CarpetPlayerActionPack.Action.continuous()));
             if (index == 26 && target instanceof CarpetFakePlayer bot && CarpetCommandPermissions.canUse(viewer.createCommandSourceStack(), FakePlayerCompatConfig.commandPlayer)) {
                 viewer.closeContainer();
                 if (viewer.containerMenu != viewer.inventoryMenu || !canClick(viewer)) return;

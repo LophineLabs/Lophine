@@ -284,12 +284,16 @@ public class LithiumStackList extends NonNullList<ItemStack> implements LithiumD
         return true;
     }
 
-    /** Physical revision for the owner-only extraction loop, after it has excluded all item shadows. */
+    /**
+     * Physical revision for the owner-only extraction loop, after it has excluded all item shadows.
+     */
     public long extractionRevision() {
         return this.modCount;
     }
 
-    /** Undo only the matched remove/restore notifications, never a concurrent inventory edit. */
+    /**
+     * Undo only the matched remove/restore notifications, never a concurrent inventory edit.
+     */
     public void rollbackFailedExtract(long before, int slot) {
         if (this.modCount == before + 2) this.modCount = before;
     }

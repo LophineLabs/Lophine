@@ -9,10 +9,10 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -280,7 +280,8 @@ final class OrgFinderService {
             nextOwned = carpet.script.external.ScarpetRuntime.captureNativeConsumer(owner -> {
                 try {
                     Component progress = switch (kind) {
-                        case BLOCK -> OrgFinderText.finder("block.progress", this.label, OrgFinderText.progress(visited, bounds.size()));
+                        case BLOCK ->
+                                OrgFinderText.finder("block.progress", this.label, OrgFinderText.progress(visited, bounds.size()));
                         case ITEM -> {
                             long width = (bounds.maxX() >> 4) - (bounds.minX() >> 4) + 1L;
                             long completed = ((chunkZ - (bounds.minZ() >> 4)) * width) + chunkX - (bounds.minX() >> 4);
@@ -359,9 +360,11 @@ final class OrgFinderService {
                     var entity = chunk.getBlockEntity(pos);
                     Container inventory = switch (entity) {
                         case Container contents -> contents;
-                        case BrushableBlockEntity brushable when brushable.lootTable == null -> new SimpleContainer(brushable.getItem());
+                        case BrushableBlockEntity brushable when brushable.lootTable == null ->
+                                new SimpleContainer(brushable.getItem());
                         case LecternBlockEntity lectern -> new SimpleContainer(lectern.getBook());
-                        case CampfireBlockEntity campfire -> new SimpleContainer(campfire.getItems().toArray(ItemStack[]::new));
+                        case CampfireBlockEntity campfire ->
+                                new SimpleContainer(campfire.getItems().toArray(ItemStack[]::new));
                         case null, default -> null;
                     };
                     if (inventory != null) {

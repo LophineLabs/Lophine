@@ -43,9 +43,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 
-import static fun.bm.lophine.carpet.tis.TisPossessionCommand.detachCommand;
-import static fun.bm.lophine.carpet.tis.TisPossessionCommand.error;
-import static fun.bm.lophine.carpet.tis.TisPossessionCommand.message;
+import static fun.bm.lophine.carpet.tis.TisPossessionCommand.*;
 
 /**
  * The network connection never leaves the account region. Each role keeps its own game
@@ -56,7 +54,8 @@ public final class TisPossession {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Set<TisPossession> SESSIONS = new HashSet<>();
     private static final long SWITCH_TIMEOUT = 30_000L;
-    private enum Phase { RESERVED, RETURNING, ACK, CONFIGURATION, REJOIN, SYNC_BODY, SYNC_ACCOUNT, ACTIVE, CLOSED }
+
+    private enum Phase {RESERVED, RETURNING, ACK, CONFIGURATION, REJOIN, SYNC_BODY, SYNC_ACCOUNT, ACTIVE, CLOSED}
 
     private final MinecraftServer server;
     private final ServerPlayer account;
@@ -113,7 +112,8 @@ public final class TisPossession {
         } else {
             reason = message("transfer.must_detach", "%1$s must detach before transferring", name);
         }
-        if (!(source.getEntity() instanceof ServerPlayer)) reason = TisTranslations.translateText(reason, TisTranslations.serverLanguage());
+        if (!(source.getEntity() instanceof ServerPlayer))
+            reason = TisTranslations.translateText(reason, TisTranslations.serverLanguage());
         throw new SimpleCommandExceptionType(reason).create();
     }
 
@@ -182,7 +182,8 @@ public final class TisPossession {
             var active = session(account);
             if (active != null) {
                 if (active.returning) throw error("wait_for_switch", "You are still detaching. Try again shortly");
-                if (active.phase != Phase.ACTIVE) throw error("operation_in_progress", "An attachment request is already pending");
+                if (active.phase != Phase.ACTIVE)
+                    throw error("operation_in_progress", "An attachment request is already pending");
                 throw error("detach_before_attaching", "You are already attached. Use %1$s first", detachCommand());
             }
             require(account.getBukkitEntity().canSee(fake.getBukkitEntity()), "Target is not visible");
@@ -194,7 +195,8 @@ public final class TisPossession {
                 throw error("target_must_be_fake", "The target must be an online Carpet fake player");
             }
             var session = new TisPossession(server, account, fake, game, (CarpetFakePlayerPacketListener) fake.connection);
-            if (!session.permissionsMatch()) throw error("higher_target_permissions", "The target has higher permissions");
+            if (!session.permissionsMatch())
+                throw error("higher_target_permissions", "The target has higher permissions");
             session.reserve();
             // A Scarpet command can already be part of an accepted inventory operation.
             // Return its admission result before waiting for the two inventory gates.
@@ -479,7 +481,8 @@ public final class TisPossession {
                 return null;
             }).whenComplete((ignored, failure) -> {
                 release.run();
-                if (failure != null && server.isRunning()) LOGGER.debug("Fake player retired while releasing possession", failure);
+                if (failure != null && server.isRunning())
+                    LOGGER.debug("Fake player retired while releasing possession", failure);
             });
         }, ignored -> release.run(), 1L)) release.run();
     }
@@ -496,7 +499,9 @@ public final class TisPossession {
         }
     }
 
-    /** Called on the physical connection after the Paper packet limiter and before packet dispatch. */
+    /**
+     * Called on the physical connection after the Paper packet limiter and before packet dispatch.
+     */
     public boolean intercept(PacketListener listener, Packet<?> packet) {
         if (listener != game || phase == Phase.RESERVED) return false;
         if (PossessionPackets.accountInput(packet)) {
@@ -512,7 +517,8 @@ public final class TisPossession {
     @SuppressWarnings("unchecked")
     private void enqueue(Packet<?> packet) {
         Packet<?> actual = switch (packet) {
-            case ServerboundTeleportToEntityPacket teleport -> new ServerboundTeleportToEntityPacket(mapping.toServer(teleport.tisTargetId()));
+            case ServerboundTeleportToEntityPacket teleport ->
+                    new ServerboundTeleportToEntityPacket(mapping.toServer(teleport.tisTargetId()));
             case ServerboundPickItemFromBlockPacket pick when pick.includeData() && !mayCopyData ->
                     new ServerboundPickItemFromBlockPacket(pick.pos(), false);
             case ServerboundPickItemFromEntityPacket pick when pick.includeData() && !mayCopyData ->
@@ -531,7 +537,8 @@ public final class TisPossession {
 
         @Override
         public void handle(ServerGamePacketListener listener) {
-            if (listener != session.target || !session.driving() || session.target.connection.tisPossession != session) return;
+            if (listener != session.target || !session.driving() || session.target.connection.tisPossession != session)
+                return;
             TickThread.ensureTickThread(session.body, "Possession packet dispatched on the wrong region");
             if (!session.body.isAlive() || session.body.isRemoved() || !session.permissionsMatch()) {
                 session.returning = true;
@@ -543,7 +550,9 @@ public final class TisPossession {
         }
     }
 
-    /** A player may have queued a world action on their old listener just before the switch. */
+    /**
+     * A player may have queued a world action on their old listener just before the switch.
+     */
     public static boolean admitQueued(ServerGamePacketListenerImpl listener, Packet<?> packet) {
         var session = listener.connection.tisPossession;
         if (session == null || listener != session.game || session.phase == Phase.RESERVED || session.phase == Phase.SYNC_ACCOUNT)
@@ -552,12 +561,15 @@ public final class TisPossession {
         return PossessionPackets.accountInput(packet);
     }
 
-    /** Vanilla and Paper have checked the account's game-mode permission before invoking this hook. */
+    /**
+     * Vanilla and Paper have checked the account's game-mode permission before invoking this hook.
+     */
     public boolean changeGameMode(ServerGamePacketListenerImpl listener, GameType mode) {
         if (listener != game || phase == Phase.RESERVED || phase == Phase.SYNC_ACCOUNT) return false;
         if (driving()) schedule(bodyOwner, body, () -> {
-            if (driving() && permissionsMatch()) GameModeCommand.setGameMode(body.createCommandSourceStack(), body, mode,
-                    PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER);
+            if (driving() && permissionsMatch())
+                GameModeCommand.setGameMode(body.createCommandSourceStack(), body, mode,
+                        PlayerGameModeChangeEvent.Cause.GAMEMODE_SWITCHER);
         });
         return true;
     }
@@ -618,7 +630,8 @@ public final class TisPossession {
     static final class PendingMessages {
         static final int LIMIT = 256;
 
-        private record Delivery(Runnable send, Runnable discard) {}
+        private record Delivery(Runnable send, Runnable discard) {
+        }
 
         private final ArrayDeque<Delivery> queue = new ArrayDeque<>();
         private final Set<java.util.UUID> added = new HashSet<>();
@@ -648,7 +661,8 @@ public final class TisPossession {
         }
 
         void deferChat(Runnable send) {
-            if (queue.size() < LIMIT) queue.addLast(new Delivery(send, () -> {}));
+            if (queue.size() < LIMIT) queue.addLast(new Delivery(send, () -> {
+            }));
             else ++lost;
         }
 

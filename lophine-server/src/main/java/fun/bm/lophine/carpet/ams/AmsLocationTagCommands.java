@@ -22,7 +22,8 @@ public final class AmsLocationTagCommands {
     private static final int PAGE_SIZE = 10;
     private static final String PREFIX = "command.amsloc.";
 
-    private AmsLocationTagCommands() {}
+    private AmsLocationTagCommands() {
+    }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("amsloc")
@@ -96,7 +97,8 @@ public final class AmsLocationTagCommands {
         if (pages > 1) {
             String base = "/amsloc list" + (dimension == null ? " " : " dimension " + dimension + " ");
             var links = Component.empty();
-            if (page > 1) links.append(button(source, "previous", base + (page - 1), "previous_hover", page - 1)).append(" ");
+            if (page > 1)
+                links.append(button(source, "previous", base + (page - 1), "previous_hover", page - 1)).append(" ");
             if (page < pages) links.append(button(source, "next", base + (page + 1), "next_hover", page + 1));
             source.sendSuccess(() -> links, false);
         }
@@ -129,7 +131,8 @@ public final class AmsLocationTagCommands {
 
     private static int help(CommandSourceStack source) {
         for (String key : new String[]{"title", "help_list", "help_dimension", "help_info", "help_config", "help_marker",
-                "help_type", "help_reset", "help_rescan", "help_sign"}) tell(source, key);
+                "help_type", "help_reset", "help_rescan", "help_sign"})
+            tell(source, key);
         return recognition(source);
     }
 

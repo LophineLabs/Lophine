@@ -69,12 +69,12 @@ public final class FastBitRadixSort {
     }
 
     private static void fastRadixSort(
-        Object[] ents,
-        long[] bits,
-        int low,
-        int high,
-        int bit,
-        int @Nullable [] order
+            Object[] ents,
+            long[] bits,
+            int low,
+            int high,
+            int bit,
+            int @Nullable [] order
     ) {
         if (low >= high) return;
         if (high - low <= SMALL_ARRAY_THRESHOLD) {
@@ -126,11 +126,11 @@ public final class FastBitRadixSort {
     }
 
     private static void insertionSort(
-        Object[] ents,
-        long[] bits,
-        int low,
-        int high,
-        int @Nullable [] order
+            Object[] ents,
+            long[] bits,
+            int low,
+            int high,
+            int @Nullable [] order
     ) {
         for (int i = low + 1; i <= high; i++) {
             int j = i;

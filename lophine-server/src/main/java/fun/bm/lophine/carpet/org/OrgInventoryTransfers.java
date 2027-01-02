@@ -628,6 +628,7 @@ public final class OrgInventoryTransfers {
         boolean liveMenuTransfer() {
             return vault == null && settled != null;
         }
+
         CompoundTag durableSnapshot;
     }
 

@@ -18,13 +18,11 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityReference;
 import net.minecraft.world.entity.EntityTypes;
 
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
-/** Per-client mappings. No entity or shared broadcast packet is modified. */
+/**
+ * Per-client mappings. No entity or shared broadcast packet is modified.
+ */
 final class PossessionPackets {
     private final UUID account;
     private final UUID body;
@@ -124,7 +122,9 @@ final class PossessionPackets {
                 && command.getAction() == ServerboundClientCommandPacket.Action.REQUEST_STATS;
     }
 
-    /** Called in send order under the session monitor. Only account player-list packets establish visibility. */
+    /**
+     * Called in send order under the session monitor. Only account player-list packets establish visibility.
+     */
     Packet<?> rewrite(Packet<?> packet) {
         if (packet instanceof ClientboundPlayerInfoUpdatePacket update) return playerInfo(update);
         if (packet instanceof ClientboundPlayerInfoRemovePacket remove) {

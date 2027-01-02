@@ -111,7 +111,8 @@ public class ServerLookAction extends AbstractBotAction<ServerLookAction> {
         super.save(nbt);
         Target target = this.target;
         Vec3 point = target == null ? null : target.position;
-        if (target != null && !target.retired && TickThread.isTickThreadFor(target.player)) point = target.player.position();
+        if (target != null && !target.retired && TickThread.isTickThreadFor(target.player))
+            point = target.player.position();
         nbt.putDouble("x", point == null ? this.pos.getX() : point.x);
         nbt.putDouble("y", point == null ? this.pos.getY() : point.y);
         nbt.putDouble("z", point == null ? this.pos.getZ() : point.z);

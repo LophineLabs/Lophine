@@ -21,11 +21,7 @@ import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 
 public final class AmsLocationTags {
@@ -40,10 +36,17 @@ public final class AmsLocationTags {
         }
     }
 
-    record Recognition(String marker, String sign) {}
-    record Entry(int id, String name, String dimension, int x, int y, int z) {}
-    private record Data(int version, String marker, String sign, long nextId, List<Entry> entries) {}
-    private record Scan(ServerLevel level, int x, int z) {}
+    record Recognition(String marker, String sign) {
+    }
+
+    record Entry(int id, String name, String dimension, int x, int y, int z) {
+    }
+
+    private record Data(int version, String marker, String sign, long nextId, List<Entry> entries) {
+    }
+
+    private record Scan(ServerLevel level, int x, int z) {
+    }
 
     private static final class State {
         final MinecraftServer server;
@@ -179,7 +182,8 @@ public final class AmsLocationTags {
         }
     }
 
-    private AmsLocationTags() {}
+    private AmsLocationTags() {
+    }
 
     static void load(MinecraftServer server) {
         var state = new State(server);
@@ -252,7 +256,8 @@ public final class AmsLocationTags {
 
     private static String name(BlockEntity entity, Recognition recognition) {
         if (!(entity instanceof SignBlockEntity sign) || sign.isRemoved()
-                || !recognition.sign().equals(BuiltInRegistries.BLOCK.getKey(sign.getBlockState().getBlock()).toString())) return null;
+                || !recognition.sign().equals(BuiltInRegistries.BLOCK.getKey(sign.getBlockState().getBlock()).toString()))
+            return null;
         var lines = sign.getText(SignTextSlot.FRONT).getMessages(false);
         if (!lines.getFirst().getString().strip().equals(recognition.marker())) return null;
         return tagName(lines.get(1).getString(), lines.get(2).getString(), lines.get(3).getString());

@@ -40,7 +40,9 @@ public final class CarpetBlockPredictionFence {
     private CarpetBlockPredictionFence() {
     }
 
-    /** A fresh client play listener starts its block prediction counter from zero, even within the same level. */
+    /**
+     * A fresh client play listener starts its block prediction counter from zero, even within the same level.
+     */
     public static void reset(ServerGamePacketListenerImpl connection) {
         STATES.remove(connection);
     }

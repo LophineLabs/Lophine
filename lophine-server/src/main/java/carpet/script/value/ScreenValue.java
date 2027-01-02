@@ -1,16 +1,16 @@
 package carpet.script.value;
 
+import ca.spottedleaf.moonrise.common.util.TickThread;
 import carpet.script.CarpetScriptHost;
 import carpet.script.CarpetScriptServer;
 import carpet.script.Context;
 import carpet.script.exception.*;
-import carpet.script.external.Vanilla;
 import carpet.script.external.ScarpetRuntime;
+import carpet.script.external.Vanilla;
 import carpet.script.utils.ScreenActions;
-import ca.spottedleaf.moonrise.common.util.TickThread;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
@@ -373,11 +373,16 @@ public class ScreenValue extends Value {
         if (propertyName.equals("valid")) return BooleanValue.of(isOpen() && screenHandler.stillValid(player));
         requireOpen();
         switch (propertyName) {
-            case "container_id": return NumericValue.of(screenHandler.containerId);
-            case "state_id": return NumericValue.of(screenHandler.getStateId());
-            case "slot_count": return NumericValue.of(screenHandler.slots.size());
-            case "cursor": return ValueConversions.of(screenHandler.getCarried(), player.registryAccess());
-            case "slots": return slots();
+            case "container_id":
+                return NumericValue.of(screenHandler.containerId);
+            case "state_id":
+                return NumericValue.of(screenHandler.getStateId());
+            case "slot_count":
+                return NumericValue.of(screenHandler.slots.size());
+            case "cursor":
+                return ValueConversions.of(screenHandler.getCarried(), player.registryAccess());
+            case "slots":
+                return slots();
             case "crafting_grid":
                 if (!(screenHandler instanceof AbstractCraftingMenu crafting)) return Value.NULL;
                 return MapValue.wrap(new HashMap<>(Map.of(
@@ -385,12 +390,15 @@ public class ScreenValue extends Value {
                         StringValue.of("height"), NumericValue.of(crafting.getGridHeight()),
                         StringValue.of("slots"), ListValue.wrap(crafting.getInputGridSlots().stream().map(slot -> NumericValue.of(slot.index))),
                         StringValue.of("result_slot"), NumericValue.of(crafting.getResultSlot().index))));
-            case "recipes": return ScreenActions.recipes(this);
+            case "recipes":
+                return ScreenActions.recipes(this);
             case "trades":
-                if (!(screenHandler instanceof MerchantMenu merchant)) throw new InternalExpressionException("'trades' requires a merchant menu");
+                if (!(screenHandler instanceof MerchantMenu merchant))
+                    throw new InternalExpressionException("'trades' requires a merchant menu");
                 return ScreenActions.trades(merchant, player);
             case "patterns":
-                if (!(screenHandler instanceof LoomMenu loom)) throw new InternalExpressionException("'patterns' requires a loom menu");
+                if (!(screenHandler instanceof LoomMenu loom))
+                    throw new InternalExpressionException("'patterns' requires a loom menu");
                 return ScreenActions.patterns(loom);
         }
         DataSlot property = getProperty(propertyName);

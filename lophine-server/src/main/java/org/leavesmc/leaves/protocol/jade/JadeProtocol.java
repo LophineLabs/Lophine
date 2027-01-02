@@ -18,14 +18,14 @@
 package org.leavesmc.leaves.protocol.jade;
 
 import ca.spottedleaf.moonrise.common.util.TickThread;
-import com.mojang.logging.LogUtils;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import com.mojang.logging.LogUtils;
+import fun.bm.lophine.config.modules.function.protocol.JadeProtocolConfig;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
-import fun.bm.lophine.config.modules.function.protocol.JadeProtocolConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -226,7 +226,8 @@ public class JadeProtocol implements LeavesProtocol {
     public static void requestEntityData(ServerPlayer player, RequestEntityPayload payload) {
         ServerLevel level = player.level();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
-            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player)) return;
+            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player))
+                return;
             EntityAccessor accessor = payload.data().unpack(player);
             if (accessor == null) {
                 return;
@@ -264,7 +265,8 @@ public class JadeProtocol implements LeavesProtocol {
     public static void requestBlockData(ServerPlayer player, RequestBlockPayload payload) {
         ServerLevel level = player.level();
         player.getBukkitEntity().taskScheduler.schedule((LivingEntity nmsEntity) -> {
-            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player)) return;
+            if (nmsEntity != player || player.level() != level || player.hasDisconnected() || !isConnected(player))
+                return;
             BlockPos pos = payload.data().hit().getBlockPos();
             double maxDistance = Mth.square(player.blockInteractionRange() + JadeProtocolConfig.positionDeviation());
             if (pos.distSqr(player.blockPosition()) > maxDistance || !TickThread.isTickThreadFor(level, pos) || !level.isLoaded(pos)) {

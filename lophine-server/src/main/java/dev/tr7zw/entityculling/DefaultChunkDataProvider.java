@@ -6,7 +6,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 
-/** One synchronous ray on the viewer region. Never retain a chunk between rays. */
+/**
+ * One synchronous ray on the viewer region. Never retain a chunk between rays.
+ */
 public final class DefaultChunkDataProvider implements DataProvider {
     private final Level level;
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
